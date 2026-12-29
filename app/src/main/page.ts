@@ -1,0 +1,231 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, type Session, session, shell, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
+import type { SavedApp } from '../shared/model.ts';
+import { countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
+import type { Dockyard } from './dockyard.ts';
+
+/** The page of one app, while it is awake */
+export class Page {
+  readonly view: WebContentsView;
+  loading = true;
+  failed: string | null = null;
+  address: string;
+  badge = 0;
+  /** A page that sets its own badge is believed over its title */
+  #ownBadge = false;
+  hiddenSince = Date.now();
+  readonly #to: Dockyard;
+  readonly id: string;
+  gone = false;
+
+  constructor(to: Dockyard, saved: SavedApp, address: string) {
+    this.#to = to;
+    this.id = saved.id;
+    this.address = address;
+    const own = prepare(to, saved.login);
+    if (sameSite(saved.url, 'https://whatsapp.com/')) own.setUserAgent(withoutName(own.getUserAgent()));
+    this.view = new WebContentsView({ webPreferences: preferences(saved.login) });
+    this.view.setBackgroundColor('#ffffff');
+    this.view.setVisible(false);
+    const wc = this.contents;
+    wc.setAudioMuted(!saved.sound);
+    const changed = () => to.changed();
+    wc.on('did-start-loading', () => { this.loading = true; changed(); });
+    wc.on('did-stop-loading', () => { this.loading = false; changed(); });
+    wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) this.failed = null; });
+    const moved = () => {
+      this.address = wc.getURL() || this.address;
+      const hint = signInHint(this.address);
+      if (hint) to.toast(wc, hint);
+      changed();
+    };
+    wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); moved(); });
+    wc.on('did-navigate-in-page', moved);
+    wc.on('did-fail-load', (_, code, why, _url, main) => {
+      if (!main || code === -3) return; // -3 is a page that was left before it came
+      this.failed = code === -106 ? 'This computer is offline.' : code === -105 ? 'There is no site at this address.' : code <= -200 && code > -300 ? `The site’s security certificate isn’t right, so Dockyard didn’t open it (${why}).` : `The site didn’t answer (${why || code}).`;
+      changed();
+    });
+    wc.on('render-process-gone', (_, d) => {
+      if (d.reason === 'clean-exit' || this.gone) return;
+      this.failed = d.reason === 'oom' ? 'The page ran out of memory.' : 'The page stopped working.';
+      changed();
+    });
+    wc.on('page-title-updated', (_, title) => { if (!this.#ownBadge) this.setBadge(countIn(title)); });
+    wc.on('page-favicon-updated', (_, icons) => void to.icons.keep(saved.id, wc.session, icons));
+    wc.on('focus', () => to.focused(this.id));
+    wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
+    wc.on('context-menu', (_, p) => contextMenu(to, wc, p));
+    guard(to, wc, () => this.#saved?.url ?? saved.url);
+    void wc.loadURL(address).catch(() => {}); // did-fail-load tells
+  }
+
+  get #saved() { return this.#to.find(this.id)?.app; }
+  get contents(): WebContents { return this.view.webContents; }
+
+  setBadge(n: number, own = false): void {
+    if (own) this.#ownBadge = true;
+    if (n === this.badge) return;
+    this.badge = n;
+    this.#to.changed();
+  }
+
+  /** Whether closing it now would interrupt somebody */
+  get busy(): boolean {
+    const wc = this.contents;
+    return wc.isCurrentlyAudible() || wc.isBeingCaptured() || this.#to.downloading(wc) || this.#to.inCall(wc);
+  }
+
+  close(): void {
+    if (this.gone) return;
+    this.gone = true;
+    this.view.webContents.close();
+  }
+}
+
+/**
+ * WhatsApp reads “Dockyard/1.0 Chrome/156” as an old browser and refuses it. Without
+ * our name it works. The rest stays as it is, and still says that this is Electron.
+ * Nothing else is changed for any site: Google refuses a browser that hides what it is.
+ */
+const withoutName = (agent: string) => agent.replace(/ Dockyard\/\S+/i, '');
+
+export const partition = (login: string) => `persist:${login}`;
+
+const preferences = (login: string) => ({
+  partition: partition(login),
+  preload: path.join(import.meta.dirname, 'page.cjs'),
+  sandbox: true,
+  contextIsolation: true,
+  nodeIntegration: false,
+});
+
+/** Decides where links go: the same site stays, the rest is for the browser */
+function guard(to: Dockyard, wc: WebContents, home: () => string): void {
+  wc.setWindowOpenHandler(({ url, disposition }) => {
+    const web = /^https?:/.test(url);
+    // A window that a page opens itself is mostly for signing in, and has to answer the page
+    if (url === 'about:blank' || (web && (disposition === 'new-window' || sameSite(url, home())))) {
+      return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, webPreferences: { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false } } };
+    }
+    if (opensOutside(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  wc.on('did-create-window', (child) => {
+    child.webContents.on('context-menu', (_, p) => contextMenu(to, child.webContents, p));
+    guard(to, child.webContents, home);
+  });
+}
+
+function contextMenu(_: Dockyard, wc: WebContents, p: Electron.ContextMenuParams): void {
+  const items: MenuItemConstructorOptions[] = [];
+  for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => wc.replaceMisspelling(word) });
+  if (p.misspelledWord) items.push({ label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
+  if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: 'Open link in your browser', click: () => void shell.openExternal(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' });
+  if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Copy image', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Save image', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
+  if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
+  else if (p.selectionText.trim()) items.push({ role: 'copy' });
+  else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) });
+  Menu.buildFromTemplate(items).popup();
+}
+
+// ---------- logins ----------
+
+const prepared = new Set<string>();
+
+/** What a site may do without a question */
+const FINE = new Set(['notifications', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'background-sync', 'persistent-storage', 'speaker-selection', 'storage-access', 'top-level-storage-access']);
+/** What it may do if the person agrees */
+const ASK: Record<string, string> = { geolocation: 'know where you are', 'clipboard-read': 'read what you copied', midi: 'use your music devices', openExternal: 'open another app' };
+
+/** Sets a login up, once: permissions, downloads and screen sharing */
+function prepare(to: Dockyard, login: string): Session {
+  const s = session.fromPartition(partition(login));
+  if (prepared.has(login)) return s;
+  prepared.add(login);
+
+  const key = (origin: string, what: string) => `${login} ${origin} ${what}`;
+  const origin = (u: string) => { try { return new URL(u).origin; } catch { return ''; } };
+  const mediaKinds = (d: unknown): string[] => {
+    const types = (d as { mediaTypes?: string[] }).mediaTypes ?? [];
+    return types.length ? types.map((t) => (t === 'video' ? 'camera' : 'microphone')) : ['microphone'];
+  };
+
+  s.setPermissionCheckHandler((_, what, from, d) => {
+    if (FINE.has(what)) return true;
+    if (what === 'media') return to.state.allowed[key(origin(from), d.mediaType === 'video' ? 'camera' : 'microphone')] === true;
+    return to.state.allowed[key(origin(from), what)] === true;
+  });
+
+  s.setPermissionRequestHandler((wc, what, done, d) => {
+    const from = origin(d.requestingUrl);
+    if (FINE.has(what)) return done(true);
+    if (what === 'media') {
+      const kinds = mediaKinds(d);
+      void (async () => {
+        const yes = await to.ask(wc, kinds.map((k) => key(from, k)), `${hostOf(from)} wants to use your ${kinds.join(' and ')}`);
+        done(yes && (await systemAllows(kinds)));
+      })();
+      return;
+    }
+    if (what === 'openExternal') {
+      const url = (d as { externalURL?: string }).externalURL ?? '';
+      if (/^(mailto|tel):/.test(url)) return done(true);
+      const scheme = url.split(':')[0] ?? '';
+      if (['file', 'smb', 'javascript', 'data', 'vbscript', 'ms-msdt', 'search-ms'].includes(scheme.toLowerCase()) || !scheme) return done(false);
+      void to.ask(wc, [key(from, `openExternal ${scheme}`)], `${hostOf(from)} wants to open another app on this computer`, `It asks for the app that opens “${scheme}” links.`).then(done);
+      return;
+    }
+    if (!(what in ASK)) return done(false);
+    void to.ask(wc, [key(from, what)], `${hostOf(from)} wants to ${ASK[what]}`).then(done);
+  });
+
+  s.setDisplayMediaRequestHandler(async (_, done) => {
+    const screens = await desktopCapturer.getSources({ types: ['screen'] }).catch(() => []);
+    const shown = screens.slice(0, 4);
+    const { response } = await dialog.showMessageBox({ type: 'question', message: 'Share your screen?', detail: 'The site sees everything on it until you stop.', buttons: [...shown.map((x) => x.name), 'Don’t share'], defaultId: shown.length, cancelId: shown.length });
+    const source = shown[response];
+    if (source) done({ video: source });
+    else done(null);
+  }, { useSystemPicker: true });
+
+  s.on('will-download', (_, item, wc) => {
+    const file = freeName(electron.getPath('downloads'), item.getFilename());
+    item.setSavePath(file);
+    to.downloads.set(item, wc);
+    item.once('done', (__, how) => {
+      to.downloads.delete(item);
+      to.toast(wc, how === 'completed' ? { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file } : { text: `${path.basename(file)} was not downloaded` });
+    });
+  });
+  return s;
+}
+
+async function systemAllows(kinds: string[]): Promise<boolean> {
+  if (process.platform !== 'darwin') return true;
+  for (const k of kinds) if (!(await systemPreferences.askForMediaAccess(k as 'camera' | 'microphone'))) return false;
+  return true;
+}
+
+/** The first name that isn't taken: report.pdf, report (2).pdf */
+export function freeName(dir: string, wanted: string): string {
+  const name = path.basename(wanted.replace(/[/\\:]/g, '-')) || 'download';
+  const { name: stem, ext } = path.parse(name);
+  for (let n = 1; ; n++) {
+    const file = path.join(dir, n === 1 ? name : `${stem} (${n})${ext}`);
+    if (!fs.existsSync(file)) return file;
+  }
+}
+
+/** Signs out: forgets everything that sites kept under a login */
+export async function clearLogin(login: string): Promise<void> {
+  const s = session.fromPartition(partition(login));
+  await Promise.all([s.clearStorageData(), s.clearCache(), s.clearAuthCache()]);
+}
+
+/** The windows that pages of a login opened, such as for signing in */
+export function popupsOf(login: string): BrowserWindow[] {
+  const s = session.fromPartition(partition(login));
+  return BrowserWindow.getAllWindows().filter((w) => w.webContents.session === s);
+}

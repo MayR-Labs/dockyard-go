@@ -1,0 +1,325 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { app as electron, type DownloadItem, dialog, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
+import * as m from '../shared/model.ts';
+import type { AppView, Note, Toast, View } from '../shared/view.ts';
+import { Icons } from './icons.ts';
+import { clearLogin, Page, partition, popupsOf } from './page.ts';
+import type { Store } from './store.ts';
+import { ProfileWindow } from './window.ts';
+
+/** A minute. The tests have shorter ones. */
+const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
+
+/** Everything that is running: the windows, the pages that are awake, and what they said */
+export class Dockyard {
+  readonly windows = new Map<string, ProfileWindow>();
+  readonly pages = new Map<string, Page>();
+  readonly downloads = new Map<DownloadItem, WebContents>();
+  readonly icons: Icons;
+  readonly store: Store;
+  readonly dir: string;
+  notes: Note[] = [];
+  readonly #shown = new Map<string, Notification>();
+  readonly #calls = new Set<number>();
+  readonly #asking = new Map<string, Promise<boolean>>();
+  #drawing: NodeJS.Immediate | null = null;
+  quitting = false;
+
+  constructor(store: Store, dir: string) {
+    this.store = store;
+    this.dir = dir;
+    this.icons = new Icons(dir, () => this.changed());
+    nativeTheme.on('updated', () => this.changed());
+    setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
+  }
+
+  get state(): m.Saved { return this.store.state; }
+
+  find(id: string) { return m.findApp(this.state, id); }
+
+  windowOf(id: string): ProfileWindow | undefined {
+    const at = this.find(id);
+    return at ? this.windows.get(at.profile.id) : undefined;
+  }
+
+  pageOf(wc: WebContents): Page | undefined {
+    return [...this.pages.values()].find((p) => !p.gone && p.contents === wc);
+  }
+
+  /** Saves, if asked to, and draws the windows again. Several calls in a row are one. */
+  changed(save = false): void {
+    if (save) this.store.save();
+    this.#drawing ??= setImmediate(() => {
+      this.#drawing = null;
+      if (this.quitting) return;
+      for (const w of this.windows.values()) w.draw();
+      this.#count();
+    });
+  }
+
+  // ---------- windows ----------
+
+  openProfile(id: string): ProfileWindow | undefined {
+    const profile = m.profileOf(this.state, id);
+    if (!profile) return;
+    const there = this.windows.get(id);
+    if (there) {
+      there.show();
+      return there;
+    }
+    const w = new ProfileWindow(this, id);
+    this.windows.set(id, w);
+    this.state.windows = [...this.windows.keys()];
+    this.changed(true);
+    this.wakeShown(id);
+    // Then the ones that have to tell something, one after the other
+    const rest = m.appsOf(profile).filter((a) => a.sleep === 0);
+    rest.forEach((a, i) => setTimeout(() => {
+      if (this.windows.get(id) === w && this.find(a.id)?.app.sleep === 0) this.wake(a.id);
+    }, 1500 + i * 1200));
+    return w;
+  }
+
+  closed(id: string): void {
+    this.windows.delete(id);
+    const p = m.profileOf(this.state, id);
+    if (p) for (const a of m.appsOf(p)) this.sleep(a.id);
+    // The last one is remembered, so that there is something to open next time
+    if (!this.quitting && this.windows.size > 0) this.state.windows = [...this.windows.keys()];
+    this.changed(true);
+  }
+
+  front(): ProfileWindow | undefined {
+    const all = [...this.windows.values()];
+    return all.find((w) => w.focused) ?? all.sort((a, b) => b.lastFocus - a.lastFocus)[0];
+  }
+
+  // ---------- sleep ----------
+
+  wake(id: string): Page | undefined {
+    const at = this.find(id);
+    const w = this.windowOf(id);
+    if (!at || !w) return;
+    const there = this.pages.get(id);
+    if (there) return there;
+    const page = new Page(this, at.app, at.app.url);
+    this.pages.set(id, page);
+    w.attach(page);
+    this.changed();
+    return page;
+  }
+
+  sleep(id: string): void {
+    const page = this.pages.get(id);
+    if (!page) return;
+    this.pages.delete(id);
+    this.windowOf(id)?.detach(page);
+    this.#calls.delete(page.contents.id);
+    page.close();
+    this.changed();
+  }
+
+  /** Wakes what a profile shows now */
+  wakeShown(profile: string): void {
+    const p = m.profileOf(this.state, profile);
+    if (!p) return;
+    for (const id of m.shown(m.workspaceOf(p))) this.wake(id);
+  }
+
+  inView(id: string): boolean { return this.windowOf(id)?.shows(id) ?? false; }
+
+  /** Puts pages to sleep that nobody looked at for as long as their app may stay awake */
+  #rest(): void {
+    for (const [id, page] of this.pages) {
+      const app = this.find(id)?.app;
+      if (!app) continue;
+      if (this.inView(id) || page.busy) page.hiddenSince = Date.now();
+      else if (app.sleep > 0 && Date.now() - page.hiddenSince >= app.sleep * MINUTE) this.sleep(id);
+    }
+  }
+
+  sleepIdle(profile: string): void {
+    const p = m.profileOf(this.state, profile);
+    if (!p) return;
+    for (const a of m.workspaceOf(p).apps) if (!this.inView(a.id) && !this.pages.get(a.id)?.busy) this.sleep(a.id);
+  }
+
+  downloading(wc: WebContents): boolean { return [...this.downloads.values()].includes(wc); }
+
+  /** A page with the camera or the microphone may be in a call, even a silent one */
+  inCall(wc: WebContents): boolean { return this.#calls.has(wc.id); }
+
+  focused(id: string): void {
+    const at = this.find(id);
+    if (!at) return;
+    const w = at.workspace;
+    const side = w.second === id ? 1 : 0;
+    if (m.shown(w).includes(id) && w.side !== side) {
+      w.side = side;
+      this.changed(true);
+    }
+  }
+
+  // ---------- notifications ----------
+
+  notify(page: Page, n: number, wish: { title: string; body: string; tag: string; silent: boolean }): void {
+    const at = this.find(page.id);
+    if (!at || at.app.notify !== 'on') return;
+    const text = (v: unknown, max: number) => String(v ?? '').slice(0, max);
+    const title = text(wish.title, 200) || at.app.name;
+    const body = text(wish.body, 500);
+    const key = `${page.id} ${wish.tag ? `tag ${text(wish.tag, 200)}` : n}`;
+    this.notes = [{ id: key, app: page.id, title, text: body, at: Date.now() }, ...this.notes.filter((x) => x.id !== key)].slice(0, 50);
+    this.changed();
+    const tell = (what: string) => { if (!page.gone) page.contents.send('page:event', n, what); };
+    if (this.state.dnd || !Notification.isSupported()) return;
+    const who = at.app.label ? `${at.app.name}, ${at.app.label}` : at.app.name;
+    const mac = process.platform === 'darwin';
+    const shown = new Notification({ title, ...(mac ? { subtitle: who } : {}), body: mac ? body : `${body}${body ? '\n' : ''}${who}`, silent: wish.silent || !at.app.sound });
+    this.#shown.get(key)?.close();
+    this.#shown.set(key, shown);
+    this.#shown.set(`${page.id} ${n}`, shown);
+    shown.on('show', () => tell('show'));
+    shown.on('click', () => {
+      this.reveal(page.id);
+      tell('click');
+    });
+    const drop = () => { for (const [k, v] of this.#shown) if (v === shown) this.#shown.delete(k); };
+    shown.on('close', () => { drop(); tell('close'); });
+    shown.on('failed', () => { drop(); tell('error'); });
+    shown.show();
+  }
+
+  unnotify(page: Page, n: number): void { this.#shown.get(`${page.id} ${n}`)?.close(); }
+
+  /** Shows an app, wherever it is */
+  reveal(id: string): void {
+    const at = this.find(id);
+    if (!at) return;
+    at.profile.open = at.workspace.id;
+    m.openApp(at.workspace, id);
+    this.notes = this.notes.filter((n) => n.app !== id);
+    this.openProfile(at.profile.id)?.tell('command', 'close');
+    this.wakeShown(at.profile.id);
+    this.changed(true);
+  }
+
+  badgeOf(id: string): number {
+    const app = this.find(id)?.app;
+    return app && app.notify !== 'off' ? (this.pages.get(id)?.badge ?? 0) : 0;
+  }
+
+  #lastCount = -1;
+  #count(): void {
+    const all = [...this.pages.keys()].reduce((n, id) => n + this.badgeOf(id), 0);
+    if (all === this.#lastCount) return;
+    this.#lastCount = all;
+    if (process.platform === 'win32') {
+      const dot = all ? nativeImage.createFromPath(path.join(import.meta.dirname, 'badge.png')) : null;
+      for (const w of this.windows.values()) w.win.setOverlayIcon(dot, all ? `${all} new` : '');
+    } else electron.setBadgeCount(all);
+  }
+
+  toast(wc: WebContents, t: Toast): void {
+    const page = this.pageOf(wc);
+    ((page && this.windowOf(page.id)) ?? this.front())?.tell('toast', t);
+  }
+
+  // ---------- questions ----------
+
+  /** Asks once, and remembers. The same question while it is open is not asked twice. */
+  async ask(wc: WebContents, keys: string[], message: string, detail?: string): Promise<boolean> {
+    const known = keys.map((k) => this.state.allowed[k]);
+    if (known.includes(false)) return false;
+    const media = /camera|microphone/.test(keys.join());
+    if (known.every((x) => x === true)) {
+      if (media) this.#calls.add(wc.id);
+      return true;
+    }
+    const all = keys.join('|');
+    const open = this.#asking.get(all);
+    if (open) return open;
+    const page = this.pageOf(wc);
+    const at = page && this.find(page.id);
+    const win = page && this.windowOf(page.id)?.win;
+    const options = { type: 'question' as const, message, detail: [detail, at ? `In ${at.app.name}${at.app.label ? `, ${at.app.label}` : ''}. You can change this in the app’s settings.` : ''].filter(Boolean).join('\n'), buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1 };
+    const answer = (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)).then(({ response }) => {
+      const yes = response === 0;
+      for (const k of keys) this.state.allowed[k] = yes;
+      if (yes && media) this.#calls.add(wc.id);
+      this.changed(true);
+      return yes;
+    }).finally(() => this.#asking.delete(all));
+    this.#asking.set(all, answer);
+    return answer;
+  }
+
+  forgetAnswers(login: string): void {
+    for (const k of Object.keys(this.state.allowed)) if (k.startsWith(`${login} `)) delete this.state.allowed[k];
+  }
+
+  // ---------- logins ----------
+
+  /** Signs out of a login: closes its pages, forgets it, and opens again what was in view */
+  async signOut(login: string): Promise<void> {
+    const users = m.loginUsers(this.state, login).map((a) => a.id);
+    for (const id of users) this.sleep(id);
+    for (const w of popupsOf(login)) w.destroy();
+    await clearLogin(login);
+    this.forgetAnswers(login);
+    for (const p of this.windows.keys()) this.wakeShown(p);
+    this.changed(true);
+  }
+
+  /** Forgets logins that no app has any more, now and on the disk at the next start */
+  async drop(logins: string[], apps: string[]): Promise<void> {
+    for (const id of apps) {
+      this.icons.forget(id);
+      this.notes = this.notes.filter((n) => n.app !== id);
+    }
+    this.state.trash.push(...logins);
+    this.changed(true);
+    for (const l of logins) {
+      for (const w of popupsOf(l)) w.destroy();
+      this.forgetAnswers(l);
+      await clearLogin(l);
+    }
+  }
+
+  // ---------- what a window shows ----------
+
+  view(profile: string, fullScreen: boolean): View {
+    const p = m.profileOf(this.state, profile)!;
+    const app = (a: m.SavedApp): AppView => {
+      const page = this.pages.get(a.id);
+      const h = page && !page.gone ? page.contents.navigationHistory : null;
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, badge: this.badgeOf(a.id), address: page?.address ?? a.url, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+    };
+    const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
+    return {
+      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd,
+      dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
+      profile: { id: p.id, name: p.name, look: p.look },
+      workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps) })),
+      open: m.workspaceOf(p).id,
+      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, color: x.look.color, workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
+      notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
+    };
+  }
+}
+
+/** Deletes the folders of logins that were given up. Only at the start, before anything opens them. */
+export function emptyTrash(store: Store, dir: string): void {
+  const kept = store.state.trash.filter((login) => {
+    try {
+      fs.rmSync(path.join(dir, 'Partitions', partition(login).replace('persist:', '')), { recursive: true, force: true });
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  if (kept.length === store.state.trash.length) return;
+  store.state.trash = kept;
+  store.save();
+}

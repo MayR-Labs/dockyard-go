@@ -1,0 +1,16 @@
+// The only way from Dockyard's own page to the rest of it
+import { contextBridge, ipcRenderer } from 'electron';
+import type { Bridge } from '../shared/view.ts';
+
+const on = (channel: string) => (run: (x: never) => void) => {
+  ipcRenderer.on(channel, (_, x) => run(x as never));
+};
+
+const bridge: Bridge = {
+  act: (name, ...args) => ipcRenderer.invoke('act', name, ...args),
+  onView: on('view'),
+  onCommand: on('command'),
+  onToast: on('toast'),
+  onFind: on('find'),
+};
+contextBridge.exposeInMainWorld('dockyard', bridge);

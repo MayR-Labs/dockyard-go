@@ -1,0 +1,69 @@
+import path from 'node:path';
+import { app, dialog, ipcMain, nativeTheme, session } from 'electron';
+import { actions } from './actions.ts';
+import { Dockyard, emptyTrash } from './dockyard.ts';
+import { setMenu } from './menu.ts';
+import { Store } from './store.ts';
+
+// Only for tests and for trying things out: a folder of its own
+const home = process.env.DOCKYARD_HOME;
+if (home) app.setPath('userData', path.resolve(home));
+app.setName('Dockyard');
+
+// Dockyard says what it is. Google refuses a browser that pretends to be another.
+
+if (!app.requestSingleInstanceLock()) app.quit();
+else void app.whenReady().then(start, fail);
+
+function fail(e: unknown): void {
+  dialog.showErrorBox('Dockyard could not start', e instanceof Error ? e.message : String(e));
+  app.exit(1);
+}
+
+function start(): void {
+  let store: Store;
+  try {
+    store = new Store(app.getPath('userData'));
+  } catch (e) {
+    return fail(e);
+  }
+  if (process.platform === 'win32') app.setAppUserModelId('ng.mlabs.dockyard');
+  nativeTheme.themeSource = 'system';
+  emptyTrash(store, app.getPath('userData'));
+  // Dockyard's own page has nothing to ask for
+  session.fromPartition('dockyard').setPermissionRequestHandler((_, __, done) => done(false));
+
+  const dockyard = new Dockyard(store, app.getPath('userData'));
+
+  ipcMain.handle('act', (e, name: string, ...args: unknown[]) => {
+    const w = [...dockyard.windows.values()].find((x) => x.ui.webContents === e.sender);
+    if (!w || e.senderFrame !== e.sender.mainFrame) throw new Error('Not for this page');
+    const all = actions(dockyard, w) as unknown as Record<string, (...a: unknown[]) => unknown>;
+    if (!Object.hasOwn(all, name)) throw new Error(`There is no ${name}`);
+    return all[name]!(...args);
+  });
+  const page = (run: (p: NonNullable<ReturnType<Dockyard['pageOf']>>, ...a: never[]) => void) => (e: Electron.IpcMainEvent, ...a: unknown[]) => {
+    const p = dockyard.pageOf(e.sender);
+    if (p) run(p, ...(a as never[]));
+  };
+  ipcMain.on('page:notify', page((p, n: number, w: { title: string; body: string; tag: string; silent: boolean }) => { if (Number.isInteger(n) && w && typeof w === 'object') dockyard.notify(p, n, w); }));
+  ipcMain.on('page:unnotify', page((p, n: number) => dockyard.unnotify(p, n)));
+  ipcMain.on('page:badge', page((p, n: number) => p.setBadge(Math.max(0, Math.min(99_999, Math.trunc(Number(n)) || 0)), true)));
+
+  setMenu(dockyard);
+  for (const id of [...store.state.windows]) dockyard.openProfile(id);
+  if (store.broken) void dialog.showMessageBox({ type: 'warning', message: 'Dockyard’s list of apps was damaged', detail: `It uses the one from before. The damaged one is kept at ${store.broken}.` });
+
+  const again = () => {
+    const w = dockyard.front();
+    if (w) w.show();
+    else dockyard.openProfile(store.state.windows[0] ?? store.state.profiles[0]!.id);
+  };
+  app.on('second-instance', again);
+  app.on('activate', again);
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+  app.on('before-quit', () => { dockyard.quitting = true; });
+  app.on('will-quit', () => store.flush());
+  // A computer that shuts down may not wait for the rest
+  process.on('SIGTERM', () => app.quit());
+}

@@ -1,0 +1,73 @@
+// Runs before the pages of apps. A page that notifies gets a notification that
+// Dockyard knows about, so that a click opens the right app, and "do not
+// disturb" is respected. It reads nothing of the page.
+import { contextBridge, ipcRenderer } from 'electron';
+
+interface Wish { title: string; body: string; tag: string; silent: boolean }
+
+// Sign-in pages are left exactly as they are
+if (location.hostname !== 'accounts.google.com' && location.protocol.startsWith('http')) {
+  contextBridge.executeInMainWorld({
+    func: (show: (id: number, w: Wish) => void, hide: (id: number) => void, badge: (n: number) => void, listen: (run: (id: number, what: string) => void) => void) => {
+      const live = new Map<number, EventTarget>();
+      let last = 0;
+      const wish = (title: unknown, o: NotificationOptions = {}): Wish => ({ title: String(title), body: String(o.body ?? ''), tag: String(o.tag ?? ''), silent: Boolean(o.silent) });
+
+      class Notification extends EventTarget {
+        static get permission() { return 'granted'; }
+        static get maxActions() { return 0; }
+        static requestPermission(done?: (p: string) => void) {
+          done?.('granted');
+          return Promise.resolve('granted');
+        }
+        readonly #id = ++last;
+        readonly title: string;
+        readonly body: string;
+        readonly tag: string;
+        readonly silent: boolean;
+        readonly data: unknown;
+        readonly icon: string;
+        readonly timestamp = Date.now();
+        onclick: ((e: Event) => void) | null = null;
+        onshow: ((e: Event) => void) | null = null;
+        onclose: ((e: Event) => void) | null = null;
+        onerror: ((e: Event) => void) | null = null;
+        constructor(title: string, o: NotificationOptions = {}) {
+          super();
+          const w = wish(title, o);
+          this.title = w.title;
+          this.body = w.body;
+          this.tag = w.tag;
+          this.silent = w.silent;
+          this.data = o.data ?? null;
+          this.icon = String(o.icon ?? '');
+          for (const what of ['click', 'show', 'close', 'error'] as const) this.addEventListener(what, (e) => this[`on${what}`]?.(e));
+          live.set(this.#id, this);
+          if (live.size > 100) live.delete(live.keys().next().value!);
+          show(this.#id, w);
+        }
+        close() { hide(this.#id); }
+      }
+      listen((id, what) => {
+        live.get(id)?.dispatchEvent(new Event(what));
+        if (what === 'close') live.delete(id);
+      });
+      Object.defineProperty(window, 'Notification', { value: Notification, configurable: true, writable: true });
+      if (typeof ServiceWorkerRegistration !== 'undefined') {
+        ServiceWorkerRegistration.prototype.showNotification = function (title: string, o?: NotificationOptions) {
+          show(++last, wish(title, o));
+          return Promise.resolve();
+        };
+      }
+      const nav = Navigator.prototype as unknown as Record<string, unknown>;
+      nav.setAppBadge = (n?: number) => { badge(n === undefined ? 1 : Number(n) || 0); return Promise.resolve(); };
+      nav.clearAppBadge = () => { badge(0); return Promise.resolve(); };
+    },
+    args: [
+      (id: number, w: Wish) => ipcRenderer.send('page:notify', id, w),
+      (id: number) => ipcRenderer.send('page:unnotify', id),
+      (n: number) => ipcRenderer.send('page:badge', n),
+      (run: (id: number, what: string) => void) => { ipcRenderer.on('page:event', (_, id: number, what: string) => run(id, what)); },
+    ],
+  });
+}

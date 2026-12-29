@@ -1,0 +1,230 @@
+import path from 'node:path';
+import { app as electron, dialog, shell } from 'electron';
+import * as m from '../shared/model.ts';
+import { addressFrom } from '../shared/web.ts';
+import type { Layout } from '../shared/view.ts';
+import type { Dockyard } from './dockyard.ts';
+import type { ProfileWindow } from './window.ts';
+
+/** Everything that Dockyard's page can ask for. Each one only reaches the profile of its own window. */
+export function actions(to: Dockyard, w: ProfileWindow) {
+  const s = () => to.state;
+  const p = () => m.profileOf(s(), w.profile)!;
+  const own = (id: unknown) => {
+    const at = to.find(String(id));
+    if (!at || at.profile.id !== w.profile) throw new Error('There is no such app in this profile');
+    return at;
+  };
+  const done = () => {
+    to.wakeShown(w.profile);
+    to.changed(true);
+  };
+  const page = (id: unknown) => to.pages.get(own(id).app.id);
+  const sure = async (message: string, detail: string, yes: string) =>
+    (await dialog.showMessageBox(w.win, { type: 'warning', message, detail, buttons: [yes, 'Cancel'], defaultId: 1, cancelId: 1 })).response === 0;
+  const count = (n: number) => (n === 1 ? '1 app' : `${n} apps`);
+
+  return {
+    ready: () => w.ready(),
+    layout: (l: Layout) => w.layout(l),
+    focusPage: () => w.focusPage(),
+
+    // ---------- going somewhere ----------
+    openApp(id: string) {
+      const at = own(id);
+      p().open = at.workspace.id;
+      m.openApp(at.workspace, id);
+      to.notes = to.notes.filter((n) => n.app !== id);
+      done();
+    },
+    openWorkspace(id: string) {
+      if (p().workspaces.some((x) => x.id === id)) p().open = id;
+      done();
+    },
+    split(id: string) {
+      const at = own(id);
+      p().open = at.workspace.id;
+      m.splitWith(at.workspace, id);
+      done();
+    },
+    closeSide(side: number) {
+      m.closeSide(m.workspaceOf(p()), side === 1 ? 1 : 0);
+      done();
+    },
+    side(side: number) {
+      const x = m.workspaceOf(p());
+      if (x.second) x.side = side === 1 ? 1 : 0;
+      to.changed(true);
+    },
+    ratio(n: number) {
+      m.setRatio(m.workspaceOf(p()), Number(n));
+      to.changed(true);
+    },
+
+    // ---------- apps ----------
+    addApp(from: m.NewApp) {
+      const url = addressFrom(String(from.url));
+      if (!url) throw new Error('That is not a web address');
+      const x = m.workspaceOf(p());
+      const a = m.addApp(p(), x, { ...from, url, color: /^#[0-9a-f]{6}$/i.test(from.color) ? from.color : '#26323a' });
+      m.openApp(x, a.id);
+      done();
+      return a.id;
+    },
+    addStack(all: m.NewApp[]) {
+      const x = m.workspaceOf(p());
+      const made = all.slice(0, 12).flatMap((from) => {
+        const url = addressFrom(String(from.url));
+        return url ? [m.addApp(p(), x, { ...from, url })] : [];
+      });
+      if (made[0]) m.openApp(x, made[0].id);
+      done();
+    },
+    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound'>>) {
+      const a = own(id).app;
+      if (to_.name !== undefined) a.name = m.cleanName(String(to_.name), a.name);
+      if (to_.label !== undefined) a.label = m.cleanName(String(to_.label), '');
+      if (m.SLEEPS.includes(to_.sleep as never)) a.sleep = to_.sleep!;
+      if (['on', 'badge', 'off'].includes(to_.notify as string)) a.notify = to_.notify!;
+      if (typeof to_.sound === 'boolean') {
+        a.sound = to_.sound;
+        page(id)?.contents.setAudioMuted(!a.sound);
+      }
+      to.changed(true);
+    },
+    moveApp(id: string, workspace: string, index?: number) {
+      own(id);
+      m.moveApp(p(), id, workspace, index);
+      done();
+    },
+    async removeApp(id: string) {
+      const { app } = own(id);
+      const alone = m.loginUsers(s(), app.login).length === 1;
+      if (!(await sure(`Remove ${app.name}${app.label ? `, ${app.label}` : ''}?`, alone ? 'You are signed out of it on this computer. The account itself is not touched.' : 'Another app uses the same login, so that stays signed in.', alone ? 'Sign out and remove' : 'Remove'))) return false;
+      to.sleep(id);
+      const free = m.removeApp(s(), id);
+      done();
+      await to.drop(free ? [free] : [], [id]);
+      return true;
+    },
+    async signOut(id: string) {
+      const { app } = own(id);
+      const users = m.loginUsers(s(), app.login);
+      const others = users.filter((a) => a.id !== id).map((a) => a.name + (a.label ? `, ${a.label}` : ''));
+      if (!(await sure(`Sign out of ${app.name}${app.label ? `, ${app.label}` : ''}?`, `Everything the site kept on this computer is deleted.${others.length ? ` These use the same login and are signed out too: ${others.join('; ')}.` : ''}`, 'Sign out'))) return false;
+      await to.signOut(app.login);
+      return true;
+    },
+
+    // ---------- sleep ----------
+    wake: (id: string) => void to.wake(own(id).app.id),
+    sleep: (id: string) => to.sleep(own(id).app.id),
+    sleepIdle: () => to.sleepIdle(w.profile),
+
+    // ---------- the page ----------
+    back: (id: string) => page(id)?.contents.navigationHistory.goBack(),
+    forward: (id: string) => page(id)?.contents.navigationHistory.goForward(),
+    reload(id: string) {
+      const x = page(id);
+      if (!x) return void to.wake(id);
+      x.failed = null;
+      if (x.contents.isCrashed() || !x.contents.getURL()) void x.contents.loadURL(x.address).catch(() => {});
+      else x.contents.reload();
+      to.changed();
+    },
+    stop: (id: string) => page(id)?.contents.stop(),
+    home: (id: string) => void page(id)?.contents.loadURL(own(id).app.url).catch(() => {}),
+    outside: (id: string) => void shell.openExternal(page(id)?.address ?? own(id).app.url),
+    find(id: string, text: string, forward = true, next = false) {
+      if (text) page(id)?.contents.findInPage(String(text), { forward, findNext: !next });
+      else page(id)?.contents.stopFindInPage('clearSelection');
+    },
+    endFind: (id: string) => page(id)?.contents.stopFindInPage('keepSelection'),
+    zoom(id: string, by: number) {
+      const a = own(id).app;
+      a.zoom = by === 0 ? 0 : Math.max(-5, Math.min(7, a.zoom + Math.sign(by) * 0.5));
+      page(id)?.contents.setZoomLevel(a.zoom);
+      to.changed(true);
+    },
+
+    // ---------- workspaces ----------
+    addWorkspace(name: string) {
+      const x = m.newWorkspace(m.cleanName(String(name ?? ''), 'New workspace'));
+      p().workspaces.push(x);
+      p().open = x.id;
+      done();
+      return x.id;
+    },
+    renameWorkspace(id: string, name: string) {
+      const x = p().workspaces.find((y) => y.id === id);
+      if (x) x.name = m.cleanName(String(name), x.name);
+      to.changed(true);
+    },
+    moveWorkspace(id: string, by: number) {
+      m.moveWorkspace(p(), id, Math.sign(by));
+      to.changed(true);
+    },
+    async removeWorkspace(id: string) {
+      const x = p().workspaces.find((y) => y.id === id);
+      if (!x || p().workspaces.length === 1) return false;
+      if (x.apps.length && !(await sure(`Delete ${x.name}?`, `Its ${count(x.apps.length)} go with it, and you are signed out of them on this computer.`, 'Delete workspace'))) return false;
+      const apps = x.apps.map((a) => a.id);
+      for (const a of apps) to.sleep(a);
+      const free = m.removeWorkspace(s(), p(), id);
+      done();
+      await to.drop(free, apps);
+      return true;
+    },
+
+    // ---------- profiles ----------
+    openProfile: (id: string) => void to.openProfile(id),
+    addProfile(name: string) {
+      const x = m.newProfile(m.cleanName(String(name ?? ''), 'New profile'), m.freeColor(s()));
+      s().profiles.push(x);
+      to.openProfile(x.id);
+    },
+    renameProfile(id: string, name: string) {
+      const x = m.profileOf(s(), id);
+      if (x) x.name = m.cleanName(String(name), x.name);
+      to.changed(true);
+    },
+    async removeProfile(id: string) {
+      const x = m.profileOf(s(), id);
+      if (!x || s().profiles.length === 1) return false;
+      const apps = m.appsOf(x).map((a) => a.id);
+      if (!(await sure(`Delete the profile ${x.name}?`, `${apps.length ? `Its ${count(apps.length)} go with it, and you are signed out of them on this computer.` : 'It has no apps.'}`, 'Delete profile'))) return false;
+      for (const a of apps) to.sleep(a);
+      const open = to.windows.get(id);
+      const free = m.removeProfile(s(), id);
+      if (to.windows.size === (open ? 1 : 0)) to.openProfile(s().profiles[0]!.id);
+      open?.win.destroy();
+      to.changed(true);
+      await to.drop(free, apps);
+      return true;
+    },
+    look(change: Partial<m.Look>) {
+      const l = p().look;
+      if (['light', 'dark', 'system'].includes(change.mode as string)) l.mode = change.mode!;
+      if (m.COLOR_IDS.includes(change.color as m.ColorId)) l.color = change.color!;
+      if (typeof change.tint === 'boolean') l.tint = change.tint;
+      if (typeof change.names === 'boolean') l.names = change.names;
+      to.changed(true);
+    },
+
+    // ---------- the rest ----------
+    dnd(on: boolean) {
+      s().dnd = Boolean(on);
+      to.changed(true);
+    },
+    clearNotes() {
+      const mine = new Set(m.appsOf(p()).map((a) => a.id));
+      to.notes = to.notes.filter((n) => !mine.has(n.app));
+      to.changed();
+    },
+    showFile(file: string) {
+      const dir = electron.getPath('downloads');
+      if (path.dirname(path.resolve(String(file))) === path.resolve(dir)) shell.showItemInFolder(path.resolve(String(file)));
+    },
+  };
+}
+export type Actions = ReturnType<typeof actions>;
