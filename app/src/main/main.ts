@@ -1,5 +1,6 @@
+import fs from 'node:fs';
 import path from 'node:path';
-import { app, dialog, ipcMain, nativeTheme, session } from 'electron';
+import { app, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { actions } from './actions.ts';
 import { Dockyard, emptyTrash } from './dockyard.ts';
 import { setMenu } from './menu.ts';
@@ -7,8 +8,11 @@ import { Store } from './store.ts';
 
 // Only for tests and for trying things out: a folder of its own
 const home = process.env.DOCKYARD_HOME;
-if (home) app.setPath('userData', path.resolve(home));
 app.setName('Dockyard');
+// The first Dockyard kept its own things in a folder called Dockyard, and they stay as they are
+const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', 'Dockyard');
+fs.mkdirSync(kept, { recursive: true });
+app.setPath('userData', kept);
 
 // Dockyard says what it is. Google refuses a browser that pretends to be another.
 
@@ -27,7 +31,11 @@ function start(): void {
   } catch (e) {
     return fail(e);
   }
-  if (process.platform === 'win32') app.setAppUserModelId('ng.mlabs.dockyard');
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('ng.mlabs.dockyard');
+    // Windows shows notifications only of an app whose shortcut has its id
+    shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Dockyard.lnk'), 'update', { target: process.execPath, appUserModelId: 'ng.mlabs.dockyard' });
+  }
   nativeTheme.themeSource = 'system';
   emptyTrash(store, app.getPath('userData'));
   // Dockyard's own page has nothing to ask for
