@@ -1,0 +1,99 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { RATIO } from '../shared/model.ts';
+import type { AppView, FindResult, WorkspaceView } from '../shared/view.ts';
+import { hostOf } from '../shared/web.ts';
+import { act, Dots, focusOnce, full, Icon, Moon } from './parts.tsx';
+
+function FindBar({ a, result, close }: { a: AppView; result: FindResult | null; close: () => void }) {
+  const [text, setText] = useState('');
+  const mine = result?.app === a.id && text ? result : null;
+  return (
+    <div class="findbar" role="search">
+      <input aria-label="Find in page" placeholder="Find in page" value={text} ref={focusOnce}
+        onInput={(e) => { setText(e.currentTarget.value); void act('find', a.id, e.currentTarget.value); }}
+        onKeyDown={(e) => { if (e.key === 'Enter') void act('find', a.id, text, !e.shiftKey, true); if (e.key === 'Escape') close(); }} />
+      <span aria-live="polite" style={{ minWidth: '52px', fontSize: '13px', color: 'var(--ink2)' }}>{mine ? (mine.of ? `${mine.at} of ${mine.of}` : 'None') : ''}</span>
+      <button aria-label="Previous match" disabled={!mine?.of} onClick={() => void act('find', a.id, text, false, true)}><Icon name="up" /></button>
+      <button aria-label="Next match" disabled={!mine?.of} onClick={() => void act('find', a.id, text, true, true)}><Icon name="down" /></button>
+      <button aria-label="Close find" onClick={close}><Icon name="close" /></button>
+    </div>
+  );
+}
+
+function Pane({ a, side, focus, split, roomy, grow, finding, result, endFind, startSplit, settings }: { a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; grow: number; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
+  const live = a.awake && !a.failed;
+  return (
+    <section class={`pane ${focus ? 'focus' : ''}`} aria-label={full(a)} style={{ flex: `${grow} 1 0` }} onPointerDown={() => split && !focus && void act('side', side)}>
+      <div class="bar">
+        <i class="corner" style={{ left: 0 }} /><i class="corner" style={{ right: 0 }} />
+        <button aria-label="Back" title="Back" disabled={!a.back} onClick={() => void act('back', a.id)}><Icon name="back" /></button>
+        {roomy && <button aria-label="Forward" title="Forward" disabled={!a.forward} onClick={() => void act('forward', a.id)}><Icon name="forward" /></button>}
+        <button aria-label={a.loading && live ? 'Stop' : 'Reload'} title={a.loading && live ? 'Stop' : 'Reload'} onClick={() => void act(a.loading && live ? 'stop' : 'reload', a.id)}><Icon name={a.loading && live ? 'stop' : 'reload'} /></button>
+        <div class="title grow cut"><b>{a.name}</b>{a.label && <span style={{ marginLeft: '8px' }}>{a.label}</span>}{roomy && !finding && <span style={{ marginLeft: '14px', color: 'var(--ink2)' }}>{hostOf(a.address)}</span>}</div>
+        {finding && live && <FindBar a={a} result={result} close={endFind} />}
+        <button aria-label={split ? 'Close this side' : 'Split view'} title={split ? 'Close this side' : 'Split view'} onClick={() => (split ? void act('closeSide', side) : startSplit())}><Icon name={split ? 'close' : 'split'} /></button>
+        <button aria-label={`Settings of ${full(a)}`} title="App settings" onClick={settings}><Dots /></button>
+        {a.loading && live && <span class="busy" />}
+      </div>
+      <div class="hole">
+        {live ? <div class="fill" data-page={a.id} /> : (
+          <div class="says">
+            {a.failed ? <h2>{a.name} can’t be shown</h2> : <><span style={{ color: 'var(--accentInk)' }}><Moon size={72} /></span><h2>{full(a)} is asleep</h2></>}
+            <p>{a.failed ?? 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.'}</p>
+            <button class="main" onClick={() => void act(a.failed ? 'reload' : 'wake', a.id)}>{a.failed ? 'Try again' : `Wake ${a.name}`}</button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function Panes({ w, down, finding, result, endFind, dragging, startSplit, settings }: { w: WorkspaceView; down: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
+  const [drag, setDrag] = useState<number | null>(null);
+  const box = useRef<HTMLElement>(null);
+  const ends = useRef<(() => void) | null>(null);
+  useEffect(() => () => ends.current?.(), []);
+  const one = w.apps.find((a) => a.id === w.open);
+  const two = w.apps.find((a) => a.id === w.second);
+  if (!one) return null;
+  const ratio = drag ?? w.ratio;
+
+  const start = (e: PointerEvent) => {
+    const handle = e.currentTarget as HTMLElement;
+    const area = box.current!.getBoundingClientRect();
+    handle.setPointerCapture(e.pointerId);
+    dragging(true);
+    let last = ratio;
+    const move = (x: PointerEvent) => {
+      const part = down ? (x.clientY - area.top) / (area.height - 10) : (x.clientX - area.left) / (area.width - 10);
+      last = Math.max(RATIO.min, Math.min(RATIO.max, part * 100));
+      setDrag(last);
+    };
+    const end = () => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', end);
+      handle.removeEventListener('pointercancel', end);
+      ends.current = null;
+      dragging(false);
+      void act('ratio', last).then(() => setDrag(null));
+    };
+    ends.current = end;
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  };
+  const nudge = (e: KeyboardEvent) => {
+    const by = { ArrowLeft: -4, ArrowUp: -4, ArrowRight: 4, ArrowDown: 4 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    void act('ratio', w.ratio + by);
+  };
+  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} a={a} side={side} grow={grow} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
+  return (
+    <main ref={box} class={down ? 'down' : ''}>
+      {pane(one, 0, two ? ratio : 1)}
+      {two && <button class="divider" role="separator" aria-orientation={down ? 'horizontal' : 'vertical'} aria-valuenow={Math.round(ratio)} aria-valuemin={RATIO.min} aria-valuemax={RATIO.max} aria-label="Resize the split. Use the arrow keys" onPointerDown={start} onKeyDown={nudge}><span /></button>}
+      {two && pane(two, 1, 100 - ratio)}
+    </main>
+  );
+}

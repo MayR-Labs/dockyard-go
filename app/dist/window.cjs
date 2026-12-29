@@ -1,0 +1,1 @@
+"use strict";var o=require("electron"),e=n=>i=>{o.ipcRenderer.on(n,(t,r)=>i(r))},d={act:(n,...i)=>o.ipcRenderer.invoke("act",n,...i),onView:e("view"),onCommand:e("command"),onToast:e("toast"),onFind:e("find")};o.contextBridge.exposeInMainWorld("dockyard",d);

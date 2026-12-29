@@ -1,0 +1,106 @@
+import { useMemo, useState } from 'preact/hooks';
+import type { NewApp } from '../shared/model.ts';
+import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
+import type { View, WorkspaceView } from '../shared/view.ts';
+import data from '../shared/catalogue.json';
+import { act, focusOnce, full, Panel, Tile } from './parts.tsx';
+
+export interface Entry { name: string; url: string; category: string; color: string }
+export const APPS: Entry[] = data.apps;
+const byName = new Map(APPS.map((a) => [a.name, a]));
+const STACKS = data.stacks.map((s) => ({ name: s.name, apps: s.apps.flatMap((n) => byName.get(n) ?? []) }));
+// The ones most people look for come first
+const FIRST = ['Gmail', 'Slack', 'WhatsApp', 'Google Calendar', 'Notion', 'GitHub', 'Figma', 'ChatGPT', 'Claude', 'Trello', 'Google Drive', 'Outlook', 'Telegram', 'Linear', 'Canva', 'Discord', 'LinkedIn', 'YouTube', 'X', 'Google Meet', 'Vercel', 'Todoist', 'Stripe', 'Paystack'];
+const TOP = FIRST.flatMap((n) => byName.get(n) ?? []);
+const CATEGORIES = ['Popular', ...[...new Set(APPS.map((a) => a.category))].sort(), 'All'];
+
+export function find(text: string, limit = 60): Entry[] {
+  const q = text.trim().toLowerCase();
+  const typed = addressFrom(text);
+  const rank = (a: Entry) => (a.name.toLowerCase().startsWith(q) ? 0 : ` ${a.name.toLowerCase()}`.includes(` ${q}`) ? 1 : 2);
+  const hits = APPS.filter((a) => a.name.toLowerCase().includes(q) || (q.length > 3 && hostOf(a.url).includes(q))).sort((a, b) => rank(a) - rank(b));
+  return [...(typed ? [{ name: nameFrom(typed), url: typed, category: 'Any web address', color: '#26323a' }] : []), ...hits].slice(0, limit);
+}
+
+export function Catalogue({ v, w, add, done }: { v: View; w: WorkspaceView; add: (e: Entry) => void; done: () => void }) {
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('Popular');
+  const fresh = v.workspaces.every((x) => !x.apps.length);
+  const shown = useMemo(() => (q.trim() ? find(q) : cat === 'Popular' ? TOP : cat === 'All' ? APPS : APPS.filter((a) => a.category === cat)), [q, cat]);
+  const has = (e: Entry) => w.apps.filter((a) => a.name === e.name).length;
+  return (
+    <section class="catalogue" aria-label="App catalogue">
+      <div class="top">
+        <div style={{ flex: '1 1 260px' }}>
+          <h1>{fresh ? 'Welcome to Dockyard' : `Add to ${w.name}`}</h1>
+          {fresh && <p style={{ marginTop: '8px', fontSize: '16px', color: 'var(--ink2)', maxWidth: '440px' }}>Pick the apps you use every day. Each one keeps its own login, so you can have two of the same.</p>}
+        </div>
+        <div style={{ flex: '1 1 320px', maxWidth: '460px' }}>
+          <label class="quiet" for="cat-q">Search {APPS.length} apps, or paste any web address</label>
+          <input id="cat-q" class="field" value={q} placeholder="figma, or tools.example.com" autocomplete="off" spellcheck={false} ref={focusOnce} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && q.trim() && shown[0]) add(shown[0]); if (e.key === 'Escape' && !q && w.apps.length) done(); if (e.key === 'Escape') setQ(''); }} />
+        </div>
+        {w.apps.length > 0 && <button class="calm" onClick={done}>Done</button>}
+      </div>
+      {!q.trim() && (
+        <>
+          <div class="cats" role="group" aria-label="Categories">{CATEGORIES.map((c) => <button key={c} class={c === cat ? 'on' : ''} aria-pressed={c === cat} onClick={() => setCat(c)}>{c}</button>)}</div>
+          {cat === 'Popular' && (
+            <>
+              <h2>Add a whole stack</h2>
+              <div class="stacks">
+                {STACKS.map((s) => (
+                  <button key={s.name} onClick={() => { done(); void act('addStack', s.apps); }}>
+                    <span class="tiles">{s.apps.map((a) => <Tile key={a.name} app={a} />)}</span>
+                    <span><b>{s.name}</b><small>{s.apps.map((a) => a.name).join(', ')}</small></span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+      <h2 style={q.trim() ? { marginTop: '24px' } : {}}>{q.trim() ? (shown.length ? 'Found' : 'Nothing by that name') : cat === 'All' ? 'All apps' : cat}</h2>
+      {q.trim() && !shown.length && <p style={{ color: 'var(--ink2)', fontSize: '15px' }}>Type the address of the site, such as tools.example.com, and it can be an app too.</p>}
+      <div class="found">
+        {shown.map((e) => {
+          const n = has(e);
+          return (
+            <button key={e.url + e.category} aria-label={`Add ${e.name}`} onClick={() => add(e)}>
+              <Tile app={e} size={40} />
+              <span class="grow"><b class="cut">{e.name}</b><small class="cut">{n ? `${n === 1 ? 'Added' : `Added ${n} times`}. Add another login` : e.category === 'Any web address' ? hostOf(e.url) : e.category}</small></span>
+              <span aria-hidden="true" style={{ fontSize: '22px', color: 'var(--accentInk)' }}>+</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/** Asks which login to use. Only when there is something to choose. */
+export function Adding({ v, w, e, close, added }: { v: View; w: WorkspaceView; e: Entry; close: () => void; added: () => void }) {
+  const [label, setLabel] = useState('');
+  const [login, setLogin] = useState<string | null>(null);
+  const same = v.workspaces.flatMap((x) => x.apps).filter((a) => sameSite(a.url, e.url)).filter((a, i, all) => all.findIndex((b) => b.login === a.login) === i).slice(0, 4);
+  const add = () => {
+    const from: NewApp = { ...e, label, ...(login ? { login } : {}) };
+    close();
+    void act('addApp', from).then(added);
+  };
+  const choice = (id: string | null, name: string, text: string) => <button key={id ?? 'own'} class={`login ${login === id ? 'on' : ''}`} aria-pressed={login === id} onClick={() => setLogin(id)}><b>{name}</b><small>{text}</small></button>;
+  return (
+    <Panel name={`Add ${e.name}`} place="middle" close={close} dim>
+      <div class="row" style={{ gap: '14px' }}><Tile app={e} size={46} /><h2 class="cut" style={{ fontSize: '24px' }}>Add {e.name}</h2></div>
+      <label for="acct">What do you call this one? <span style={{ fontWeight: 400, color: 'var(--ink2)' }}>You can leave it empty</span></label>
+      <input id="acct" data-first class="field" value={label} maxLength={40} placeholder="billing" onInput={(x) => setLabel(x.currentTarget.value)} onKeyDown={(x) => x.key === 'Enter' && add()} />
+      {same.length > 0 && (
+        <>
+          <h3>Login</h3>
+          {choice(null, 'A login of its own', 'For another account. You sign in once.')}
+          {same.map((a) => choice(a.login, `The same as ${full(a)}`, 'You are signed in already, if you are there.'))}
+        </>
+      )}
+      <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={add}>Add to {w.name}</button></div>
+    </Panel>
+  );
+}

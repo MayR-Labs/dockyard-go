@@ -1,0 +1,249 @@
+// Runs Dockyard for real, in a folder of its own, against two small sites on
+// this computer: node test/e2e.mjs <the program of Electron, or of the made app>
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const [program, ...rest] = process.argv.slice(2);
+if (!program) throw new Error('Which program?');
+const shots = process.env.SHOTS;
+const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-e2e-'));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- two sites ----------
+const page = (name) => `<!doctype html><title>(3) ${name}</title><link rel="icon" href="/icon.svg"><body style="font:20px system-ui;padding:30px"><h1>${name}</h1><p>needle one, needle two</p><button id="n" onclick="window.note=new Notification('Hello from ${name}',{body:'A message'});note.onclick=()=>document.title='clicked'">notify</button><a id="out" href="https://example.org/" target="_blank">out</a>`;
+const site = (name) => new Promise((done) => {
+  const s = http.createServer((q, r) => {
+    if (q.url === '/icon.svg') return r.writeHead(200, { 'content-type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="green"/></svg>');
+    r.writeHead(200, { 'content-type': 'text/html' }).end(page(name));
+  }).listen(0, '127.0.0.1', () => done({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() }));
+});
+const [one, two] = await Promise.all([site('One'), site('Two')]);
+
+// ---------- Dockyard, and a line to its pages ----------
+let child, port;
+async function start() {
+  child = spawn(program, [...rest, '--remote-debugging-port=0'], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400' }, stdio: ['ignore', 'inherit', 'pipe'] });
+  port = await new Promise((done, no) => {
+    let all = '';
+    child.stderr.on('data', (b) => {
+      all += b;
+      const at = /ws:\/\/[^:]+:(\d+)\//.exec(all);
+      if (at) done(at[1]);
+    });
+    child.once('exit', (c) => no(new Error(`Dockyard ended with ${c}\n${all}`)));
+    setTimeout(() => no(new Error(`Dockyard did not start\n${all}`)), 30_000).unref();
+  });
+}
+async function stop() {
+  const gone = new Promise((r) => child.once('exit', r));
+  child.kill('SIGTERM');
+  await Promise.race([gone, wait(8000).then(() => { throw new Error('Dockyard did not quit'); })]);
+}
+const targets = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
+class Line {
+  constructor(ws) { this.ws = ws; this.n = 0; this.open = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); this.open.get(m.id)?.(m); }; }
+  static async to(find) {
+    const t = await until(async () => (await targets()).find(find), 'a page');
+    const ws = new WebSocket(t.webSocketDebuggerUrl);
+    await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
+    return new Line(ws);
+  }
+  send(method, params = {}) { const id = ++this.n; return new Promise((r) => { this.open.set(id, r); this.ws.send(JSON.stringify({ id, method, params })); }); }
+  async run(code) {
+    const { result, error } = await this.send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (error || result.exceptionDetails) throw new Error(error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  }
+  /** The page is there, and not the empty one before it */
+  ready() { return until(() => this.run(`location.protocol !== 'about:' && document.readyState === 'complete' && Boolean(document.querySelector('h1, header'))`), 'the page'); }
+  async key(key, code, vk, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers }); }
+  type(text) { return this.send('Input.insertText', { text }); }
+  async shot(name) { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from((await this.send('Page.captureScreenshot')).result.data, 'base64')); }
+}
+async function until(f, what, ms = 10_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await f().catch(() => null);
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`It never came: ${what}`);
+    await wait(60);
+  }
+}
+const isUi = (t) => t.url.endsWith('/index.html');
+const at = (u) => (t) => t.url.startsWith(u);
+
+let ui;
+const click = (name) => ui.run(`(() => { const all = [...document.querySelectorAll('button')]; const b = all.find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim().startsWith(${JSON.stringify(name)})); if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | ')); b.click(); })()`);
+const text = () => ui.run('document.body.innerText');
+const state = () => JSON.parse(fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8'));
+const saved = (f, what) => until(async () => f(state()), what);
+const apps = (s) => s.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps));
+const add = async (url, label, login) => {
+  await click('Add an app');
+  await until(() => ui.run(`Boolean(document.querySelector('#cat-q'))`), 'the catalogue');
+  await until(() => ui.run(`(document.querySelector('#cat-q').focus(), document.activeElement?.id === 'cat-q')`), 'its field');
+  await ui.type(url);
+  await until(async () => (await text()).includes('Any web address') || ui.run(`Boolean([...document.querySelectorAll('.found button')][0])`), 'the address');
+  await ui.key('Enter', 'Enter', 13);
+  await until(() => ui.run(`document.activeElement?.id === 'acct'`), 'the question about the login');
+  await ui.type(label);
+  if (login) await click(login);
+  await wait(50);
+  await click('Add to');
+};
+
+let failed = 0;
+async function step(name, f) {
+  const t = Date.now();
+  try {
+    await f();
+    console.log(`ok    ${name} (${Date.now() - t} ms)`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 4).join('\n      ')}`);
+    await ui?.shot(`fail-${failed}`);
+  }
+}
+
+await start();
+ui = await Line.to(isUi);
+await step('it starts with a welcome and the catalogue', async () => {
+  await until(async () => (await text()).includes('Welcome to Dockyard'), 'the welcome');
+  await ui.shot('welcome');
+});
+await step('an address becomes an app', async () => {
+  await add(one.url, 'first');
+  await Line.to(at(one.url));
+  await saved((s) => apps(s).length === 1, 'one app');
+});
+await step('its icon and its count show', async () => {
+  await until(() => ui.run(`document.querySelector('.app .tile img')?.src.startsWith('data:image/svg')`), 'the icon');
+  await until(() => ui.run(`document.querySelector('.app .badge')?.textContent === '3'`), 'the badge');
+});
+let a, b;
+await step('a second one of the same site has its own login', async () => {
+  a = await Line.to(at(one.url));
+  await a.ready();
+  await a.run(`document.cookie='login=first;max-age=9999'; localStorage.setItem('who','first')`);
+  await add(one.url, 'second');
+  await until(async () => (await targets()).filter(at(one.url)).length === 2, 'two pages');
+  for (const t of (await targets()).filter(at(one.url))) {
+    const l = await Line.to((x) => x.id === t.id);
+    await l.ready();
+    if (!(await l.run('document.cookie'))) b = l;
+  }
+  assert.ok(b, 'both have the cookie');
+  assert.equal(await b.run(`localStorage.getItem('who')`), null);
+  await b.run(`document.cookie='login=second;max-age=9999'`);
+  assert.equal(await a.run('document.cookie'), 'login=first');
+});
+await step('a third one shares the first login', async () => {
+  await add(one.url, 'shared', `The same as ${new URL(one.url).host}, first`);
+  const s = await saved((x) => apps(x).length === 3 && x, 'three apps');
+  const [x, , z] = apps(s);
+  assert.equal(x.login, z.login);
+  assert.notEqual(x.login, apps(s)[1].login);
+  await ui.shot('three');
+});
+await step('split view shows two, and the divider answers the keyboard', async () => {
+  await add(two.url, 'other');
+  await click('Split view');
+  await until(() => ui.run(`document.querySelectorAll('.panel .hit').length > 1`), 'the choice');
+  await ui.run(`document.querySelector('.panel .hit').click()`);
+  await until(() => ui.run(`document.querySelectorAll('[data-page]').length === 2`), 'two panes');
+  await ui.run(`document.querySelector('.divider').focus()`);
+  await ui.key('ArrowRight', 'ArrowRight', 39);
+  await saved((s) => s.profiles[0].workspaces[0].ratio === 54, 'the ratio');
+  await ui.shot('split');
+});
+await step('⌘K finds an app, and Escape closes it', async () => {
+  await click('Go to or do anything');
+  await until(() => ui.run(`document.activeElement?.getAttribute('role') === 'combobox'`), 'the field');
+  await ui.type('sec');
+  await until(() => ui.run(`document.querySelector('.hit.on')?.textContent.includes('second')`), 'the app');
+  await ui.shot('palette');
+  await ui.key('Escape', 'Escape', 27);
+  await until(() => ui.run(`!document.querySelector('.palette')`), 'closed');
+});
+await step('a page that notifies is written down, and do not disturb is kept', async () => {
+  const other = await Line.to(at(two.url));
+  await other.run(`document.querySelector('#n').click()`);
+  await click('Notifications');
+  await until(async () => (await text()).includes('Hello from Two'), 'the notification');
+  await ui.run(`document.querySelector('.switch').click()`);
+  await saved((s) => s.dnd, 'do not disturb');
+  await ui.shot('notifications');
+  await ui.run(`document.querySelector('.note').click()`);
+});
+await step('an app out of view falls asleep, and one that must stay awake does not', async () => {
+  const s = state();
+  const w = s.profiles[0].workspaces[0];
+  const hidden = w.apps.filter((x) => x.id !== w.open && x.id !== w.second);
+  assert.equal(hidden.length, 2);
+  await ui.run(`dockyard.act('changeApp', ${JSON.stringify(hidden[0].id)}, { sleep: 0 }).then(() => dockyard.act('changeApp', ${JSON.stringify(hidden[1].id)}, { sleep: 5 }))`);
+  await ui.run(`dockyard.act('wake', ${JSON.stringify(hidden[0].id)}).then(() => dockyard.act('wake', ${JSON.stringify(hidden[1].id)}))`);
+  await until(async () => (await targets()).length === 5, 'four pages and the window');
+  await until(async () => (await targets()).length === 4, 'one asleep');
+  await wait(1200);
+  assert.equal((await targets()).length, 4);
+  await click(`${hidden[1].name}, ${hidden[1].label}`);
+  await until(async () => (await targets()).length === 5, 'awake again');
+});
+await step('a page can be searched', async () => {
+  const s = state().profiles[0].workspaces[0];
+  await ui.run(`window.hits = null; dockyard.onFind((r) => { window.hits = r; })`);
+  await ui.run(`dockyard.act('find', ${JSON.stringify(s.open)}, 'needle')`);
+  await until(() => ui.run('window.hits?.of === 2'), 'two matches');
+  await ui.run(`dockyard.act('endFind', ${JSON.stringify(s.open)})`);
+});
+await step('theme, workspaces and a second profile', async () => {
+  await click('Theme');
+  await until(async () => (await text()).includes('Theme for Personal'), 'the panel');
+  await click('Dark');
+  await click('Kelp');
+  await saved((s) => s.profiles[0].look.mode === 'dark' && s.profiles[0].look.color === 'kelp', 'the look');
+  await ui.shot('theme');
+  await ui.key('Escape', 'Escape', 27);
+  await ui.run(`dockyard.act('addWorkspace', 'Talk')`);
+  await saved((s) => s.profiles[0].workspaces.length === 2, 'the workspace');
+  await until(async () => (await text()).includes('Add to Talk'), 'its catalogue');
+  await ui.run(`dockyard.act('addProfile', 'Studio')`);
+  await until(async () => (await targets()).filter(isUi).length === 2, 'its window');
+  await saved((s) => s.windows.length === 2 && s.profiles[1].look.color !== 'kelp', 'the profile');
+});
+await step('a page of an app can’t use what is for the window', async () => {
+  assert.equal(await a.run('typeof window.dockyard'), 'undefined');
+  assert.equal(await a.run('typeof require'), 'undefined');
+});
+await step('logins and windows are there after a restart', async () => {
+  await ui.run(`dockyard.act('openWorkspace', ${JSON.stringify(state().profiles[0].workspaces[0].id)})`);
+  await wait(600);
+  await stop();
+  await start();
+  await until(async () => (await targets()).filter(isUi).length === 2, 'both windows');
+  const s = state();
+  assert.equal(apps(s).length, 4);
+  for (const t of (await targets()).filter(isUi)) {
+    const l = await Line.to((x) => x.id === t.id);
+    await l.ready();
+    if (await l.run(`document.body.innerText.includes('second')`)) ui = l;
+  }
+  for (const [label, cookie] of [['first', 'login=first'], ['second', 'login=second']]) {
+    const x = apps(s).find((y) => y.label === label);
+    await ui.run(`dockyard.act('openApp', ${JSON.stringify(x.id)})`);
+    await until(async () => {
+      for (const t of (await targets()).filter(at(one.url))) if ((await (await Line.to((y) => y.id === t.id)).run('document.cookie')) === cookie) return true;
+      return false;
+    }, `${label} signed in`);
+  }
+});
+await stop().catch((e) => { failed++; console.log(`FAIL  ${e.message}`); child.kill('SIGKILL'); });
+one.close();
+two.close();
+fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+console.log(failed ? `${failed} failed` : 'All good');
+process.exit(failed ? 1 : 0);

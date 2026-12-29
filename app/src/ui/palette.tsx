@@ -1,0 +1,66 @@
+import { useRef, useState } from 'preact/hooks';
+import { COLORS } from '../shared/model.ts';
+import type { AppView, View } from '../shared/view.ts';
+import { type Entry, find } from './catalogue.tsx';
+import { act, full, Panel, Tile } from './parts.tsx';
+
+interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; icon?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
+export interface Doors { catalogue: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'profiles' | 'notifications' | 'workspace' | 'settings') => void }
+
+export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
+  const [text, setText] = useState('');
+  const [at, setAt] = useState(0);
+  const list = useRef<HTMLDivElement>(null);
+  const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
+  const go = (f: () => void) => () => { close(); f(); };
+  const cmd = (name: string, run: () => void, where = 'Command', color = '#5b666c'): Hit => ({ key: `${where} ${name}`, name, where, tile: { name: name.replace(/^(Go to|Open|Turn|Use) /, ''), color }, run: go(run) });
+
+  const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.map((a) => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, tile: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })));
+  const commands: Hit[] = [
+    ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'Workspace')),
+    ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), 'Profile', COLORS[p.color][1])),
+    cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
+    ...(current ? [cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
+    cmd('Sleep apps not in view', () => void act('sleepIdle')),
+    cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd)),
+    cmd(v.dark ? 'Use the light theme' : 'Use the dark theme', () => void act('look', { mode: v.dark ? 'light' : 'dark' })),
+    cmd('Theme', () => doors.show('theme')), cmd('Profiles', () => doors.show('profiles')), cmd('Notifications', () => doors.show('notifications')),
+  ];
+  const q = text.trim().toLowerCase();
+  const words = q.split(/\s+/);
+  const rank = (h: Hit) => { const n = h.name.toLowerCase(); return n.startsWith(q) || h.more?.toLowerCase().startsWith(q) ? 0 : ` ${n} ${h.more?.toLowerCase() ?? ''}`.includes(` ${q}`) ? 1 : 2; };
+  const known = [...apps, ...commands].filter((h) => { const all = `${h.name} ${h.more ?? ''} ${h.where}`.toLowerCase(); return words.every((x) => all.includes(x)); }).sort((a, b) => (q ? rank(a) - rank(b) : 0)).slice(0, q ? 8 : 9);
+  const more = q.length > 1 ? find(text, 3).map((e): Hit => ({ key: `add ${e.url}`, name: `Add ${e.name}`, where: 'Catalogue', tile: e, run: go(() => doors.add(e)) })) : [];
+  const hits = [...known, ...more].slice(0, 10);
+  const pick = Math.min(at, Math.max(0, hits.length - 1));
+
+  const key = (e: KeyboardEvent) => {
+    const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (by && hits.length) {
+      e.preventDefault();
+      const next = (pick + by + hits.length) % hits.length;
+      setAt(next);
+      list.current?.children[next]?.scrollIntoView({ block: 'nearest' });
+    }
+    if (e.key === 'Enter' && !e.isComposing) {
+      const h = hits[pick];
+      if (h) ((e.metaKey || e.ctrlKey) && h.beside ? h.beside : h.run)();
+    }
+  };
+  return (
+    <Panel name="Go to or do anything" place="palette" close={close} dim>
+      <input data-first role="combobox" aria-expanded="true" aria-controls="hits" aria-activedescendant={hits[pick] ? `hit-${pick}` : undefined} aria-label="Search apps, workspaces and commands" value={text} placeholder="Go to or do anything" autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); setAt(0); }} onKeyDown={key} />
+      <div class="hits" id="hits" role="listbox" ref={list}>
+        {hits.map((h, i) => (
+          <button key={h.key} id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
+            <Tile app={h.tile} size={30} />
+            <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}{h.more ? `, ${h.more}` : ''}</span>
+            <span class="where">{h.where}</span>
+          </button>
+        ))}
+        {!hits.length && <p style={{ padding: '18px 14px' }}>Nothing matches. Paste the address of a site to add it.</p>}
+      </div>
+      <div class="keys"><span>↑ ↓ to choose</span><span>↵ to open</span><span>{mod}↵ to open in a split</span></div>
+    </Panel>
+  );
+}

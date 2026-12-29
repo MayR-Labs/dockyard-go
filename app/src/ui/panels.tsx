@@ -1,0 +1,146 @@
+import { useState } from 'preact/hooks';
+import { COLOR_IDS, COLORS, type Notify, type SavedApp } from '../shared/model.ts';
+import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
+import { act, ago, Choice, full, Icon, NameField, Panel, Tile } from './parts.tsx';
+
+type Close = { close: () => void };
+
+export function Profiles({ v, close }: { v: View } & Close) {
+  const [name, setName] = useState('');
+  const [editing, edit] = useState<string | null>(null);
+  const create = () => {
+    if (!name.trim()) return;
+    close();
+    void act('addProfile', name);
+  };
+  const line = (p: ProfileLine) => (
+    <div key={p.id}>
+      <div class="profile" style={{ background: COLORS[p.color][1] }}>
+        <button class="go" onClick={() => { close(); void act('openProfile', p.id); }}>
+          <span aria-hidden="true" class="round" style={{ width: '40px', height: '40px', background: '#fff', color: COLORS[p.color][1], fontSize: '18px' }}>{[...p.name][0]?.toUpperCase()}</span>
+          <span class="grow"><b class="cut">{p.name}</b><small class="cut">{p.workspaces.join(', ')}</small></span>
+          <small>{p.badge ? `${p.badge} new` : p.id === v.profile.id ? 'This window' : p.isOpen ? 'Open' : ''}</small>
+        </button>
+        <button class="edit" aria-label={`Change ${p.name}`} aria-expanded={editing === p.id} onClick={() => edit(editing === p.id ? null : p.id)}><Icon name="edit" /></button>
+      </div>
+      {editing === p.id && (
+        <div class="row" style={{ marginTop: '8px' }}>
+          <span class="grow"><label class="gone" for={`p-${p.id}`}>Name of the profile</label><NameField id={`p-${p.id}`} value={p.name} save={(n) => void act('renameProfile', p.id, n)} /></span>
+          <button class="stop" disabled={v.profiles.length === 1} onClick={() => void act('removeProfile', p.id)}>Delete</button>
+        </div>
+      )}
+    </div>
+  );
+  return (
+    <Panel name="Profiles" place="left" close={close}>
+      <h2>Profiles</h2>
+      <p class="lead">Each has its own window, workspaces, logins and colour.</p>
+      <div style={{ marginTop: '14px' }}>{v.profiles.map(line)}</div>
+      <label for="new-profile">New profile</label>
+      <div class="row">
+        <input id="new-profile" class="field" value={name} maxLength={40} placeholder="Freelance" onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
+        <button class="main" disabled={!name.trim()} onClick={create}>Create</button>
+      </div>
+    </Panel>
+  );
+}
+
+export function WorkspacePanel({ v, w, close }: { v: View; w: WorkspaceView } & Close) {
+  const i = v.workspaces.findIndex((x) => x.id === w.id);
+  return (
+    <Panel name="Workspace" place="left" close={close}>
+      <h2>Workspace</h2>
+      <label for="ws-name">Name</label>
+      <NameField id="ws-name" value={w.name} save={(n) => void act('renameWorkspace', w.id, n)} />
+      <div class="row wrap">
+        <button class="calm" disabled={i === 0} onClick={() => void act('moveWorkspace', w.id, -1)}>Move left</button>
+        <button class="calm" disabled={i === v.workspaces.length - 1} onClick={() => void act('moveWorkspace', w.id, 1)}>Move right</button>
+        <button class="stop" disabled={v.workspaces.length === 1} onClick={() => void Promise.resolve(act('removeWorkspace', w.id)).then((gone) => gone && close())}>Delete workspace</button>
+      </div>
+      {v.workspaces.length === 1 && <p class="hint">A profile always has one workspace.</p>}
+    </Panel>
+  );
+}
+
+export function NewWorkspace({ close, made }: { made: () => void } & Close) {
+  const [name, setName] = useState('');
+  const create = () => {
+    close();
+    void act('addWorkspace', name).then(made);
+  };
+  return (
+    <Panel name="New workspace" place="middle" close={close} dim>
+      <h2>New workspace</h2>
+      <p class="lead">A group of apps for one kind of work.</p>
+      <label for="new-ws">Name</label>
+      <input id="new-ws" data-first class="field" value={name} maxLength={40} placeholder="Build, Talk, Grow" onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
+      <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={create}>Create</button></div>
+    </Panel>
+  );
+}
+
+export function Notifications({ v, close }: { v: View } & Close) {
+  const apps = new Map(v.workspaces.flatMap((w) => w.apps).map((a) => [a.id, a]));
+  const line = (n: Note) => {
+    const a = apps.get(n.app);
+    return a && (
+      <button key={n.id} class="note" onClick={() => { close(); void act('openApp', a.id); }}>
+        <Tile app={a} size={34} />
+        <span class="grow"><b class="cut">{n.title}</b><span class="text">{n.text}</span><small>{full(a)}, {ago(n.at)}</small></span>
+      </button>
+    );
+  };
+  return (
+    <Panel name="Notifications" place="right" close={close}>
+      <div class="row" style={{ justifyContent: 'space-between' }}><h2>Notifications</h2><button class="calm" disabled={!v.notes.length} onClick={() => void act('clearNotes')}>Clear all</button></div>
+      <button class={`switch ${v.dnd ? 'on' : ''}`} role="switch" aria-checked={v.dnd} onClick={() => void act('dnd', !v.dnd)}>
+        <span><b>Do not disturb</b><small>Badges still count, with no pop-ups or sound. It is for every profile.</small></span><span class="knob" />
+      </button>
+      {v.notes.map(line)}
+      {!v.notes.length && <p class="lead" style={{ margin: '18px 4px 6px' }}>You’re up to date.</p>}
+    </Panel>
+  );
+}
+
+export function Theme({ v, close }: { v: View } & Close) {
+  const l = v.profile.look;
+  const look = (x: object) => void act('look', x);
+  return (
+    <Panel name="Theme" place="right" close={close}>
+      <h2>Theme for {v.profile.name}</h2>
+      <p class="lead">Other profiles keep their own.</p>
+      <Choice title="Light or dark" value={l.mode} options={[['Light', 'light'], ['Dark', 'dark'], ['System', 'system']]} pick={(mode) => look({ mode })} hint="This is for Dockyard’s own window. Sites follow your system." />
+      <Choice title="Frame" value={l.tint} options={[['Coloured', true], ['Plain', false]]} pick={(tint) => look({ tint })} />
+      <Choice title="App list" value={l.names} options={[['Icons and names', true], ['Icons only', false]]} pick={(names) => look({ names })} />
+      <h3>Colour</h3>
+      <div class="colors">{COLOR_IDS.map((c) => <button key={c} class={l.color === c ? 'on' : ''} aria-pressed={l.color === c} style={{ background: COLORS[c][1] }} onClick={() => look({ color: c })}>{COLORS[c][0]}</button>)}</div>
+    </Panel>
+  );
+}
+
+export function AppSettings({ v, a, close }: { v: View; a: AppView } & Close) {
+  const at = v.workspaces.find((w) => w.apps.some((x) => x.id === a.id))!;
+  const set = (x: Partial<SavedApp>) => void act('changeApp', a.id, x);
+  const others = v.workspaces.flatMap((w) => w.apps).filter((x) => x.login === a.login && x.id !== a.id);
+  return (
+    <Panel name="App settings" place="right" close={close}>
+      <h2 class="cut">{full(a)}</h2>
+      <p class="lead">{others.length ? `Shares its login with ${others.map(full).join('; ')}` : 'Has a login of its own'}</p>
+      <Choice title="Sleep when out of view for" value={a.sleep} options={[['5 min', 5], ['15 min', 15], ['1 hour', 60], ['Never', 0]]} pick={(sleep) => set({ sleep })} hint={a.sleep === 0 ? 'It stays awake, so it can notify you at any time.' : 'A sleeping app can’t notify you. Choose Never for chat and email.'} />
+      <Choice<Notify> title="Notifications" value={a.notify} options={[['On', 'on'], ['Badge only', 'badge'], ['Off', 'off']]} pick={(notify) => set({ notify })} />
+      <Choice title="Sound" value={a.sound} options={[['On', true], ['Off', false]]} pick={(sound) => set({ sound })} />
+      <label for="app-label">What you call it</label>
+      <NameField id="app-label" value={a.label} placeholder="billing" save={(label) => set({ label })} />
+      <label for="app-name">App</label>
+      <NameField id="app-name" value={a.name} save={(name) => set({ name })} />
+      <label for="app-ws">Workspace</label>
+      <select id="app-ws" class="field" value={at.id} onChange={(e) => { close(); void act('moveApp', a.id, e.currentTarget.value); }}>{v.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
+      <div class="row wrap">
+        <button class="main" onClick={() => { close(); void act(a.awake ? 'sleep' : 'wake', a.id); }}>{a.awake ? 'Sleep now' : 'Wake'}</button>
+        <button class="calm" onClick={() => { close(); void act('outside', a.id); }}>Open in browser</button>
+        <button class="stop" onClick={() => void act('signOut', a.id).then((yes) => yes && close())}>Sign out</button>
+        <button class="stop" onClick={() => void act('removeApp', a.id).then((yes) => yes && close())}>Remove</button>
+      </div>
+    </Panel>
+  );
+}
