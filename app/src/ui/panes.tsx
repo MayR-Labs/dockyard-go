@@ -73,6 +73,7 @@ export function Panes({ w, down, bar, finding, result, endFind, dragging, startS
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', end);
       handle.removeEventListener('pointercancel', end);
+      handle.removeEventListener('lostpointercapture', end);
       ends.current = null;
       dragging(false);
       void act('ratio', last).then(() => setDrag(null));
@@ -81,6 +82,7 @@ export function Panes({ w, down, bar, finding, result, endFind, dragging, startS
     handle.addEventListener('pointermove', move);
     handle.addEventListener('pointerup', end);
     handle.addEventListener('pointercancel', end);
+    handle.addEventListener('lostpointercapture', end);
   };
   const nudge = (e: KeyboardEvent) => {
     const by = { ArrowLeft: -4, ArrowUp: -4, ArrowRight: 4, ArrowDown: 4 }[e.key];

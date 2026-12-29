@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { COLOR_IDS, COLORS, type Edge, type Look, type Notify, type SavedApp, type Size, USUAL } from '../shared/model.ts';
+import { COLOR_IDS, COLORS, type Edge, ICON, type Look, type Notify, type SavedApp, USUAL } from '../shared/model.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { act, ago, Choice, full, Icon, NameField, Panel, type Point, Tile } from './parts.tsx';
 
@@ -119,6 +119,19 @@ export function Theme({ v, close }: { v: View } & Close) {
 
 const PLACES: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
 
+/** Follows the hand at once, and the list follows it */
+function IconSize({ value, set }: { value: number; set: (n: number) => void }) {
+  const [held, hold] = useState<number | null>(null);
+  const now = held ?? value;
+  return (
+    <div class="slider">
+      <span aria-hidden="true" class="tile" style={{ width: '16px', height: '16px', borderRadius: '4px', background: 'var(--fill)' }} />
+      <input id="icon-size" type="range" min={ICON.min} max={ICON.max} step={1} value={now} aria-valuetext={`${now} pixels`} onInput={(e) => { const n = Number(e.currentTarget.value); hold(n); set(n); }} onChange={() => hold(null)} onBlur={() => hold(null)} />
+      <span aria-hidden="true" class="tile" style={{ width: '30px', height: '30px', borderRadius: '8px', background: 'var(--fill)' }} />
+    </div>
+  );
+}
+
 export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined } & Close) {
   const l = v.profile.look;
   const look = (x: Partial<Look>) => void act('look', x);
@@ -136,7 +149,11 @@ export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined 
         <p class="hint">{l.hidden ? `${mod}K still finds every app, and ${mod}${v.platform === 'darwin' ? '⇧' : 'Shift+'}\\ brings the list back.` : 'You can also drag the list to another side by its dots.'}</p>
       </section>
       <Choice title="In the list" value={l.names} options={[['Icons and names', true], ['Icons only', false]]} pick={(names) => look({ names, hidden: false })} />
-      <Choice<Size> title="Size" value={l.size} options={[['Small', 'small'], ['Medium', 'medium'], ['Large', 'large']]} pick={(size) => look({ size, hidden: false })} />
+      <section>
+        <label for="icon-size">Icon size</label>
+        <IconSize value={l.icon} set={(icon) => look({ icon, hidden: false })} />
+        <p class="hint">{mod === '⌘' ? 'Or scroll on the list with ⌘ held, or pinch there.' : 'Or scroll on the list with Ctrl held.'}</p>
+      </section>
       <Choice title="How many are awake" value={l.count} options={[['Show', true], ['Hide', false]]} pick={(count) => look({ count })} hint={l.names ? undefined : 'It is only there in a list with names.'} />
       <Choice title="Bar above the page" value={l.bar} options={[['Always', true], ['Only in a split', false]]} pick={(bar) => look({ bar })} hint={l.bar ? undefined : `Back, reload and the rest are in ${mod}K and on their keys.`} />
       <div class="row end"><button class="calm" disabled={usual} onClick={() => look(USUAL)}>Back to how it was at first</button></div>

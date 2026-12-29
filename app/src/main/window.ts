@@ -30,8 +30,9 @@ export class ProfileWindow {
     this.profile = profile;
     const p = m.profileOf(to.state, profile)!;
     const mac = process.platform === 'darwin';
+    const { max = false, ...bounds } = p.bounds && onScreen(p.bounds) ? p.bounds : firstSize();
     this.win = new BaseWindow({
-      width: 1360, height: 860, ...(p.bounds && onScreen(p.bounds) ? p.bounds : {}), minWidth: 560, minHeight: 480, title: `${p.name}, Dockyard`,
+      ...bounds, minWidth: 560, minHeight: 480, title: `${p.name}, Dockyard`,
       ...(mac ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 18, y: 22 } } : { titleBarStyle: 'hidden' as const, titleBarOverlay: { height: BAR - 1 } }),
       ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}),
     });
@@ -45,23 +46,24 @@ export class ProfileWindow {
     wc.on('will-navigate', (e) => e.preventDefault());
     void wc.loadFile(path.join(import.meta.dirname, 'index.html'));
     this.win.contentView.addChildView(this.ui);
+    if (max) this.win.maximize();
     this.#fit();
-    this.win.on('resize', () => this.#fit());
     const moved = () => {
       const now = m.profileOf(to.state, profile);
       if (!now || this.win.isFullScreen() || this.win.isMinimized()) return;
-      now.bounds = this.win.getNormalBounds();
+      now.bounds = { ...this.win.getNormalBounds(), ...(this.win.isMaximized() ? { max: true } : {}) };
       to.store.save();
     };
-    this.win.on('resized', moved);
-    this.win.on('moved', moved);
+    // Not `resized` and `moved`: those are only for a person's own dragging, and not for
+    // maximising, snapping to a side, or an app that arranges windows
+    this.win.on('resize', () => { this.#fit(); moved(); });
+    this.win.on('move', moved);
     this.win.on('focus', () => {
       this.lastFocus = Date.now();
       this.#focusRight();
     });
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
-    this.win.on('close', () => { if (process.platform === 'linux') moved(); });
     // Windows shuts down without asking the app to quit
     if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
     this.win.on('closed', () => {
@@ -176,6 +178,12 @@ export class ProfileWindow {
     if (this.#ready) this.ui.webContents.send(channel, x);
     else this.#queue.push([channel, x]);
   }
+}
+
+/** Most of the screen that the pointer is on, but not more than is comfortable */
+function firstSize(): Partial<m.Bounds> & { width: number; height: number } {
+  const { width, height } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  return { width: Math.round(Math.min(2000, width * 0.9)), height: Math.round(Math.min(1300, height * 0.9)) };
 }
 
 /** A window that was on a screen that is gone now would be nowhere */

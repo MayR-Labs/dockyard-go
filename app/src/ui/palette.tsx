@@ -31,6 +31,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...places.filter(([, list]) => l.hidden || list !== l.list).map(([where, list]) => cmd(`App list ${where}`, look({ list, hidden: false }), 'Layout')),
     cmd(l.hidden ? 'Show the app list' : 'Hide the app list', look({ hidden: !l.hidden }), 'Layout'),
     cmd(l.names ? 'App list with only icons' : 'App list with names', look({ names: !l.names, hidden: false }), 'Layout'),
+    cmd('Larger icons in the app list', look({ icon: l.icon + 6 }), 'Layout'), cmd('Smaller icons in the app list', look({ icon: l.icon - 6 }), 'Layout'),
     cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'Layout'),
     cmd('Quit Dockyard', () => void act('quit')),
   ];

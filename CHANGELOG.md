@@ -19,6 +19,7 @@ The first version of the new Dockyard, written anew after
 - **Split view**, remembered for each workspace.
 - **⌘K** for apps, workspaces, profiles and commands.
 - **A catalogue** of 372 apps and six stacks, and any web address.
-- **Layout**: the app list on any side of the window or hidden, with names or only icons, in three sizes and any width. Drag it, right-click it, or use ⌘K.
+- **Layout**: the app list on any side of the window or hidden, with names or only icons, with icons of any size from 18 to 72 pixels, and any width. Drag it, right-click it, or use ⌘K.
+- **A window that remembers** its size and place, also when it was maximised or snapped to a side. The first one fills most of the screen.
 - **Themes**: light, dark or the system's, eight colours, a coloured or plain frame.
 - **The `dockyard` command**, which makes the app on your computer from the official Electron, and updates, checks and removes it.

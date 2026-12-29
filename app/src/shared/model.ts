@@ -35,7 +35,6 @@ export interface Workspace {
 }
 
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
-export type Size = 'small' | 'medium' | 'large';
 
 export interface Look {
   mode: Mode;
@@ -46,7 +45,8 @@ export interface Look {
   /** The list is put away. It comes back to the same side */
   hidden: boolean;
   names: boolean;
-  size: Size;
+  /** How large the icons are, in pixels. The names go along */
+  icon: number;
   /** Of the list with names, on the left or the right */
   width: number;
   /** The bar above a page. A split always has them, to tell its sides apart */
@@ -55,7 +55,8 @@ export interface Look {
   count: boolean;
 }
 
-export interface Bounds { x: number; y: number; width: number; height: number }
+/** Where a window is. With `max` it fills the screen, and the rest is what it goes back to */
+export interface Bounds { x: number; y: number; width: number; height: number; max?: boolean }
 
 export interface Profile {
   id: string;
@@ -93,7 +94,9 @@ export const COLOR_IDS = Object.keys(COLORS) as ColorId[];
 
 export const RATIO = { min: 25, max: 75 };
 export const EDGES: readonly Edge[] = ['left', 'right', 'top', 'bottom'];
-export const SIZES: readonly Size[] = ['small', 'medium', 'large'];
+export const ICON = { min: 18, usual: 32, max: 72 };
+/** What the list needs around an icon */
+export const ROOM = { side: 40, top: 28, bottom: 36 };
 /** Of the list. Narrower than `names`, it has only icons */
 export const WIDTH = { names: 140, min: 170, usual: 244, max: 420 };
 
@@ -105,7 +108,7 @@ export function newId(): string {
 }
 
 /** How the window is laid out until someone changes it */
-export const USUAL = { list: 'left', hidden: false, names: true, size: 'medium', width: WIDTH.usual, bar: true, count: true } as const satisfies Partial<Look>;
+export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, bar: true, count: true } as const satisfies Partial<Look>;
 
 export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, tint: true, ...USUAL });
 
@@ -175,8 +178,14 @@ export function splitWith(w: Workspace, id: string): void {
   w.side = 1;
 }
 
-/** What dragging the edge of the list to a width means */
-export const widthFor = (px: number): Partial<Look> => (px < WIDTH.names ? { names: false } : { names: true, width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, px))) });
+export const iconSize = (px: number) => Math.round(Math.max(ICON.min, Math.min(ICON.max, px)));
+
+/** What dragging the edge of a list on the left or the right to a width means */
+export function widthFor(px: number, names: boolean): Partial<Look> {
+  if (px >= WIDTH.names) return { names: true, width: Math.round(Math.min(WIDTH.max, Math.max(WIDTH.min, px))) };
+  // A list that was wide becomes one of icons. One that had only icons already gets larger or smaller ones
+  return names ? { names: false } : { icon: iconSize(px - ROOM.side) };
+}
 
 export function closeSide(w: Workspace, side: 0 | 1): void {
   if (w.second === null) return;
@@ -289,7 +298,7 @@ export function readLook(raw: unknown, was: Look): Look {
   const l = rec(raw);
   return {
     mode: oneOf(l.mode, ['light', 'dark', 'system'], was.mode), color: oneOf(l.color, COLOR_IDS, was.color), tint: bool(l.tint, was.tint),
-    list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), size: oneOf(l.size, SIZES, was.size),
+    list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
     width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count),
   };
 }
@@ -321,7 +330,7 @@ export function readState(raw: unknown): Saved {
       id: id(p.id), name: cleanName(str(p.name, ''), 'Profile'), workspaces,
       look: readLook(p.look, defaultLook()),
       open: workspaces.some((w) => w.id === p.open) ? (p.open as string) : workspaces[0]!.id,
-      ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]! } } : {}),
+      ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]!, ...(b.max === true ? { max: true } : {}) } } : {}),
     };
   });
   if (profiles.length === 0) return firstState();

@@ -72,6 +72,8 @@ export function setMenu(to: Dockyard): void {
       { label: 'App list', submenu: [
         ...([['On the left', 'left'], ['On the right', 'right'], ['On top', 'top'], ['At the bottom', 'bottom']] as const).map(([label, list]) => look(label, () => ({ list, hidden: false }))),
         line,
+        look('Larger icons', (l) => ({ icon: l.icon + 6 })),
+        look('Smaller icons', (l) => ({ icon: l.icon - 6 })),
         look('Names or only icons', (l) => ({ names: !l.names })),
         look('Show or hide', (l) => ({ hidden: !l.hidden }), 'CmdOrCtrl+Shift+\\'),
       ] },

@@ -68,13 +68,21 @@ class Line {
   async key(key, code, vk, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers }); }
   type(text) { return this.send('Input.insertText', { text }); }
   async mouse(type, x, y, more = {}) { await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more }); }
+  /** Whoever sits at this computer may move the mouse over the window in the middle of it. Then it is done again. */
   async drag(what, to, during) {
-    const [x, y] = await this.run(`(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-    await this.mouse('mousePressed', x, y);
-    for (const k of [0.3, 0.7, 1]) await this.mouse('mouseMoved', x + (to[0] - x) * k, y + (to[1] - y) * k);
-    await during?.();
-    await this.mouse('mouseMoved', ...to); // the mouse of whoever sits here may have moved it since
-    await this.mouse('mouseReleased', ...to);
+    for (let left = 5; ; left--) {
+      const [x, y] = await this.run(`(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      const path = [[x, y], ...[0.3, 0.7, 1].map((k) => [x + (to[0] - x) * k, y + (to[1] - y) * k])];
+      await this.run(`(window.strange = 0, window.ours = ${JSON.stringify(path)}, window.watching ??= (addEventListener('pointermove', (e) => { if (!ours.some(([x, y]) => Math.abs(x - e.clientX) < 2 && Math.abs(y - e.clientY) < 2)) strange++; }, true), true))`);
+      await this.mouse('mousePressed', x, y);
+      for (const p of path.slice(1)) await this.mouse('mouseMoved', ...p);
+      const wrong = await Promise.resolve(during?.()).catch((e) => e);
+      await this.mouse('mouseReleased', ...to);
+      const strange = await this.run('strange');
+      if (!strange && wrong) throw wrong;
+      if (!strange || !left) return;
+      await wait(700);
+    }
   }
   async shot(name) { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from((await this.send('Page.captureScreenshot')).result.data, 'base64')); }
 }
@@ -251,6 +259,9 @@ await step('the list moves by its dots, and its edge makes it wider or only icon
   await free();
   await ui.drag('.resize', [60, 300]);
   await look((l) => !l.names, 'only icons');
+  await ui.drag('.resize', [90, 300]);
+  await look((l) => !l.names && l.icon === 50, 'larger icons');
+  await free();
   for (const [side, to] of [['right', [w - 30, h / 2]], ['bottom', [w / 2, h - 20]], ['top', [w / 2, 80]], ['left', [20, h / 2]]]) {
     await ui.drag('.grip', to, async () => {
       await until(() => ui.run(`Boolean(document.querySelector('.zone.on.${side}'))`), `the place ${side}`);
@@ -259,7 +270,15 @@ await step('the list moves by its dots, and its edge makes it wider or only icon
     await look((l) => l.list === side, side);
     await until(() => ui.run(`Boolean(document.querySelector('nav.apps.${side}')) && !document.querySelector('.zones')`), 'the list there');
     await free();
+    if (side === 'bottom') {
+      await ui.drag('.resize', [w / 2, h - 100]);
+      await look((l) => l.icon === 64, 'a higher list has larger icons');
+      await free();
+    }
   }
+  const [x, y] = await box('.app');
+  await ui.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: x + 5, y: y + 5, deltaX: 0, deltaY: 100, modifiers: 4 });
+  await look((l) => l.icon === 60, '⌘ and the wheel');
   assert.equal(await ui.run(`Boolean(document.querySelector('.panel'))`), false, 'moving it does not open the panel');
 });
 await step('the layout is a click away, and goes back to how it was', async () => {
@@ -268,14 +287,14 @@ await step('the layout is a click away, and goes back to how it was', async () =
   await until(() => ui.run(`(() => { const r = document.querySelector('.panel')?.getBoundingClientRect(); return r && r.bottom <= innerHeight && r.left === 40; })()`), 'the panel at the pointer');
   await click('Bottom');
   await click('Icons and names');
-  await click('Large');
+  await ui.run(`(() => { const i = document.querySelector('#icon-size'); i.value = 44; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await click('Only in a split');
-  await look((l) => l.list === 'bottom' && l.names && l.size === 'large' && !l.bar, 'the choices');
+  await look((l) => l.list === 'bottom' && l.names && l.icon === 44 && !l.bar, 'the choices');
   await ui.shot('layout');
   await click('Hidden');
   await until(() => ui.run(`!document.querySelector('nav.apps')`), 'no list');
   await click('Back to how it was at first');
-  await look((l) => l.list === 'left' && !l.hidden && l.bar && l.size === 'medium' && l.width === 244, 'the usual');
+  await look((l) => l.list === 'left' && !l.hidden && l.bar && l.icon === 32 && l.width === 244, 'the usual');
   await ui.key('Escape', 'Escape', 27);
 });
 await step('a page of an app can’t use what is for the window', async () => {

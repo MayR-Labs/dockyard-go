@@ -37,7 +37,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
 - **🪟 Split view** shows two apps side by side, and each workspace remembers its own.
 - **⌨️ ⌘K** goes to any app or workspace and runs the common commands.
-- **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Right-click it for the rest: its size, the count of apps that are awake, and the bar above the page. Each profile has its own.
+- **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Hold `⌘` and scroll on it, or pinch, to change the size of the icons. Right-click it for the rest: a slider for that size, the count of apps that are awake, and the bar above the page. Each profile has its own.
 - **🎨 Themes**: light, dark or your system's, and eight colours.
 - **🔒 No account, no tracking, no server.** What you do stays on your computer.
 

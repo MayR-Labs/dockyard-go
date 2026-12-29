@@ -154,15 +154,23 @@ test('a login that is still used is never deleted from the disk', () => {
 
 test('a layout keeps what is good of a change, and an older file gets the usual one', () => {
   const was = m.defaultLook('kelp');
-  assert.deepEqual(m.readLook({ list: 'top', size: 'huge', width: 9999, bar: 'no', color: 'pink' }, was), { ...was, list: 'top', width: m.WIDTH.max });
+  assert.deepEqual(m.readLook({ list: 'top', icon: 500, width: 9999, bar: 'no', color: 'pink' }, was), { ...was, list: 'top', icon: m.ICON.max, width: m.WIDTH.max });
   assert.deepEqual(m.readLook({ hidden: true, count: false }, was), { ...was, hidden: true, count: false });
   const old = m.readState({ version: 1, profiles: [{ name: 'A', look: { mode: 'dark', color: 'plum', tint: false, names: false } }] });
   assert.deepEqual(old.profiles[0]!.look, { ...m.defaultLook('plum'), mode: 'dark', tint: false, names: false });
 });
 
 test('dragging the edge of the list', () => {
-  assert.deepEqual(m.widthFor(90), { names: false });
-  assert.deepEqual(m.widthFor(150), { names: true, width: m.WIDTH.min });
-  assert.deepEqual(m.widthFor(300.4), { names: true, width: 300 });
-  assert.deepEqual(m.widthFor(900), { names: true, width: m.WIDTH.max });
+  assert.deepEqual(m.widthFor(90, true), { names: false });
+  assert.deepEqual(m.widthFor(90, false), { icon: 50 });
+  assert.deepEqual(m.widthFor(10, false), { icon: m.ICON.min });
+  assert.deepEqual(m.widthFor(150, false), { names: true, width: m.WIDTH.min });
+  assert.deepEqual(m.widthFor(300.4, true), { names: true, width: 300 });
+  assert.deepEqual(m.widthFor(900, true), { names: true, width: m.WIDTH.max });
+});
+
+test('a window remembers that it filled the screen', () => {
+  const s = m.firstState();
+  s.profiles[0]!.bounds = { x: 1, y: 2, width: 900, height: 700, max: true };
+  assert.deepEqual(m.readState(JSON.parse(JSON.stringify(s))).profiles[0]!.bounds, { x: 1, y: 2, width: 900, height: 700, max: true });
 });
