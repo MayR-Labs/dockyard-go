@@ -51,6 +51,9 @@ header .who { display: flex; align-items: center; gap: 9px; height: 44px; paddin
 .bare .app .badge { position: absolute; top: 2px; right: 0; }
 .tile { position: relative; display: grid; place-items: center; color: #fff; font-weight: 700; flex: none; overflow: hidden; }
 .tile img { width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 12%; }
+.tile.art img { padding: 0; }
+/* So that a white icon has an edge on a white page */
+.tile.art::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
 .tile.asleep { opacity: .55; }
 .plus { width: 32px; height: 32px; border-radius: 8px; border: 1.5px dashed currentColor; display: grid; place-items: center; font-size: 18px; line-height: 1; flex: none; }
 .foot { flex: none; padding-top: 8px; font-size: 13px; }

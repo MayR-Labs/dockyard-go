@@ -16,5 +16,5 @@ fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
 const fonts = 'node_modules/@fontsource-variable/hanken-grotesk';
 for (const set of ['latin', 'latin-ext', 'vietnamese']) fs.copyFileSync(`${fonts}/files/hanken-grotesk-${set}-wght-normal.woff2`, `${out}/font-${set}.woff2`);
 fs.copyFileSync(`${fonts}/LICENSE`, `${out}/font-LICENSE.txt`);
-for (const f of fs.readdirSync('assets')) fs.copyFileSync(`assets/${f}`, `${out}/${f}`);
+fs.cpSync('assets', out, { recursive: true });
 fs.writeFileSync(`${out}/package.json`, `${JSON.stringify({ name: 'dockyard', productName: 'Dockyard', version: '0.0.0', main: 'main.mjs' })}\n`);

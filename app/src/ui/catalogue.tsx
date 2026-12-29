@@ -5,7 +5,7 @@ import type { View, WorkspaceView } from '../shared/view.ts';
 import data from '../shared/catalogue.json';
 import { act, focusOnce, full, Panel, Tile } from './parts.tsx';
 
-export interface Entry { name: string; url: string; category: string; color: string }
+export interface Entry { name: string; url: string; category: string; color: string; icon?: string }
 export const APPS: Entry[] = data.apps;
 const byName = new Map(APPS.map((a) => [a.name, a]));
 const STACKS = data.stacks.map((s) => ({ name: s.name, apps: s.apps.flatMap((n) => byName.get(n) ?? []) }));

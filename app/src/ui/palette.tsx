@@ -4,7 +4,7 @@ import type { AppView, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { act, full, Panel, Tile } from './parts.tsx';
 
-interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; icon?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
+interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; url?: string; icon?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
 export interface Doors { split: () => void; catalogue: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {

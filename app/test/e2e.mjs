@@ -137,6 +137,15 @@ await step('it starts with a welcome and the catalogue', async () => {
   await until(async () => (await text()).includes('Welcome to Dockyard'), 'the welcome');
   await ui.shot('welcome');
 });
+await step('the catalogue has icons, and they come with the app', async () => {
+  const icons = await ui.run(`(async () => {
+    const all = [...document.querySelectorAll('.stacks img, .found img')];
+    const bad = [];
+    for (const i of all) { i.loading = 'eager'; await i.decode().catch(() => {}); if (i.naturalWidth !== 96) bad.push(i.src); }
+    return { stacks: document.querySelectorAll('.stacks img').length, found: document.querySelectorAll('.found img').length, away: all.filter((i) => !i.src.startsWith('file:')).length, bad };
+  })()`);
+  if (icons.stacks < 10 || icons.found < 20 || icons.away || icons.bad.length) throw new Error(JSON.stringify(icons));
+});
 await step('an address becomes an app', async () => {
   await add(one.url, 'first');
   await Line.to(at(one.url));

@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { iconOf } from '../shared/icons.ts';
 import type { AppView, Bridge } from '../shared/view.ts';
 
 declare global {
@@ -28,16 +29,17 @@ function isPale(img: HTMLImageElement): boolean {
   return seen > 0 && light / seen > 0.9;
 }
 
-export function Tile({ app, size = 32 }: { app: { name: string; color: string; icon?: string | null; awake?: boolean }; size?: number }) {
+export function Tile({ app, size = 32 }: { app: { name: string; color: string; url?: string; icon?: string | null; awake?: boolean }; size?: number }) {
   const [, again] = useState(0);
   const look = (img: HTMLImageElement) => {
     if (pale.has(img.src)) return;
     pale.set(img.src, isPale(img));
     again((n) => n + 1);
   };
+  const ours = app.url && iconOf(app.name, app.url);
   return (
-    <span aria-hidden="true" class={`tile ${app.awake === false ? 'asleep' : ''}`} style={{ width: `${size}px`, height: `${size}px`, borderRadius: `${Math.round(size / 4)}px`, background: app.color, fontSize: `${Math.round(size * 0.47)}px` }}>
-      {app.icon ? <img src={app.icon} alt="" style={pale.get(app.icon) ? { background: 'transparent' } : {}} onLoad={(e) => look(e.currentTarget)} /> : ([...app.name][0] ?? '?').toUpperCase()}
+    <span aria-hidden="true" class={`tile ${ours ? 'art' : ''} ${app.awake === false ? 'asleep' : ''}`} style={{ width: `${size}px`, height: `${size}px`, borderRadius: `${Math.round(size / 4)}px`, background: app.color, fontSize: `${Math.round(size * 0.47)}px` }}>
+      {ours ? <img src={`icons/${ours}.webp`} alt="" loading="lazy" decoding="async" /> : app.icon ? <img src={app.icon} alt="" style={pale.get(app.icon) ? { background: 'transparent' } : {}} onLoad={(e) => look(e.currentTarget)} /> : ([...app.name][0] ?? '?').toUpperCase()}
     </span>
   );
 }
