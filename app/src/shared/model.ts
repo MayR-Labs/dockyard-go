@@ -1,0 +1,309 @@
+// What Dockyard remembers, and the rules for changing it. Nothing in here knows
+// about Electron, so all of it can be tested by itself.
+
+export type Notify = 'on' | 'badge' | 'off';
+export type Mode = 'light' | 'dark' | 'system';
+
+/** Minutes out of view before an app sleeps. 0 is never. */
+export const SLEEPS = [5, 15, 60, 0] as const;
+
+export interface SavedApp {
+  id: string;
+  name: string;
+  /** What the person calls this one, such as "billing" */
+  label: string;
+  url: string;
+  color: string;
+  /** Apps with the same login share one set of cookies */
+  login: string;
+  sleep: number;
+  notify: Notify;
+  sound: boolean;
+  zoom: number;
+}
+
+export interface Workspace {
+  id: string;
+  name: string;
+  apps: SavedApp[];
+  open: string | null;
+  second: string | null;
+  /** The pane that a click in the list changes: 0 or 1 */
+  side: 0 | 1;
+  /** How much of the width the first pane has, in percent */
+  ratio: number;
+}
+
+export interface Look {
+  mode: Mode;
+  color: ColorId;
+  tint: boolean;
+  names: boolean;
+}
+
+export interface Bounds { x: number; y: number; width: number; height: number }
+
+export interface Profile {
+  id: string;
+  name: string;
+  look: Look;
+  workspaces: Workspace[];
+  open: string;
+  bounds?: Bounds;
+}
+
+export interface Saved {
+  version: 1;
+  profiles: Profile[];
+  /** The profiles whose windows were open, to open them again */
+  windows: string[];
+  dnd: boolean;
+  /** Answers to a site that asked for something, by login, site and what it asked */
+  allowed: Record<string, boolean>;
+  /** Logins to delete from the disk at the next start, when nothing has them open */
+  trash: string[];
+}
+
+export const COLORS = {
+  harbour: ['Harbour', '#12557a'],
+  kelp: ['Kelp', '#1c6b4a'],
+  plum: ['Plum', '#6b3a78'],
+  brick: ['Brick', '#9c3b2e'],
+  ink: ['Ink', '#26323a'],
+  ochre: ['Ochre', '#7a5a10'],
+  lagoon: ['Lagoon', '#0f6670'],
+  rose: ['Rose', '#a03060'],
+} as const satisfies Record<string, readonly [string, string]>;
+export type ColorId = keyof typeof COLORS;
+export const COLOR_IDS = Object.keys(COLORS) as ColorId[];
+
+export const RATIO = { min: 25, max: 75 };
+
+/** Chat, email and calendars can't tell you anything while they sleep, so they don't */
+export const STAYS_AWAKE = new Set(['Email', 'Messaging', 'Calendar']);
+
+export function newId(): string {
+  return crypto.randomUUID().replaceAll('-', '').slice(0, 12);
+}
+
+export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, tint: true, names: true });
+
+export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50 });
+
+export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
+  const first = newWorkspace('Main');
+  return { id: newId(), name, look: defaultLook(color), workspaces: [first], open: first.id };
+}
+
+export function firstState(): Saved {
+  const p = newProfile('Personal');
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, allowed: {}, trash: [] };
+}
+
+// ---------- finding things ----------
+
+export const profileOf = (s: Saved, id: string) => s.profiles.find((p) => p.id === id);
+
+export const workspaceOf = (p: Profile, id = p.open) => p.workspaces.find((w) => w.id === id) ?? p.workspaces[0]!;
+
+export const appsOf = (p: Profile) => p.workspaces.flatMap((w) => w.apps);
+
+export function findApp(s: Saved, id: string): { profile: Profile; workspace: Workspace; app: SavedApp } | null {
+  for (const profile of s.profiles) {
+    for (const workspace of profile.workspaces) {
+      const app = workspace.apps.find((a) => a.id === id);
+      if (app) return { profile, workspace, app };
+    }
+  }
+  return null;
+}
+
+/** The apps on screen when this workspace is */
+export const shown = (w: Workspace): string[] => [w.open, w.second].filter((id): id is string => id !== null);
+
+export const loginUsers = (s: Saved, login: string) => s.profiles.flatMap(appsOf).filter((a) => a.login === login);
+
+// ---------- names ----------
+
+export function cleanName(text: string, fallback: string, max = 40): string {
+  return text.replace(/\s+/g, ' ').trim().slice(0, max).trim() || fallback;
+}
+
+// ---------- changing things ----------
+
+/** Shows an app, in the pane that has the focus */
+export function openApp(w: Workspace, id: string): void {
+  if (!w.apps.some((a) => a.id === id) || shown(w).includes(id)) {
+    if (w.open === id) w.side = 0;
+    else if (w.second === id) w.side = 1;
+    return;
+  }
+  if (w.second !== null && w.side === 1) w.second = id;
+  else {
+    w.open = id;
+    w.side = 0;
+  }
+}
+
+/** Puts an app beside the one that is open */
+export function splitWith(w: Workspace, id: string): void {
+  if (!w.apps.some((a) => a.id === id)) return;
+  if (w.open === null) return openApp(w, id);
+  if (id === w.open) return;
+  w.second = id;
+  w.side = 1;
+}
+
+export function closeSide(w: Workspace, side: 0 | 1): void {
+  if (w.second === null) return;
+  if (side === 0) w.open = w.second;
+  w.second = null;
+  w.side = 0;
+}
+
+export function setRatio(w: Workspace, ratio: number): void {
+  if (Number.isFinite(ratio)) w.ratio = Math.round(Math.max(RATIO.min, Math.min(RATIO.max, ratio)) * 10) / 10;
+}
+
+export interface NewApp { name: string; label?: string; url: string; color: string; category?: string; login?: string }
+
+export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
+  const shared = from.login ? appsOf(p).find((a) => a.login === from.login) : undefined;
+  const app: SavedApp = {
+    id: newId(),
+    name: cleanName(from.name, 'App'),
+    label: cleanName(from.label ?? '', ''),
+    url: from.url,
+    color: from.color,
+    login: shared ? shared.login : newId(), // a login of another profile is never shared
+    sleep: from.category && STAYS_AWAKE.has(from.category) ? 0 : 15,
+    notify: 'on',
+    sound: true,
+    zoom: 0,
+  };
+  w.apps.push(app);
+  return app;
+}
+
+/** Takes an app away. It returns the login if nobody uses that any more. */
+export function removeApp(s: Saved, id: string): string | null {
+  const at = findApp(s, id);
+  if (!at) return null;
+  leave(at.workspace, id);
+  return loginUsers(s, at.app.login).length === 0 ? at.app.login : null;
+}
+
+function leave(w: Workspace, id: string): void {
+  const i = w.apps.findIndex((a) => a.id === id);
+  w.apps.splice(i, 1);
+  if (w.second === id) closeSide(w, 1);
+  else if (w.open === id) {
+    if (w.second !== null) closeSide(w, 0);
+    else w.open = (w.apps[i] ?? w.apps[i - 1])?.id ?? null;
+  }
+}
+
+/** Moves an app within its profile. Its login goes with it. */
+export function moveApp(p: Profile, id: string, to: string, index?: number): void {
+  const from = p.workspaces.find((w) => w.apps.some((a) => a.id === id));
+  const target = p.workspaces.find((w) => w.id === to);
+  const app = from?.apps.find((a) => a.id === id);
+  if (!from || !target || !app) return;
+  if (from === target) from.apps.splice(from.apps.indexOf(app), 1);
+  else leave(from, id);
+  target.apps.splice(index ?? target.apps.length, 0, app);
+  target.open ??= id;
+}
+
+export function moveWorkspace(p: Profile, id: string, by: number): void {
+  const i = p.workspaces.findIndex((w) => w.id === id);
+  const to = i + by;
+  if (i < 0 || to < 0 || to >= p.workspaces.length) return;
+  p.workspaces.splice(to, 0, ...p.workspaces.splice(i, 1));
+}
+
+/** Deletes a workspace and its apps, but never the last one. It returns the logins nobody uses now. */
+export function removeWorkspace(s: Saved, p: Profile, id: string): string[] {
+  const w = p.workspaces.find((x) => x.id === id);
+  if (!w || p.workspaces.length === 1) return [];
+  const free = w.apps.map((a) => a.id).flatMap((app) => removeApp(s, app) ?? []);
+  const i = p.workspaces.indexOf(w);
+  p.workspaces.splice(i, 1);
+  if (p.open === id) p.open = (p.workspaces[i] ?? p.workspaces[i - 1])!.id;
+  return free;
+}
+
+/** Deletes a profile, but never the last one */
+export function removeProfile(s: Saved, id: string): string[] {
+  const p = profileOf(s, id);
+  if (!p || s.profiles.length === 1) return [];
+  const free = appsOf(p).map((a) => a.id).flatMap((app) => removeApp(s, app) ?? []);
+  s.profiles.splice(s.profiles.indexOf(p), 1);
+  s.windows = s.windows.filter((w) => w !== id);
+  return free;
+}
+
+/** A colour that the other profiles don't have yet, if there is one */
+export function freeColor(s: Saved): ColorId {
+  return COLOR_IDS.find((c) => !s.profiles.some((p) => p.look.color === c)) ?? 'harbour';
+}
+
+// ---------- reading a file ----------
+
+const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+const str = (v: unknown, or: string) => (typeof v === 'string' ? v : or);
+const bool = (v: unknown, or: boolean) => (typeof v === 'boolean' ? v : or);
+const num = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
+const oneOf = <T>(v: unknown, all: readonly T[], or: T): T => (all.includes(v as T) ? (v as T) : or);
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const color = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '#26323a');
+/** It becomes the name of a folder, so it can't be just anything */
+const id = (v: unknown) => (typeof v === 'string' && /^[a-z0-9]{6,32}$/.test(v) ? v : newId());
+
+/** Makes a whole state of what was in the file, whoever changed it. It throws if it is from a newer Dockyard. */
+export function readState(raw: unknown): Saved {
+  const from = rec(raw);
+  if (num(from.version, 1) > 1) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
+  const profiles = list(from.profiles).map((x): Profile => {
+    const p = rec(x);
+    const look = rec(p.look);
+    const workspaces = list(p.workspaces).map((y): Workspace => {
+      const w = rec(y);
+      const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
+        id: id(a.id), name: cleanName(str(a.name, ''), 'App'), label: cleanName(str(a.label, ''), ''), url: a.url as string,
+        color: color(a.color), login: id(a.login), sleep: oneOf(a.sleep, SLEEPS, 15), notify: oneOf(a.notify, ['on', 'badge', 'off'], 'on'),
+        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))),
+      }));
+      const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
+      const open = has(w.open) ?? apps[0]?.id ?? null;
+      const second = has(w.second) === open ? null : has(w.second);
+      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50 };
+      setRatio(made, num(w.ratio, 50));
+      return made;
+    });
+    if (workspaces.length === 0) workspaces.push(newWorkspace('Main'));
+    const b = rec(p.bounds);
+    const sizes = [b.x, b.y, b.width, b.height].map((v) => num(v, Number.NaN));
+    return {
+      id: id(p.id), name: cleanName(str(p.name, ''), 'Profile'), workspaces,
+      look: { mode: oneOf(look.mode, ['light', 'dark', 'system'], 'system'), color: oneOf(look.color, COLOR_IDS, 'harbour'), tint: bool(look.tint, true), names: bool(look.names, true) },
+      open: workspaces.some((w) => w.id === p.open) ? (p.open as string) : workspaces[0]!.id,
+      ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]! } } : {}),
+    };
+  });
+  if (profiles.length === 0) return firstState();
+  const windows = list(from.windows).filter((w): w is string => profiles.some((p) => p.id === w));
+  const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
+  const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
+  const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), allowed, trash };
+}
+
+export function isWebAddress(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  try {
+    return ['http:', 'https:'].includes(new URL(v).protocol);
+  } catch {
+    return false;
+  }
+}

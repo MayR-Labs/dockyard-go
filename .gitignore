@@ -1,0 +1,38 @@
+# Binaries
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+/bin/
+/build/
+
+# Go
+vendor/
+go.work
+coverage.out
+coverage.txt
+*.coverprofile
+
+# Temporary files
+*.tmp
+*.log
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# web UI build tooling
+node_modules/
+
+
+# MayR Labs session logs, kept on this computer only
+.mlabs/
+
+/dockyard
+/dist/

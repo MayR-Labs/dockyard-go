@@ -1,0 +1,63 @@
+// What the window is told, and what it can ask for
+
+import type { ColorId, Look, SavedApp } from './model.ts';
+
+export interface AppView extends SavedApp {
+  icon: string | null;
+  awake: boolean;
+  loading: boolean;
+  /** Why the page isn't there, in words */
+  failed: string | null;
+  badge: number;
+  address: string;
+  back: boolean;
+  forward: boolean;
+}
+
+export interface WorkspaceView {
+  id: string;
+  name: string;
+  apps: AppView[];
+  open: string | null;
+  second: string | null;
+  side: 0 | 1;
+  ratio: number;
+  badge: number;
+}
+
+export interface ProfileLine { id: string; name: string; color: ColorId; workspaces: string[]; isOpen: boolean; badge: number }
+
+export interface Note { id: string; app: string; title: string; text: string; at: number }
+
+export interface View {
+  platform: string;
+  version: string;
+  fullScreen: boolean;
+  dark: boolean;
+  dnd: boolean;
+  profile: { id: string; name: string; look: Look };
+  workspaces: WorkspaceView[];
+  open: string;
+  profiles: ProfileLine[];
+  notes: Note[];
+}
+
+export interface Rect { x: number; y: number; width: number; height: number }
+
+/** Where the pages go, and whether the window's own things are over them */
+export interface Layout { over: boolean; panes: { id: string; rect: Rect }[] }
+
+/** What the menu, or a key, asks the window to do */
+export type Command = 'palette' | 'catalogue' | 'theme' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close';
+
+export interface Toast { text: string; detail?: string; file?: string }
+
+export interface FindResult { app: string; at: number; of: number }
+
+export interface Bridge {
+  act(name: string, ...args: unknown[]): Promise<unknown>;
+  onView(run: (v: View) => void): void;
+  onCommand(run: (c: Command) => void): void;
+  onToast(run: (t: Toast) => void): void;
+  onFind(run: (r: FindResult) => void): void;
+}

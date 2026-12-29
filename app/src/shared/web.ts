@@ -1,0 +1,77 @@
+// Small questions about web addresses
+
+/** Endings where the site is one part more, such as bbc.co.uk */
+const SECOND = new Set(['co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'ne', 'or']);
+
+/** The site an address belongs to: mail.google.com is google.com */
+export function siteOf(address: string): string {
+  let host: string;
+  try {
+    host = new URL(address).hostname;
+  } catch {
+    return '';
+  }
+  if (/^[\d.]+$|:/.test(host)) return host; // a number, not a name
+  const parts = host.split('.');
+  const last = parts.at(-1) ?? '';
+  const size = parts.length > 2 && last.length === 2 && SECOND.has(parts.at(-2) ?? '') ? 3 : 2;
+  return parts.slice(-size).join('.');
+}
+
+export const sameSite = (a: string, b: string) => siteOf(a) !== '' && siteOf(a) === siteOf(b);
+
+export function hostOf(address: string): string {
+  try {
+    return new URL(address).host.replace(/^www\./, '');
+  } catch {
+    return address;
+  }
+}
+
+/** Reads what somebody typed as an address, or returns null if it is not one */
+export function addressFrom(text: string): string | null {
+  const t = text.trim();
+  if (!t || /\s/.test(t)) return null;
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(t);
+  const named = /^[a-z][a-z\d+.-]*:\/\//i.test(t);
+  if (!named && !local && !/^[^/?#]+\.[a-z]{2,}(:\d+)?([/?#]|$)/i.test(t)) return null;
+  try {
+    const u = new URL(named ? t : (local ? 'http://' : 'https://') + t);
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname && !u.username && !u.password ? u.href : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A name for an address that isn't in the catalogue */
+export function nameFrom(address: string): string {
+  const site = siteOf(address);
+  if (/^[\d.]+$|:/.test(site)) return hostOf(address);
+  const word = site.split('.')[0] ?? site;
+  return word ? word[0]!.toUpperCase() + word.slice(1) : 'App';
+}
+
+/** The number that a page puts in its title: "(3) Inbox", "Inbox (3) - me", "* Slack" has none */
+export function countIn(title: string): number {
+  const m = /^\s*[([](\d{1,5})\+?[)\]]/.exec(title) ?? /\((\d{1,5}(?:,\d{3})*)\+?\)/.exec(title);
+  return m ? Math.min(99999, Number(m[1]!.replaceAll(',', ''))) : 0;
+}
+
+/** What may leave Dockyard for the browser or the mail app */
+export function opensOutside(address: string): boolean {
+  try {
+    return ['http:', 'https:', 'mailto:', 'tel:'].includes(new URL(address).protocol);
+  } catch {
+    return false;
+  }
+}
+
+/** What to say when Google's sign-in stops at something that Dockyard can't do */
+export function signInHint(address: string): { text: string; detail: string } | null {
+  let u: URL;
+  try { u = new URL(address); } catch { return null; }
+  if (u.hostname !== 'accounts.google.com') return null;
+  if (/\/challenge\/pk(\/|$)/.test(u.pathname)) return { text: 'Passkeys may not work here', detail: 'Choose “Try another way”, then your password' };
+  if (/\/rejected(\/|$)/.test(u.pathname)) return { text: 'Google refused this sign-in', detail: 'Reload and try again, or use this app in your browser' };
+  return null;
+}
