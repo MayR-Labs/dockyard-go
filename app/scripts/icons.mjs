@@ -89,8 +89,15 @@ async function draw(url, color) {
       // A square, also with round corners, is a tile already. Anything else gets one:
       // white, or in the colour of the app when it is white itself
       const [e, m, c1, c2] = [2, S / 2, Math.round(S * 0.1), Math.round(S * 0.9)];
-      const square = [[e, m], [S - 1 - e, m], [m, e], [m, S - 1 - e], [c1, c1], [c2, c1], [c1, c2], [c2, c2]].every(([i, y]) => at(i, y)[3] > 235);
-      const white = light / seen > 0.9;
+      const full = [[e, m], [S - 1 - e, m], [m, e], [m, S - 1 - e], [c1, c1], [c2, c1], [c1, c2], [c2, c2]].every(([i, y]) => at(i, y)[3] > 235);
+      const first = at(m, m);
+      let plain = full;
+      for (let q = 0; q < px.length && plain; q += 4) plain = px[q + 3] < 235 || Math.abs(px[q] - first[0]) + Math.abs(px[q + 1] - first[1]) + Math.abs(px[q + 2] - first[2]) < 40;
+      if (plain) return done(null);
+      // A small picture on a white square is better a bit larger
+      const lost = Math.min(...at(e, m).slice(0, 3)) > 250 && Math.max(dark[2] - dark[0], dark[3] - dark[1]) < S * 0.5;
+      const square = full && !lost;
+      const white = !full && light / seen > 0.9;
       // White around a picture is lost on a white tile, so it doesn't count for the size
       const [l, t, r, b] = white ? any : dark;
       const out = canvas(S);
@@ -98,6 +105,9 @@ async function draw(url, color) {
         const p = at(e, m);
         out.fillStyle = 'rgb(' + p[0] + ' ' + p[1] + ' ' + p[2] + ')';
         out.fillRect(0, 0, S, S);
+        // What is cut out of the middle is meant to be light
+        out.fillStyle = '#ffffff';
+        out.fillRect(S * 0.1, S * 0.1, S * 0.8, S * 0.8);
         out.drawImage(x.canvas, 0, 0);
       } else {
         out.fillStyle = white ? ${JSON.stringify(color)} : '#ffffff';
