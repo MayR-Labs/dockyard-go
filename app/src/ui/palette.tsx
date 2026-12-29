@@ -25,6 +25,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd)),
     cmd(v.dark ? 'Use the light theme' : 'Use the dark theme', () => void act('look', { mode: v.dark ? 'light' : 'dark' })),
     cmd('Theme', () => doors.show('theme')), cmd('Profiles', () => doors.show('profiles')), cmd('Notifications', () => doors.show('notifications')),
+    cmd('Quit Dockyard', () => void act('quit')),
   ];
   const q = text.trim().toLowerCase();
   const words = q.split(/\s+/);

@@ -212,6 +212,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
 
     // ---------- the rest ----------
+    quit: () => electron.quit(),
     dnd(on: boolean) {
       s().dnd = Boolean(on);
       to.changed(true);

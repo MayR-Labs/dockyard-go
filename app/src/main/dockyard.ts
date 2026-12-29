@@ -191,6 +191,12 @@ export class Dockyard {
     shown.show();
   }
 
+  /** Writes down now what is otherwise written in a moment, also the cookies */
+  keep(): void {
+    this.store.flush();
+    for (const s of new Set([...this.pages.values()].map((p) => p.view.webContents.session))) void s.cookies.flushStore();
+  }
+
   unnotify(page: Page, n: number): void { this.#shown.get(`${page.id} ${n}`)?.close(); }
 
   /** Shows an app, wherever it is */

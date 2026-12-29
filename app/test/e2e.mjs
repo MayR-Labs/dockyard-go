@@ -40,7 +40,9 @@ async function start() {
 }
 async function stop() {
   const gone = new Promise((r) => child.once('exit', r));
-  child.kill('SIGTERM');
+  // Windows has no such signal: it would end the app in the middle of its work
+  if (process.platform === 'win32') void ui.send('Runtime.evaluate', { expression: `dockyard.act('quit')` });
+  else child.kill('SIGTERM');
   await Promise.race([gone, wait(8000).then(() => { throw new Error('Dockyard did not quit'); })]);
 }
 const targets = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');

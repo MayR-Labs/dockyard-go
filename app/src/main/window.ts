@@ -62,6 +62,8 @@ export class ProfileWindow {
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
     this.win.on('close', () => { if (process.platform === 'linux') moved(); });
+    // Windows shuts down without asking the app to quit
+    if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
     this.win.on('closed', () => {
       to.closed(profile);
       if (!wc.isDestroyed()) wc.close(); // a view isn't closed with its window
