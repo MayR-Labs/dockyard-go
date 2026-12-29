@@ -1,5 +1,5 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { AppView, Bridge } from '../shared/view.ts';
 
 declare global {
@@ -62,9 +62,17 @@ export function Choice<T>({ title, value, options, hint, pick }: { title: string
   );
 }
 
+export interface Point { x: number; y: number }
+
 /** Something over the pages. Escape and a click beside it close it, and the keyboard stays in it. */
-export function Panel({ name, place, close, dim, children }: { name: string; place: string; close: () => void; dim?: boolean; children: ComponentChildren }) {
+export function Panel({ name, place, at, close, dim, children }: { name: string; place: string; /** Where the pointer was, for one that opens there */ at?: Point | undefined; close: () => void; dim?: boolean; children: ComponentChildren }) {
   const box = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!at) return;
+    const el = box.current!;
+    const fit = (v: number, size: number, room: number) => `${Math.max(12, Math.min(v, room - size - 12))}px`;
+    Object.assign(el.style, { right: 'auto', left: fit(at.x, el.offsetWidth, window.innerWidth), top: fit(at.y, el.offsetHeight, window.innerHeight) });
+  }, [at]);
   useEffect(() => {
     const el = box.current!;
     (el.querySelector<HTMLElement>('[data-first]') ?? el).focus();

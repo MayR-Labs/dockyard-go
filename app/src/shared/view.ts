@@ -48,7 +48,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Layout { over: boolean; panes: { id: string; rect: Rect }[] }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close';
 
 export interface Toast { text: string; detail?: string; file?: string }
 

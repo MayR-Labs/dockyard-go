@@ -20,11 +20,11 @@ function FindBar({ a, result, close }: { a: AppView; result: FindResult | null; 
   );
 }
 
-function Pane({ a, side, focus, split, roomy, grow, finding, result, endFind, startSplit, settings }: { a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; grow: number; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
+function Pane({ a, side, focus, split, roomy, bar, grow, finding, result, endFind, startSplit, settings }: { a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
   const live = a.awake && !a.failed;
   return (
     <section class={`pane ${focus ? 'focus' : ''}`} aria-label={full(a)} style={{ flex: `${grow} 1 0` }} onPointerDown={() => split && !focus && void act('side', side)}>
-      <div class="bar">
+      {bar && <div class="bar">
         <i class="corner" style={{ left: 0 }} /><i class="corner" style={{ right: 0 }} />
         <button aria-label="Back" title="Back" disabled={!a.back} onClick={() => void act('back', a.id)}><Icon name="back" /></button>
         {roomy && <button aria-label="Forward" title="Forward" disabled={!a.forward} onClick={() => void act('forward', a.id)}><Icon name="forward" /></button>}
@@ -34,7 +34,7 @@ function Pane({ a, side, focus, split, roomy, grow, finding, result, endFind, st
         <button aria-label={split ? 'Close this side' : 'Split view'} title={split ? 'Close this side' : 'Split view'} onClick={() => (split ? void act('closeSide', side) : startSplit())}><Icon name={split ? 'close' : 'split'} /></button>
         <button aria-label={`Settings of ${full(a)}`} title="App settings" onClick={settings}><Dots /></button>
         {a.loading && live && <span class="busy" />}
-      </div>
+      </div>}
       <div class="hole">
         {live ? <div class="fill" data-page={a.id} /> : (
           <div class="says">
@@ -48,7 +48,7 @@ function Pane({ a, side, focus, split, roomy, grow, finding, result, endFind, st
   );
 }
 
-export function Panes({ w, down, finding, result, endFind, dragging, startSplit, settings }: { w: WorkspaceView; down: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
+export function Panes({ w, down, bar, finding, result, endFind, dragging, startSplit, settings }: { w: WorkspaceView; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
   const [drag, setDrag] = useState<number | null>(null);
   const box = useRef<HTMLElement>(null);
   const ends = useRef<(() => void) | null>(null);
@@ -88,7 +88,7 @@ export function Panes({ w, down, finding, result, endFind, dragging, startSplit,
     e.preventDefault();
     void act('ratio', w.ratio + by);
   };
-  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} a={a} side={side} grow={grow} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
+  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} a={a} side={side} grow={grow} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
   return (
     <main ref={box} class={down ? 'down' : ''}>
       {pane(one, 0, two ? ratio : 1)}

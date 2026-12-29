@@ -38,11 +38,18 @@ header .who { display: flex; align-items: center; gap: 9px; height: 44px; paddin
 .toast span { font-size: 12.5px; }
 
 .body { flex: 1; min-height: 0; display: flex; }
-.apps { width: 244px; flex: none; display: flex; flex-direction: column; padding: 0 10px 10px; background: var(--frame); }
+.body.right { flex-direction: row-reverse; }
+.body.top { flex-direction: column; }
+.body.bottom { flex-direction: column-reverse; }
+.apps { position: relative; max-width: 45vw; flex: none; display: flex; flex-direction: column; padding: 0 10px 6px; background: var(--frame); }
 .apps.bare { width: 72px; }
+.apps.bare.small { width: 62px; }
+.apps.bare.large { width: 84px; }
 .apps .list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; scrollbar-width: none; padding: 1px; }
 .app { position: relative; display: flex; align-items: center; gap: 11px; min-height: 52px; padding: 6px 9px; border-radius: 10px; text-align: left; flex: none; }
 .app.on, .app:hover, .app.over { background: var(--active); }
+.small .app { min-height: 38px; padding-block: 4px; }
+.large .app { min-height: 66px; font-size: 15px; }
 .app .name { display: block; font-weight: 600; }
 .app .sub { display: block; font-size: 12.5px; }
 .bare .app .badge { position: absolute; top: 2px; right: 0; }
@@ -50,14 +57,43 @@ header .who { display: flex; align-items: center; gap: 9px; height: 44px; paddin
 .tile img { width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 12%; }
 .tile.asleep { opacity: .55; }
 .plus { width: 32px; height: 32px; border-radius: 8px; border: 1.5px dashed currentColor; display: grid; place-items: center; font-size: 18px; flex: none; }
-.foot { flex: none; padding: 12px 9px 4px; font-size: 13px; }
-.foot button { margin-top: 6px; width: 100%; min-height: 40px; border-radius: 9px; background: var(--active); font-weight: 600; font-size: 14px; }
+.foot { flex: none; padding-top: 8px; font-size: 13px; }
+.foot .count { padding: 4px 9px 0; }
+.foot .idle { margin: 6px 0 2px; width: 100%; min-height: 40px; padding: 0 12px; border-radius: 9px; background: var(--active); font-weight: 600; font-size: 14px; }
+.grip { display: grid; place-items: center; width: 100%; height: 26px; border-radius: 8px; cursor: grab; touch-action: none; }
+.grip:hover { background: var(--active); }
+.grip:active { cursor: grabbing; }
+/* It lies in the frame, because a page would take the pointer */
+.resize { position: absolute; top: 0; bottom: 0; right: 0; width: 9px; cursor: col-resize; touch-action: none; }
+.apps.right .resize { right: auto; left: 0; }
+.resize::after { content: ''; position: absolute; inset: 0 3px; border-radius: 2px; }
+.resize:hover::after, .resize:active::after, .resize:focus-visible::after { background: var(--on); }
+
+/* The list on the top or at the bottom */
+.apps.flat { max-width: none; width: auto; flex-direction: row; align-items: center; gap: 10px; padding: 0 10px 8px; }
+.apps.flat.bottom { padding: 8px 10px; }
+.flat .list { flex-direction: row; min-width: 0; overflow: auto hidden; }
+.flat .app { max-width: 220px; }
+.flat .foot { display: flex; align-items: center; gap: 10px; padding: 0; white-space: nowrap; }
+.flat .foot .count { padding: 0; }
+.flat .foot .idle { margin: 0; width: auto; }
+.flat .grip { width: 26px; height: 40px; }
+.flat .grip svg { transform: rotate(90deg); }
+
+/* Where the list can go, while it is dragged */
+.zones { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
+.zone { position: absolute; border: 2px dashed #fff; border-radius: 12px; background: rgba(8, 14, 18, .45); }
+.zone.on { background: #ffd91c; border: 2px solid #1a1d1f; }
+.zone.left, .zone.right { top: 130px; bottom: 90px; width: 84px; }
+.zone.top, .zone.bottom { left: 110px; right: 110px; height: 60px; }
+.zone.left { left: 12px; } .zone.right { right: 12px; }
+.zone.top { top: 62px; } .zone.bottom { bottom: 12px; }
 
 main { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; }
 main.down { flex-direction: column; }
 /* What is around the panes, without covering what is in them */
 .edge { background: var(--frame); flex: none; }
-.edge.right { width: 10px; }
+.edge.side { width: 10px; }
 .edge.bottom { height: 10px; }
 .pane { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; color: var(--ink); }
 .pane .bar { position: relative; display: flex; align-items: center; gap: 2px; height: 46px; flex: none; padding: 0 6px; background: var(--surface); border-radius: 11px 11px 0 0; border-bottom: 1px solid var(--line); }
@@ -123,8 +159,8 @@ select.field { appearance: none; background-image: linear-gradient(45deg, transp
 .panel h3 { margin: 18px 0 8px; font-size: 14px; }
 .panel .hint { margin: 7px 2px 0; font-size: 13px; color: var(--ink2); }
 .panel .lead { margin: 2px 0 0; color: var(--ink2); }
-.left { top: 58px; left: 12px; width: min(400px, calc(100% - 24px)); }
-.right { top: 58px; right: 12px; width: min(390px, calc(100% - 24px)); }
+.panel.left { top: 58px; left: 12px; width: min(400px, calc(100% - 24px)); }
+.panel.right { top: 58px; right: 12px; width: min(390px, calc(100% - 24px)); }
 .middle { top: 100px; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 32px)); max-height: calc(100% - 120px); padding: 26px; }
 .palette { top: 96px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100% - 32px)); padding: 0; overflow: hidden; }
 .palette input { width: 100%; height: 62px; padding: 0 22px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font-size: 19px; outline: none; }
@@ -136,6 +172,16 @@ select.field { appearance: none; background-image: linear-gradient(45deg, transp
 .choice { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--soft); }
 .choice button { flex: 1; min-height: 40px; padding: 0 4px; border-radius: 9px; font-weight: 600; }
 .choice button.on { background: var(--fill); color: #fff; }
+.places { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.places button { display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 8px 2px 6px; border-radius: 11px; font-size: 13px; font-weight: 600; }
+.places button:hover { background: var(--soft); }
+.places button.on { background: var(--fill); color: #fff; }
+.mini { position: relative; width: 48px; height: 34px; border: 1.5px solid currentColor; border-radius: 6px; overflow: hidden; }
+.mini i { position: absolute; background: currentColor; }
+.mini.left i { inset: 0 auto 0 0; width: 13px; }
+.mini.right i { inset: 0 0 0 auto; width: 13px; }
+.mini.top i { inset: 0 0 auto; height: 10px; }
+.mini.bottom i { inset: auto 0 0; height: 10px; }
 .colors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .colors button { min-height: 54px; border-radius: 11px; color: #fff; font-size: 13px; font-weight: 600; }
 .colors button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 5px var(--accentInk); }

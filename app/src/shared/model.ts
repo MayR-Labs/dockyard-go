@@ -34,11 +34,25 @@ export interface Workspace {
   ratio: number;
 }
 
+export type Edge = 'left' | 'right' | 'top' | 'bottom';
+export type Size = 'small' | 'medium' | 'large';
+
 export interface Look {
   mode: Mode;
   color: ColorId;
   tint: boolean;
+  /** The side of the window where the apps are listed */
+  list: Edge;
+  /** The list is put away. It comes back to the same side */
+  hidden: boolean;
   names: boolean;
+  size: Size;
+  /** Of the list with names, on the left or the right */
+  width: number;
+  /** The bar above a page. A split always has them, to tell its sides apart */
+  bar: boolean;
+  /** How many apps are awake, at the end of the list */
+  count: boolean;
 }
 
 export interface Bounds { x: number; y: number; width: number; height: number }
@@ -78,6 +92,10 @@ export type ColorId = keyof typeof COLORS;
 export const COLOR_IDS = Object.keys(COLORS) as ColorId[];
 
 export const RATIO = { min: 25, max: 75 };
+export const EDGES: readonly Edge[] = ['left', 'right', 'top', 'bottom'];
+export const SIZES: readonly Size[] = ['small', 'medium', 'large'];
+/** Of the list. Narrower than `names`, it has only icons */
+export const WIDTH = { names: 140, min: 170, usual: 244, max: 420 };
 
 /** Chat, email and calendars can't tell you anything while they sleep, so they don't */
 export const STAYS_AWAKE = new Set(['Email', 'Messaging', 'Calendar']);
@@ -86,7 +104,10 @@ export function newId(): string {
   return crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 }
 
-export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, tint: true, names: true });
+/** How the window is laid out until someone changes it */
+export const USUAL = { list: 'left', hidden: false, names: true, size: 'medium', width: WIDTH.usual, bar: true, count: true } as const satisfies Partial<Look>;
+
+export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, tint: true, ...USUAL });
 
 export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50 });
 
@@ -153,6 +174,9 @@ export function splitWith(w: Workspace, id: string): void {
   w.second = id;
   w.side = 1;
 }
+
+/** What dragging the edge of the list to a width means */
+export const widthFor = (px: number): Partial<Look> => (px < WIDTH.names ? { names: false } : { names: true, width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, px))) });
 
 export function closeSide(w: Workspace, side: 0 | 1): void {
   if (w.second === null) return;
@@ -260,13 +284,22 @@ const color = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v
 /** It becomes the name of a folder, so it can't be just anything */
 const id = (v: unknown) => (typeof v === 'string' && /^[a-z0-9]{6,32}$/.test(v) ? v : newId());
 
+/** Takes what is good of a change, or of a file, and keeps the rest as it was */
+export function readLook(raw: unknown, was: Look): Look {
+  const l = rec(raw);
+  return {
+    mode: oneOf(l.mode, ['light', 'dark', 'system'], was.mode), color: oneOf(l.color, COLOR_IDS, was.color), tint: bool(l.tint, was.tint),
+    list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), size: oneOf(l.size, SIZES, was.size),
+    width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count),
+  };
+}
+
 /** Makes a whole state of what was in the file, whoever changed it. It throws if it is from a newer Dockyard. */
 export function readState(raw: unknown): Saved {
   const from = rec(raw);
   if (num(from.version, 1) > 1) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
   const profiles = list(from.profiles).map((x): Profile => {
     const p = rec(x);
-    const look = rec(p.look);
     const workspaces = list(p.workspaces).map((y): Workspace => {
       const w = rec(y);
       const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
@@ -286,7 +319,7 @@ export function readState(raw: unknown): Saved {
     const sizes = [b.x, b.y, b.width, b.height].map((v) => num(v, Number.NaN));
     return {
       id: id(p.id), name: cleanName(str(p.name, ''), 'Profile'), workspaces,
-      look: { mode: oneOf(look.mode, ['light', 'dark', 'system'], 'system'), color: oneOf(look.color, COLOR_IDS, 'harbour'), tint: bool(look.tint, true), names: bool(look.names, true) },
+      look: readLook(p.look, defaultLook()),
       open: workspaces.some((w) => w.id === p.open) ? (p.open as string) : workspaces[0]!.id,
       ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]! } } : {}),
     };

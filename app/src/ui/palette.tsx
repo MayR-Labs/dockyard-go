@@ -1,11 +1,11 @@
 import { useRef, useState } from 'preact/hooks';
-import { COLORS } from '../shared/model.ts';
+import { COLORS, type Edge, type Look } from '../shared/model.ts';
 import type { AppView, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { act, full, Panel, Tile } from './parts.tsx';
 
 interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; icon?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { catalogue: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'profiles' | 'notifications' | 'workspace' | 'settings') => void }
+export interface Doors { split: () => void; catalogue: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -16,15 +16,22 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const cmd = (name: string, run: () => void, where = 'Command', color = '#5b666c'): Hit => ({ key: `${where} ${name}`, name, where, tile: { name: name.replace(/^(Go to|Open|Turn|Use) /, ''), color }, run: go(run) });
 
   const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.map((a) => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, tile: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })));
+  const l = v.profile.look;
+  const look = (x: Partial<Look>) => () => void act('look', x);
+  const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
   const commands: Hit[] = [
     ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'Workspace')),
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), 'Profile', COLORS[p.color][1])),
     cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
-    ...(current ? [cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
+    ...(current ? [cmd('Back', () => void act('back', current.id)), cmd('Reload', () => void act('reload', current.id)), cmd('Split view', doors.split), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
     cmd('Sleep apps not in view', () => void act('sleepIdle')),
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd)),
     cmd(v.dark ? 'Use the light theme' : 'Use the dark theme', () => void act('look', { mode: v.dark ? 'light' : 'dark' })),
-    cmd('Theme', () => doors.show('theme')), cmd('Profiles', () => doors.show('profiles')), cmd('Notifications', () => doors.show('notifications')),
+    cmd('Theme', () => doors.show('theme')), cmd('Layout', () => doors.show('layout')), cmd('Profiles', () => doors.show('profiles')), cmd('Notifications', () => doors.show('notifications')),
+    ...places.filter(([, list]) => l.hidden || list !== l.list).map(([where, list]) => cmd(`App list ${where}`, look({ list, hidden: false }), 'Layout')),
+    cmd(l.hidden ? 'Show the app list' : 'Hide the app list', look({ hidden: !l.hidden }), 'Layout'),
+    cmd(l.names ? 'App list with only icons' : 'App list with names', look({ names: !l.names, hidden: false }), 'Layout'),
+    cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'Layout'),
     cmd('Quit Dockyard', () => void act('quit')),
   ];
   const q = text.trim().toLowerCase();

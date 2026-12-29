@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
-import { COLOR_IDS, COLORS, type Notify, type SavedApp } from '../shared/model.ts';
+import { COLOR_IDS, COLORS, type Edge, type Look, type Notify, type SavedApp, type Size, USUAL } from '../shared/model.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
-import { act, ago, Choice, full, Icon, NameField, Panel, Tile } from './parts.tsx';
+import { act, ago, Choice, full, Icon, NameField, Panel, type Point, Tile } from './parts.tsx';
 
 type Close = { close: () => void };
 
@@ -111,9 +111,35 @@ export function Theme({ v, close }: { v: View } & Close) {
       <p class="lead">Other profiles keep their own.</p>
       <Choice title="Light or dark" value={l.mode} options={[['Light', 'light'], ['Dark', 'dark'], ['System', 'system']]} pick={(mode) => look({ mode })} hint="This is for Dockyard’s own window. Sites follow your system." />
       <Choice title="Frame" value={l.tint} options={[['Coloured', true], ['Plain', false]]} pick={(tint) => look({ tint })} />
-      <Choice title="App list" value={l.names} options={[['Icons and names', true], ['Icons only', false]]} pick={(names) => look({ names })} />
       <h3>Colour</h3>
       <div class="colors">{COLOR_IDS.map((c) => <button key={c} class={l.color === c ? 'on' : ''} aria-pressed={l.color === c} style={{ background: COLORS[c][1] }} onClick={() => look({ color: c })}>{COLORS[c][0]}</button>)}</div>
+    </Panel>
+  );
+}
+
+const PLACES: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
+
+export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined } & Close) {
+  const l = v.profile.look;
+  const look = (x: Partial<Look>) => void act('look', x);
+  const picture = (name: string, on: boolean, change: Partial<Look>, edge: Edge | 'none') => (
+    <button key={name} class={on ? 'on' : ''} aria-pressed={on} onClick={() => look(change)}><span aria-hidden="true" class={`mini ${edge}`}><i /></span>{name}</button>
+  );
+  const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
+  const usual = (Object.keys(USUAL) as (keyof typeof USUAL)[]).every((k) => l[k] === USUAL[k]);
+  return (
+    <Panel name="Layout" place="right" at={at} close={close}>
+      <h2>Layout for {v.profile.name}</h2>
+      <section role="group" aria-label="App list">
+        <h3>App list</h3>
+        <div class="places">{PLACES.map(([name, list]) => picture(name, !l.hidden && l.list === list, { list, hidden: false }, list))}{picture('Hidden', l.hidden, { hidden: true }, 'none')}</div>
+        <p class="hint">{l.hidden ? `${mod}K still finds every app, and ${mod}${v.platform === 'darwin' ? '⇧' : 'Shift+'}\\ brings the list back.` : 'You can also drag the list to another side by its dots.'}</p>
+      </section>
+      <Choice title="In the list" value={l.names} options={[['Icons and names', true], ['Icons only', false]]} pick={(names) => look({ names, hidden: false })} />
+      <Choice<Size> title="Size" value={l.size} options={[['Small', 'small'], ['Medium', 'medium'], ['Large', 'large']]} pick={(size) => look({ size, hidden: false })} />
+      <Choice title="How many are awake" value={l.count} options={[['Show', true], ['Hide', false]]} pick={(count) => look({ count })} hint={l.names ? undefined : 'It is only there in a list with names.'} />
+      <Choice title="Bar above the page" value={l.bar} options={[['Always', true], ['Only in a split', false]]} pick={(bar) => look({ bar })} hint={l.bar ? undefined : `Back, reload and the rest are in ${mod}K and on their keys.`} />
+      <div class="row end"><button class="calm" disabled={usual} onClick={() => look(USUAL)}>Back to how it was at first</button></div>
     </Panel>
   );
 }

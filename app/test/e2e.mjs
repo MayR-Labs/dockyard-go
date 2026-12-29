@@ -25,6 +25,9 @@ const [one, two] = await Promise.all([site('One'), site('Two')]);
 
 // ---------- Dockyard, and a line to its pages ----------
 let child, port;
+// Nothing stays behind, also when the test is stopped
+process.on('exit', () => child?.exitCode === null && child.kill('SIGKILL'));
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 async function start() {
   child = spawn(program, [...rest, '--remote-debugging-port=0'], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400' }, stdio: ['ignore', 'inherit', 'pipe'] });
   port = await new Promise((done, no) => {
@@ -64,6 +67,15 @@ class Line {
   ready() { return until(() => this.run(`location.protocol !== 'about:' && document.readyState === 'complete' && Boolean(document.querySelector('h1, header'))`), 'the page'); }
   async key(key, code, vk, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers }); }
   type(text) { return this.send('Input.insertText', { text }); }
+  async mouse(type, x, y, more = {}) { await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more }); }
+  async drag(what, to, during) {
+    const [x, y] = await this.run(`(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    await this.mouse('mousePressed', x, y);
+    for (const k of [0.3, 0.7, 1]) await this.mouse('mouseMoved', x + (to[0] - x) * k, y + (to[1] - y) * k);
+    await during?.();
+    await this.mouse('mouseMoved', ...to); // the mouse of whoever sits here may have moved it since
+    await this.mouse('mouseReleased', ...to);
+  }
   async shot(name) { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from((await this.send('Page.captureScreenshot')).result.data, 'base64')); }
 }
 async function until(f, what, ms = 10_000) {
@@ -216,6 +228,55 @@ await step('theme, workspaces and a second profile', async () => {
   await ui.run(`dockyard.act('addProfile', 'Studio')`);
   await until(async () => (await targets()).filter(isUi).length === 2, 'its window');
   await saved((s) => s.windows.length === 2 && s.profiles[1].look.color !== 'kelp', 'the profile');
+});
+await step('the list moves by its dots, and its edge makes it wider or only icons', async () => {
+  const main = JSON.stringify(state().profiles[0].workspaces[0].id);
+  const look = (f, what) => saved((s) => f(s.profiles[0].look), what);
+  // A window that is covered isn't drawn, and the mouse waits for that
+  await ui.run(`dockyard.act('openProfile', ${JSON.stringify(state().profiles[0].id)})`);
+  await ui.run(`dockyard.act('openWorkspace', ${main})`);
+  await until(() => ui.run(`document.visibilityState === 'visible' && new Promise((r) => { requestAnimationFrame(() => r(true)); setTimeout(() => r(false), 300); })`), 'a window that is drawn');
+  await until(() => ui.run(`document.querySelectorAll('[data-page]').length === 2`), 'the panes');
+  const [w, h] = await ui.run('[innerWidth, innerHeight]');
+  const box = (what) => ui.run(`(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()`);
+  const free = async () => { // no page lies under the list
+    const [l, t, r, b] = await box('nav.apps');
+    for (const i of [0, 1]) {
+      const p = await ui.run(`(() => { const r = document.querySelectorAll('[data-page]')[${i}].getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; })()`);
+      assert.ok(p[2] - p[0] > 100 && p[3] - p[1] > 100 && (p[0] >= r || p[2] <= l || p[1] >= b || p[3] <= t), `a page at ${p} and the list at ${[l, t, r, b]}`);
+    }
+  };
+  await ui.drag('.resize', [330, 300]);
+  await look((l) => l.width === 330 && l.names, 'a wider list');
+  await free();
+  await ui.drag('.resize', [60, 300]);
+  await look((l) => !l.names, 'only icons');
+  for (const [side, to] of [['right', [w - 30, h / 2]], ['bottom', [w / 2, h - 20]], ['top', [w / 2, 80]], ['left', [20, h / 2]]]) {
+    await ui.drag('.grip', to, async () => {
+      await until(() => ui.run(`Boolean(document.querySelector('.zone.on.${side}'))`), `the place ${side}`);
+      if (side === 'bottom') await ui.shot('moving');
+    });
+    await look((l) => l.list === side, side);
+    await until(() => ui.run(`Boolean(document.querySelector('nav.apps.${side}')) && !document.querySelector('.zones')`), 'the list there');
+    await free();
+  }
+  assert.equal(await ui.run(`Boolean(document.querySelector('.panel'))`), false, 'moving it does not open the panel');
+});
+await step('the layout is a click away, and goes back to how it was', async () => {
+  const look = (f, what) => saved((s) => f(s.profiles[0].look), what);
+  await ui.run(`document.querySelector('nav.apps .list').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 40, clientY: innerHeight - 40 }))`);
+  await until(() => ui.run(`(() => { const r = document.querySelector('.panel')?.getBoundingClientRect(); return r && r.bottom <= innerHeight && r.left === 40; })()`), 'the panel at the pointer');
+  await click('Bottom');
+  await click('Icons and names');
+  await click('Large');
+  await click('Only in a split');
+  await look((l) => l.list === 'bottom' && l.names && l.size === 'large' && !l.bar, 'the choices');
+  await ui.shot('layout');
+  await click('Hidden');
+  await until(() => ui.run(`!document.querySelector('nav.apps')`), 'no list');
+  await click('Back to how it was at first');
+  await look((l) => l.list === 'left' && !l.hidden && l.bar && l.size === 'medium' && l.width === 244, 'the usual');
+  await ui.key('Escape', 'Escape', 27);
 });
 await step('a page of an app can’t use what is for the window', async () => {
   assert.equal(await a.run('typeof window.dockyard'), 'undefined');

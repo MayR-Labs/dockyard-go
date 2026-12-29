@@ -21,6 +21,9 @@ dockyard          # makes the app on your computer the first time, then opens it
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png" alt="The settings of one app: when it sleeps, its notifications and its sound" width="100%"></a><br><b>Each app its own way</b><br><sub>Sleep, notifications, sound and name.</sub></td>
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/theme.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/theme.png" alt="The theme panel: light or dark, a coloured or plain frame, and eight colours" width="100%"></a><br><b>A colour for each profile</b><br><sub>So you see at once where you are.</sub></td>
 </tr>
+<tr>
+<td colspan="2" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png" alt="The app list at the bottom of the window, and the layout panel with pictures of the five places it can have" width="100%"></a><br><b>The list where you want it</b><br><sub>Drag it to any side, make it wider, or keep only the icons.</sub></td>
+</tr>
 </table>
 
 ---
@@ -34,7 +37,8 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
 - **🪟 Split view** shows two apps side by side, and each workspace remembers its own.
 - **⌨️ ⌘K** goes to any app or workspace and runs the common commands.
-- **🎨 Themes**: light, dark or your system's, eight colours, and a list with names or only icons.
+- **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Right-click it for the rest: its size, the count of apps that are awake, and the bar above the page. Each profile has its own.
+- **🎨 Themes**: light, dark or your system's, and eight colours.
 - **🔒 No account, no tracking, no server.** What you do stays on your computer.
 
 ---
@@ -103,7 +107,8 @@ On Windows and Linux, `⌘` is `Ctrl`.
 | `⌘+`, `⌘-`, `⌘0` | Zoom |
 | `⌘⇧S` | Put the app to sleep |
 | `⌘⇧P`, `⌘⇧N`, `⌘,`, `⌘⇧,` | Profiles, notifications, theme, settings of the app |
-| `Alt+↑`, `Alt+↓` | Move the app in the list |
+| `⌘⇧L`, `⌘⇧\` | Layout, and show or hide the app list |
+| `Alt+↑`, `Alt+↓` | Move the app in the list. `Alt+←` and `Alt+→` when it is on the top or at the bottom |
 
 ---
 

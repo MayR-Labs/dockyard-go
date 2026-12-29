@@ -203,11 +203,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     },
     look(change: Partial<m.Look>) {
-      const l = p().look;
-      if (['light', 'dark', 'system'].includes(change.mode as string)) l.mode = change.mode!;
-      if (m.COLOR_IDS.includes(change.color as m.ColorId)) l.color = change.color!;
-      if (typeof change.tint === 'boolean') l.tint = change.tint;
-      if (typeof change.names === 'boolean') l.names = change.names;
+      p().look = m.readLook(change, p().look);
       to.changed(true);
     },
 

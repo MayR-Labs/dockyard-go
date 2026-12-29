@@ -16,6 +16,11 @@ export function setMenu(to: Dockyard): void {
     void f(actions(to, w), x.side === 1 && x.second ? x.second : x.open, x);
   };
   const onApp = (label: string, accelerator: string, f: (a: Actions, app: string) => unknown, more: MenuItemConstructorOptions = {}): MenuItemConstructorOptions => ({ label, accelerator, click: run((a, app) => app && f(a, app)), ...more });
+  const look = (label: string, change: (l: m.Look) => Partial<m.Look>, accelerator?: string): MenuItemConstructorOptions => ({ label, ...(accelerator ? { accelerator } : {}), click: () => {
+    const w = to.front();
+    const p = w && m.profileOf(to.state, w.profile);
+    if (w && p) actions(to, w).look(change(p.look));
+  } });
   const line: MenuItemConstructorOptions = { type: 'separator' };
 
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -63,6 +68,15 @@ export function setMenu(to: Dockyard): void {
       tell('Notifications', 'CmdOrCtrl+Shift+N', 'notifications'),
       tell('App settings', 'CmdOrCtrl+Shift+,', 'settings'),
       tell('Theme', 'CmdOrCtrl+,', 'theme'),
+      line,
+      { label: 'App list', submenu: [
+        ...([['On the left', 'left'], ['On the right', 'right'], ['On top', 'top'], ['At the bottom', 'bottom']] as const).map(([label, list]) => look(label, () => ({ list, hidden: false }))),
+        line,
+        look('Names or only icons', (l) => ({ names: !l.names })),
+        look('Show or hide', (l) => ({ hidden: !l.hidden }), 'CmdOrCtrl+Shift+\\'),
+      ] },
+      look('Bar above the page', (l) => ({ bar: !l.bar })),
+      tell('Layout', 'CmdOrCtrl+Shift+L', 'layout'),
       line,
       onApp('Put the app to sleep', 'CmdOrCtrl+Shift+S', (a, id) => a.sleep(id)),
       { label: 'Sleep apps not in view', click: run((a) => a.sleepIdle()) },
