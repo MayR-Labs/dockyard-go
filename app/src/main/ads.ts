@@ -37,6 +37,8 @@ export class Ads {
   #at = 0;
   #with = false; // whether trackers are in the lists that are there
   #work: Promise<void> | null = null;
+  /** The lists that are here are being read. What the first pages ask for waits for that, or they would show ads until somebody reloads them */
+  #opening: Promise<unknown> | null = null;
   readonly #here = new Map<string, number>();
   readonly #sessions = new Map<string, Session>();
   #soon: ReturnType<typeof setTimeout> | null = null;
@@ -64,11 +66,15 @@ export class Ads {
       const { trackers } = this.#to.state.ads;
       if (!this.#engine) {
         this.#state = 'loading';
+        let read = () => {};
+        this.#opening = Promise.race([new Promise<void>((r) => { read = r; }), new Promise((r) => setTimeout(r, 5000))]);
         this.#to.changed();
         try {
           const is = JSON.parse(await fs.promises.readFile(path.join(this.#dir, 'lists.json'), 'utf8')) as { at: number; trackers: boolean; file: string };
           if (is.file === file) { this.#open(await fs.promises.readFile(path.join(this.#dir, file))); this.#at = is.at; this.#with = is.trackers; }
         } catch { /* there are none yet, or they are of another version */ }
+        this.#opening = null;
+        read();
       }
       if (this.#engine && !fresh && this.#with === trackers && Date.now() - this.#at < 4 * DAY && this.#at <= Date.now()) return;
       const lists = await Promise.all([...ADS, ...(trackers ? TRACKERS : [])].map(fetched));
@@ -100,9 +106,10 @@ export class Ads {
 
   #watch(login: string, s: Session): void {
     if (!this.#on) return s.webRequest.onBeforeRequest(null);
-    s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, (d, done) => {
+    s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, async (d, done) => {
       let stop = false;
       try {
+        if (this.#opening && d.resourceType !== 'mainFrame') await this.#opening;
         if (this.#engine && d.resourceType !== 'mainFrame' && !(d.webContentsId !== undefined && hushed.has(d.webContentsId))) {
           const app = this.#appOf(d.webContentsId, login);
           const from = d.frame?.url || d.webContents?.getURL() || d.referrer || '';
@@ -133,7 +140,7 @@ export class Ads {
     let later: ReturnType<typeof setTimeout>[] = [];
     // Pages go on putting things in after they are there
     const again = () => { later.forEach(clearTimeout); later = [0, 1500, 5000].map((t) => setTimeout(() => void look(), t)); };
-    wc.on('did-navigate', () => { this.#here.delete(id); const u = url(); if (u) hide(this.#engine!.hides(u, null)); });
+    wc.on('did-navigate', async () => { this.#here.delete(id); await this.#opening; const u = url(); if (u) hide(this.#engine!.hides(u, null)); });
     wc.on('dom-ready', () => void look());
     wc.on('did-stop-loading', again);
     wc.on('did-navigate-in-page', again);

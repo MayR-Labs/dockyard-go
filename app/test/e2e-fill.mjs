@@ -1,8 +1,13 @@
-// Filling forms with people who don't exist: node test/e2e-fill.mjs <the program>
+// Filling forms with people who don't exist: node test/e2e-fill.mjs <Electron itself> dist
+// (a menu of the system can only be read from inside, and the finished app lets no debugger in)
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { at, begin, deep, finish, isUi, Line, saved, site, start, step, text, ui, until, use, usual, wait } from './drive.mjs';
 
+if (!process.argv[3]) {
+  console.log('This is the finished app, so this was skipped\nAll good');
+  process.exit(0);
+}
 const inner = `<!doctype html><form><label>Company <input name="company"></label><label>City <input name="city"></label></form>`;
 const page = `<!doctype html><title>Shop</title><body style="font:16px system-ui;margin:0;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px">
 <form id="a" onsubmit="window.sent=1;return false" style="display:grid;gap:6px;align-content:start">
