@@ -305,6 +305,25 @@ test('whatever three computers do, in any order, they end with the same', () => 
   }
 });
 
+test('what a newer Dockyard has there, and this one doesn’t know, stays as it was', () => {
+  const { s, a, b, first, both } = pair();
+  const t = '1800000001000-0-newone';
+  s.put([{ key: 'secret:abc', rec: { f: { x: ['locked', t] } }, rev: 0 }]);
+  const key = `app:${first(a).apps[0]!.id}`;
+  const app = s.rows.get(key)!;
+  s.put([{ key, rec: { ...app.rec, f: { ...app.rec.f, shiny: [true, t] } }, rev: app.rev }]);
+  both();
+  // It works on, is started again, and changes the very thing that has more to it
+  a.r = new Replica(readKept(JSON.parse(JSON.stringify(a.r.kept))));
+  a.state = readState(JSON.parse(JSON.stringify(a.state)))!;
+  first(a).apps[0]!.name = 'Post';
+  first(b).name = 'Other';
+  both();
+  a.state = a.r.recovered(a.state);
+  both();
+  assert.deepEqual(s.rows.get('secret:abc')!.rec, { f: { x: ['locked', t] } });
+  assert.deepEqual([s.rows.get(key)!.rec.f.shiny![0], s.rows.get(key)!.rec.f.name![0]], [true, 'Post']);
+});
 test('a window that has an old list doesn’t undo what came in', () => {
   const x = (id: string, text = id) => ({ id, text });
   const seen = [x('a'), x('b'), x('c')];
