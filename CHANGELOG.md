@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-30
+
+The app is the same as in 0.1.0.
+
+### Fixed
+
+- The files of a release are signed, so you can check that they were built by this repository: `gh attestation verify dockyard-linux-amd64 --repo MayR-Labs/dockyard-go`. Those of 0.1.0 were not.
+
 ## [0.1.0] - 2026-12-30
 
 The first version of the new Dockyard, written anew after
