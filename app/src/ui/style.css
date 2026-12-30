@@ -960,7 +960,7 @@ button.item > svg { flex: none; color: var(--ink2); }
 .qr .reads { min-height: 44px; max-width: 340px; text-align: center; color: var(--ink2); font-size: 14px; }
 .qr .reads b { color: var(--danger); }
 .qr .side_ { display: flex; flex-direction: column; min-height: 0; }
-.qr .top { flex: none; padding: 15px 60px 11px 22px; }
+.qr .side_ .top { flex: none; padding: 15px 60px 11px 22px; background: none; color: inherit; -webkit-app-region: no-drag; }
 .qr .set_ { flex: 1; min-height: 0; padding: 4px 22px 24px; overflow-y: auto; }
 .qr .set_ > label { display: block; margin: 0 0 5px; font-weight: 600; }
 .qr textarea, .qr .set_ > input:not(.gone) { width: 100%; margin-bottom: 12px; }

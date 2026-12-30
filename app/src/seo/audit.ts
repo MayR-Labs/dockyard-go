@@ -7,6 +7,9 @@ export interface Api {
   start(): Promise<{ url: string; app: string }>; get(url: string, from: string, how: 'page' | 'head' | 'picture'): Promise<Got>; visit(url: string, signed: boolean): Promise<Visit>; stop(): Promise<void>; keep(title: string, text: string): Promise<void>;
 }
 const page = (text: string) => new DOMParser().parseFromString(text, 'text/html');
+/** What a server says that has too much to do just now */
+const BUSY = [429, 502, 503, 504];
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const isPage = (g: Got) => g.status === 200 && (/html/i.test(g.headers['content-type'] ?? '') || /^\s*<(!doctype html|html)/i.test(g.text));
 /** So many at once, in order */
 export async function each<T>(all: Iterable<T>, n: number, f: (x: T) => Promise<unknown>): Promise<void> { const it = all[Symbol.iterator](); await Promise.all(Array.from({ length: n }, async () => { for (let x = it.next(); !x.done; x = it.next()) await f(x.value); })); }
@@ -72,14 +75,16 @@ export async function audit(api: Api, asked: string, phrase: string, signed: boo
   // Nothing is asked that could change something, such as signing out
   const some = [...links.filter((l) => URL.parse(l)?.host === host).slice(0, 120), ...links.filter((l) => URL.parse(l)?.host !== host).slice(0, 60)].filter((l) => !/(log|sign)-?_?out|delete|remove|unsubscribe/i.test(l));
   let n = 0;
-  await each(some, 6, async (l) => {
-    if (stopped()) return;
+  const ask = async (l: string) => {
     let g = await api.get(l, url, 'head');
     // Some servers don't know this way to ask
     if ([400, 403, 404, 405, 501].includes(g.status) || (g.error && !g.status && !/not asked|NAME_NOT_RESOLVED|stopped/.test(g.error))) g = await api.get(l, url, 'page');
     checked[l] = { status: g.status, to: g.chain.length ? g.url : '', error: g.error };
-    say(`Trying links: ${++n} of ${some.length}`);
-  });
+  };
+  await each(some, 5, async (l) => { if (stopped()) return; await ask(l); say(`Trying links: ${++n} of ${some.length}`); });
+  // So many questions at once can be too much for a server. That says nothing about the link, so it is asked again, slowly
+  const busy = some.filter((l) => BUSY.includes(checked[l]?.status ?? 0));
+  if (busy.length && !stopped()) { say('Trying some links again'); await pause(1500); await each(busy.slice(0, 40), 2, async (l) => { if (!stopped()) await ask(l); }); }
   go();
   const [w, h] = picture?.data ? await sizeOf(picture.data) : [0, 0];
   return {
@@ -109,7 +114,8 @@ export async function crawl(api: Api, from: string, most: number, say: (n: numbe
     const next: string[] = [];
     await each(now, 4, async (url) => {
       if (stopped()) return;
-      const g = await api.get(url, from, 'page');
+      let g = await api.get(url, from, 'page');
+      if (BUSY.includes(g.status)) { await pause(1500); g = await api.get(url, from, 'page'); }
       const row: Row = { url, status: g.chain[0]?.status ?? g.status, to: g.chain.length ? g.url : '', title: '', description: '', h1: '', words: 0, depth: depth.get(url)!, into: 0, noindex: false, canonical: '', ms: g.ms, error: g.error, mapped: mapped.has(url), mute: 0 };
       rows.set(url, row);
       let links: string[] = [];

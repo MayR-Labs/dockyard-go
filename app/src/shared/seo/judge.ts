@@ -162,10 +162,13 @@ export function judge(r: Report): Finding[] {
   const inner = go.filter((l) => l.inside);
   add('links', 'inner', 4, inner.length ? 'good' : 'warn', inner.length ? `${many(inner.length, 'link')} to your own pages, and ${go.length - inner.length} to others` : 'There are no links to other pages of the site', inner.length ? '' : 'People and search engines go on from here by them.', inner.length ? '' : 'Link to pages that fit.');
   const state = (l: { url: string }) => r.checked[l.url.replace(/#.*/, '')];
-  const broken = go.filter((l) => { const c = state(l); return c && (c.status === 404 || c.status === 410 || c.status >= 500 || (c.error && c.error !== 'not asked' && c.error !== 'stopped' && !c.status)); });
-  const asked = go.filter((l) => { const c = state(l); return c && c.error !== 'not asked' && c.error !== 'stopped'; }).length;
+  const busy = (l: { url: string }) => [429, 503].includes(state(l)?.status ?? 0);
+  const broken = go.filter((l) => { const c = state(l); return c && !busy(l) && (c.status === 404 || c.status === 410 || c.status >= 500 || (c.error && c.error !== 'not asked' && c.error !== 'stopped' && !c.status)); });
+  const asked = go.filter((l) => { const c = state(l); return c && !busy(l) && c.error !== 'not asked' && c.error !== 'stopped'; }).length;
   const show = (l: { url: string; text: string }) => ({ text: l.text || '(no words)', url: l.url });
   if (asked) add('links', 'broken', 8, broken.length ? 'bad' : 'good', broken.length ? `${many(broken.length, 'link')} ${broken.length === 1 ? 'leads' : 'lead'} nowhere` : `All ${asked} links that were tried work`, broken.length ? 'People turn back, and search engines trust the page less.' : '', broken.length ? 'Mend them or take them away.' : '', broken.map((l) => ({ ...show(l), more: state(l)!.status ? String(state(l)!.status) : state(l)!.error })));
+  const full = go.filter(busy);
+  if (full.length) add('links', 'busy', 0, 'info', `${many(full.length, 'link')} couldn’t be tried`, 'The server said twice that it has too much to do. That happens when many pages are asked for at once.', 'Check again later.', full.map((l) => ({ ...show(l), more: String(state(l)!.status) })));
   const sent = inner.filter((l) => state(l)?.to && !same(state(l)!.to, l.url));
   if (sent.length) add('links', 'sent', 2, 'warn', `${many(sent.length, 'link')} to your own pages ${sent.length === 1 ? 'is' : 'are'} sent on`, 'It costs a moment each time.', 'Link to where they lead.', sent.map((l) => ({ ...show(l), more: `→ ${state(l)!.to}` })));
   const mute = p.links.filter((l) => !l.text && !/^(javascript|data):/i.test(l.raw));

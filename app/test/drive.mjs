@@ -72,7 +72,8 @@ export class Line {
   ready() { return until(() => this.run(`location.protocol !== 'about:' && document.readyState === 'complete' && Boolean(document.querySelector('h1, header'))`), 'the page'); }
   async key(key, code, vk, modifiers = 0, text) { for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers, ...(text && type === 'keyDown' ? { text } : {}) }); }
   type(text) { return this.send('Input.insertText', { text }); }
-  async mouse(type, x, y, more = {}) { await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more }); }
+  /** With the screen locked a page counts as hidden for its first seconds, and Chromium throws a click on it away */
+  async mouse(type, x, y, more = {}) { if (type === 'mousePressed') await until(() => this.run(`document.visibilityState === 'visible'`), 'the page to be shown'); await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more }); }
   /** Whoever sits at this computer may move the mouse over the window in the middle of it. Then it is done again. */
   async drag(what, to, during) {
     for (let left = 5; ; left--) {

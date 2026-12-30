@@ -16,6 +16,7 @@ const PAGES = {
   '/b': () => page('Lamps', `<p>Few words</p><a href="/">Home</a>`),
   '/lone': () => page('Alone', `<h1>Alone</h1><p>${words}</p>`),
 };
+let tired = 0; // a server that is too busy the first time
 const server = http.createServer((q, a) => {
   const u = q.url.split('?')[0];
   asked.push({ how: q.method, url: q.url, cookie: q.headers.cookie ?? '' });
@@ -24,6 +25,7 @@ const server = http.createServer((q, a) => {
   if (u === '/sitemap.xml') return a.writeHead(200, { 'content-type': 'application/xml' }).end(`<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${['/', '/a', '/lone'].map((x) => `<url><loc>http://127.0.0.1:${port}${x}</loc></url>`).join('')}</urlset>`);
   if (u === '/icon.png') return a.writeHead(200, { 'content-type': 'image/png' }).end(png);
   if (u === '/old') return a.writeHead(301, { location: '/a' }).end();
+  if (u === '/a' && !tired++) return a.writeHead(503).end();
   const f = PAGES[u];
   a.writeHead(f ? 200 : 404, { 'content-type': 'text/html; charset=utf-8', ...(u === '/' ? { 'set-cookie': `in=${/in=/.exec(q.headers.cookie ?? '') ? q.headers.cookie.slice(3) : ++visitors}; Path=/` } : {}) }).end(f ? f(q).replaceAll('PORT', port) : page('Not here', '<h1>Not here</h1>'));
 });

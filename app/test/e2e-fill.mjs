@@ -45,7 +45,7 @@ const spot = (sel) => web.run(`(() => { const r = document.querySelector('${sel}
 const menu = async (sel, dx = 0, dy = 0) => {
   await deep(`(globalThis.shown = null, true)`);
   const [x, y] = await spot(sel);
-  for (const type of ['mousePressed', 'mouseReleased']) await web.send('Input.dispatchMouseEvent', { type, x: x + dx, y: y + dy, button: 'right', buttons: type === 'mousePressed' ? 2 : 0, clickCount: 1 });
+  for (const type of ['mousePressed', 'mouseReleased']) await web.mouse(type, x + dx, y + dy, { button: 'right', buttons: type === 'mousePressed' ? 2 : 0 });
   return until(() => deep(`globalThis.shown?.items.map((x) => x.label)`), 'the menu');
 };
 const choose = (label) => deep(`(globalThis.shown.items.find((x) => x.label === ${JSON.stringify(label)}).click(), true)`);
