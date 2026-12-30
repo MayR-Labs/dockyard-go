@@ -11,6 +11,7 @@ const made = await Promise.all([
   build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts', pdf: 'src/preload/pdf.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
   // One for each kind of database, read only when somebody has that. What they can do without isn't there
   build({ ...common, entryPoints: { postgres: 'src/main/sync/db/postgres.ts', mysql: 'src/main/sync/db/mysql.ts', mongo: 'src/main/sync/db/mongo.ts' }, outdir: `${out}/db`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24', external: ['electron', 'pg-native', 'cloudflare:sockets', 'kerberos', 'snappy', '@mongodb-js/zstd', '@aws-sdk/credential-providers', 'gcp-metadata', 'socks', 'aws4', 'mongodb-client-encryption'] }),
+  build({ ...common, entryPoints: { adengine: 'src/main/adengine.ts' }, outdir: `${out}/ads`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
   build({ ...common, entryPoints: { faker: 'src/main/faker.ts' }, outdir: `${out}/fake`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
   build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
@@ -53,6 +54,7 @@ fs.writeFileSync(`${out}/pdf/markdown-LICENSES.txt`, `${texts.join(`\n\n${'-'.re
 // PDF.js, and what it needs for old fonts and rare pictures. Without its engine for scripts: those of a PDF never run
 const pdfjs = 'node_modules/pdfjs-dist';
 for (const room of ['pdf', 'print', 'draw', 'docs', 'seo']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', room === 'docs' || room === 'seo' ? `${room}.css` : 'style.css').replace('</head>', room === 'docs' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
+fs.copyFileSync('node_modules/@ghostery/adblocker/LICENSE', `${out}/ads/adblocker-LICENSE.txt`);
 fs.copyFileSync('node_modules/@faker-js/faker/LICENSE', `${out}/fake/faker-LICENSE.txt`);
 fs.copyFileSync(`${pdfjs}/build/pdf.worker.min.mjs`, `${out}/pdf/worker.mjs`);
 fs.copyFileSync(`${pdfjs}/LICENSE`, `${out}/pdf/pdfjs-LICENSE.txt`);

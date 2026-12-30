@@ -15,6 +15,7 @@ import { ring } from './sounds.ts';
 import { BarPanel, inUse, Pins } from './bar.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
 import { needsYou, SyncPanel } from './sync.tsx';
+import { AdsPanel } from './ads.tsx';
 import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
 import { put, useSort } from './sort.ts';
 
@@ -37,7 +38,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'qr' | 'calc' | 'shared' | 'backup' | 'sync' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'qr' | 'calc' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -231,6 +232,7 @@ function Dockyard({ v }: { v: View }) {
       {noting && <Jots key={w.id} w={w} first={noting.jots} close={close} />}
       {over === 'games' && <Float name={game === 'typing' ? 'Typing Test' : 'Games'} width={game === 'typing' ? 980 : 1040} height={game === 'typing' ? 590 : 720} close={close}><Games open={game} pick={setGame} /></Float>}
       {over === 'qr' && <Qr a={inFront === 'catalogue' ? undefined : target} close={close} say={setToast} />}
+      {over === 'ads' && <AdsPanel v={v} a={inFront ? undefined : target} close={close} />}
       {over === 'calc' && <Calc close={close} say={setToast} />}
       {over === 'tasks' && <TasksPanel key={w.id} w={w} close={close} />}
       {bar && <BarPanel v={v} at={bar.bar} close={close} />}
@@ -261,7 +263,7 @@ function More({ dev, stuck, off, run, shoot, close, show, go }: { dev: boolean; 
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'],
-    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
   ] as [Art, string, string, () => void, KeyId?][]).filter(([t]) => !isTool(t) || !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>

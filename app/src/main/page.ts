@@ -64,6 +64,7 @@ export class Page {
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
     wc.on('context-menu', (_, p) => void contextMenu(to, wc, p));
     guard(to, wc, () => this.#saved?.url ?? saved.url);
+    to.ads.dress(saved.id, wc);
     void wc.loadURL(address).catch(() => {}); // did-fail-load tells
   }
 
@@ -169,6 +170,7 @@ function prepare(to: Dockyard, login: string): Session {
   const s = session.fromPartition(partition(login));
   if (prepared.has(login)) return s;
   prepared.add(login);
+  to.ads.attach(login, s);
 
   const key = (origin: string, what: string) => `${login} ${origin} ${what}`;
   const origin = (u: string) => { try { return new URL(u).origin; } catch { return ''; } };

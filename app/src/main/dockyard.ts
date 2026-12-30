@@ -10,6 +10,7 @@ import { Rooms } from './pdf.ts';
 import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
 import { bringCookies, type Inside } from './inside.ts';
+import { Ads } from './ads.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
 import { Sync } from './sync/engine.ts';
@@ -34,6 +35,7 @@ export class Dockyard {
   readonly sync: Sync;
   readonly store: Store;
   readonly dir: string;
+  readonly ads: Ads;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
   readonly #calls = new Set<number>();
@@ -47,6 +49,7 @@ export class Dockyard {
     this.store = store;
     this.dir = dir;
     store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
+    this.ads = new Ads(this);
     this.photos = new Photos(dir);
     this.rooms = new Rooms(this);
     this.sync = new Sync(this, dir);
@@ -387,6 +390,7 @@ export class Dockyard {
       next.trash = [...new Set([...old.trash, ...next.trash])].filter((l) => !used.has(l));
       next.resting = Object.fromEntries(Object.entries(old.resting).filter(([l]) => !used.has(l)));
       this.store.replace(next);
+      this.ads.apply();
       this.notes = [];
     } finally {
       this.restoring = false;
@@ -426,7 +430,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(),
     };
   }
 }

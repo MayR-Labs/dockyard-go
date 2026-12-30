@@ -241,6 +241,23 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     board: () => to.rooms.open('draw'),
     docs: () => to.rooms.open('docs'),
+    // ---------- ads ----------
+    ads(x: { on?: unknown; trackers?: unknown }) {
+      const { ads } = s();
+      if (typeof x.on === 'boolean') ads.on = x.on;
+      if (typeof x.trackers === 'boolean') ads.trackers = x.trackers;
+      to.ads.apply();
+      to.changed(true);
+    },
+    /** Whether they are blocked in one app */
+    adsFor(id: string, block: boolean) {
+      own(id);
+      const { ads } = s();
+      ads.except = block ? ads.except.filter((x) => x !== id) : [...new Set([...ads.except, id])];
+      to.changed(true);
+      page(id)?.contents.reload();
+    },
+    adsFresh: () => to.ads.fresh(),
     /** Of the page that is in front, or of any other */
     seo(id?: string) {
       const x = id ? page(id) : null;
@@ -508,6 +525,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     tool(id: string, on: boolean) {
       if (!m.isTool(id)) return;
       s().off = on ? s().off.filter((x) => x !== id) : [...new Set([...s().off, id])];
+      if (id === 'ads') to.ads.apply();
       if (id === 'timer' && !on) { to.timer.stop(); to.timer.focus(false); }
       to.changed(true);
     },

@@ -54,7 +54,10 @@ export interface View {
   /** False until they have been through the first steps */
   welcomed: boolean;
   sync: SyncView;
+  ads: AdsView;
 }
+/** `old` means that new lists couldn't be had, and those from before are used */
+export interface AdsView { on: boolean; trackers: boolean; except: string[]; state: 'off' | 'loading' | 'ready' | 'old' | 'failed'; at: number; /** How much was stopped on the page of each app */ here: Record<string, number> }
 
 // ---------- sync ----------
 /** Off, all well, busy, no connection, or something that only a person can put right */
@@ -96,7 +99,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'sync' | 'fresh';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'sync' | 'fresh';
 
 export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean }
 

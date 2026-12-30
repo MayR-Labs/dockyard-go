@@ -78,6 +78,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Markdown editor', click: say('docs') },
       { label: 'Drawing board', click: say('draw') },
       { label: 'SEO audit', click: say('seo') },
+      { label: 'Ad blocking…', click: say('ads') },
       { label: 'Fake fill the form', click: say('fill') },
       { label: 'QR code…', click: say('qr') },
       line,

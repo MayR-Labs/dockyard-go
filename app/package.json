@@ -30,6 +30,7 @@
     "@fontsource-variable/jetbrains-mono": "^6.0.2",
     "@fontsource-variable/nunito": "^6.0.1",
     "@fontsource-variable/source-serif-4": "^6.0.3",
+    "@ghostery/adblocker": "^2.20.6",
     "@lezer/highlight": "^1.2.5",
     "@milkdown/crepe": "^7.25.0",
     "@milkdown/kit": "^7.25.0",

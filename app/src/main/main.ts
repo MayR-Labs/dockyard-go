@@ -101,6 +101,7 @@ function start(): void {
   ipcMain.on('page:fill', (e, whole: unknown) => { if (e.senderFrame === e.sender.mainFrame && mayOffer(dockyard, e.sender.getURL())) void fill(dockyard, e.sender, null, whole === true); });
 
   setMenu(dockyard);
+  dockyard.ads.apply();
   for (const id of [...store.state.windows]) dockyard.openProfile(id);
   if (store.broken) void dialog.showMessageBox({ type: 'warning', message: 'Dockyard’s list of apps was damaged', detail: `It uses the one from before. The damaged one is kept at ${store.broken}.` });
 
