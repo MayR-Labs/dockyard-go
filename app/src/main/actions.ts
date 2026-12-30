@@ -5,6 +5,7 @@ import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
+import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
 import { isArt } from '../shared/read.ts';
 import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
@@ -251,6 +252,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const ours = iconOf(app.name, app.url);
       return app.art ?? (ours ? file(`icons/${ours}.webp`, 'webp') : to.icons.get(app.id));
     },
+    copyText: (text: string) => clipboard.writeText(String(text).slice(0, 5_000_000)),
     copyPicture: (png: Uint8Array) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]),
     /** Something that a tool made, in the Downloads */
     async keepFile(name: string, kind: string, data: string | Uint8Array) {
@@ -419,6 +421,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return from === 'none' ? null : to.photos.of(from, x.id, x.home.skip);
     },
     places: (q: string) => to.online.places(String(q)),
+    async rates() {
+      const old = s().kit.rates as Rates | undefined;
+      const now = await to.online.rates(old?.of?.USD === 1 ? old : null);
+      if (now && now !== old) { s().kit.rates = now; to.store.save(); }
+      return now;
+    },
     weather: () => { const { place: at } = s().me; return at && to.online.weather(at); },
     events: (from: number, until: number, again?: boolean) => to.online.events(s().me.calendars, Number(from), Number(until), Boolean(again)),
     myPhotos: () => to.photos.small(),

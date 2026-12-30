@@ -1,0 +1,94 @@
+// The calculator: node test/e2e-calc.mjs <the program>
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { begin, click, finish, isUi, Line, saved, site, start, step, ui, until, use, usual } from './drive.mjs';
+
+const asked = [];
+const net = await new Promise((done) => { const s = http.createServer((q, r) => { asked.push(decodeURIComponent(q.url)); r.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result: 'success', time_last_update_unix: Math.floor(Date.now() / 1000) - 3600, time_next_update_unix: Math.floor(Date.now() / 1000) + 3600, rates: { USD: 1, NGN: 1500, EUR: 0.9 } })); }).listen(0, '127.0.0.1', () => done(s)); });
+const [one, two] = await Promise.all([site('One'), site('Two')]);
+begin(usual(one, two));
+await start({ DOCKYARD_TEST_ONLINE: `http://127.0.0.1:${net.address().port}/` });
+use(await Line.to(isUi));
+await ui.ready();
+await ui.send('Emulation.setDeviceMetricsOverride', { width: 1240, height: 820, deviceScaleFactor: 1, mobile: false });
+await until(() => ui.run(`document.querySelectorAll('.list [data-sort]').length === 3`), 'the apps');
+const value = () => ui.run(`document.querySelector('.show_ input').value`);
+const enter = () => ui.key('Enter', 'Enter', 13, 0, '\r');
+/** Each letter on its own, as the keyboard gives them */
+const type = async (text) => { for (const c of text) await ui.send('Input.dispatchKeyEvent', { type: 'char', text: c }); };
+const out = (what) => until(() => ui.run(`document.querySelector('.calc').innerText.replace(/\\s+/g, ' ').includes(${JSON.stringify(what)})`), what);
+
+await step('sums with the keyboard and the buttons', async () => {
+  await click('More');
+  await click('Calculator');
+  await until(() => ui.run(`document.activeElement?.closest('.show_') !== null && Boolean(document.querySelector('.show_ input'))`), 'the field');
+  await type('12*3+0.5');
+  assert.equal(await value(), '12×3+0.5');
+  await out('= 36.5');
+  await enter();
+  assert.equal(await value(), '36.5');
+  await type('+');
+  await type('1');
+  assert.equal(await value(), '36.5+1');
+  await enter();
+  await type('9');
+  assert.equal(await value(), '9', 'a digit begins anew');
+  await click('Clear');
+  for (const b of ['2', '0', '0', 'Plus', '1', '0', 'Percent']) await click(b);
+  await out('= 220');
+  await click('Work it out');
+  await saved((s) => s.kit?.calc?.tape?.length === 3 && s.kit.calc.tape[0].q === '200+10%', 'what was worked out');
+  await ui.shot('calc-1');
+  await click('Clear');
+  await type('2/0');
+  await enter();
+  await out('Nothing can be divided by zero');
+});
+await step('the scientific one', async () => {
+  await click('Scientific');
+  await click('Clear');
+  await click('sin');
+  await type('30)');
+  await out('= 0.5');
+  await click('Angles are in degrees');
+  await out('= -0.988031624093');
+  await click('Angles are in radians');
+  await ui.shot('calc-2');
+});
+await step('the one for programmers', async () => {
+  await click('Programmer');
+  await type('255');
+  await out('FF');
+  await until(() => ui.run(`document.querySelectorAll('.bits_ .on').length === 8`), 'eight bits');
+  await click('Type in HEX');
+  assert.equal(await value(), 'FF');
+  await click('XOR');
+  await type('F');
+  await out('240');
+  await click('Bit 31');
+  await out('-2,147,483,408');
+  await ui.shot('calc-3');
+});
+await step('money and units', async () => {
+  await click('Money');
+  await out('26,493.88');
+  await ui.shot('calc-4');
+  await click('Price and tax');
+  await out('25%');
+  await ui.shot('calc-5');
+  await click('Percent');
+  await click('Investment');
+  await out('8.8963%');
+  await click('Convert');
+  await out('3.2808399');
+  assert.equal(asked.length, 0, 'nothing is asked for until somebody wants currencies');
+  await click('Currency');
+  await out('1,500');
+  await ui.shot('calc-6');
+  await click('Turn it around');
+  await out('0.000667');
+  assert.deepEqual(asked, ['/?https://open.er-api.com/v6/latest/USD']);
+  await saved((s) => s.kit?.rates?.of?.NGN === 1500, 'the rates');
+});
+one.close(); two.close(); net.close();
+await finish();

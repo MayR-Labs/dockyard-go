@@ -16,6 +16,7 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [MongoDB driver](https://github.com/mongodb/node-mongodb-native) | Apache 2.0 | The same for MongoDB. The licences of all three are in `app/dist/db` |
 | [Nunito](https://github.com/googlefonts/nunito) | SIL Open Font License 1.1 | The soft typeface of the clock and the greetings. The licence is in `app/dist/round-LICENSE.txt` |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 | The weather on Home, for a place that you choose. Dockyard asks for it over the internet, and only then |
+| [Exchange Rate API](https://www.exchangerate-api.com) | Free with its name shown | The exchange rates of the calculator. Dockyard asks for all of them at once, at most once a day, and only when you open Currency |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |
 | [ENABLE word list](https://github.com/dolph/dictionary) | Public domain | Which words the game Five Letters knows |
 | [Cobra](https://github.com/spf13/cobra) | Apache 2.0 | The commands of the `dockyard` program |

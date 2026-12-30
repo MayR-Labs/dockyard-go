@@ -4,7 +4,7 @@ import { begin, click, finish, isUi, Line, press, saved, site, start, step, targ
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 const s = usual(one, two);
-const ALL = ['home', 'timer', 'tasks', 'jots', 'typing', 'games', 'notifications', 'shot', 'print', 'qr', 'pdf', 'focus', 'catalogue', 'layout', 'theme'];
+const ALL = ['home', 'timer', 'tasks', 'jots', 'typing', 'games', 'notifications', 'shot', 'print', 'qr', 'calc', 'pdf', 'focus', 'catalogue', 'layout', 'theme'];
 s.profiles[0].look.pins = ALL;
 begin(s);
 await start();
@@ -16,7 +16,7 @@ const there = (what) => until(() => ui.run(`Boolean(document.querySelector(${JSO
 const gone = (what) => until(() => ui.run(`!document.querySelector(${JSON.stringify(what)})`), `an end of ${what}`);
 
 await step('every button of the bar opens what it says', async () => {
-  for (const [name, what] of [['Pomodoro', '.dial'], ['Tasks', '.panel .tasks'], ['Notes', '.float'], ['Typing Test', '.float'], ['Games', '.float'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['QR code', '.qr'], ['Layout', '.panel'], ['Theme', '.panel']]) {
+  for (const [name, what] of [['Pomodoro', '.dial'], ['Tasks', '.panel .tasks'], ['Notes', '.float'], ['Typing Test', '.float'], ['Games', '.float'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['QR code', '.qr'], ['Calculator', '.calc'], ['Layout', '.panel'], ['Theme', '.panel']]) {
     await click(name);
     await there(what).catch((e) => { throw new Error(`${name}: ${e.message}`); });
     await ui.key('Escape', 'Escape', 27);
@@ -42,7 +42,7 @@ await step('every button of the bar opens what it says', async () => {
 await step('and one that is dragged moves, and opens nothing', async () => {
   const to = await ui.run(`(() => { const r = document.querySelector('.pins [data-sort="games"]').getBoundingClientRect(); return [r.right - 4, r.y + r.height / 2]; })()`);
   await ui.drag('.pins [data-sort="tasks"]', to);
-  await saved((x) => x.profiles[0].look.pins.join() === 'home,timer,jots,typing,games,tasks,notifications,shot,print,qr,pdf,focus,catalogue,layout,theme', 'the new order');
+  await saved((x) => x.profiles[0].look.pins.join() === 'home,timer,jots,typing,games,tasks,notifications,shot,print,qr,calc,pdf,focus,catalogue,layout,theme', 'the new order');
   assert.equal(await ui.run(`document.querySelectorAll('.panel, .float').length`), 0);
   await press('Tasks');
   await there('.panel .tasks');

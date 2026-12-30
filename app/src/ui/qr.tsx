@@ -76,13 +76,13 @@ export function Qr({ a, close, say }: { a: AppView | undefined; close: () => voi
     <Float name="QR code" width={860} height={650} close={close}>
       <div class="qr">
         <div class="show_">
-          {made ? <div class="card_" role="img" aria-label={`QR code of ${text}`} dangerouslySetInnerHTML={{ __html: made.svg }} /> : <p>{text.length > MOST ? 'That is too much for one code. A shorter address is also easier to read.' : 'Write an address or some words, and the code is here.'}</p>}
+          {made ? <div class="qrcard" role="img" aria-label={`QR code of ${text}`} dangerouslySetInnerHTML={{ __html: made.svg }} /> : <p>{text.length > MOST ? 'That is too much for one code. A shorter address is also easier to read.' : 'Write an address or some words, and the code is here.'}</p>}
           <p class="reads" role="status">{made && (reads === null ? 'Checking that it can be read' : reads ? '✓ It can be read' : <b>This can’t be read well. Take a darker colour on a lighter one, or a smaller logo.</b>)}</p>
           <div class="row"><button class="main" disabled={!made} onClick={() => void save('png')}>Save as PNG</button><button class="calm" disabled={!made} onClick={() => void save('svg')}>Save as SVG</button><button class="calm" disabled={!made} onClick={() => void copy()}>Copy</button></div>
         </div>
         <div class="side_"><header class="top"><h2>QR code</h2></header><div class="set_">
           <label for="qr-text">Address, or any words</label>
-          <textarea id="qr-text" class="field" data-first rows={2} maxLength={MOST} spellcheck={false} value={text} onInput={(e) => setText(e.currentTarget.value)} />
+          <textarea id="qr-text" class="field" ref={(el) => { if (el && !el.dataset.was) { el.dataset.was = '1'; el.focus(); } }} rows={2} maxLength={MOST} spellcheck={false} value={text} onInput={(e) => setText(e.currentTarget.value)} />
           <label for="qr-title">Name under it</label>
           <input id="qr-title" class="field" maxLength={60} value={title} onInput={(e) => setTitle(e.currentTarget.value)} />
           <h3>Colours</h3>

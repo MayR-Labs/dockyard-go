@@ -10,6 +10,7 @@ export const KEYS = {
   appN: ['Go', 'App 1 to 9 of this workspace', alt('1…9', 'Alt+1…9')],
   home: ['Go', 'Home', alt('0', 'Alt+0')],
   games: ['Go', 'Games', alt('G', 'Ctrl+Shift+G')],
+  calc: ['Go', 'Calculator', alt('C', 'Ctrl+Shift+U')],
   typing: ['Go', 'Typing Test', alt('Y', 'Ctrl+Shift+Y')],
   nextApp: ['Go', 'Next app', 'Ctrl+Tab'],
   previousApp: ['Go', 'Previous app', 'Ctrl+Shift+Tab'],

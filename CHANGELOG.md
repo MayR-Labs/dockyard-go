@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - **Print, or save as a PDF, with `⌘P`.** You see how the page will be on paper before it is: which pages, the paper, its margins and size, upright or on its side, with colours or without. It goes to a printer, to a PDF in your Downloads, or first to the PDF editor to write on.
 - **JSON and XML are shown as a tree**, when a page is only that. Search it with `⌘F`, see a list as a table and sort it, copy a value, its path or a table as CSV, and see where a broken file is broken. Large files stay quick, and long numbers stay as they were written.
+- **A calculator**, with `⌥⌘C`. Basic and scientific, with what you worked out before beside it. For programmers, with hex, decimal, octal, binary, single bits and 8 to 64 of them. For money, with loans, savings, margins, tax, percentages and investments. And conversions of units and of 160 currencies, with new rates every day.
 - **QR codes** of the page you are on, or of any words, with the logo of the app in the middle and Dockyard's at the bottom left. Choose the colours, the dots, the corners and the logo, or your own picture. Each code is read again before you save it as PNG or SVG, so it works.
 
 ### Changed

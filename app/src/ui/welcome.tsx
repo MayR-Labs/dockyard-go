@@ -18,6 +18,7 @@ const KIT: [Tool, string, string][] = [
   ['shot', 'Screenshots', 'Of a page, whole or in part'],
   ['pdf', 'PDF', 'Write on one, sign it, arrange its pages'],
   ['qr', 'QR codes', 'Of any page, with its logo'],
+  ['calc', 'Calculator', 'Sums, bits, loans, units and currencies'],
   ['json', 'JSON and XML', 'A tree and tables, not a wall of text'],
   ['typing', 'Typing Test', 'See how fast your fingers are'],
   ['games', 'Games', 'Ten small ones, for a short break'],

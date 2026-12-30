@@ -68,6 +68,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **📄 PDFs**: write on them, draw, highlight, add pictures and your signature, and arrange their pages. Dockyard saves a copy.
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
+- **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
 - **🧾 JSON and XML** as a tree and as tables, with a search and the path of each value.
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
 - **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was.
@@ -136,7 +137,7 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | `⌘J` | The app you were in before |
 | `⌥⌘N`, `⌥⌘K`, `⌥⌘T`, `⌥⌘F` | Notes, tasks, the Pomodoro, focus mode. `Ctrl+Shift+J`, `K`, `T`, `F` |
 | `⌥⌘S`, `⌥⌘I` | Screenshot, inspect. `Ctrl+Shift+X`, `I` |
-| `⌥⌘G`, `⌥⌘Y` | Games, the typing test. `Ctrl+Shift+G`, `Y` |
+| `⌥⌘G`, `⌥⌘Y`, `⌥⌘C` | Games, the typing test, the calculator. `Ctrl+Shift+G`, `Y`, `U` |
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app |
 | `⌘T`, `⌘N` | Add an app, new workspace |
 | `⌘\`, `⌘;` | Split view, and go to its other side |

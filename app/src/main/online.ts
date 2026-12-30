@@ -1,5 +1,6 @@
 import { app as electron, net } from 'electron';
 import { LINKS } from '../shared/about.ts';
+import { type Rates, RATES, readRates } from '../shared/calc/units.ts';
 import { type Happening, happenings } from '../shared/calendar.ts';
 import { type Place, placesAt, readPlaces, readWeather, type Weather, weatherAt } from '../shared/weather.ts';
 
@@ -41,6 +42,12 @@ export class Online {
     } catch {
       return null;
     }
+  }
+
+  /** What each currency is worth, from a source that has new ones once a day. Which of them are looked at stays here */
+  async rates(old: Rates | null): Promise<Rates | null> {
+    if (old && Date.now() < old.next && Date.now() >= old.at) return old;
+    try { return readRates(JSON.parse(await this.#get(RATES))) ?? old; } catch { return old; }
   }
 
   /** What is in all calendars, and which of them didn't answer */

@@ -85,6 +85,7 @@ export function setMenu(to: Dockyard): void {
       tell('palette', 'palette', '…'),
       tell('home', 'home'),
       tell('games', 'games'),
+      tell('calc', 'calc'),
       tell('typing', 'typing'),
       line,
       onApp('back', (a, id) => a.back(id)),

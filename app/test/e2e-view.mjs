@@ -119,13 +119,13 @@ await step('a QR code of the page, that can be read', async () => {
   await wait(300);
   await click('More');
   await click('QR code');
-  await until(() => ui.run(`document.querySelector('.qr .card_ svg') && document.querySelector('.reads').textContent.includes('It can be read')`), 'a code that can be read');
+  await until(() => ui.run(`document.querySelector('.qr .qrcard svg') && document.querySelector('.reads').textContent.includes('It can be read')`), 'a code that can be read');
   assert.equal(await ui.run(`document.querySelector('#qr-text').value`), `${url}/long`);
-  assert.equal(await ui.run(`document.querySelectorAll('.card_ image').length`), 2, 'the logo in the middle, and Dockyard’s');
+  assert.equal(await ui.run(`document.querySelectorAll('.qrcard image').length`), 2, 'the logo in the middle, and Dockyard’s');
   await ui.shot('qr');
   for (const x of ['Square', 'Dots']) { await click(x); await until(() => ui.run(`document.querySelector('.reads').textContent.includes('It can be read')`), x); }
   await click('Dockyard’s logo at the bottom left');
-  await until(() => ui.run(`document.querySelectorAll('.card_ image').length === 1`), 'one logo less');
+  await until(() => ui.run(`document.querySelectorAll('.qrcard image').length === 1`), 'one logo less');
   await saved((s) => s.kit?.qr?.brand === false && s.kit.qr.dots === 'dots', 'how it was left');
 });
 await step('it is saved as a picture and as a drawing', async () => {
