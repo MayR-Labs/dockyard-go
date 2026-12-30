@@ -1,5 +1,5 @@
 import { readCsv } from '../../shared/data.ts';
-import { siteName, siteOf } from '../../shared/secrets.ts';
+import { MOST, siteName, siteOf } from '../../shared/secrets.ts';
 
 // The files that browsers and password managers write, and the one that Dockyard writes. Each names its columns in another way.
 
@@ -26,7 +26,7 @@ export function bring(text: string): Brought | null {
     const urls = of('site').split(/,(?=\s*[a-z][\w+.-]*:|\s*[\w-]+(?:\.[\w-]+)+)/i).map((u) => u.trim()).filter(Boolean);
     const sites = [...new Set(urls.map((u) => siteOf(/^[a-z][\w+.-]*:/i.test(u) && !/^[\w.-]+:\d+(\/|$)/.test(u) ? u : `https://${u}`)).filter((s): s is string => s !== null))];
     const password = of('password');
-    if (!sites.length || !password) { all.left.push((of('name').trim() || urls[0] || of('user').trim() || 'One without a name').slice(0, 100)); continue; }
+    if (!sites.length || !password || password.length > MOST.password) { all.left.push((of('name').trim() || urls[0] || of('user').trim() || 'One without a name').slice(0, 100)); continue; }
     const when = Number(of('at'));
     for (const site of sites) all.found.push({ site, user: of('user').trim(), password, note: of('note'), ...(when > 0 ? { at: when } : {}) });
   }

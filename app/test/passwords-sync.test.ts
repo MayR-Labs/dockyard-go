@@ -1,81 +1,11 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
-import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { allGone, fromRecords, toChanges } from '../src/main/passwords/carry.ts';
-import { type Lock, Vault, VaultError } from '../src/main/passwords/vault.ts';
 import { newRecovery } from '../src/main/sync/crypto.ts';
-import type { Rec } from '../src/shared/sync/records.ts';
 import { newKept, Replica } from '../src/shared/sync/replica.ts';
+import { CODE, Computer, fileOf, later, now, OTHER, pair, says, Shelf, WORD } from './passwords-kit.ts';
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-passwords-'));
-after(() => fs.rmSync(root, { recursive: true, force: true }));
-const folder = () => fs.mkdtempSync(path.join(root, 'x'));
-const fileOf = (dir: string) => path.join(dir, 'passwords.json');
-const says = (code: VaultError['code']) => (e: unknown) => e instanceof VaultError && e.code === code;
-const [WORD, OTHER, CODE] = ['correct horse battery', 'staple in the rain', newRecovery()];
-
-class Shelf {
-  seq = 0;
-  rows = new Map<string, { rec: Rec; rev: number; seq: number }>();
-  put(all: { key: string; rec: Rec; rev: number }[]): boolean {
-    if (all.some((x) => (this.rows.get(x.key)?.rev ?? 0) !== x.rev)) return false;
-    this.seq++;
-    for (const x of all) this.rows.set(x.key, { rec: structuredClone(x.rec), rev: x.rev + 1, seq: this.seq });
-    return true;
-  }
-}
-let clock = 1_800_000_000_000;
-class Computer {
-  r: Replica;
-  dir = folder();
-  v: Vault;
-  constructor(name: string) { this.r = new Replica(newKept(name), () => ++clock); this.v = new Vault(this.dir, () => {}, () => ++clock); this.v.rest = 1e12; }
-  /** As the engine does it */
-  sync(s: Shelf) {
-    for (let i = 0; i < 9; i++) {
-      const n = this.v.news();
-      this.r.put(toChanges(n));
-      this.v.told(n);
-      for (const [key, x] of s.rows) if (x.seq > this.r.kept.cursor) this.r.receive(key, structuredClone(x.rec), x.rev);
-      this.r.kept.cursor = s.seq;
-      const { secrets, lock } = fromRecords(this.r.kept.records);
-      this.v.arrived(secrets, lock);
-      const more = this.v.news();
-      this.r.put(toChanges(more));
-      this.v.told(more);
-      const out = this.r.outgoing();
-      if (!out.length) return;
-      if (s.put(out)) this.r.sent(out);
-    }
-    assert.fail('it never came to rest');
-  }
-  /** Connected anew, and nothing is known of the time before */
-  anew(s: Shelf) {
-    this.r = new Replica(newKept('anew'), () => ++clock);
-    for (const [key, x] of s.rows) this.r.receive(key, structuredClone(x.rec), x.rev);
-    this.r.kept.cursor = s.seq;
-    const { secrets, lock } = fromRecords(this.r.kept.records);
-    this.v.apart(secrets);
-    this.v.arrived(secrets, lock);
-    this.sync(s);
-  }
-  async opens(text: string) { this.v.lock(); return this.v.unlock(text).then(() => true, () => false); }
-  restart() { const v = new Vault(this.dir, () => {}, () => ++clock); v.rest = 1e12; this.v = v; }
-  has() { return this.v.list().map((x) => `${x.site.slice(8)} ${x.user} ${this.v.get(x.id).password}${x.other ? ' (other)' : ''}`).sort(); }
-}
-const pair = async () => {
-  const [s, a, b] = [new Shelf(), new Computer('Desk'), new Computer('Laptop')];
-  await a.v.make(WORD, CODE);
-  a.v.add({ site: 'https://a.example', user: 'ada', password: 'one' });
-  a.sync(s);
-  b.sync(s);
-  assert.equal(b.v.state, 'locked');
-  await b.v.unlock(WORD);
-  const both = () => { for (let i = 0; i < 3; i++) { a.sync(s); b.sync(s); } };
-  return { s, a, b, both, id: a.v.list()[0]!.id };
-};
 test('the other computer gets them, locked, and opens them with the same password', async () => {
   const { s, a, b, both, id } = await pair();
   assert.deepEqual(b.has(), ['a.example ada one']);
@@ -179,7 +109,10 @@ test('both made a place for passwords before they met: nothing is lost, and one 
   const [s, a, b] = [new Shelf(), new Computer('Desk'), new Computer('Laptop')];
   for (const [c, x] of [[a, 'a'], [b, 'b']] as const) { await c.v.make(WORD, newRecovery()); c.v.add({ site: `https://${x}.example`, user: 'ada', password: x }); }
   for (let i = 0; i < 3; i++) { a.sync(s); b.sync(s); }
-  for (const c of [a, b]) if (c.v.state === 'locked') await c.v.unlock(WORD);
+  // Neither knows whether the other one may do that, until the password is typed
+  for (const c of [a, b]) assert.equal(await c.opens(WORD), true);
+  for (let i = 0; i < 2; i++) { a.sync(s); b.sync(s); }
+  for (const c of [a, b]) assert.equal(await c.opens(WORD), true);
   for (let i = 0; i < 3; i++) { a.sync(s); b.sync(s); }
   assert.deepEqual(a.has(), ['a.example ada a', 'b.example ada b']);
   assert.deepEqual(b.has(), a.has());
@@ -187,7 +120,7 @@ test('both made a place for passwords before they met: nothing is lost, and one 
 });
 test('an empty database is no reason to forget a password', async () => {
   const { a, id } = await pair();
-  a.r = new Replica(newKept('Desk'), () => ++clock);
+  a.r = new Replica(newKept('Desk'), () => { later(1); return now(); });
   const s = new Shelf();
   a.sync(s);
   assert.equal(a.v.get(id).password, 'one');
@@ -200,12 +133,12 @@ test('all of it can be deleted, on every computer, but nobody else can do that u
   const { s, a, b, both } = await pair();
   const wipe = () => { a.r.put(allGone(a.r.kept.records)); a.v.wipe(); both(); };
   wipe();
-  assert.equal(b.v.state, 'none');
-  assert.equal(b.v.lost, 1, 'it is asked first');
+  assert.deepEqual([b.v.count, b.v.lost], [0, 1], 'it is asked first');
   b.restart();
+  await b.v.unlock(WORD);
   assert.equal(b.v.lost, 1, 'also after a start');
   b.v.bringBack();
-  assert.deepEqual([b.v.state, b.v.lost], ['locked', 0]);
+  assert.equal(b.v.lost, 0);
   both();
   for (const c of [a, b]) { assert.equal(await c.opens(WORD), true); assert.deepEqual(c.has(), ['a.example ada one']); }
   wipe();
@@ -226,25 +159,11 @@ test('whoever has only the key of the sync deletes them all: they can be had bac
   assert.equal(b.v.lost, 0);
   a.r.put(ids.slice(1).map((id) => ({ key: `secret:${id}`, set: null })));
   both();
-  assert.equal(b.v.lost, 5);
+  assert.equal(b.v.lost, 6, 'and the one from today');
   b.v.bringBack();
   both();
-  assert.deepEqual(b.has(), all.filter((x) => !x.startsWith('1.')));
+  assert.deepEqual(b.has(), all);
   assert.deepEqual(a.has(), b.has());
-});
-test('a lock that nobody can open: the password from before counts again, on all computers', async () => {
-  const { a, b, both } = await pair();
-  const forged = { ...fromRecords(a.r.kept.records).lock as Lock, epoch: 99, kid: 'ab'.repeat(8), key: Buffer.alloc(60).toString('base64'), recovery: Buffer.alloc(60).toString('base64'), at: clock + 9e9 };
-  a.r.put([{ key: 'secretkey:main', set: { lock: forged } }]);
-  both();
-  await assert.rejects(b.v.unlock(WORD), says('before'));
-  await assert.rejects(b.v.readyBack('not that one either', CODE, 0), says('wrong'));
-  const code = newRecovery();
-  (await b.v.readyBack(WORD, code, 0))();
-  assert.equal(b.v.state, 'open');
-  both();
-  for (const c of [a, b]) { assert.equal(await c.opens(code), true); assert.equal(await c.opens(WORD), true); assert.deepEqual(c.has(), ['a.example ada one']); }
-  assert.equal(await a.opens(CODE), false);
 });
 test('changed offline, then no sync any more, and connected anew without what was known: the change is still there', async () => {
   const { s, a, b, id } = await pair();
@@ -289,9 +208,9 @@ test('two computers lock them again at the same time: both keys are known, and n
 });
 test('a clock that is ahead doesn’t keep an old password alive', async () => {
   const { a, b, both } = await pair();
-  clock += 3_600_000;
+  later(3_600_000);
   await a.v.password('password number two');
-  clock -= 3_600_000;
+  later(-3_600_000);
   both();
   assert.equal(await b.opens('password number two'), true);
   await b.v.password('password number three');
@@ -304,7 +223,7 @@ test('an old backup is brought back and goes to the others: the newer password o
   a.v.change(id, { password: 'newer' });
   both();
   b.v.restore(old);
-  b.r = new Replica(newKept('Laptop'), () => ++clock);
+  b.r = new Replica(newKept('Laptop'), () => { later(1); return now(); });
   await b.v.unlock(WORD);
   for (let i = 0; i < 3; i++) { b.sync(s); a.sync(s); }
   assert.deepEqual(a.has(), ['a.example ada newer', 'a.example ada one']);
@@ -324,7 +243,7 @@ test('changed while it wasn’t connected, and connected anew: neither is lost',
   a.v.change(id, { password: 'theirs' });
   both();
   b.v.change(id, { password: 'mine' });
-  b.r = new Replica(newKept('Laptop'), () => ++clock);
+  b.r = new Replica(newKept('Laptop'), () => { later(1); return now(); });
   b.v.apart(fromRecords(Object.fromEntries([...s.rows].map(([k, x]) => [k, x.rec]))).secrets);
   for (let i = 0; i < 3; i++) { b.sync(s); a.sync(s); }
   assert.deepEqual(a.has(), ['a.example ada mine', 'a.example ada theirs']);

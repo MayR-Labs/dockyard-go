@@ -566,9 +566,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     passRead: (text: string, file = '') => to.keeper.answer(() => { const x = to.keeper.read(String(text).slice(0, 20_000_000), String(file)); if (!x) throw new Error('There are no passwords in that file. It has to be a CSV file from a browser or a password manager.'); return x; }),
     /** The file has all of them in the open, so it should go. Only that very file, and only after a yes */
     passBring: () => to.keeper.answer(async () => {
-      const { n, path: file, text } = to.keeper.bringIn();
+      const { n, path: file, text, only } = to.keeper.bringIn();
       const same = async () => path.isAbsolute(file) && (await fs.promises.readFile(file, 'utf8').catch(() => null))?.replace(/^\uFEFF/, '') === text.replace(/^\uFEFF/, '');
-      const gone = (await same()) && (await sure('Delete the file that they came from?', `Everybody who gets it can read all the passwords in it. It is deleted at once, and doesn’t go to the bin.\n\n${file}`, 'Delete the file')) && (await same()) && (await fs.promises.rm(file).then(() => true, () => false));
+      const gone = (await same()) && (await sure('Delete the file that they came from?', `Everybody who gets it can read all the passwords in it. It is deleted at once, and doesn’t go to the bin.${only ? `\n\nIt still has ${only}. Those are only in the file.` : ''}\n\n${file}`, 'Delete the file')) && (await same()) && (await fs.promises.rm(file).then(() => true, () => false));
       return { n, gone };
     }),
     passTake: (password: string) => to.keeper.answer(() => to.keeper.takeOut(String(password), freeName(electron.getPath('downloads'), 'Dockyard passwords.csv'))),
@@ -578,10 +578,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     }),
     /** Somebody forgot the password and has no recovery key. There is nothing else that they could do */
     passForget: () => to.keeper.answer(wipePasswords),
-    passBack: (password: string) => to.keeper.answer(() => to.keeper.back(String(password))),
     passLost: async (back: boolean) => to.keeper.answer(async () => {
       if (back) to.keeper.vault.bringBack();
-      else if (await sure(`Delete ${to.keeper.vault.lost} passwords here too?`, 'They were deleted on another computer. After this they can’t be brought back.', 'Delete them')) to.keeper.vault.letGo();
+      else if (await sure(`Delete ${to.keeper.vault.deleted} passwords here too?`, 'They were deleted on another computer. After this they can’t be brought back.', 'Delete them')) to.keeper.vault.letGo();
       return true;
     }),
     /** The names of the logins, to say which one a password belongs to */

@@ -293,20 +293,42 @@ test('it ends, or locks itself, while the sync gets a new password: one of the t
   await v.make(WORD, CODE);
   v.add(git);
   const code = newRecovery();
-  const done = await v.ready({ password: 'another long password', code });
+  await v.ready({ password: 'another long password', code });
   // Dockyard ended before anybody knew whether the database has it
+  const again = () => { const copy = folder(); fs.copyFileSync(path.join(dir, 'passwords.json'), path.join(copy, 'passwords.json')); return new Vault(copy); };
   for (const text of [WORD, CODE, 'another long password', code]) {
-    const copy = folder();
-    fs.copyFileSync(path.join(dir, 'passwords.json'), path.join(copy, 'passwords.json'));
-    const w = new Vault(copy);
+    const w = again();
     await w.unlock(text);
     assert.equal(w.list().length, 1);
-    if (text !== code) continue;
     w.lock();
-    await assert.rejects(w.unlock(WORD), (e: unknown) => e instanceof VaultError && e.code === 'wrong', 'the new one counts now');
+    // Without a sync, whichever is typed first is the right one
+    const old = text === WORD || text === CODE;
+    assert.deepEqual([await w.is(WORD), await w.is('another long password')], [old, !old]);
   }
+  // With one, it says what it has
+  for (const [row, now, not] of [['there', 'another long password', WORD], ['not there', WORD, 'another long password']] as const) {
+    (await v.ready({}))();
+    await v.ready({ password: 'another long password', code, row: 'there', same: true });
+    const w = again();
+    await w.unlock('another long password');
+    w.lock();
+    await w.unlock(WORD);
+    w.lock();
+    w.decided(row);
+    await assert.rejects(w.unlock(not));
+    await w.unlock(now);
+    assert.equal(w.row, row === 'there' ? 'there' : '');
+  }
+  // The answer got lost, and it is another key
+  const w = again();
+  await w.unlock(WORD);
+  await w.readyNew('a new long password', CODE, 2, 'new');
+  w.decided('new');
+  assert.equal(w.state, 'open');
+  assert.equal(w.get(w.list()[0]!.id).password, git.password);
+  const last = await v.ready({ password: 'another long password', code });
   v.lock();
-  done();
+  last();
   await assert.rejects(v.unlock(WORD));
   await v.unlock('another long password');
   // And another key, locked meanwhile
@@ -343,6 +365,13 @@ test('a backup takes the place of nothing, also with another password, and a dam
   assert.deepEqual([b.left, b.list().length], [0, 2]);
   assert.equal(b.restore(JSON.parse(JSON.stringify(b.copy()))), true);
   assert.equal(b.count, 2, 'what is here already isn’t there twice');
+  // The password of the backup alone doesn't count, and doesn't say that something was changed
+  b.lock();
+  b.restore(JSON.parse(JSON.stringify(a.copy())));
+  await assert.rejects(b.unlock(WORD), says('wrong'));
+  await b.unlock('another long password');
+  assert.equal(await b.unlockOld(WORD), true);
+  assert.equal(b.count, 2);
 
   const dir = folder();
   const v = new Vault(dir);

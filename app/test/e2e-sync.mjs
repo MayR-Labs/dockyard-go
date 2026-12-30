@@ -140,7 +140,7 @@ await step('an app that is deleted at one goes at the other, but its login stays
 await step('a new password doesn’t disturb the others, and a new key asks them for it', async () => {
   await good(act(lap, 'syncPassword', 'another good one', 'Three words'));
   await good(act(desk, 'syncNow'));
-  await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), await act(desk, 'passLock'), /changed it on another computer/.test((await act(desk, 'passUnlock', word)).error)), 'the new password here too');
+  await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), await act(desk, 'passLock'), /changed (it )?on another computer/.test((await act(desk, 'passUnlock', word)).error)), 'the new password here too');
   await good(act(desk, 'passUnlock', 'another good one'));
   await act(lap, 'passLock');
   assert.match((await act(lap, 'syncPassword', 'a third good one', '')).error, /Unlock your passwords first/);
@@ -172,6 +172,16 @@ await step('a lost computer can’t wait for a password: with locked passwords t
   await good(act(desk, 'syncUnlock', recovery));
   await until(async () => (await act(desk, 'syncNow'), await act(desk, 'passLock'), (await act(desk, 'passUnlock', recovery)) === true), 'one recovery key for both');
   assert.equal((await pass(desk)).eve, 'lap-secret-3');
+});
+await step('a password that was changed on the side: it says so, and typing that of the sync makes them the same', async () => {
+  const apart = async () => Promise.all([desk, lap].map(async (c) => (await act(c, 'passState')).apart));
+  await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), (await apart()).every((x) => x === false)), 'nothing to say after all that was done until here');
+  await good(act(desk, 'passPassword', 'only on the side'));
+  await until(async () => (await act(desk, 'syncNow'), await act(lap, 'syncNow'), (await apart()).every(Boolean)), 'both to say so');
+  await good(act(desk, 'passRenew', 'a fourth good one'));
+  await until(async () => (await act(lap, 'syncNow'), await act(lap, 'passLock'), (await act(lap, 'passUnlock', 'a fourth good one')) === true), 'one password again');
+  await until(async () => (await act(desk, 'syncNow'), (await apart()).every((x) => x === false)), 'nothing to say any more');
+  assert.equal((await pass(lap)).eve, 'lap-secret-3');
 });
 const { readAddress } = await import('../src/main/sync/address.ts');
 const shelf = async () => {

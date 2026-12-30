@@ -72,7 +72,7 @@ export class Keeper {
   view(): PassView {
     const v = this.vault;
     const sync = this.#to.sync;
-    return { state: v.state, count: v.count, minutes: v.minutes, left: v.left, nevers: v.nevers, lost: v.lost, synced: sync.on, own: sync.on && v.own, stale: sync.on && v.state !== 'none' && v.sync > 0 && sync.epoch > v.sync, asks: [...this.#asks.values()].filter((a) => a.shown).map(({ app, site, user, made }): PassAsk => ({ app, site: siteName(site), user, made: made !== null, change: this.#all().some((x) => x.site === site && x.user === user && x.id !== made) })) };
+    return { state: v.state, count: v.count, minutes: v.minutes, left: v.left, nevers: v.nevers, lost: v.lost, deleted: v.deleted, synced: sync.on, apart: v.state !== 'none' && sync.apart, stale: sync.on && v.state !== 'none' && v.sync > 0 && sync.epoch > v.sync, asks: [...this.#asks.values()].filter((a) => a.shown).map(({ app, site, user, made }): PassAsk => ({ app, site: siteName(site), user, made: made !== null, change: this.#all().some((x) => x.site === site && x.user === user && x.id !== made) })) };
   }
   /** For the bar above a page: how many there are for it, or null if it has nothing to do with passwords */
   keysOf(app: string): number | null {
@@ -100,12 +100,13 @@ export class Keeper {
     const { sync } = this.#to;
     if (this.vault.state !== 'none') throw new VaultError('other', 'There is a place for passwords already.');
     const code = newRecovery();
+    let row = '';
     if (sync.on) {
       await sync.is(password);
       if (this.vault.state !== 'none') throw new VaultError('other', 'There are passwords on another computer of yours, and they have just come here. Unlock them with the same password.');
-      await sync.recoveryTo(code, null);
+      row = await sync.recoveryTo(code, null);
     }
-    await this.vault.make(password, code, sync.epoch);
+    await this.vault.make(password, code, sync.epoch, row);
     return { recovery: code };
   }
   async unlock(text: string): Promise<true> {
@@ -121,21 +122,10 @@ export class Keeper {
     const { sync } = this.#to;
     if (!this.#open) throw new VaultError('locked', 'Unlock your passwords first.');
     const code = newRecovery();
-    if (sync.on) { await sync.is(password); await sync.recoveryTo(code, () => this.vault.readyNew(password, code, sync.epoch)); }
+    if (sync.on) { await sync.is(password); await sync.recoveryTo(code, (row) => this.vault.readyNew(password, code, sync.epoch, row)); }
     else await this.vault.renew(password, code, 0);
     return { recovery: code };
   }
-  /** What came from another computer opens with nothing that somebody knows, and what was here before still does */
-  async back(password: string): Promise<{ recovery: string }> {
-    const { sync } = this.#to;
-    const code = newRecovery();
-    const ready = () => this.vault.readyBack(password, code, sync.epoch);
-    // After “I lost a computer” the one from before is rightly no good any more. The sync knows which one is
-    if (sync.on) { await sync.is(password); await sync.recoveryTo(code, ready); }
-    else (await ready())();
-    return { recovery: code };
-  }
-
   // ---------- one entry ----------
 
   /** For the clipboard. It is taken out again, if it is still there */
@@ -178,10 +168,10 @@ export class Keeper {
     return is.password || is.fresh || is.user ? { ...at!, is } : null;
   }
   /** Only now, right before, is the address looked at that counts. Chromium says it, not the page */
-  async #put(wc: WebContents, at: { site: string; frame: WebFrameMain; is: SignPlace }, what: { user?: string; password?: string; fresh?: string }): Promise<{ user: boolean; password: boolean }> {
+  async #put(wc: WebContents, at: { site: string; frame: WebFrameMain; is: SignPlace }, what: { user?: string; password?: string; fresh?: string }): Promise<{ user: boolean; password: boolean; /** The page never said */ late?: boolean }> {
     if (wc.isDestroyed() || at.frame.detached || at.frame.origin !== at.site || wc.mainFrame.origin !== at.site) return { user: false, password: false };
     const x = (await this.#say(wc, at.frame, { do: 'put', key: at.is.key, site: at.site, ...what })) as { user?: unknown; password?: unknown } | null;
-    return { user: x?.user === true, password: x?.password === true };
+    return { user: x?.user === true, password: x?.password === true, ...(x ? {} : { late: true }) };
   }
 
   /** One entry, after a click on it */
@@ -220,7 +210,7 @@ export class Keeper {
     const user = (typeof typed?.user === 'string' ? typed.user : '').slice(0, 300);
     const made = this.vault.add({ site: at.site, login, user, password });
     const did = await this.#put(wc, at, { fresh: password });
-    if (!did.password) { this.vault.remove(made); return this.#to.toast(wc, { text: 'It couldn’t be filled in here' }); }
+    if (!did.password && !did.late) { this.vault.remove(made); return this.#to.toast(wc, { text: 'It couldn’t be filled in here' }); }
     this.#asks.set(app, { app, site: at.site, login, user, password, shown: true, until: Date.now() + WAITS, made });
     this.#later(app);
     this.#to.changed();
@@ -367,14 +357,15 @@ export class Keeper {
     return { from: b.from, found: b.found.length, there: this.vault.count, left: b.left.slice(0, 50), codes: b.codes };
   }
   /** `login`: an app of the same site is the best guess for where it belongs */
-  bringIn(): { n: number; path: string; text: string } {
+  bringIn(): { n: number; path: string; text: string; /** What only the file has */ only: string } {
     const b = this.#file;
-    if (!b) return { n: 0, path: '', text: '' };
+    if (!b) return { n: 0, path: '', text: '', only: '' };
     const logins = new Map<string, Set<string>>();
     for (const a of this.#to.state.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps))) { const s = siteOf(a.url); if (s) logins.set(s, (logins.get(s) ?? new Set()).add(a.login)); }
     const n = this.vault.addAll(b.found.map((x) => { const l = logins.get(x.site); return { ...x, login: l?.size === 1 ? [...l][0]! : '' }; }));
     this.#file = null;
-    return { n, path: b.path, text: b.text };
+    const only = [b.left.length ? `${b.left.length} that Dockyard can’t use` : '', b.codes ? `${b.codes} with codes for a second step` : ''].filter(Boolean).join(', and ');
+    return { n, path: b.path, text: b.text, only };
   }
   async takeOut(password: string, file: string): Promise<string> {
     if (!this.#open) throw new VaultError('locked', 'Unlock your passwords first.');

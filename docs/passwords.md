@@ -54,8 +54,8 @@ Passkeys, codes for the second step, cards and sharing with others aren't in it.
 | :-- | :-- |
 | You forgot the password | Type the recovery key in its place. Then choose a new password under **Options**, or under **Sync** if you use it |
 | You have neither | They can't be opened. **I forgot it**, where the password is asked for, deletes them and lets you begin anew. Then use **Forgot your password?** on each site |
-| Many were deleted on another computer | Dockyard keeps them until you say that this was right, and can bring them back |
-| Suddenly your password is “the one before”, and you didn't change it | **Use this password again** makes a new key with it. If you use sync, lock that anew too, with **I lost a computer** |
+| Some were deleted on another computer | For 30 days, **Options** on this one can bring them back. If many went at once, Dockyard asks. After 30 days they are gone here too |
+| **They aren't locked like your sync** | One of the two got another password or recovery key, such as while this computer wasn't connected. Type the password of your sync once, and both are the same again |
 | You lost a computer | Use **I lost a computer** under [Sync](sync.md). Then change the passwords that matter most, because the copy on that computer can still be guessed at |
 | Your sync has a new key and these don't | Dockyard says so, with **Lock them again** |
 | Some are **from before** | They came from a backup, or from a time with another password. Open them once with the password or recovery key of then |
@@ -66,7 +66,7 @@ Passkeys, codes for the second step, cards and sharing with others aren't in it.
 - One key of 32 random bytes is made for the passwords. It isn't the key of the sync, and is never on the disk in the open.
 - In `passwords.json`, readable only for you, that key is locked twice: with your password, through **scrypt** (N = 131072, r = 8, p = 1, with 16 random bytes of salt), and with the recovery key, which is 160 random bits.
 - Each entry is JSON, filled up so that its size says little, and locked with **AES-256-GCM** under a key that comes from it with HKDF-SHA-256. The additional data names what it is and which key it belongs to. The sync locks it once more, with its own key.
-- The database has the same locks and entries, locked once more with the key of the sync. On a Mac and on Linux that key is in a file on each computer. Whoever has it and gets into the database still can't read a password, and could at most delete or spoil some. Dockyard asks before it follows when many go at once.
+- The database has the same locks and entries, locked once more with the key of the sync. On a Mac and on Linux that key is in a file on each computer. Whoever has it and gets into the database still can't read a password. They could delete or spoil some, or put back an older version. So a lock that wasn't signed with the key of the passwords is never believed, an entry that doesn't open is replaced by the one from before, and what was deleted can be had back.
 - When the password changes, the new lock is on the disk before the database hears of it. If something ends in the middle, either of the two opens it.
 - Somebody who only has the file sees how many entries there are, when each was last used, and prints of the sites where you said **Never here**. A print can't be read, but whoever has the file can test whether a certain site is one of them.
 - All of it is from the crypto of Node. Nothing is our own.

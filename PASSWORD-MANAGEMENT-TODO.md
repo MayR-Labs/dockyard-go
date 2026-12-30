@@ -144,7 +144,7 @@ If the same entry is changed on two computers at once, both are kept and the per
 
 ## Before it is released
 
-- [ ] Somebody who does this for a living looks at `src/main/passwords` and `src/main/sync`, and what they found is fixed. *An AI that hadn't written the code went through it on 30 December 2026. It found 19 things, all about losing passwords, being locked out or a page asking for attention, and none that gave a password to another site. They are fixed, with tests. That doesn't replace a person.*
+- [ ] Somebody who does this for a living looks at `src/main/passwords` and `src/main/sync`, and what they found is fixed. *An AI that hadn't written the code went through it on 30 December 2026. It found 19 things, all about losing passwords, being locked out or a page asking for attention, and none that gave a password to another site. It looked at the repairs too, and found that some weren't enough. All of it is fixed since, with tests. That doesn't replace a person.*
 - [ ] Somebody signs in with real accounts to the twenty most used apps, on a Mac, Windows and Linux: keep, fill, and make a new one.
 - [x] `SECURITY.md`, with an address for people who find a hole, and how fast we answer. *The times in it are a promise: three working days for an answer, ten for a plan. Please confirm them.*
 - [x] An update for a hole reaches people quickly. The window says when there is a new version. `dockyard update` still has to be run by hand.

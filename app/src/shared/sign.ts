@@ -12,10 +12,10 @@ export interface Signed { user: string; password: string; fresh: boolean }
 
 export function signWork(wish: SignWish): unknown {
   type In = HTMLInputElement;
-  /** `dockyardWas`: fields that were for a password at some time. `dockyardTyped`: those that somebody wrote in, and not only the page */
-  const own = globalThis as { dockyardSign?: { key: string; user: In | null; now: In | null; fresh: In[] }; dockyardAt?: WeakRef<Element>; dockyardWas?: WeakSet<Element>; dockyardTyped?: WeakSet<Element> };
+  /** `dockyardWas`: fields that were for a password at some time. `dockyardTyped`: what somebody wrote into those, and not the page */
+  const own = globalThis as { dockyardSign?: { key: string; user: In | null; now: In | null; fresh: In[] }; dockyardAt?: WeakRef<Element>; dockyardWas?: WeakSet<Element>; dockyardTyped?: WeakMap<Element, string> };
   const was = (own.dockyardWas ??= new WeakSet());
-  const typed = (own.dockyardTyped ??= new WeakSet());
+  const typed = (own.dockyardTyped ??= new WeakMap());
   const inputs = (e: ParentNode, out: In[] = []): In[] => { for (const x of e.querySelectorAll('*')) { if (x instanceof HTMLInputElement) out.push(x); if (x.shadowRoot) inputs(x.shadowRoot, out); } return out; };
   // What nobody sees gets nothing, whatever it says that it is
   const seen = (e: In) => { const r = e.getBoundingClientRect(); return !e.disabled && !e.readOnly && r.width > 8 && r.height > 8 && r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left < Math.max(innerWidth, document.documentElement.scrollWidth) && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !cut(e, r); };
@@ -58,7 +58,7 @@ export function signWork(wish: SignWish): unknown {
     return { key: own.dockyardSign.key, user: Boolean(user), password: Boolean(now), fresh: fresh.length > 0, most: most.length ? Math.min(...most) : 0 } satisfies SignPlace;
   }
   if (wish.do === 'grab') {
-    const password = [...fresh, now].find((e) => e?.value && typed.has(e))?.value ?? '';
+    const password = [...fresh, now].find((e) => e?.value && typed.get(e) === e.value)?.value ?? '';
     // Google keeps the name of the first step in a field that isn't seen
     const name = user?.value || (main && all.find((e) => e !== main && !secret(e) && e.value && (auto(e).includes('username') || /^(email|username|identifier|hiddenemail)$/i.test(e.name || e.id)))?.value) || '';
     return { user: name.trim().slice(0, 300), password: password.slice(0, 1000), fresh: fresh.some((e) => e.value) } satisfies Signed;
@@ -79,7 +79,7 @@ export function signWork(wish: SignWish): unknown {
     return true;
   };
   const did = { user: put(found.user, wish.user), password: put(found.now, wish.password) };
-  if (wish.fresh) for (const e of found.fresh) if (put(e, wish.fresh)) { did.password = true; typed.add(e); }
+  if (wish.fresh) for (const e of found.fresh) if (put(e, wish.fresh)) { did.password = true; typed.set(e, e.value); }
   const last = did.password ? (found.now ?? found.fresh.at(-1)) : found.user;
   last?.focus({ preventScroll: true }); // Enter signs in, if they want to
   return did;

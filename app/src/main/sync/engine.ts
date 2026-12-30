@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
@@ -33,6 +33,9 @@ interface Secret {
   last: number;
 }
 /** Somebody at the door: they gave an address, and what is behind it was looked at */
+/** Which password and which recovery key open that row. It says nothing about them */
+const rowOf = (v: Pick<Vault, 'salt' | 'recovery'>): string => createHash('sha256').update(v.salt).update('|').update(v.recovery ?? '').digest('base64').slice(0, 22);
+
 interface Door { url: string; address: Address; trust: Trust | null; vault: Vault | null; key: Buffer | null; replica: Replica | null; /** What was typed, for the passwords that are there too */ text: string; /** That was the recovery key */ recovery: boolean }
 
 const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
@@ -88,9 +91,9 @@ export class Sync {
       this.#replica = new Replica(readKept(JSON.parse(fs.readFileSync(this.#files.kept, 'utf8'))));
     } catch (e) {
       const none = (e as NodeJS.ErrnoException).code === 'ENOENT';
-      if (none && !this.#secret) return;
+      if (none && !this.#secret) { if (fs.existsSync(this.#files.kept)) this.#to.keeper.vault.again(null, true); return; }
       // Without what was known, it has to be connected again. Nothing is guessed, because a wrong guess could delete things
-      if (!this.#secret) { this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); return; }
+      if (!this.#secret) { this.#to.keeper.vault.again(null, true); this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); return; }
       this.#replica = null;
     }
     if (!this.#replica) { this.#secret = null; this.#to.keeper.vault.again(null, true); return this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); }
@@ -217,7 +220,8 @@ export class Sync {
     const sign = k.cursor && k.tag ? signAt(v, k.cursor) : k.tag;
     if (v.seq < k.cursor || (sign !== null && sign !== k.tag)) throw new Paused('older', 'The database was put back to an older time. What is on this computer is all still here.');
     if (sign === null) this.#replica!.whole(); // it was away for so long that this can't be told
-    [s.hint, s.recovery] = [v.hint, Boolean(v.recovery)];
+    [s.hint, s.recovery, this.#row] = [v.hint, Boolean(v.recovery), rowOf(v)];
+    this.#to.keeper.vault.decided(this.#row);
     return v;
   }
   #locked(): void { if (this.#secret) { this.#secret.key = null; this.#writeSecret(); } }
@@ -264,6 +268,10 @@ export class Sync {
     this.#secretsOut();
   }
   /** What changes the password, or connects, changes that of the passwords too. So they have to be open */
+  /** The row as it was seen last */
+  #row = '';
+  /** The passwords don't have the password and the recovery key of the sync, such as after one was changed while it was off */
+  get apart(): boolean { const { vault } = this.#to.keeper; return this.on && this.#row !== '' && vault.row !== this.#row; }
   #openToo(): boolean {
     const { state } = this.#to.keeper.vault;
     if (state === 'locked') throw new Trouble('other', 'Unlock your passwords first, under Passwords. They get the same password.');
@@ -423,8 +431,11 @@ export class Sync {
     let done: (() => void) | null = null;
     try {
       if (await shelf.look()) throw new Trouble('other', 'Somebody was first: there is a Dockyard in that database now.');
-      if (passwords) done = await this.#to.keeper.vault.ready({ password, code: recovery, sync: 1 });
+      if (passwords) done = await this.#to.keeper.vault.ready({ password, code: recovery, sync: 1, row: rowOf(v), same: true });
       await shelf.create(v);
+    } catch (e) {
+      this.#to.keeper.vault.undecided();
+      throw e;
     } finally {
       await shelf.close().catch(() => {});
     }
@@ -483,7 +494,7 @@ export class Sync {
     if (lock && lock !== 'gone') { if (vault.differs(lock)) { this.#openToo(); await vault.adopt(lock, d.text); } return; }
     this.#openToo();
     if (d.recovery) throw new Trouble('other', 'Go back and type the password this time, not the recovery key. Your passwords here get the same one.');
-    (await vault.ready({ password: d.text, sync: d.vault.epoch, own: true }))();
+    (await vault.ready({ password: d.text, sync: d.vault.epoch }))();
   }
 
   /** And then becomes one with it: `join` keeps what is here too, `replace` doesn't */
@@ -524,6 +535,7 @@ export class Sync {
     this.#door = null;
     this.#failed = 0;
     this.#devices = [];
+    this.#row = rowOf(v);
     this.#rest('idle', '');
   }
 
@@ -585,6 +597,13 @@ export class Sync {
     }));
   }
 
+  /** The database has it. The lock of the passwords goes there right away, so that nobody finds the one without the other. If that fails, the next round does it */
+  async #told(shelf: Shelf, done: (() => void) | null): Promise<void> {
+    this.#counts(done);
+    this.#secretsOut();
+    await this.#exchange(shelf).catch(() => {});
+  }
+
   /** Whether that is the password of the sync. The passwords get the same one */
   is(password: string): Promise<void> {
     return this.#fresh(async (_, v) => {
@@ -599,10 +618,11 @@ export class Sync {
     const s = this.#secret!;
     await this.#fresh(async (shelf, v, key) => {
       const w = await wrap(key, password, v.vault, v.epoch, KDF);
-      const done = passwords ? await this.#to.keeper.vault.ready({ password, sync: v.epoch }) : null;
-      await shelf.rewrap(v.epoch, { ...w, recovery: v.recovery, hint: this.#hint(hint) });
-      this.#counts(done);
-      s.hint = this.#hint(hint);
+      const next = { ...w, recovery: v.recovery, hint: this.#hint(hint) };
+      const done = passwords ? await this.#to.keeper.vault.ready({ password, sync: v.epoch, row: rowOf(next), same: !this.apart }) : null;
+      await shelf.rewrap(v.epoch, next);
+      s.hint = next.hint;
+      await this.#told(shelf, done);
     });
     this.#writeSecret();
     this.#to.changed();
@@ -612,21 +632,24 @@ export class Sync {
   async recovery(): Promise<{ recovery: string }> {
     const passwords = this.#openToo();
     const recovery = newRecovery();
-    await this.recoveryTo(recovery, passwords ? () => this.#to.keeper.vault.ready({ code: recovery }) : null);
+    await this.recoveryTo(recovery, passwords ? (row) => this.#to.keeper.vault.ready({ code: recovery, row, same: !this.apart }) : null);
     return { recovery };
   }
   /** `ready` prepares the same for the passwords, right before the database hears of it */
-  async recoveryTo(recovery: string, ready: (() => Promise<() => void>) | null): Promise<void> {
+  async recoveryTo(recovery: string, ready: ((row: string) => Promise<() => void>) | null): Promise<string> {
     const s = this.#secret!;
-    await this.#fresh(async (shelf, v, key) => {
-      const done = ready ? await ready() : null;
-      await shelf.rewrap(v.epoch, { ...v, recovery: wrapRecovery(key, recovery, v.vault, v.epoch) });
-      this.#counts(done);
+    const row = await this.#fresh(async (shelf, v, key) => {
+      const next = { ...v, recovery: wrapRecovery(key, recovery, v.vault, v.epoch) };
+      const done = ready ? await ready(rowOf(next)) : null;
+      await shelf.rewrap(v.epoch, next);
+      await this.#told(shelf, done);
+      return rowOf(next);
     });
     s.recovery = true;
     this.#writeSecret();
     this.#to.changed();
     void this.run(false); // the lock of the passwords was changed while this was busy, and still has to go
+    return row;
   }
 
   /**
@@ -645,17 +668,20 @@ export class Sync {
         const v = await this.#ours(shelf);
         const epoch = v.epoch + 1;
         const w = await wrap(key, password, v.vault, epoch);
-        const done = vault.state === 'open' ? await vault.readyNew(password, recovery, epoch).catch(() => null) : null;
+        const shut = wrapRecovery(key, recovery, v.vault, epoch);
+        const row = rowOf({ salt: w.salt, recovery: shut });
+        const done = vault.state === 'open' ? await vault.readyNew(password, recovery, epoch, row).catch(() => null) : null;
         if (await this.#read(shelf, this.#box(), v)) continue;
         const box = new Box(key, v.vault, epoch);
         const all = Object.entries(r.kept.records).map(([k, x]) => ({ key: k, rec: x, rev: r.kept.revs[k] ?? 0 }));
         const { device, computer } = r.kept;
-        const next: Vault = { ...v, epoch, seq: v.seq + 1, ...w, recovery: wrapRecovery(key, recovery, v.vault, epoch), hint: this.#hint(hint), trail: trailed(v.trail) };
+        const next: Vault = { ...v, epoch, seq: v.seq + 1, ...w, recovery: shut, hint: this.#hint(hint), trail: trailed(v.trail) };
         if (!(await shelf.renew(next, v, all.map((x) => sealed(box, x.key, x.rec, x.rev + 1)), [{ id: device, body: box.seal(`device:${device}`, 0, { name: computer, system: process.platform }) }]))) continue;
         Object.assign(s, { key: key.toString('base64'), epoch, hint: next.hint, recovery: true } satisfies Partial<Secret>);
         this.#writeSecret();
         r.sent(all);
         [r.kept.cursor, r.kept.tag] = [next.seq, signAt(next, next.seq) ?? ''];
+        this.#row = row;
         this.#keep();
         this.#counts(done);
         return;
@@ -729,7 +755,8 @@ export class Sync {
   forget(): void {
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = null;
-    [this.#secret, this.#replica, this.#door, this.#devices] = [null, null, null, []];
+    [this.#secret, this.#replica, this.#door, this.#devices, this.#row] = [null, null, null, [], ''];
+    this.#to.keeper.vault.undecided();
     for (const f of Object.values(this.#files)) fs.rmSync(f, { force: true });
     this.#rest('off', '');
   }

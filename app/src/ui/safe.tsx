@@ -14,20 +14,18 @@ export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 
 export function useAsk() {
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState('');
-  const [code, setCode] = useState('');
   const here = useRef(true);
   useEffect(() => () => { here.current = false; }, []);
   const ask = async <T,>(name: string, ...args: unknown[]): Promise<T | null> => {
     setBusy(true);
     setBad('');
-    setCode('');
     const x = await act(name, ...args).catch(() => ({ error: 'That didn’t work. Try it again.', code: 'other' }));
     if (!here.current) return failed(x) ? null : (x as T); // what is behind it may still want to know, such as a recovery key that is shown once
     setBusy(false);
-    if (failed(x)) { setBad(x.error); setCode(x.code); return null; }
+    if (failed(x)) { setBad(x.error); return null; }
     return x as T;
   };
-  return { busy, bad, setBad, /** Which kind it was */ code, ask };
+  return { busy, bad, setBad, ask };
 }
 
 /** A password that can be looked at while it is typed */

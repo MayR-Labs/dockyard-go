@@ -27,12 +27,12 @@ window.addEventListener('focusin', (e) => {
 }, true);
 
 // A page can write into its own fields and say that they were sent. Only what somebody typed or pasted counts
-const own = globalThis as { dockyardWas?: WeakSet<Element>; dockyardTyped?: WeakSet<Element> };
+const own = globalThis as { dockyardWas?: WeakSet<Element>; dockyardTyped?: WeakMap<Element, string> };
 window.addEventListener('input', (e) => {
   const x = from(e);
   if (!e.isTrusted || !(x instanceof HTMLInputElement)) return;
-  (own.dockyardTyped ??= new WeakSet()).add(x);
   if (x.type === 'password') (own.dockyardWas ??= new WeakSet()).add(x); // “Show” makes a field for text of it
+  if (own.dockyardWas?.has(x) || /password/.test(x.autocomplete)) (own.dockyardTyped ??= new WeakMap()).set(x, x.value);
 }, true);
 
 /** What is in the fields right now, before the page empties them */
@@ -54,6 +54,6 @@ window.addEventListener('keydown', (e) => { if (e.isTrusted && e.key === 'Enter'
 window.addEventListener('click', (e) => {
   const x = e.isTrusted ? from(e)?.closest<HTMLElement>('button, [role=button], input[type=submit], input[type=image], a') : null;
   if (!x || (x instanceof HTMLAnchorElement && /^https?:/.test(x.href) && x.href.split('#')[0] !== location.href.split('#')[0])) return; // to another page
-  if (/forgot|reset|show|hide|reveal|toggle|trouble|help/i.test(`${x.textContent} ${x.ariaLabel ?? ''} ${x.title} ${x.id} ${x.className}`.slice(0, 300))) return;
+  if (/forgot|reset|show|hide|reveal|toggle|trouble|help/i.test(`${x.textContent} ${x.ariaLabel ?? ''}`.slice(0, 300))) return;
   take();
 }, true);
