@@ -227,6 +227,9 @@ await step('an app out of view falls asleep, and one that must stay awake does n
   const w = s.profiles[0].workspaces[0];
   const hidden = w.apps.filter((x) => x.id !== w.open && x.id !== w.second);
   assert.equal(hidden.length, 2);
+  // It has been out of view for a while, so without this it could sleep again before it is counted
+  await ui.run(`dockyard.act('sleep', ${JSON.stringify(hidden[1].id)})`);
+  await until(async () => (await targets()).length < 5, 'one asleep');
   await ui.run(`dockyard.act('changeApp', ${JSON.stringify(hidden[0].id)}, { sleep: 0 }).then(() => dockyard.act('changeApp', ${JSON.stringify(hidden[1].id)}, { sleep: 5 }))`);
   await ui.run(`dockyard.act('wake', ${JSON.stringify(hidden[0].id)}).then(() => dockyard.act('wake', ${JSON.stringify(hidden[1].id)}))`);
   await until(async () => (await targets()).length === 5, 'four pages and the window');
