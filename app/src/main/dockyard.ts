@@ -8,6 +8,7 @@ import { Icons } from './icons.ts';
 import { Photos } from './photos.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
+import { Timer } from './timer.ts';
 import { ProfileWindow } from './window.ts';
 
 /** A minute. The tests have shorter ones. */
@@ -20,6 +21,7 @@ export class Dockyard {
   readonly downloads = new Map<DownloadItem, WebContents>();
   readonly icons: Icons;
   readonly photos: Photos;
+  readonly timer: Timer;
   readonly store: Store;
   readonly dir: string;
   notes: Note[] = [];
@@ -33,6 +35,7 @@ export class Dockyard {
     this.store = store;
     this.dir = dir;
     this.photos = new Photos(dir);
+    this.timer = new Timer(this, 60_000 / MINUTE);
     this.icons = new Icons(dir, () => this.changed());
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
@@ -177,7 +180,7 @@ export class Dockyard {
     this.notes = [{ id: key, app: page.id, title, text: body, at: Date.now() }, ...this.notes.filter((x) => x.id !== key)].slice(0, 50);
     this.changed();
     const tell = (what: string) => { if (!page.gone) page.contents.send('page:event', n, what); };
-    if (this.state.dnd || !Notification.isSupported()) return;
+    if (this.state.dnd || this.timer.focusing || !Notification.isSupported()) return;
     const who = at.app.label ? `${at.app.name}, ${at.app.label}` : at.app.name;
     const mac = process.platform === 'darwin';
     const shown = new Notification({ title, ...(mac ? { subtitle: who } : {}), body: mac ? body : `${body}${body ? '\n' : ''}${who}`, silent: wish.silent || !at.app.sound });
@@ -215,9 +218,12 @@ export class Dockyard {
     this.changed(true);
   }
 
+  /** Whether focus mode has put it out of sight */
+  hides(app: m.SavedApp): boolean { return app.away && this.timer.focusing; }
+
   badgeOf(id: string): number {
     const app = this.find(id)?.app;
-    return app && app.notify !== 'off' ? (this.pages.get(id)?.badge ?? 0) : 0;
+    return app && app.notify !== 'off' && !this.hides(app) ? (this.pages.get(id)?.badge ?? 0) : 0;
   }
 
   #lastCount = -1;
@@ -308,7 +314,7 @@ export class Dockyard {
     };
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
     return {
-      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd,
+      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
       profile: { id: p.id, name: p.name, look: p.look },
       workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),

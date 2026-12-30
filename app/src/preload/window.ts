@@ -12,5 +12,6 @@ const bridge: Bridge = {
   onCommand: on('command'),
   onToast: on('toast'),
   onFind: on('find'),
+  onRing: on('ring'),
 };
 contextBridge.exposeInMainWorld('dockyard', bridge);

@@ -36,6 +36,8 @@ export const KEYS = {
   closeWindow: ['Window', 'Close window', 'CmdOrCtrl+Shift+W'],
 
   jots: ['Make', 'Notes', alt('N', 'Ctrl+Shift+J')],
+  timer: ['Make', 'Start or pause the Pomodoro', alt('T', 'Ctrl+Shift+T')],
+  focus: ['Make', 'Focus mode on or off', alt('F', 'Ctrl+Shift+F')],
   catalogue: ['Make', 'Add an app', 'CmdOrCtrl+T'],
   workspace: ['Make', 'New workspace', 'CmdOrCtrl+N'],
   profiles: ['Make', 'Profiles', 'CmdOrCtrl+Shift+P'],

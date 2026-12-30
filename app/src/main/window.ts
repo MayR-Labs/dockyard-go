@@ -2,6 +2,7 @@ import path from 'node:path';
 import { BaseWindow, screen, shell, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
+import type { Rules } from '../shared/timer.ts';
 import type { Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { Page } from './page.ts';
@@ -38,7 +39,7 @@ export class ProfileWindow {
       ...(mac ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 18, y: 22 } } : { titleBarStyle: 'hidden' as const, titleBarOverlay: { height: BAR - 1 } }),
       ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}),
     });
-    this.ui = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'window.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, partition: 'dockyard' } });
+    this.ui = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'window.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', partition: 'dockyard' } });
     this.ui.setBackgroundColor('#00000000');
     const wc = this.ui.webContents;
     wc.setWindowOpenHandler(({ url }) => {
@@ -180,6 +181,7 @@ export class ProfileWindow {
   tell(channel: 'command', x: Command): void;
   tell(channel: 'toast', x: Toast): void;
   tell(channel: 'find', x: FindResult): void;
+  tell(channel: 'ring', x: Rules): void;
   tell(channel: string, x: unknown): void {
     if (this.#ready) this.ui.webContents.send(channel, x);
     else this.#queue.push([channel, x]);

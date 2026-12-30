@@ -205,6 +205,7 @@ export function AppSettings({ v, a, close }: { v: View; a: AppView } & Close) {
       <Choice title="Sleep when out of view for" value={a.sleep} options={[['5 min', 5], ['15 min', 15], ['1 hour', 60], ['Never', 0]]} pick={(sleep) => set({ sleep })} hint={a.sleep === 0 ? 'It stays awake, so it can notify you at any time.' : 'A sleeping app can’t notify you. Choose Never for chat and email.'} />
       <Choice<Notify> title="Notifications" value={a.notify} options={[['On', 'on'], ['Badge only', 'badge'], ['Off', 'off']]} pick={(notify) => set({ notify })} />
       <Choice title="Sound" value={a.sound} options={[['On', true], ['Off', false]]} pick={(sound) => set({ sound })} />
+      <Choice title="In focus mode" value={a.away} options={[['In sight', false], ['Out of sight', true]]} pick={(away) => set({ away })} />
       <label for="app-label">What you call it</label>
       <NameField id="app-label" value={a.label} placeholder="billing" save={(label) => set({ label })} />
       <label for="app-name">App</label>

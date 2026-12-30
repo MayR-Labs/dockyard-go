@@ -93,12 +93,13 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (made[0]) m.openApp(x, made[0].id);
       done();
     },
-    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound'>>) {
+    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound' | 'away'>>) {
       const a = own(id).app;
       if (to_.name !== undefined) a.name = m.cleanName(String(to_.name), a.name);
       if (to_.label !== undefined) a.label = m.cleanName(String(to_.label), '');
       if (m.SLEEPS.includes(to_.sleep as never)) a.sleep = to_.sleep!;
       if (['on', 'badge', 'off'].includes(to_.notify as string)) a.notify = to_.notify!;
+      if (typeof to_.away === 'boolean') a.away = to_.away;
       if (typeof to_.sound === 'boolean') {
         a.sound = to_.sound;
         page(id)?.contents.setAudioMuted(!a.sound);
@@ -249,6 +250,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       place(id).jots = readJots(all);
       to.store.save();
     },
+
+    // ---------- Pomodoro and focus ----------
+    pomodoro: () => ({ rules: s().pomodoro, days: s().days }),
+    rules: (change: unknown) => to.timer.rules(change),
+    timer(what: string) {
+      if (what === 'toggle' || what === 'skip' || what === 'stop') to.timer[what]();
+    },
+    focus: (on: boolean) => to.timer.focus(Boolean(on)),
 
     // ---------- the rest ----------
     quit: () => electron.quit(),

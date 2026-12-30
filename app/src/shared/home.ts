@@ -6,7 +6,7 @@ export interface Task { id: string; text: string; done: boolean }
 /** A note of the person's own. What sites send are notifications. */
 export interface Jot { id: string; text: string; at: number }
 
-export const HOME_PARTS = { clock: 'Clock', greeting: 'Greeting', aim: 'What matters most today', tasks: 'Tasks', quote: 'Quote' } as const;
+export const HOME_PARTS = { clock: 'Clock', greeting: 'Greeting', aim: 'What matters most today', timer: 'Pomodoro', tasks: 'Tasks', quote: 'Quote' } as const;
 export type HomePart = keyof typeof HOME_PARTS;
 
 export interface Home {
@@ -35,7 +35,7 @@ export interface Me {
 
 export const LIMIT = { tasks: 300, task: 300, jots: 300, jot: 40_000, aim: 140, quotes: 8000, photos: 24 };
 
-export const newHome = (): Home => ({ first: false, tasks: [], aim: { text: '', day: '', done: false }, show: { clock: true, greeting: true, aim: true, tasks: true, quote: true }, skip: 0 });
+export const newHome = (): Home => ({ first: false, tasks: [], aim: { text: '', day: '', done: false }, show: { clock: true, greeting: true, aim: true, timer: true, tasks: true, quote: true }, skip: 0 });
 export const newMe = (): Me => ({ name: '', h24: true, photos: 'dockyard', quotes: '' });
 
 const line = (v: unknown, max: number) => cleanName(str(v, ''), '', max);

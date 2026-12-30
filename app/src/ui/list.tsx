@@ -148,6 +148,7 @@ export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, 
       <div ref={list} class="list" onDragOver={mayDrop} onDrop={(e) => drop(e)} onPointerDown={(e) => { if (empty(e)) move(e); }}>
         <button class={`app goes-home ${home ? 'on' : ''}`} aria-label="Home" aria-current={home} title={`Home ${keysFor('home')}`} onClick={goHome}><span class="house" aria-hidden="true" style={{ width: `${tile}px`, height: `${tile}px` }}><svg width="70%" height="70%" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4" /></svg></span>{names && <span class="name">Home</span>}</button>
         {w.apps.map((a: AppView, i) => {
+          if (v.focusing && a.away) return null;
           const on = !covered && (a.id === w.open || a.id === w.second);
           const tip = `${full(a)}${a.awake ? '' : ', asleep'}${a.badge ? `, ${a.badge} new` : ''}`;
           return (

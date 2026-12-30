@@ -8,18 +8,21 @@ import { AppList } from './list.tsx';
 import { type Doors, Palette } from './palette.tsx';
 import { Panes } from './panes.tsx';
 import { addTask } from './saved.ts';
+import { ring } from './sounds.ts';
+import { Pill } from './timer.tsx';
 import { AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspacePanel } from './panels.tsx';
 import { act, Dots, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
 
 const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
 const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
+const TimerPanel = lazy(() => import('./timer.tsx').then((x) => x.TimerPanel));
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
 
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -41,7 +44,7 @@ function Dockyard({ v }: { v: View }) {
   const width = useWidth();
   const w = v.workspaces.find((x) => x.id === v.open) ?? v.workspaces[0]!;
   const [screen, setScreen] = useState<Screen>(w.homeFirst ? 'home' : null);
-  const target = w.apps.find((a) => a.id === (w.side === 1 && w.second ? w.second : w.open));
+  const target = w.apps.find((a) => a.id === (w.side === 1 && w.second ? w.second : w.open) && !(v.focusing && a.away));
   const inFront: Screen = screen ?? (w.apps.length ? null : 'catalogue');
   const catalogue = inFront === 'catalogue';
   const look = v.profile.look;
@@ -91,6 +94,7 @@ function Dockyard({ v }: { v: View }) {
     window.dockyard.onCommand((x) => run.current(x));
     window.dockyard.onToast(setToast);
     window.dockyard.onFind(setFound);
+    window.dockyard.onRing((r) => ring(r.sound, r.volume));
   }, []);
   useEffect(() => {
     if (!toast) return;
@@ -113,7 +117,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
@@ -154,6 +158,7 @@ function Dockyard({ v }: { v: View }) {
           </button>
         )}
         <div style={{ display: 'flex' }}>
+          <Pill v={v} open={() => setOver('timer')} />
           <button class="icon" aria-label="Notes" title={`Notes ${keysFor('jots')}`} onClick={() => setOver('jots')}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4.5 3h11v9.5l-4.5 4.5H4.5zM15.5 12.5H11V17M7.5 7h5M7.5 10h3" /></svg></button>
           <button class="icon" aria-label={`Notifications${v.dnd ? ', do not disturb is on' : v.notes.length ? `, ${v.notes.length} new` : ''}`} title="Notifications" onClick={() => setOver('notifications')}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12 5 8Z" /><path d="M8.3 16a2 2 0 0 0 3.4 0" />{v.dnd && <path d="m3 3 14 14" />}</svg>
@@ -170,7 +175,7 @@ function Dockyard({ v }: { v: View }) {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
+            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} v={v} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
             {side !== 'right' && <div class="edge side" />}
           </div>
           {side !== 'bottom' && <div class="edge bottom" />}
@@ -182,6 +187,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'profiles' && <Profiles v={v} close={close} />}
       {over === 'notifications' && <Notifications v={v} close={close} />}
       {over === 'jots' && <Jots key={w.id} w={w} close={close} />}
+      {over === 'timer' && <TimerPanel v={v} close={close} />}
       {over === 'change-home' && <HomePanel w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
       {over === 'more' && <More close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
@@ -202,6 +208,7 @@ function More({ close, show, go }: { close: () => void; show: (o: Over) => void;
     <Panel name="More" place="right menu" close={close}>
       {line('Home', () => go('home'), 'home')}
       {line('Notes', () => show('jots'), 'jots')}
+      {line('Pomodoro and focus mode', () => show('timer'), 'timer')}
       <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}
       {line('Theme', () => show('theme'), 'theme')}

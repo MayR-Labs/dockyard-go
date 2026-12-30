@@ -389,6 +389,28 @@ await step('notes are kept with their workspace', async () => {
   await ui.run(`document.querySelector('.app:not(.goes-home)').click()`);
   await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages again');
 });
+await step('a round runs, rings, is written down, and focus mode hides an app', async () => {
+  const [first] = state().profiles[0].workspaces[0].apps;
+  await ui.run(`dockyard.act('openWorkspace', ${JSON.stringify(state().profiles[0].workspaces[0].id)}).then(() => dockyard.act('openApp', ${JSON.stringify(first.id)}))`);
+  await ui.run(`dockyard.act('changeApp', ${JSON.stringify(first.id)}, { away: true })`);
+  await ui.run(`window.rang = 0; dockyard.onRing(() => { window.rang++; }); dockyard.act('rules', { work: 8, short: 1, rounds: 2, sound: 'none' })`); // eight minutes are 3.2 seconds here
+  await click('Pomodoro');
+  await until(() => ui.run(`Boolean(document.querySelector('.dial'))`), 'the panel');
+  await click('Start');
+  await until(() => ui.run(`/^0[67]:/.test(document.querySelector('.pill')?.textContent ?? '')`), 'the time in the frame');
+  await ui.shot('timer');
+  await ui.key('Escape', 'Escape', 27);
+  await until(async () => (await text()).includes('can wait') && !(await ui.run(`Boolean(document.querySelector('.app[aria-label*="first"]'))`)), 'the app out of sight');
+  await ui.shot('focus');
+  await until(() => ui.run('window.rang === 1'), 'the end of the round');
+  await until(() => ui.run(`Boolean(document.querySelector('.app[aria-label*="first"]')) && document.querySelector('.pill').getAttribute('aria-label').includes('Short break')`), 'the app again, and a break');
+  await saved((s) => Object.values(s.days)[0] === 8, 'eight minutes');
+  await ui.run(`dockyard.act('timer', 'stop').then(() => dockyard.act('focus', true))`);
+  await until(async () => (await text()).includes('can wait'), 'focus mode by hand');
+  await click('End focus mode');
+  await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0 && !document.querySelector('.pill')`), 'everything back');
+  await ui.run(`dockyard.act('changeApp', ${JSON.stringify(first.id)}, { away: false })`);
+});
 await step('a page of an app can’t use what is for the window', async () => {
   assert.equal(await a.run('typeof window.dockyard'), 'undefined');
   assert.equal(await a.run('typeof require'), 'undefined');

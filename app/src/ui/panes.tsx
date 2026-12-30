@@ -20,8 +20,8 @@ function FindBar({ a, result, close }: { a: AppView; result: FindResult | null; 
   );
 }
 
-function Pane({ a, side, focus, split, roomy, bar, grow, finding, result, endFind, startSplit, settings }: { a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
-  const live = a.awake && !a.failed;
+function Pane({ a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
+  const live = a.awake && !a.failed && !away;
   return (
     <section class={`pane ${focus ? 'focus' : ''}`} aria-label={full(a)} style={{ flex: `${grow} 1 0` }} onPointerDown={() => split && !focus && void act('side', side)}>
       {bar && <div class="bar">
@@ -36,7 +36,9 @@ function Pane({ a, side, focus, split, roomy, bar, grow, finding, result, endFin
         {a.loading && live && <span class="busy" />}
       </div>}
       <div class="hole">
-        {live ? <div class="fill" data-page={a.id} /> : (
+        {live ? <div class="fill" data-page={a.id} /> : away ? (
+          <div class="says"><h2>{full(a)} can wait</h2><p>You chose to have it out of sight while you focus. What it sends you is in Notifications afterwards.</p><button class="main" onClick={() => void act('focus', false)}>End focus mode</button></div>
+        ) : (
           <div class="says">
             {a.failed ? <h2>{a.name} can’t be shown</h2> : <><span style={{ color: 'var(--accentInk)' }}><Moon size={72} /></span><h2>{full(a)} is asleep</h2></>}
             <p>{a.failed ?? 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.'}</p>
@@ -48,7 +50,7 @@ function Pane({ a, side, focus, split, roomy, bar, grow, finding, result, endFin
   );
 }
 
-export function Panes({ w, down, bar, finding, result, endFind, dragging, startSplit, settings }: { w: WorkspaceView; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
+export function Panes({ w, focusing, down, bar, finding, result, endFind, dragging, startSplit, settings }: { w: WorkspaceView; focusing: boolean; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
   const [drag, setDrag] = useState<number | null>(null);
   const box = useRef<HTMLElement>(null);
   const ends = useRef<(() => void) | null>(null);
@@ -90,7 +92,7 @@ export function Panes({ w, down, bar, finding, result, endFind, dragging, startS
     e.preventDefault();
     void act('ratio', w.ratio + by);
   };
-  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} a={a} side={side} grow={grow} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
+  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} a={a} side={side} grow={grow} away={focusing && a.away} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
   return (
     <main ref={box} class={down ? 'down' : ''}>
       {pane(one, 0, two ? ratio : 1)}

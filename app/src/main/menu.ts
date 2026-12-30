@@ -80,10 +80,10 @@ export function setMenu(to: Dockyard): void {
       onApp('forward', (a, id) => a.forward(id)),
       onApp('start', (a, id) => a.home(id)),
       line,
-      { ...k('nextApp'), click: go((a, app, w) => step(a, app, w, 1)) },
-      { ...k('previousApp'), click: go((a, app, w) => step(a, app, w, -1)) },
+      { ...k('nextApp'), click: go((a, app, w) => step(a, app, w.apps.filter((x) => !to.hides(x)), 1)) },
+      { ...k('previousApp'), click: go((a, app, w) => step(a, app, w.apps.filter((x) => !to.hides(x)), -1)) },
       { ...k('lastApp'), click: go((a) => a.lastApp()) },
-      { label: 'Apps', submenu: nine('appN', 'App', (i) => go((a, _, w) => w.apps[i] && a.openApp(w.apps[i]!.id))) },
+      { label: 'Apps', submenu: nine('appN', 'App', (i) => go((a, _, w) => { const x = w.apps.filter((y) => !to.hides(y))[i]; if (x) a.openApp(x.id); })) },
       line,
       { ...k('nextWorkspace'), click: () => beside(1) },
       { ...k('previousWorkspace'), click: () => beside(-1) },
@@ -124,6 +124,15 @@ export function setMenu(to: Dockyard): void {
       { role: 'togglefullscreen' },
       ...(electron.isPackaged ? [] : [{ label: 'Inspect the window', click: () => to.front()?.ui.webContents.openDevTools({ mode: 'detach' }) }]),
     ] },
+    { label: 'Focus', submenu: [
+      { ...k('timer'), click: () => to.timer.toggle() },
+      { label: 'Next round or break', click: () => to.timer.skip() },
+      { label: 'Stop the Pomodoro', click: () => to.timer.stop() },
+      line,
+      { ...k('focus'), click: () => to.timer.focus(!to.timer.focusing) },
+      line,
+      { label: 'Pomodoro and focus mode…', click: say('timer') },
+    ] },
     { role: 'windowMenu' },
     { role: 'help', submenu: [
       { ...tell('shortcuts', 'shortcuts'), label: 'Keyboard shortcuts' },
@@ -137,8 +146,8 @@ export function setMenu(to: Dockyard): void {
   ]));
 }
 
-function step(a: Actions, app: string | null, w: m.Workspace, by: number): void {
-  const i = w.apps.findIndex((x) => x.id === app);
-  const next = w.apps[(i + by + w.apps.length) % w.apps.length];
+function step(a: Actions, app: string | null, apps: m.SavedApp[], by: number): void {
+  const i = apps.findIndex((x) => x.id === app);
+  const next = apps[(i + by + apps.length) % apps.length];
   if (next) a.openApp(next.id);
 }

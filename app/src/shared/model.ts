@@ -2,6 +2,7 @@
 // about Electron, so all of it can be tested by itself.
 
 import { type Home, type Jot, type Me, newHome, newMe, readHome, readJots, readMe } from './home.ts';
+import { type Days, readDays, readRules, type Rules, USUAL_RULES } from './timer.ts';
 import { bool, cleanName, color, id, isColor, list, newId, num, oneOf, rec, str, within } from './read.ts';
 
 export { cleanName, newId };
@@ -25,6 +26,8 @@ export interface SavedApp {
   notify: Notify;
   sound: boolean;
   zoom: number;
+  /** Out of sight in focus mode */
+  away: boolean;
 }
 
 export interface Workspace {
@@ -87,6 +90,9 @@ export interface Saved {
   dnd: boolean;
   /** What Home is like in every workspace */
   me: Me;
+  pomodoro: Rules;
+  /** Minutes of focus on every day */
+  days: Days;
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -146,7 +152,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -232,6 +238,7 @@ export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
     notify: 'on',
     sound: true,
     zoom: 0,
+    away: false,
   };
   w.apps.push(app);
   return app;
@@ -325,7 +332,7 @@ export function readState(raw: unknown): Saved {
       const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
         id: id(a.id), name: cleanName(str(a.name, ''), 'App'), label: cleanName(str(a.label, ''), ''), url: a.url as string,
         color: color(a.color), login: id(a.login), sleep: oneOf(a.sleep, SLEEPS, 15), notify: oneOf(a.notify, ['on', 'badge', 'off'], 'on'),
-        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))),
+        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false),
       }));
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
@@ -349,7 +356,7 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), allowed, trash };
 }
 
 export function isWebAddress(v: unknown): boolean {

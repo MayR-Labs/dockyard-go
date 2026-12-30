@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { dayOf, greeting, type Home as HomeState, HOME_PARTS, type HomePart, LIMIT, type Me, ofDay, ownQuotes, type PhotoFrom, type Task } from '../shared/home.ts';
 import type { Photo } from '../shared/photos.ts';
 import { QUOTES } from '../shared/quotes.ts';
-import type { WorkspaceView } from '../shared/view.ts';
+import { countdown, PHASES } from '../shared/timer.ts';
+import type { View, WorkspaceView } from '../shared/view.ts';
 import { act, Choice, Icon, NameField, Panel } from './parts.tsx';
+import { useLeft } from './timer.tsx';
 import { addTask, changeHome, changeMe, useHome } from './saved.ts';
 
 /** The time, drawn again when the minute changes */
@@ -110,7 +112,18 @@ function Back({ id, me, skip, day }: { id: string; me: Me; skip: number; day: st
   );
 }
 
-export function Home({ w, change, jots }: { w: WorkspaceView; change: () => void; jots: () => void }) {
+function Round({ v, open }: { v: View; open: () => void }) {
+  const left = useLeft(v.timer);
+  const r = v.timer;
+  return (
+    <div class="round_">
+      <button class="go" onClick={() => void act('timer', 'toggle')}>{r?.ends ? 'Pause' : r && left < r.total ? 'Go on' : r ? `Start: ${PHASES[r.phase].toLowerCase()}` : 'Start a round'}</button>
+      <button class="open" onClick={open}>{r ? `${countdown(left)} left` : 'Pomodoro'}</button>
+    </div>
+  );
+}
+
+export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView; change: () => void; jots: () => void; timer: () => void }) {
   const at = useHome(w.id);
   const now = useMinute();
   if (!at) return <section class="screen home" aria-label="Home" />;
@@ -133,6 +146,7 @@ export function Home({ w, change, jots }: { w: WorkspaceView; change: () => void
           {show.clock && <time dateTime={now.toISOString()}>{clock(now, me.h24)}</time>}
           {show.greeting && <h1>{greeting(now.getHours())}{me.name && `, ${me.name}`}. <span>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h1>}
           {show.aim && <Aim id={w.id} aim={home.aim} day={day} />}
+          {show.timer && <Round v={v} open={timer} />}
           {show.quote && <blockquote><p>{said}</p>{by && <footer>{by}</footer>}</blockquote>}
         </div>
         {show.tasks && <Tasks id={w.id} tasks={home.tasks} />}

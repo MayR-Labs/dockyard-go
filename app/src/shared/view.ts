@@ -1,6 +1,7 @@
 // What the window is told, and what it can ask for
 
 import type { Look, SavedApp } from './model.ts';
+import type { Rules, Run } from './timer.ts';
 
 export interface AppView extends SavedApp {
   icon: string | null;
@@ -37,6 +38,9 @@ export interface View {
   fullScreen: boolean;
   dark: boolean;
   dnd: boolean;
+  /** Notifications wait, and some apps are out of sight */
+  focusing: boolean;
+  timer: Run | null;
   profile: { id: string; name: string; look: Look };
   workspaces: WorkspaceView[];
   open: string;
@@ -50,7 +54,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Layout { over: boolean; panes: { id: string; rect: Rect }[] }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'about' | 'shortcuts';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'about' | 'shortcuts';
 
 export interface Toast { text: string; detail?: string; file?: string }
 
@@ -62,4 +66,6 @@ export interface Bridge {
   onCommand(run: (c: Command) => void): void;
   onToast(run: (t: Toast) => void): void;
   onFind(run: (r: FindResult) => void): void;
+  /** A round is over */
+  onRing(run: (r: Pick<Rules, 'sound' | 'volume'>) => void): void;
 }
