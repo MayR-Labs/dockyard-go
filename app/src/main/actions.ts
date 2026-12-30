@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { app as electron, clipboard, dialog, shell } from 'electron';
 import * as m from '../shared/model.ts';
+import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
 import { addressFrom } from '../shared/web.ts';
 import type { Layout } from '../shared/view.ts';
@@ -258,6 +259,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (what === 'toggle' || what === 'skip' || what === 'stop') to.timer[what]();
     },
     focus: (on: boolean) => to.timer.focus(Boolean(on)),
+
+    // ---------- games ----------
+    games: () => s().games,
+    saveGame(id: string, what: unknown) {
+      if (!GAMES.includes(id as never) || !small(what)) return;
+      s().games[id] = what;
+      to.store.save();
+    },
 
     // ---------- the rest ----------
     quit: () => electron.quit(),

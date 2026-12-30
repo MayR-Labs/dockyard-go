@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { GameId } from '../shared/games/index.ts';
 import type { KeyId } from '../shared/keys.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Command, FindResult, Layout, Toast, View } from '../shared/view.ts';
@@ -17,10 +18,11 @@ const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
 const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
 const TimerPanel = lazy(() => import('./timer.tsx').then((x) => x.TimerPanel));
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
+const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
 
 /** What is there in place of the pages */
-type Screen = null | 'home' | 'catalogue' | 'about';
+type Screen = null | 'home' | 'catalogue' | 'games' | 'about';
 
 type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry };
 
@@ -39,6 +41,7 @@ function Dockyard({ v }: { v: View }) {
   const [over, setOver] = useState<Over>(null);
   const [finding, setFinding] = useState<string | null>(null);
   const [found, setFound] = useState<FindResult | null>(null);
+  const [game, setGame] = useState<GameId | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [drag, setDrag] = useState(false);
   const width = useWidth();
@@ -82,6 +85,7 @@ function Dockyard({ v }: { v: View }) {
     if (what === 'close') { close(); setScreen(null); }
     else if (what === 'enter') { close(); enter(); }
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
+    else if (what === 'games') { close(); setGame(null); setScreen(screen === 'games' && !game && w.apps.length ? null : 'games'); }
     else if (what === 'catalogue' || what === 'about') { close(); setScreen(what); }
     else if (what === 'find') { close(); if (target && !inFront) setFinding(target.id); }
     else if (what === 'split') { close(); if (!inFront) split(); }
@@ -117,7 +121,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), game: (id) => { setGame(id); setScreen('games'); }, add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
@@ -130,7 +134,7 @@ function Dockyard({ v }: { v: View }) {
   const mayDrop = (e: DragEvent) => { if (e.dataTransfer?.types.includes('dockyard/app')) e.preventDefault(); };
 
   return (
-    <div class={`window ${v.platform === 'darwin' ? 'mac' : 'other'} ${v.fullScreen ? 'full' : ''}`} style={vars(c)}>
+    <div class={`window ${v.platform === 'darwin' ? 'mac' : 'other'} ${v.fullScreen ? 'full' : ''} ${v.dark ? 'dark' : ''}`} style={vars(c)}>
       <header onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('button')) setOver({ layout: { x: e.clientX, y: e.clientY } }); }}>
         <button class="who" aria-label={`Profile ${v.profile.name}. Switch profile`} onClick={() => setOver('profiles')}>
           <span class="round" style={{ width: '26px', height: '26px', background: c.on, color: c.frame, fontSize: '13px' }}>{[...v.profile.name][0]?.toUpperCase()}</span>
@@ -175,7 +179,7 @@ function Dockyard({ v }: { v: View }) {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} v={v} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
+            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} games={() => { setGame(null); setScreen('games'); }} v={v} /> : inFront === 'games' ? <Games open={game} pick={setGame} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
             {side !== 'right' && <div class="edge side" />}
           </div>
           {side !== 'bottom' && <div class="edge bottom" />}
@@ -190,7 +194,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'timer' && <TimerPanel v={v} close={close} />}
       {over === 'change-home' && <HomePanel w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
+      {over === 'more' && <More close={close} show={(o) => setOver(o)} go={(x) => { close(); setGame(null); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
@@ -208,6 +212,7 @@ function More({ close, show, go }: { close: () => void; show: (o: Over) => void;
     <Panel name="More" place="right menu" close={close}>
       {line('Home', () => go('home'), 'home')}
       {line('Notes', () => show('jots'), 'jots')}
+      {line('Games', () => go('games'), 'games')}
       {line('Pomodoro and focus mode', () => show('timer'), 'timer')}
       <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}

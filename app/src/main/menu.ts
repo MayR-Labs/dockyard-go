@@ -75,6 +75,7 @@ export function setMenu(to: Dockyard): void {
     { label: 'Go', submenu: [
       tell('palette', 'palette', '…'),
       tell('home', 'home'),
+      tell('games', 'games'),
       line,
       onApp('back', (a, id) => a.back(id)),
       onApp('forward', (a, id) => a.forward(id)),

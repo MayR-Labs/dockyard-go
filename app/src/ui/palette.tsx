@@ -1,4 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
+import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Edge, Look } from '../shared/model.ts';
 import type { AppView, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
@@ -6,7 +7,7 @@ import { addressFrom } from '../shared/web.ts';
 import { act, full, Panel, Tile } from './parts.tsx';
 
 interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; url?: string; icon?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; about: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
+export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; about: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -14,7 +15,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const list = useRef<HTMLDivElement>(null);
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
   const go = (f: () => void) => () => { close(); f(); };
-  const cmd = (name: string, run: () => void, where = 'Command', color = '#5b666c'): Hit => ({ key: `${where} ${name}`, name, where, tile: { name: name.replace(/^(Go to|Open|Turn|Use) /, ''), color }, run: go(run) });
+  const cmd = (name: string, run: () => void, where = 'Command', color = '#5b666c'): Hit => ({ key: `${where} ${name}`, name, where, tile: { name: name.replace(/^(Go to|Open|Turn|Use|Play) /, ''), color }, run: go(run) });
 
   const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a) => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, tile: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })));
   const l = v.profile.look;
@@ -23,7 +24,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const commands: Hit[] = [
     ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'Workspace')),
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), 'Profile', p.solid)),
-    cmd('Home', doors.home), cmd('Notes', doors.jots), cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), 'Focus'), cmd('Pomodoro and focus mode', doors.timer, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'Focus'), cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
+    cmd('Home', doors.home), cmd('Notes', doors.jots), cmd('Games', () => doors.game(null)), ...GAMES.map((g) => cmd(`Play ${GAME_NAMES[g]}`, () => doors.game(g), 'Game')), cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), 'Focus'), cmd('Pomodoro and focus mode', doors.timer, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'Focus'), cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
     ...(current ? [cmd('Back', () => void act('back', current.id)), cmd('Reload', () => void act('reload', current.id)), cmd('Split view', doors.split), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Copy the address of this page', () => void act('copyAddress', current.id)), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
     cmd('Sleep apps not in view', () => void act('sleepIdle')),
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd)),

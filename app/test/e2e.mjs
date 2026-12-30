@@ -411,6 +411,39 @@ await step('a round runs, rings, is written down, and focus mode hides an app', 
   await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0 && !document.querySelector('.pill')`), 'everything back');
   await ui.run(`dockyard.act('changeApp', ${JSON.stringify(first.id)}, { away: false })`);
 });
+await step('eleven games open, one can be won, and the typing test writes down its result', async () => {
+  const open = (name) => ui.run(`[...document.querySelectorAll('.games .inner_ button')].find((b) => b.querySelector('b').textContent === ${JSON.stringify(name)}).click()`);
+  const letter = (c) => ui.key(c, c === ' ' ? 'Space' : `Key${c.toUpperCase()}`, c.toUpperCase().charCodeAt(0), 0, c);
+  await click('More');
+  await click('Games');
+  const names = await until(async () => { const n = await ui.run(`[...document.querySelectorAll('.games .inner_ button b')].map((b) => b.textContent)`); return n.length === 11 && n; }, 'the games');
+  for (const n of names) {
+    await open(n);
+    await until(() => ui.run(`document.querySelector('.game h1')?.textContent === ${JSON.stringify(n)} && document.querySelector('.table').childElementCount > 0`), n);
+    await click('Games');
+    await until(() => ui.run(`Boolean(document.querySelector('.games'))`), 'the games again');
+  }
+  await open('Sudoku');
+  await until(() => ui.run(`document.querySelectorAll('.sudoku .grid button').length === 81`), 'the puzzle');
+  for (let i = 0; i < 60 && !(await ui.run(`Boolean(document.querySelector('.says_'))`)); i++) await click('Give me one');
+  await saved((s) => s.games.sudoku?.done === true, 'the solved sudoku');
+  await click('Games');
+  await open('Typing Test');
+  await click('Whole text');
+  await ui.run(`(() => { const s = document.querySelector('select[aria-label=Text]'); s.value = 'own'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await until(() => ui.run(`Boolean(document.querySelector('#own-text'))`), 'the field for a text');
+  await ui.run(`document.querySelector('#own-text').focus()`);
+  await ui.type('a dock is where ships sleep');
+  await click('Use this text');
+  for (const c of 'a dockk') await letter(c);
+  await ui.key('Backspace', 'Backspace', 8);
+  for (const c of ' is where ships sleep') await letter(c);
+  const r = await saved((s) => s.games.typing?.results.at(-1), 'the result');
+  assert.ok(r.wpm > 10 && r.accuracy > 95 && r.accuracy < 100, JSON.stringify(r));
+  await ui.shot('typing');
+  await ui.key('Escape', 'Escape', 27);
+  await click('Games');
+});
 await step('a page of an app can’t use what is for the window', async () => {
   assert.equal(await a.run('typeof window.dockyard'), 'undefined');
   assert.equal(await a.run('typeof require'), 'undefined');

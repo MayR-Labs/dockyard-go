@@ -9,6 +9,7 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Preact](https://preactjs.com) | MIT, Copyright (c) 2015-present Jason Miller | Draws Dockyard's own screens |
 | [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) | SIL Open Font License 1.1 | The typeface. The licence is in `app/dist/font-LICENSE.txt` |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |
+| [ENABLE word list](https://github.com/dolph/dictionary) | Public domain | Which words the game Five Letters knows |
 | [Cobra](https://github.com/spf13/cobra) | Apache 2.0 | The commands of the `dockyard` program |
 | [pflag](https://github.com/spf13/pflag) | BSD 3-Clause | Their options |
 | [mousetrap](https://github.com/inconshreveable/mousetrap) | Apache 2.0 | Notices a double click on Windows |

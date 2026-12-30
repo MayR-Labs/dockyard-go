@@ -1,6 +1,7 @@
 // What Dockyard remembers, and the rules for changing it. Nothing in here knows
 // about Electron, so all of it can be tested by itself.
 
+import { readGames } from './games/index.ts';
 import { type Home, type Jot, type Me, newHome, newMe, readHome, readJots, readMe } from './home.ts';
 import { type Days, readDays, readRules, type Rules, USUAL_RULES } from './timer.ts';
 import { bool, cleanName, color, id, isColor, list, newId, num, oneOf, rec, str, within } from './read.ts';
@@ -93,6 +94,8 @@ export interface Saved {
   pomodoro: Rules;
   /** Minutes of focus on every day */
   days: Days;
+  /** What each game keeps: results, and the board as it was left */
+  games: Record<string, unknown>;
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -152,7 +155,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -356,7 +359,7 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), allowed, trash };
 }
 
 export function isWebAddress(v: unknown): boolean {

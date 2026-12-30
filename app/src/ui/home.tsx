@@ -123,7 +123,7 @@ function Round({ v, open }: { v: View; open: () => void }) {
   );
 }
 
-export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView; change: () => void; jots: () => void; timer: () => void }) {
+export function Home({ v, w, change, jots, timer, games }: { v: View; w: WorkspaceView; change: () => void; jots: () => void; timer: () => void; games: () => void }) {
   const at = useHome(w.id);
   const now = useMinute();
   if (!at) return <section class="screen home" aria-label="Home" />;
@@ -139,6 +139,7 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
       <div class="tools">
         {me.photos !== 'none' && <button class="icon" aria-label="Another photo" title="Another photo and quote" onClick={() => void changeHome(w.id, { skip: home.skip + 1 })}><Icon name="reload" /></button>}
         <button class="icon" aria-label="Notes" title="Notes" onClick={jots}><Icon name="note" /></button>
+        <button class="icon" aria-label="Games" title="Games" onClick={games}><Icon name="game" /></button>
         <button class="icon" aria-label="Change Home" title="Change Home" onClick={change}><Icon name="edit" /></button>
       </div>
       <div class="inner">
