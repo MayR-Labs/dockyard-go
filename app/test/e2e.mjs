@@ -344,11 +344,16 @@ await step('a gradient, own colours, the shortcuts and About', async () => {
   await click('Done');
   await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages again');
 });
-await step('Home has tasks, one thing for today, a photo and a quote', async () => {
+await step('Home asks for a name, and has tasks, one thing for today, a photo and a quote', async () => {
   const home = (f, what) => saved((s) => f(s.profiles[0].workspaces.find((w) => w.id === s.profiles[0].open).home, s), what);
   await click('Home');
   await until(() => ui.run(`document.querySelector('.home .back.here')?.naturalWidth === 1920`), 'the photo');
   assert.equal(await ui.run(`document.querySelectorAll('[data-page]').length`), 0, 'no page lies over it');
+  await until(() => ui.run(`document.activeElement?.id === 'your-name'`), 'the question');
+  await ui.type('Ada');
+  await ui.key('Enter', 'Enter', 13, 0, '\r');
+  await until(async () => /Good \w+, Ada|Still up, Ada/.test((await text()).replace(/\s+/g, ' ').replace(' ,', ',')), 'the greeting');
+  await saved((x) => x.me.name === 'Ada' && x.me.asked, 'the name');
   await ui.run(`document.querySelector('.tasks form input').focus()`);
   for (const t of ['first task', 'second task']) { await ui.type(t); await ui.key('Enter', 'Enter', 13, 0, '\r'); }
   await home((h) => h.tasks.length === 2, 'two tasks');
@@ -384,23 +389,53 @@ await step('⌘K writes a task down, and Home comes first where it should', asyn
   await until(() => ui.run(`Boolean(document.querySelector('.home .tasks'))`), 'Home first');
   await ui.run(`dockyard.act('saveHome', ${JSON.stringify(state().profiles[0].open)}, { first: false })`);
 });
-await step('notes are kept with their workspace', async () => {
-  await click('Notes');
-  await until(() => ui.run(`document.activeElement?.tagName === 'TEXTAREA'`), 'the note');
-  await ui.type('a thing to remember');
-  await saved((s) => s.profiles[0].workspaces.some((w) => w.jots[0]?.text === 'a thing to remember'), 'the note in the file');
-  await click('New note');
-  await ui.type('another');
-  await saved((s) => s.profiles[0].workspaces.some((w) => w.jots.length === 2), 'two');
-  await ui.shot('notes');
-  const remove = () => ui.run(`[...document.querySelectorAll('.jots button')].find((b) => b.textContent.startsWith('Delete')).click()`);
-  await remove();
-  await until(async () => (await text()).includes('Delete it for good'), 'the question');
-  await remove();
-  await saved((s) => s.profiles[0].workspaces.some((w) => w.jots.length === 1), 'one left');
-  await ui.key('Escape', 'Escape', 27);
+await step('notes can be written, changed, found, deleted and brought back, over any app', async () => {
+  const jots = (f, what) => saved((x) => f(x.profiles[0].workspaces.find((w) => w.id === x.profiles[0].open).jots), what);
   await ui.run(`document.querySelector('.app:not(.goes-home)').click()`);
-  await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages again');
+  await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages');
+  await click('Notes');
+  await click('Write the first one');
+  await until(() => ui.run(`document.activeElement?.getAttribute('aria-label') === 'Note'`), 'the note');
+  await ui.type('a thing to remember');
+  await jots((n) => n[0]?.text === 'a thing to remember', 'the note in the file');
+  await until(() => ui.run(`document.querySelector('.float .far_ img')?.naturalWidth === 320`), 'the page behind the glass');
+  await click('New note');
+  await until(() => ui.run(`document.querySelector('.notes textarea').value === '' && document.activeElement?.getAttribute('aria-label') === 'Note'`), 'an empty one');
+  await ui.type('another');
+  await ui.run(`document.querySelector('.notes .title').focus()`);
+  await ui.type('With a title');
+  await jots((n) => n.length === 2 && n.some((x) => x.title === 'With a title' && x.text === 'another'), 'two');
+  await ui.shot('notes');
+  await ui.run(`[...document.querySelectorAll('.notes .open_')].find((b) => b.textContent.includes('a thing')).click()`);
+  await until(() => ui.run(`document.querySelector('.notes textarea').value === 'a thing to remember' && document.activeElement?.getAttribute('aria-label') === 'Note'`), 'the first one again');
+  await ui.type(' tomorrow');
+  await jots((n) => n.some((x) => x.text === 'a thing to remember tomorrow'), 'the change');
+  await click('Delete With a title');
+  await jots((n) => n.length === 1, 'one left');
+  await click('Bring it back');
+  await jots((n) => n.length === 2, 'both');
+  await click('Delete With a title');
+  await jots((n) => n.length === 1, 'one left again');
+  await ui.key('Escape', 'Escape', 27);
+  await until(() => ui.run(`!document.querySelector('.float')`), 'the pages again');
+});
+await step('the bar at the top is arranged, and tasks open from it', async () => {
+  const pins = (f, what) => saved((x) => f(x.profiles[0].look.pins.join(' ')), what);
+  await click('Tasks');
+  await until(() => ui.run(`[...document.querySelectorAll('.panel .tasks textarea')].some((x) => x.value === 'call the bank')`), 'the tasks');
+  await click('More');
+  await click('Top bar');
+  await click('Take Games out');
+  await pins((p) => !p.includes('games'), 'without games');
+  await click('Put Screenshot in');
+  await pins((p) => p.endsWith('theme shot'), 'with screenshots');
+  await click('Move Notes to the left');
+  await pins((p) => p.startsWith('timer jots tasks'), 'another order');
+  assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 3).join()`), 'Pomodoro,Notes,Tasks');
+  await ui.shot('bar');
+  await click('Back to how it was at first');
+  await pins((p) => p === 'timer tasks jots typing games notifications layout theme', 'as at first');
+  await ui.key('Escape', 'Escape', 27);
 });
 await step('a round runs, rings, is written down, and focus mode hides an app', async () => {
   const [first] = state().profiles[0].workspaces[0].apps;
@@ -427,20 +462,21 @@ await step('a round runs, rings, is written down, and focus mode hides an app', 
 await step('eleven games open, one can be won, and the typing test writes down its result', async () => {
   const open = (name) => ui.run(`[...document.querySelectorAll('.games .inner_ button')].find((b) => b.querySelector('b').textContent === ${JSON.stringify(name)}).click()`);
   const letter = (c) => ui.key(c, c === ' ' ? 'Space' : `Key${c.toUpperCase()}`, c.toUpperCase().charCodeAt(0), 0, c);
-  await click('More');
+  await ui.run(`document.querySelector('.app:not(.goes-home)').click()`);
   await click('Games');
+  const back = async () => { await ui.run(`document.querySelector('.backto').click()`); await until(() => ui.run(`Boolean(document.querySelector('.games'))`), 'the games again'); };
   const names = await until(async () => { const n = await ui.run(`[...document.querySelectorAll('.games .inner_ button b')].map((b) => b.textContent)`); return n.length === 11 && n; }, 'the games');
   for (const n of names) {
     await open(n);
     await until(() => ui.run(`document.querySelector('.game h1')?.textContent === ${JSON.stringify(n)} && document.querySelector('.table').childElementCount > 0`), n);
-    await click('Games');
-    await until(() => ui.run(`Boolean(document.querySelector('.games'))`), 'the games again');
+    await back();
   }
   await open('Sudoku');
   await until(() => ui.run(`document.querySelectorAll('.sudoku .grid button').length === 81`), 'the puzzle');
   for (let i = 0; i < 60 && !(await ui.run(`Boolean(document.querySelector('.says_'))`)); i++) await click('Give me one');
   await saved((s) => s.games.sudoku?.done === true, 'the solved sudoku');
-  await click('Games');
+  assert.ok(await ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the page stays where it is');
+  await back();
   await open('Typing Test');
   await click('Whole text');
   await ui.run(`(() => { const s = document.querySelector('select[aria-label=Text]'); s.value = 'own'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
@@ -455,7 +491,9 @@ await step('eleven games open, one can be won, and the typing test writes down i
   assert.ok(r.wpm > 10 && r.accuracy > 95 && r.accuracy < 100, JSON.stringify(r));
   await ui.shot('typing');
   await ui.key('Escape', 'Escape', 27);
-  await click('Games');
+  await until(() => ui.run(`Boolean(document.querySelector('.typing .text'))`), 'another test');
+  await ui.key('Escape', 'Escape', 27);
+  await until(() => ui.run(`!document.querySelector('.float')`), 'nothing over the page');
 });
 await step('an app of one’s own has a name and an icon, and comes back in the catalogue', async () => {
   await ui.run(`dockyard.act('addWorkspace', 'Own')`);

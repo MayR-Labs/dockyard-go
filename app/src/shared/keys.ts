@@ -10,6 +10,7 @@ export const KEYS = {
   appN: ['Go', 'App 1 to 9 of this workspace', alt('1…9', 'Alt+1…9')],
   home: ['Go', 'Home', alt('0', 'Alt+0')],
   games: ['Go', 'Games', alt('G', 'Ctrl+Shift+G')],
+  typing: ['Go', 'Typing Test', alt('Y', 'Ctrl+Shift+Y')],
   nextApp: ['Go', 'Next app', 'Ctrl+Tab'],
   previousApp: ['Go', 'Previous app', 'Ctrl+Shift+Tab'],
   lastApp: ['Go', 'The app you were in before', 'CmdOrCtrl+J'],
@@ -38,6 +39,7 @@ export const KEYS = {
   shortcuts: ['Window', 'This list', 'CmdOrCtrl+/'],
   closeWindow: ['Window', 'Close window', 'CmdOrCtrl+Shift+W'],
 
+  tasks: ['Make', 'Tasks', alt('K', 'Ctrl+Shift+K')],
   jots: ['Make', 'Notes', alt('N', 'Ctrl+Shift+J')],
   timer: ['Make', 'Start or pause the Pomodoro', alt('T', 'Ctrl+Shift+T')],
   focus: ['Make', 'Focus mode on or off', alt('F', 'Ctrl+Shift+F')],

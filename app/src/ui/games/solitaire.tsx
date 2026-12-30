@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Card, type Deal, face, finish, type From, held, make, ready, red, send, spoken, suit, SUITS, toHome, toPile, turn, won } from '../../shared/games/solitaire.ts';
 import { list, num, rec } from '../../shared/read.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 interface Kept { deal: Deal; seconds: number; won: number; played: number; best: number }
 function read(r: Record<string, unknown>): Kept {
@@ -30,6 +31,7 @@ export function Solitaire({ back }: GameProps) {
     if (!next || !k) return false;
     setPast((p) => [...p.slice(-300), k.deal]);
     const end = won(next);
+    play('flip');
     keep({ deal: next, played: k.played + (k.deal.moves ? 0 : 1), ...(end ? { won: k.won + 1, best: k.best ? Math.min(k.best, k.seconds) : k.seconds } : {}) });
     return true;
   };

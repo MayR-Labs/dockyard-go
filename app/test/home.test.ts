@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { dayOf, greeting, newHome, newMe, ofDay, ownQuotes, readHome, readJots, readMe } from '../src/shared/home.ts';
+import { dayOf, greeting, jotName, jotRest, newHome, newMe, ofDay, ownQuotes, readHome, readJots, readMe } from '../src/shared/home.ts';
 import { firstState, readState } from '../src/shared/model.ts';
 import { PHOTOS } from '../src/shared/photos.ts';
 import { QUOTES } from '../src/shared/quotes.ts';
@@ -28,7 +28,11 @@ test('an older file gets a Home, and notes come back', () => {
   s.profiles[0]!.workspaces[0]!.jots = [{ id: 'abcdef123456', text: 'line one\nline two', at: 5 }, { text: '  ' }];
   const w = readState(s).profiles[0]!.workspaces[0]!;
   assert.deepEqual(w.home, newHome());
-  assert.deepEqual(w.jots, [{ id: 'abcdef123456', text: 'line one\nline two', at: 5 }]);
+  assert.deepEqual(w.jots, [{ id: 'abcdef123456', title: '', text: 'line one\nline two', at: 5 }]);
+  assert.deepEqual([jotName(w.jots[0]!), jotRest(w.jots[0]!)], ['line one', 'line two']);
+  assert.deepEqual([jotName({ title: 'T', text: 'a\nb' }), jotRest({ title: 'T', text: 'a\nb' })], ['T', 'a b']);
+  assert.equal(readJots([{ title: 'only a title' }]).length, 1);
+  assert.equal(readMe({}, newMe()).asked, false);
   assert.deepEqual(readJots('x'), []);
 });
 

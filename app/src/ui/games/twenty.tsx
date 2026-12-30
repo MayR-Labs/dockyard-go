@@ -2,6 +2,7 @@ import { useRef, useState } from 'preact/hooks';
 import { drop, highest, make, push, stuck, type Table, type Tile, type Way } from '../../shared/games/twenty.ts';
 import { bool, list, num, rec } from '../../shared/read.ts';
 import { Fact, Frame, type GameProps, Says, useKeys, useKept } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 interface Kept { table: Table; best: number; on: boolean }
 function read(r: Record<string, unknown>): Kept {
@@ -20,6 +21,7 @@ export function Twenty({ back }: GameProps) {
     const next = push(k.table, way);
     if (!next) return;
     setWas(k.table);
+    play(next.score > k.table.score ? 'place' : 'slide');
     keep({ table: drop(next), best: Math.max(k.best, next.score) });
   };
   useKeys((e) => {
@@ -47,7 +49,7 @@ export function Twenty({ back }: GameProps) {
       </div>
       <span class="gone" aria-live="polite">{k.table.score} points</span>
       {won && <Says title="2048!" text="You made it. There is more to come." again={again} more={<button class="calm" onClick={() => keep({ on: true })}>Go on</button>} />}
-      {over && !won && <Says title="Nothing moves any more" text={`${k.table.score} points`} again={again} />}
+      {over && !won && <Says title="Nothing moves any more" text={`${k.table.score} points`} again={again} tone="lose" />}
     </Frame>
   );
 }

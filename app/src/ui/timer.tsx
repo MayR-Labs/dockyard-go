@@ -16,7 +16,7 @@ export function useLeft(run: Run | null): number {
   return run ? leftOf(run, Date.now()) : 0;
 }
 
-function Ring({ part, size, line }: { part: number; size: number; line: number }) {
+export function Ring({ part, size, line }: { part: number; size: number; line: number }) {
   const r = (size - line) / 2;
   const all = 2 * Math.PI * r;
   return (

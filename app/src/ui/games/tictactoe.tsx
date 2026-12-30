@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { choose, full, line, type Mark } from '../../shared/games/tictactoe.ts';
 import { num, oneOf, rec } from '../../shared/read.ts';
 import { Fact, Frame, type GameProps, Pick, Says, useKeys, useKept } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 const LEVELS = [['Easy', 'easy'], ['Medium', 'medium'], ['Hard', 'hard'], ['Two players', 'two']] as const;
 type Level = (typeof LEVELS)[number][1];
@@ -22,6 +23,7 @@ export function TicTacToe({ back }: GameProps) {
     if (b[i] || over || who !== turn) return;
     const next = b.with(i, who);
     set(next);
+    play('place');
     const end = line(next);
     if (alone && (end || full(next))) keep((k) => (end ? (who === 'X' ? { won: k.won + 1 } : { lost: k.lost + 1 }) : { drawn: k.drawn + 1 }));
   };
@@ -50,7 +52,7 @@ export function TicTacToe({ back }: GameProps) {
           </button>
         ))}
       </div>
-      {over && <Says title={!l ? 'A draw' : !alone ? `${b[l[0]!]} wins` : b[l[0]!] === 'X' ? 'You win' : 'Dockyard wins'} again={again} />}
+      {over && <Says title={!l ? 'A draw' : !alone ? `${b[l[0]!]} wins` : b[l[0]!] === 'X' ? 'You win' : 'Dockyard wins'} again={again} tone={!l ? 'bad' : alone && b[l[0]!] === 'O' ? 'lose' : 'win'} />}
     </Frame>
   );
 }

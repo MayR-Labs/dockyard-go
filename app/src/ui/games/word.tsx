@@ -3,6 +3,7 @@ import { ANSWERS, check, type Hint, isWord, ofDay } from '../../shared/games/wor
 import { dayOf } from '../../shared/home.ts';
 import { list, num, str } from '../../shared/read.ts';
 import { Fact, Frame, type GameProps, useKeys, useKept } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 interface Kept { day: string; tries: string[]; free: string; freeTries: string[]; won: number[]; lost: number; row: number; best: number; last: string }
 const tries = (v: unknown) => list(v).filter((x): x is string => typeof x === 'string' && /^[a-z]{5}$/.test(x)).slice(0, 6);
@@ -31,13 +32,14 @@ function Board({ k, keep, daily, setDaily, now, setNow, no, setNo, back }: { k: 
   const won = all.at(-1) === answer;
   const over = won || all.length === 6;
   const enter = () => {
-    if (over || now.length < 5) return setNo('Five letters, please');
-    if (!isWord(now)) return setNo('That isn’t in the list of words');
+    if (over || now.length < 5) return play('bad'), setNo('Five letters, please');
+    if (!isWord(now)) return play('bad'), setNo('That isn’t in the list of words');
     const next = [...all, now];
     setNow('');
     setNo('');
     const right = now === answer;
     const end = right || next.length === 6;
+    play(end ? (right ? 'win' : 'lose') : 'flip');
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     // Days in a row are only for the word of the day
@@ -49,7 +51,7 @@ function Board({ k, keep, daily, setDaily, now, setNow, no, setNo, back }: { k: 
     setNo('');
     if (key === 'enter') enter();
     else if (key === 'back') setNow(now.slice(0, -1));
-    else if (now.length < 5) setNow(now + key);
+    else if (now.length < 5) { play('slide'); setNow(now + key); }
   };
   const again = () => { setDaily(false); if (!daily || all.length) keep({ free: some(), freeTries: [] }); };
   useKeys((e) => {

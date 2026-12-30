@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { iconOf } from '../shared/icons.ts';
 import { keyCaps, type KeyId, keyText } from '../shared/keys.ts';
 import { iconFrom } from './picture.ts';
-import type { AppView, Bridge } from '../shared/view.ts';
+import type { AppView, Behind, Bridge } from '../shared/view.ts';
 
 declare global {
   interface Window { dockyard: Bridge }
@@ -64,6 +64,7 @@ const PATHS = {
   back: 'M11 4 6 9l5 5', forward: 'm7 4 5 5-5 5', reload: 'M14 6.5A5.5 5.5 0 1 0 14.5 10M14.5 3v4h-4', stop: 'm5 5 8 8m0-8-8 8', close: 'm4.5 4.5 9 9m0-9-9 9',
   split: 'M3 3.5h12v11H3zM9 3.5v11', edit: 'm3.5 14.5 .8-3.3L12 3.5l2.5 2.5-7.7 7.7-3.3.8ZM10.5 5l2.5 2.5', up: 'm4.5 11 4.5-4.5 4.5 4.5', down: 'm4.5 7 4.5 4.5L13.5 7', chevron: 'm5 7 4 4 4-4', check: 'm3.5 9.5 3.5 3.5 7.5-8', plus: 'M9 3.5v11M3.5 9h11', note: 'M4 2.5h10v9l-4 4H4zM14 11.5h-4v4M6.5 6h5M6.5 9h3',
   game: 'M5.6 5h6.800a3.600 3.600 0 0 1 3.500 3l.7 4a1.900 1.900 0 0 1-3.300 1.500L11.600 11.500H6.400L4.700 13.500A1.900 1.900 0 0 1 1.400 12l.7-4a3.600 3.600 0 0 1 3.500-3ZM6.300 6.800v2.600M5 8.100h2.600M11.800 7.400h.01M13 9h.01',
+  loud: 'M3 7h2.500L9 4v10L5.500 11H3zM11.500 6.500a3.500 3.500 0 0 1 0 5M13.500 4.500a6.400 6.400 0 0 1 0 9', mute: 'M3 7h2.500L9 4v10L5.500 11H3zM12 7l4 4m0-4-4 4', bin: 'M3.500 5h11M7 5V3.200h4V5M5 5l.7 9.800h6.600L13 5', find: 'M8 3.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9ZM11.300 11.300l3.500 3.500', photo: 'M2.500 4h13v10h-13zM2.700 12.500l3.800-4 3 3 2-2 3.800 3.500M11.800 7h.01',
   home: 'M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4',
 };
 export function Icon({ name }: { name: keyof typeof PATHS }) {
@@ -101,6 +102,87 @@ export function lazy<P extends object>(load: () => Promise<FunctionComponent<P>>
 
 export interface Point { x: number; y: number }
 
+/**
+ * What makes a panel look like glass. Over Dockyard's own things, CSS does it. A page of an app is
+ * a view that CSS can't reach, so there it is a small picture of the page, blurred, in the same place.
+ */
+export function Glass() {
+  const box = useRef<HTMLDivElement>(null);
+  const [over] = useState(() => Boolean(document.querySelector('[data-page]')));
+  const [all, set] = useState<Behind[]>([]);
+  useEffect(() => {
+    if (!over) return;
+    let gone = false;
+    void act('behind').then((x) => { if (!gone) set(x as Behind[]); }, () => {});
+    return () => { gone = true; };
+  }, []);
+  const place = () => {
+    const el = box.current;
+    const far = el?.firstElementChild as HTMLElement | null;
+    if (!el || !far) return;
+    const r = el.getBoundingClientRect();
+    far.style.translate = `${-r.left}px ${-r.top}px`;
+  };
+  useLayoutEffect(place);
+  useEffect(() => {
+    if (!over) return;
+    const o = new ResizeObserver(place);
+    o.observe(box.current!);
+    return () => o.disconnect();
+  }, []);
+  return (
+    <div ref={box} class={`glass ${over ? 'far_' : ''}`} aria-hidden="true">
+      {over && <div style={{ width: `${window.innerWidth}px`, height: `${window.innerHeight}px` }}>{all.map((b, i) => <img key={i} src={b.src} alt="" style={{ left: `${b.rect.x}px`, top: `${b.rect.y}px`, width: `${b.rect.width}px`, height: `${b.rect.height}px` }} />)}</div>}
+    </div>
+  );
+}
+
+let spot: Point | null = null;
+/**
+ * A window of glass over wherever the person is, for games and notes. It can be moved by its top,
+ * and stays there until Dockyard ends. Escape closes it, unless what is in it had a use for the key.
+ */
+export function Float({ name, width, height, close, children }: { name: string; width: number; height: number; close: () => void; children: ComponentChildren }) {
+  const box = useRef<HTMLElement>(null);
+  const [at, setAt] = useState<Point | null>(spot);
+  const [W, H] = [window.innerWidth, window.innerHeight];
+  const [w, h] = [Math.min(width, W - 32), Math.min(height, H - 56 - 28)];
+  const fit = (v: number, low: number, high: number) => Math.round(Math.max(low, Math.min(high, v)));
+  const x = fit(at?.x ?? (W - w) / 2, 8, W - w - 8);
+  const y = fit(at?.y ?? 56 + (H - 56 - h) * 0.42, 60, H - h - 8);
+  const shut = useRef(close);
+  shut.current = close;
+  useEffect(() => {
+    if (!box.current!.contains(document.activeElement)) box.current!.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented) shut.current(); }); };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
+  const hold = (e: PointerEvent) => {
+    const on = e.target as HTMLElement;
+    if (e.button !== 0 || !on.closest('.top') || on.closest('button, input, select, a, .choice')) return;
+    e.preventDefault();
+    const el = box.current!;
+    el.setPointerCapture(e.pointerId);
+    const [dx, dy] = [e.clientX - x, e.clientY - y];
+    const move = (m: PointerEvent) => { spot = { x: m.clientX - dx, y: m.clientY - dy }; setAt(spot); };
+    const end = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end); };
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  };
+  return (
+    <>
+      <button class="scrim low" aria-label="Close" tabIndex={-1} onClick={close} />
+      <section ref={box} role="dialog" aria-label={name} tabIndex={-1} class="float" style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }} onPointerDown={hold}>
+        <Glass />
+        {children}
+        <button class="icon shut" aria-label={`Close ${name}`} title="Close" onClick={close}><Icon name="close" /></button>
+      </section>
+    </>
+  );
+}
+
 /** Something over the pages. Escape and a click beside it close it, and the keyboard stays in it. */
 export function Panel({ name, place, at, close, dim, children }: { name: string; place: string; /** Where the pointer was, for one that opens there */ at?: Point | undefined; close: () => void; dim?: boolean; children: ComponentChildren }) {
   const box = useRef<HTMLElement>(null);
@@ -132,8 +214,8 @@ export function Panel({ name, place, at, close, dim, children }: { name: string;
   };
   return (
     <>
-      <button class={`scrim ${dim ? 'dim' : ''}`} aria-label="Close" tabIndex={-1} onClick={close} />
-      <section ref={box} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} class={`panel ${place}`} onKeyDown={key}>{children}</section>
+      <button class={`scrim ${dim ? 'dim' : 'low'}`} aria-label="Close" tabIndex={-1} onClick={close} />
+      <section ref={box} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} class={`panel ${place}`} onKeyDown={key}><Glass /><div class="in">{children}</div></section>
     </>
   );
 }

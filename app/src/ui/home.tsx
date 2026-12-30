@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { dayOf, greeting, type Home as HomeState, HOME_PARTS, type HomePart, LIMIT, type Me, ofDay, ownQuotes, type PhotoFrom, type Task } from '../shared/home.ts';
+import { dayOf, greeting, type Home as HomeState, HOME_PARTS, type HomePart, jotName, jotRest, LIMIT, type Me, ofDay, ownQuotes, type PhotoFrom } from '../shared/home.ts';
 import type { Photo } from '../shared/photos.ts';
 import { QUOTES } from '../shared/quotes.ts';
-import { countdown, PHASES } from '../shared/timer.ts';
+import { countdown, PHASES, type Rules } from '../shared/timer.ts';
 import type { View, WorkspaceView } from '../shared/view.ts';
-import { act, Choice, Icon, NameField, Panel } from './parts.tsx';
+import { act, ago, Choice, Icon, NameField, Panel } from './parts.tsx';
 import { photoOf } from './picture.ts';
-import { useLeft } from './timer.tsx';
-import { addTask, changeHome, changeMe, useHome } from './saved.ts';
+import { changeHome, changeMe, useHome, useJots } from './saved.ts';
+import { Tasks } from './tasks.tsx';
+import { Ring, useLeft } from './timer.tsx';
 
 /** The time, drawn again when the minute changes */
 function useMinute(): Date {
@@ -21,76 +22,55 @@ function useMinute(): Date {
 
 const clock = (d: Date, h24: boolean) => (h24 ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`);
 
-function Line({ t, change, move, next }: { t: Task; change: (x: Partial<Task> | null) => void; move: (by: number) => void; next: () => void }) {
-  return (
-    <div class={`one ${t.done ? 'done' : ''}`} data-task={t.id}>
-      <button class="tick" role="checkbox" aria-checked={t.done} aria-label={t.text} onClick={() => change({ done: !t.done })}>{t.done && <Icon name="check" />}</button>
-      <textarea rows={1} aria-label={`Change ${t.text}`} maxLength={LIMIT.task} defaultValue={t.text} key={t.text}
-        onBlur={(e) => { const text = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (text !== t.text) change(text ? { text } : null); }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); next(); }
-          if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(e.key === 'ArrowUp' ? -1 : 1); }
-        }} />
-      <button class="take" aria-label={`Delete ${t.text}`} title="Delete" onClick={() => change(null)}><Icon name="close" /></button>
-    </div>
-  );
-}
-
-function Tasks({ id, tasks }: { id: string; tasks: Task[] }) {
-  const field = useRef<HTMLInputElement>(null);
-  const drag = useRef<string | null>(null);
-  const [text, setText] = useState('');
-  const save = (all: Task[]) => void changeHome(id, { tasks: [...all.filter((t) => !t.done), ...all.filter((t) => t.done)] });
-  const change = (t: Task) => (x: Partial<Task> | null) => save(tasks.flatMap((y) => (y.id === t.id ? (x ? [{ ...y, ...x }] : []) : [y])));
-  const place = (from: string, to: number) => {
-    const t = tasks.find((x) => x.id === from);
-    if (t) save(tasks.filter((x) => x !== t).toSpliced(Math.max(0, to), 0, t));
-  };
-  const left = tasks.filter((t) => !t.done).length;
-  return (
-    <section class="card tasks" aria-label="Tasks">
-      <header><h2>Tasks</h2><span>{tasks.length ? (left ? `${left} to do` : 'All done') : ''}</span></header>
-      <ul onDragOver={(e) => drag.current && e.preventDefault()} onDrop={(e) => {
-        const at = (e.target as HTMLElement).closest<HTMLElement>('[data-task]')?.dataset.task;
-        if (drag.current && at && at !== drag.current) place(drag.current, tasks.findIndex((t) => t.id === at));
-        drag.current = null;
-      }}>
-        {tasks.map((t, i) => (
-          <li key={t.id} class="line">
-            <span class="hold" draggable aria-hidden="true" title="Drag to move it" onDragStart={(e) => { drag.current = t.id; e.dataTransfer?.setData('text/plain', t.text); }} />
-            <Line t={t} change={change(t)} move={(by) => place(t.id, i + by)} next={() => field.current?.focus()} />
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={(e) => { e.preventDefault(); void addTask(id, text); setText(''); }}>
-        <input ref={field} class="field" aria-label="New task" placeholder="Add a task" maxLength={LIMIT.task} value={text} onInput={(e) => setText(e.currentTarget.value)} />
-      </form>
-      {left < tasks.length && <button class="calm" onClick={() => save(tasks.filter((t) => !t.done))}>Clear what is done</button>}
-    </section>
-  );
-}
-
 function Aim({ id, aim, day }: { id: string; aim: HomeState['aim']; day: string }) {
   const today = aim.day === day && aim.text ? aim : null;
   const [text, setText] = useState('');
   if (!today) {
     return (
-      <form class="aim" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void changeHome(id, { aim: { text: text.trim(), day, done: false } }); }}>
-        <label for="aim">What matters most today?</label>
-        <input id="aim" maxLength={LIMIT.aim} value={text} autocomplete="off" onInput={(e) => setText(e.currentTarget.value)} />
+      <form class="aim ask" onSubmit={(e) => { e.preventDefault(); if (text.trim()) void changeHome(id, { aim: { text: text.trim(), day, done: false } }); }}>
+        <input id="aim" aria-label="What matters most today?" placeholder="What matters most today?" maxLength={LIMIT.aim} value={text} autocomplete="off" onInput={(e) => setText(e.currentTarget.value)} />
       </form>
     );
   }
   return (
     <div class={`aim ${today.done ? 'done' : ''}`}>
-      <span>Today</span>
-      <div class="row">
-        <button class="tick" role="checkbox" aria-checked={today.done} aria-label={today.text} onClick={() => void changeHome(id, { aim: { ...today, done: !today.done } })}>{today.done && <Icon name="check" />}</button>
-        <strong>{today.text}</strong>
-        <button class="take" aria-label="Change it" title="Change it" onClick={() => { setText(today.text); void changeHome(id, { aim: { text: '', day: '', done: false } }); }}><Icon name="edit" /></button>
-      </div>
+      <button class="tick" role="checkbox" aria-checked={today.done} aria-label={today.text} onClick={() => void changeHome(id, { aim: { ...today, done: !today.done } })}>{today.done && <Icon name="check" />}</button>
+      <strong>{today.text}</strong>
+      <button class="take" aria-label="Change it" title="Change it" onClick={() => { setText(today.text); void changeHome(id, { aim: { text: '', day: '', done: false } }); }}><Icon name="edit" /></button>
     </div>
   );
+}
+
+/** Asks for the name once, and again when somebody clicks on it */
+function Hello({ me, done }: { me: Me; done: () => void }) {
+  const [name, setName] = useState(me.name);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), []);
+  const save = (x: string) => { void changeMe({ name: x.trim(), asked: true }); done(); };
+  return (
+    <form class="hello" onSubmit={(e) => { e.preventDefault(); save(name); }}>
+      <label for="your-name">{me.name ? 'What should Dockyard call you?' : 'Hello. What’s your name?'}</label>
+      <input ref={field} id="your-name" maxLength={40} value={name} autocomplete="off" spellcheck={false} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Escape') save(me.name); }} />
+      <div class="row"><button class="go" disabled={!name.trim() && !me.name}>Continue</button><button type="button" class="soft" onClick={() => save(me.name)}>{me.name ? 'Cancel' : 'Not now'}</button></div>
+      <p>It is only for the greeting, and stays on this computer.</p>
+    </form>
+  );
+}
+
+/** How bright a photo is where the text goes, from 0 to 1. Null if it may not be read. */
+function brightness(img: HTMLImageElement): number | null {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [24, 16];
+  const draw = c.getContext('2d', { willReadFrequently: true })!;
+  try {
+    draw.drawImage(img, 0, 0, 24, 16);
+    const px = draw.getImageData(5, 1, 14, 9).data;
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) sum += 0.2126 * px[i]! + 0.7152 * px[i + 1]! + 0.0722 * px[i + 2]!;
+    return sum / (px.length / 4) / 255;
+  } catch {
+    return null;
+  }
 }
 
 function Back({ id, me, skip, day }: { id: string; me: Me; skip: number; day: string }) {
@@ -102,9 +82,15 @@ function Back({ id, me, skip, day }: { id: string; me: Me; skip: number; day: st
     return () => { gone = true; };
   }, [id, me.photos, skip, day]);
   if (me.photos === 'none' || !photo) return null;
+  // The brighter the photo, the more of it is dimmed, so that white text can be read on any
+  const dim = (img: HTMLImageElement) => {
+    const b = photo.bright ?? brightness(img) ?? 0.6;
+    img.parentElement?.style.setProperty('--dim', String(Math.max(0.1, Math.min(0.56, b * 0.76 - 0.05)).toFixed(2)));
+    setHere(true);
+  };
   return (
     <>
-      <img class={`back ${here ? 'here' : ''}`} src={photo.src} alt="" onLoad={() => setHere(true)} />
+      <img class={`back ${here ? 'here' : ''}`} src={photo.src} alt="" onLoad={(e) => dim(e.currentTarget)} />
       <div class="credit">
         {photo.note && <span>{photo.note}</span>}
         {photo.by && <a href={photo.page} target="_blank" rel="noreferrer" title="Open its page in your browser">Photo by {photo.by}, {photo.licence}</a>}
@@ -116,17 +102,33 @@ function Back({ id, me, skip, day }: { id: string; me: Me; skip: number; day: st
 function Round({ v, open }: { v: View; open: () => void }) {
   const left = useLeft(v.timer);
   const r = v.timer;
+  const [long, setLong] = useState(25);
+  useEffect(() => { if (!r) void act('pomodoro').then((x) => setLong((x as { rules: Rules }).rules.work)); }, [!r]);
   return (
-    <div class="round_">
-      <button class="go" onClick={() => void act('timer', 'toggle')}>{r?.ends ? 'Pause' : r && left < r.total ? 'Go on' : r ? `Start: ${PHASES[r.phase].toLowerCase()}` : 'Start a round'}</button>
-      <button class="open" onClick={open}>{r ? `${countdown(left)} left` : 'Pomodoro'}</button>
-    </div>
+    <section class="pane_ round_" aria-label="Pomodoro">
+      <button class="ring_" aria-label="Pomodoro and focus mode" title="Change it" onClick={open}>
+        <Ring part={r ? left / r.total : 1} size={132} line={5} />
+        <span><strong>{countdown(r ? left : long * 60_000)}</strong><small>{r ? PHASES[r.phase] : PHASES.work}</small></span>
+      </button>
+      <button class="soft" onClick={() => void act('timer', 'toggle')}>{r?.ends ? 'Pause' : r && left < r.total ? 'Go on' : r ? `Start: ${PHASES[r.phase].toLowerCase()}` : 'Start a round'}</button>
+    </section>
   );
 }
 
-export function Home({ v, w, change, jots, timer, games }: { v: View; w: WorkspaceView; change: () => void; jots: () => void; timer: () => void; games: () => void }) {
+function Latest({ id, open }: { id: string; open: (jot: string) => void }) {
+  const all = useJots(id);
+  return (
+    <section class="pane_ latest" aria-label="Notes">
+      <header><h2>Notes</h2><button class="take" aria-label="Write a note" title="New note" onClick={() => open('new')}><Icon name="plus" /></button></header>
+      {all?.length ? [...all].sort((a, b) => b.at - a.at).slice(0, 3).map((j) => <button key={j.id} class="jot" onClick={() => open(j.id)}><b class="cut">{jotName(j)}</b><span class="cut">{jotRest(j) || ago(j.at)}</span></button>) : <button class="empty" onClick={() => open('new')}>Write something down, and find it here.</button>}
+    </section>
+  );
+}
+
+export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView; change: () => void; jots: (id: string) => void; timer: () => void }) {
   const at = useHome(w.id);
   const now = useMinute();
+  const [naming, setNaming] = useState(false);
   if (!at) return <section class="screen home" aria-label="Home" />;
   const { home, me } = at;
   const day = dayOf(now);
@@ -134,24 +136,34 @@ export function Home({ v, w, change, jots, timer, games }: { v: View; w: Workspa
   const quotes = mine.length ? mine : QUOTES;
   const [said, by] = quotes[ofDay(w.id, day, quotes.length, home.skip)]!;
   const { show } = home;
+  const hello = naming || (show.greeting && !me.name && !me.asked);
+  const cards = show.tasks || show.timer || show.jots;
   return (
     <section class={`screen home ${me.photos === 'none' ? 'plain' : ''}`} aria-label={`Home of ${w.name}`}>
       <Back key={w.id} id={w.id} me={me} skip={home.skip} day={day} />
-      <div class="tools">
-        {me.photos !== 'none' && <button class="icon" aria-label="Another photo" title="Another photo and quote" onClick={() => void changeHome(w.id, { skip: home.skip + 1 })}><Icon name="reload" /></button>}
-        <button class="icon" aria-label="Notes" title="Notes" onClick={jots}><Icon name="note" /></button>
-        <button class="icon" aria-label="Games" title="Games" onClick={games}><Icon name="game" /></button>
-        <button class="icon" aria-label="Change Home" title="Change Home" onClick={change}><Icon name="edit" /></button>
-      </div>
       <div class="inner">
-        <div class="now">
-          {show.clock && <time dateTime={now.toISOString()}>{clock(now, me.h24)}</time>}
-          {show.greeting && <h1>{greeting(now.getHours())}{me.name && `, ${me.name}`}. <span>{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</span></h1>}
-          {show.aim && <Aim id={w.id} aim={home.aim} day={day} />}
-          {show.timer && <Round v={v} open={timer} />}
-          {show.quote && <blockquote><p>{said}</p>{by && <footer>{by}</footer>}</blockquote>}
+        <div class="centre">
+          {hello ? <Hello me={me} done={() => setNaming(false)} /> : (
+            <>
+              {show.clock && <time dateTime={now.toISOString()}>{clock(now, me.h24)}</time>}
+              {show.greeting && <h1>{greeting(now.getHours())}{me.name ? <>, <button class="name_" title="Change your name" onClick={() => setNaming(true)}>{me.name}</button></> : ''}</h1>}
+              {(show.clock || show.greeting) && <p class="date">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
+              {show.aim && <Aim id={w.id} aim={home.aim} day={day} />}
+            </>
+          )}
         </div>
-        {show.tasks && <Tasks id={w.id} tasks={home.tasks} />}
+        {cards && (
+          <div class="cards">
+            {show.tasks && <div class="pane_ wide_"><Tasks id={w.id} tasks={home.tasks} /></div>}
+            {show.timer && <Round v={v} open={timer} />}
+            {show.jots && <Latest id={w.id} open={jots} />}
+          </div>
+        )}
+        {show.quote && <blockquote><p>{said}</p>{by && <footer>{by}</footer>}</blockquote>}
+      </div>
+      <div class="tools">
+        {me.photos !== 'none' && <button class="icon" aria-label="Another photo" title="Another photo and quote" onClick={() => void changeHome(w.id, { skip: home.skip + 1 })}><Icon name="photo" /></button>}
+        <button class="icon" aria-label="Change Home" title="Change Home" onClick={change}><Icon name="edit" /></button>
       </div>
     </section>
   );
@@ -205,7 +217,7 @@ export function HomePanel({ w, close }: { w: WorkspaceView; close: () => void })
       {me.photos === 'mine' && <Mine />}
       <Choice title="Clock" value={me.h24} options={[['24 hours', true], ['12 hours', false]]} pick={(h24) => void changeMe({ h24 })} />
       <label for="me-name">Your name, for the greeting</label>
-      <NameField id="me-name" value={me.name} save={(name) => void changeMe({ name })} />
+      <NameField id="me-name" value={me.name} save={(name) => void changeMe({ name, asked: true })} />
       <label for="me-quotes">Your own quotes</label>
       <textarea id="me-quotes" class="field quotes" maxLength={LIMIT.quotes} defaultValue={me.quotes} placeholder={'One on each line — and who said it'} onBlur={(e) => e.currentTarget.value !== me.quotes && void changeMe({ quotes: e.currentTarget.value })} />
       <p class="hint">Leave it empty for the ones that come with Dockyard.</p>

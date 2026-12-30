@@ -42,6 +42,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     ready: () => w.ready(),
     layout: (l: Layout) => w.layout(l),
     focusPage: () => w.focusPage(),
+    behind: () => w.behind(),
 
     // ---------- going somewhere ----------
     openApp(id: string) {
@@ -352,6 +353,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       x.home = readHome(change, x.home);
       to.changed(true);
     },
+    me: () => s().me,
     saveMe(change: unknown) {
       s().me = readMe(change, s().me);
       to.store.save();

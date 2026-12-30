@@ -52,6 +52,11 @@ export interface Workspace {
 
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
 
+/** What can be in the bar at the top. The person chooses which, and in which order. */
+export const PINS = { home: 'Home', timer: 'Pomodoro', tasks: 'Tasks', jots: 'Notes', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
+export type Pin = keyof typeof PINS;
+export const USUAL_PINS: readonly Pin[] = ['timer', 'tasks', 'jots', 'typing', 'games', 'notifications', 'layout', 'theme'];
+
 export interface Look {
   mode: Mode;
   color: ColorId;
@@ -71,6 +76,8 @@ export interface Look {
   bar: boolean;
   /** How many apps are awake, at the end of the list */
   count: boolean;
+  /** In the bar at the top, from the left */
+  pins: Pin[];
 }
 
 /** From one colour to another, at an angle in degrees as in CSS: 90 goes to the right */
@@ -152,7 +159,7 @@ export const STAYS_AWAKE = new Set(['Email', 'Messaging', 'Calendar']);
 /** How the window is laid out until someone changes it */
 export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, bar: true, count: true } as const satisfies Partial<Look>;
 
-export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL });
+export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL, pins: [...USUAL_PINS] });
 
 export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50, home: newHome(), jots: [] });
 
@@ -330,6 +337,7 @@ export function readLook(raw: unknown, was: Look): Look {
     blend: l.blend === null ? null : isColor(b.from) && isColor(b.to) ? { from: b.from, to: b.to, angle: Math.round(within(b.angle, 0, 360, 105)) } : was.blend, tint: bool(l.tint, was.tint),
     list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
     width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count),
+    pins: Array.isArray(l.pins) ? [...new Set(l.pins)].filter((x): x is Pin => typeof x === 'string' && Object.hasOwn(PINS, x)) : was.pins,
   };
 }
 

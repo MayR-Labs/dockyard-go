@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { type Board, choose, COLS, type Disc, empty, four, lands, ROWS } from '../../shared/games/four.ts';
 import { num, oneOf } from '../../shared/read.ts';
 import { Fact, Frame, type GameProps, Pick, Says, useKeys, useKept } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 const LEVELS = [['Easy', 1], ['Medium', 3], ['Hard', 7], ['Two players', 0]] as const;
 interface Kept { level: number; won: number; lost: number; drawn: number }
@@ -23,6 +24,7 @@ export function Four({ back }: GameProps) {
     if (i < 0 || over || who !== turn) return;
     const next = b.with(i, who);
     set(next);
+    play('place');
     setLast(i);
     const end = four(next);
     if (alone && (end || next.every(Boolean))) keep((k) => (end ? (who === 1 ? { won: k.won + 1 } : { lost: k.lost + 1 }) : { drawn: k.drawn + 1 }));
@@ -56,7 +58,7 @@ export function Four({ back }: GameProps) {
           </button>
         ))}
       </div>
-      {over && <Says title={!won ? 'A draw' : !alone ? `${b[won[0]!] === 1 ? 'Yellow' : 'Red'} wins` : b[won[0]!] === 1 ? 'You win' : 'Dockyard wins'} again={again} />}
+      {over && <Says title={!won ? 'A draw' : !alone ? `${b[won[0]!] === 1 ? 'Yellow' : 'Red'} wins` : b[won[0]!] === 1 ? 'You win' : 'Dockyard wins'} again={again} tone={!won ? 'bad' : alone && b[won[0]!] === 2 ? 'lose' : 'win'} />}
     </Frame>
   );
 }

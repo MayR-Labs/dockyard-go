@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { blown, clear, type Field, FIELDS, flag, lay, near, type Size, step, won } from '../../shared/games/mines.ts';
 import { num, oneOf, rec } from '../../shared/read.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 const SIZES = [['Small, 10 mines', 'small'], ['Medium, 40 mines', 'medium'], ['Large, 99 mines', 'large']] as const;
 interface Kept { size: Size; best: Partial<Record<Size, number>> }
@@ -20,6 +21,7 @@ export function Mines({ back }: GameProps) {
   const start = () => { setF(null); setBefore([]); setSeconds(0); };
   const set = (next: Field) => {
     setF(next);
+    play(next.flags.length !== (f?.flags.length ?? before.length) ? 'flip' : 'slide');
     if (k && f !== next && won(next)) keep({ best: { ...k.best, [k.size]: Math.max(1, Math.min(seconds, k.best[k.size] ?? seconds)) } });
   };
   const open = (i: number) => {
@@ -32,7 +34,7 @@ export function Mines({ back }: GameProps) {
     if (lost || done) return;
     setAt(i);
     if (f) set(flag(f, i));
-    else setBefore(before.includes(i) ? before.filter((x) => x !== i) : [...before, i]);
+    else { play('flip'); setBefore(before.includes(i) ? before.filter((x) => x !== i) : [...before, i]); }
   };
   useKeys((e) => {
     const [x, y] = [at % w, Math.floor(at / w)];
@@ -59,7 +61,7 @@ export function Mines({ back }: GameProps) {
           </button>;
         })}
       </div>
-      {(lost || done) && <Says title={done ? 'All clear' : 'That was a mine'} text={done ? clockOf(seconds) : `${f!.open.length} of ${w * h - mines} opened`} again={start} />}
+      {(lost || done) && <Says title={done ? 'All clear' : 'That was a mine'} text={done ? clockOf(seconds) : `${f!.open.length} of ${w * h - mines} opened`} again={start} tone={done ? 'win' : 'lose'} />}
     </Frame>
   );
 }

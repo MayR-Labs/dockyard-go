@@ -1,92 +1,89 @@
 import type { KeySound } from '../shared/games/typing.ts';
+import { doneSound, keySound, type Play, playSound, ringSound, type Stereo } from '../shared/synth.ts';
 import type { Sound } from '../shared/timer.ts';
 
-// All sounds are made here, note by note, so there are no files to load
+// Plays what shared/synth.ts draws. Each sound is drawn once, when it is first needed or a little before.
 
 let at: AudioContext | null = null;
-export function audio(): AudioContext {
+let end: AudioNode | null = null;
+function audio(): AudioContext {
   at ??= new AudioContext({ latencyHint: 'interactive' });
+  // Many keys at once stay as loud as one, and nothing ever cracks
+  end ??= (() => { const c = new DynamicsCompressorNode(at!, { threshold: -14, knee: 12, ratio: 4, attack: 0.002, release: 0.09 }); c.connect(at!.destination); return c; })();
   if (at.state === 'suspended') void at.resume();
   return at;
 }
 
-/** One note that starts at once and dies away */
-function note(out: AudioNode, hz: number, from: number, long: number, loud: number, kind: OscillatorType = 'sine'): void {
-  const a = audio();
-  const o = new OscillatorNode(a, { type: kind, frequency: hz });
-  const g = new GainNode(a, { gain: 0 });
-  g.gain.setValueAtTime(0.0001, from);
-  g.gain.exponentialRampToValueAtTime(loud, from + 0.006);
-  g.gain.exponentialRampToValueAtTime(0.0001, from + long);
-  o.connect(g).connect(out);
-  o.start(from);
-  o.stop(from + long + 0.05);
-}
-
-/** What the end of a round sounds like */
-export function ring(sound: Sound, volume: number): void {
-  if (sound === 'none' || volume <= 0) return;
-  const a = audio();
-  const out = new GainNode(a, { gain: (volume / 100) ** 1.6 });
-  out.connect(a.destination);
-  const t = a.currentTime + 0.03;
-  if (sound === 'bell') for (const [k, loud, long] of [[1, 0.5, 3.2], [2.0, 0.28, 2.2], [2.76, 0.2, 1.5], [5.4, 0.1, 0.7]] as const) { note(out, 528 * k, t, long, loud); note(out, 528 * k, t + 1.1, long, loud * 0.8); }
-  if (sound === 'chime') [659.3, 784, 987.8, 1318.5].forEach((hz, i) => { note(out, hz, t + i * 0.22, 1.8, 0.4); note(out, hz * 2, t + i * 0.22, 0.9, 0.1); });
-  if (sound === 'marimba') [392, 523.3, 659.3, 523.3, 784].forEach((hz, i) => { note(out, hz, t + i * 0.15, 0.55, 0.6); note(out, hz * 3.93, t + i * 0.15, 0.12, 0.18); });
-  if (sound === 'beeps') for (let i = 0; i < 6; i++) note(out, 1046.5, t + i * 0.18 + (i > 2 ? 0.35 : 0), 0.11, 0.3, 'triangle');
-}
-
-// ---------- keys ----------
-
-/** A key as it hits the bottom: a knock of noise, and the case that rings with it */
-const KEYS: Record<Exclude<KeySound, 'none'>, { noise: number; hz: number; q: number; fade: number; body: [hz: number, loud: number, fade: number][]; click?: [at: number, loud: number]; up: number }> = {
-  soft: { noise: 0.5, hz: 900, q: 0.7, fade: 0.012, body: [[190, 0.35, 0.03]], up: 0.18 },
-  clicky: { noise: 0.55, hz: 2600, q: 0.9, fade: 0.009, body: [[320, 0.2, 0.025], [3900, 0.12, 0.006]], click: [0.007, 0.8], up: 0.5 },
-  deep: { noise: 0.7, hz: 520, q: 1.1, fade: 0.016, body: [[118, 0.75, 0.05], [236, 0.25, 0.03]], up: 0.22 },
-  typewriter: { noise: 0.9, hz: 1900, q: 0.8, fade: 0.014, body: [[420, 0.3, 0.03], [1730, 0.16, 0.045], [2870, 0.09, 0.05]], click: [0.018, 0.5], up: 0.3 },
-};
 const made = new Map<string, AudioBuffer>();
-
-/** Drawn once, sample by sample. Four of each, because no two keys sound the same. */
-function drawn(kind: Exclude<KeySound, 'none'>, n: number, big: boolean, up: boolean): AudioBuffer {
-  const name = `${kind} ${n} ${big} ${up}`;
+/** Notes have nothing above 5 kHz, so half the rate is enough for them */
+function drawn(name: string, half: boolean, draw: (rate: number) => Stereo): AudioBuffer {
   const there = made.get(name);
   if (there) return there;
   const a = audio();
-  const k = KEYS[kind];
-  const rate = a.sampleRate;
-  const b = a.createBuffer(1, Math.ceil(rate * 0.16), rate);
-  const out = b.getChannelData(0);
-  const tune = (big ? 0.72 : 1) * (0.94 + n * 0.04) * (up ? 1.35 : 1);
-  // A resonant filter for the noise, two samples deep
-  const w = (2 * Math.PI * k.hz * tune) / rate;
-  const r = Math.exp(-w / (2 * k.q));
-  let [y1, y2] = [0, 0];
-  for (let i = 0; i < out.length; i++) {
-    const t = i / rate;
-    const hit = Math.exp(-t / k.fade) + (k.click && t > k.click[0] ? k.click[1] * Math.exp(-(t - k.click[0]) / 0.0025) : 0);
-    const y = (Math.random() * 2 - 1) * hit * k.noise * (1 - r) * 2 + 2 * r * Math.cos(w) * y1 - r * r * y2;
-    y2 = y1;
-    y1 = y;
-    let v = y;
-    for (const [hz, loud, fade] of k.body) v += Math.sin(2 * Math.PI * hz * tune * t) * loud * Math.exp(-t / (fade * (big ? 1.4 : 1)));
-    out[i] = Math.tanh(v * Math.min(1, t / 0.0008)) * (up ? k.up : 1);
-  }
+  const rate = half ? 24_000 : a.sampleRate;
+  const [l, r] = draw(rate);
+  const b = a.createBuffer(2, l.length, rate);
+  b.copyToChannel(l as Float32Array<ArrayBuffer>, 0);
+  b.copyToChannel(r as Float32Array<ArrayBuffer>, 1);
   made.set(name, b);
   return b;
 }
-
-export function tap(kind: KeySound, volume: number, big = false, up = false): void {
-  if (kind === 'none' || volume <= 0) return;
+function sound(b: AudioBuffer, loud: number, side = 0): void {
   const a = audio();
-  const from = new AudioBufferSourceNode(a, { buffer: drawn(kind, Math.floor(Math.random() * 4), big, up), playbackRate: 0.98 + Math.random() * 0.04 });
-  from.connect(new GainNode(a, { gain: (volume / 100) ** 1.5 * 0.7 })).connect(a.destination);
+  const from = new AudioBufferSourceNode(a, { buffer: b });
+  const g = new GainNode(a, { gain: loud });
+  from.connect(g);
+  (side ? g.connect(new StereoPannerNode(a, { pan: side })) : g).connect(end!);
   from.start();
 }
-/** For the end of a test, and of a line on a typewriter */
-export function ding(volume: number): void {
-  const a = audio();
-  const out = new GainNode(a, { gain: (volume / 100) ** 1.6 * 0.5 });
-  out.connect(a.destination);
-  for (const [hz, loud, long] of [[1865, 0.5, 1.1], [3730, 0.2, 0.7], [5160, 0.12, 0.4]] as const) note(out, hz, a.currentTime + 0.01, long, loud);
+const loudness = (volume: number) => (volume / 100) ** 1.5;
+
+/** What the end of a round sounds like */
+export function ring(s: Sound, volume: number): void {
+  if (s !== 'none' && volume > 0) sound(drawn(`ring ${s}`, true, (rate) => ringSound(rate, s)), loudness(volume));
+}
+/** For the end of a test */
+export const ding = (volume: number): void => sound(drawn('done', true, doneSound), loudness(volume));
+
+// ---------- keys ----------
+const ROWS = ['1234567890-=', 'qwertyuiop[]', "asdfghjkl;'", 'zxcvbnm,./'];
+/** Where a key is, from the left to the right */
+const across = (key: string): number => {
+  for (const r of ROWS) { const i = r.indexOf(key.toLowerCase()); if (i >= 0) return i / 5.5 - 1; }
+  return key === 'Backspace' ? 1 : 0;
+};
+const KEYS_ = 12; // so many are different. More can't be told apart
+const TURNS = 3;
+const bufferFor = (kind: Exclude<KeySound, 'none'>, key: string, turn: number, up: boolean) => {
+  const big = key === ' ';
+  const seed = big ? 40 : key.length > 1 ? 41 : key.toLowerCase().charCodeAt(0) % KEYS_;
+  return drawn(`${kind} ${seed} ${turn} ${up}`, false, (rate) => keySound(rate, kind, seed, turn, big, up));
+};
+let turn = 0;
+export function tap(kind: KeySound, volume: number, key = 'f', up = false): void {
+  if (kind === 'none' || volume <= 0) return;
+  turn = (turn + 1) % TURNS;
+  sound(bufferFor(kind, key, up ? 0 : turn, up), loudness(volume), across(key) * 0.3);
+}
+const idle = (all: (() => void)[]): void => {
+  const next = all.shift();
+  if (next) requestIdleCallback(() => { next(); idle(all); });
+};
+/** Draws the keys while nothing else happens, so that the first ones come as quickly as the rest */
+export function warm(kind: KeySound): void {
+  if (kind === 'none') return;
+  const keys = [' ', 'Backspace', ...Array.from({ length: KEYS_ }, (_, i) => String.fromCharCode(97 + i))];
+  idle(keys.flatMap((k) => [0, 1, 2, 3].map((t) => () => void bufferFor(kind, k, t % 3, t === 3))));
+}
+
+// ---------- games ----------
+let on = true;
+let step = 0;
+/** Whether games make a sound. It is the same for all of them. */
+export const setPlaying = (yes: boolean): void => { on = yes; };
+export function play(what: Play): void {
+  if (!on) return;
+  step = (step + 1) % 5;
+  const n = what === 'place' || what === 'slide' || what === 'flip' ? step : 0;
+  sound(drawn(`play ${what} ${n}`, true, (rate) => playSound(rate, what, n)), 0.55);
 }

@@ -57,6 +57,9 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Layout { over: boolean; panes: { id: string; rect: Rect; /** The size the page is made to believe it has. It is drawn smaller if that doesn't fit */ size?: Size }[] }
 export interface Size { w: number; h: number }
 
+/** A small picture of a page that is in sight, for the glass over it */
+export interface Behind { rect: Rect; src: string }
+
 /** A picture of a page, and a part of it from 0 to 1 */
 export interface Shot { src: string; width: number; height: number; /** The page was longer than a picture can be */ cut: boolean }
 /** What is in a backup, before it is brought back */
@@ -64,7 +67,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup';
 
 export interface Toast { text: string; detail?: string; file?: string }
 

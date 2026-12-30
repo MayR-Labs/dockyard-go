@@ -3,7 +3,7 @@ import { BaseWindow, screen, shell, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
-import type { Command, FindResult, Layout, Toast } from '../shared/view.ts';
+import type { Behind, Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { Inside } from './inside.ts';
 import type { Page } from './page.ts';
@@ -138,6 +138,20 @@ export class ProfileWindow {
       if (pane) page.hiddenSince = Date.now();
     }
     if (this.#layout.over) this.win.contentView.addChildView(this.ui);
+  }
+
+  /**
+   * What is in sight behind the window's own things. A page is a view of its own, so CSS can't
+   * blur it: glass that lies over it is given a small picture of it, which is all that blur needs.
+   */
+  async behind(): Promise<Behind[]> {
+    const all = await Promise.all(this.#layout.panes.map(async ({ id, rect }): Promise<Behind | null> => {
+      const page = this.#to.pages.get(id);
+      if (!page || page.gone || page.failed) return null;
+      const image = await page.contents.capturePage().catch(() => null);
+      return !image || image.isEmpty() ? null : { rect, src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` };
+    }));
+    return all.filter((x) => x !== null);
   }
 
   /** The keyboard belongs to what is on top, or to the pane that was used last */

@@ -2,8 +2,14 @@ import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { GameId } from '../../shared/games/index.ts';
 import { act, Icon } from '../parts.tsx';
+import { changeMe, useMe } from '../saved.ts';
+import { play, setPlaying } from '../sounds.ts';
 
 export interface GameProps { back: () => void }
+
+/** Something else lies over the game, such as ⌘K. The game itself is in a dialog too. */
+export const covered = () => Boolean(document.querySelector('[role=dialog]:not(.float)'));
+let opened = 0;
 
 /**
  * What a game remembers. `read` makes a whole thing of whatever was saved, also of nothing.
@@ -46,7 +52,7 @@ export function useKeys(run: (e: KeyboardEvent) => void): void {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       // AltGr is Ctrl and Alt on Windows, and makes signs such as @
-      if (e.metaKey || (e.ctrlKey && !e.getModifierState('AltGraph')) || document.querySelector('[role=dialog]')) return;
+      if (e.metaKey || (e.ctrlKey && !e.getModifierState('AltGraph')) || covered()) return;
       const on_ = e.target as HTMLElement;
       if (on_.closest('input, textarea, select') || ((e.key === 'Enter' || e.key === ' ') && on_.closest('button'))) return;
       f.current(e);
@@ -62,13 +68,20 @@ export function useSeconds(on: boolean, tick: () => void): void {
   f.current = tick;
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('[role=dialog]')) f.current(); }, 1000);
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && !covered()) f.current(); }, 1000);
     return () => clearInterval(t);
   }, [on]);
 }
 export const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-export function Frame({ name, back, facts, tools, children, how, class: more = '' }: { name: string; back: () => void; facts?: ComponentChildren; tools?: ComponentChildren; children: ComponentChildren; how?: string; class?: string }) {
+function Speaker() {
+  const me = useMe();
+  useEffect(() => { if (me) setPlaying(me.sounds); }, [me?.sounds]);
+  return me && <button class="icon" aria-label="Sounds" aria-pressed={me.sounds} title={me.sounds ? 'Turn the sounds off' : 'Turn the sounds on'} onClick={() => { setPlaying(!me.sounds); play('good'); void changeMe({ sounds: !me.sounds }); }}><Icon name={me.sounds ? 'loud' : 'mute'} /></button>;
+}
+
+export function Frame({ name, back, facts, tools, children, how, own, class: more = '' }: { /** It has a choice of sounds of its own */ own?: boolean; name: string; back: () => void; facts?: ComponentChildren; tools?: ComponentChildren; children: ComponentChildren; how?: string; class?: string }) {
+  useEffect(() => { opened = performance.now(); }, []);
   return (
     // A button that was clicked doesn't keep the focus: space and Enter are for the game
     <section class={`screen game ${more}`} aria-label={name} onClick={(e) => { if (e.detail && document.activeElement?.matches('button')) (document.activeElement as HTMLElement).blur(); }}>
@@ -76,7 +89,7 @@ export function Frame({ name, back, facts, tools, children, how, class: more = '
         <button class="calm backto" onClick={back}><Icon name="back" />Games</button>
         <h1>{name}</h1>
         <div class="facts">{facts}</div>
-        <div class="tools">{tools}</div>
+        <div class="tools">{tools}{!own && <Speaker />}</div>
       </header>
       <div class="table">{children}</div>
       {how && <p class="how">{how}</p>}
@@ -90,6 +103,7 @@ export function Pick<T extends string | number | boolean>({ name, value, options
 }
 
 /** Says how it ended, over the board */
-export const Says = ({ title, text, again, more }: { title: string; text?: string | undefined; again: () => void; more?: ComponentChildren }) => (
-  <div class="says_" role="status"><b>{title}</b>{text && <span>{text}</span>}<div class="row"><button class="main" onClick={again}>Play again</button>{more}</div></div>
-);
+export function Says({ title, text, again, more, tone = 'win' }: { title: string; text?: string | undefined; again: () => void; more?: ComponentChildren; tone?: 'win' | 'lose' | 'bad' }) {
+  useEffect(() => { if (performance.now() - opened > 600) play(tone); }, []); // not for one that was over already
+  return <div class="says_" role="status"><b>{title}</b>{text && <span>{text}</span>}<div class="row"><button class="main" onClick={again}>Play again</button>{more}</div></div>;
+}

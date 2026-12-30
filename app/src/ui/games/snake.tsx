@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { H, make, move, type Snake as State, turns, W, type Way } from '../../shared/games/snake.ts';
 import { bool, num, oneOf, rec } from '../../shared/read.ts';
-import { Fact, Frame, type GameProps, Pick, Says, useKeys, useKept } from './kit.tsx';
+import { covered, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 const SPEEDS = [['Slow', 170], ['Normal', 115], ['Fast', 75]] as const;
 interface Kept { speed: number; walls: boolean; best: Record<string, number> }
@@ -18,7 +19,7 @@ export function Snake({ back }: GameProps) {
   useEffect(() => {
     if (!on || !k) return;
     const t = setInterval(() => {
-      if (document.querySelector('[role=dialog]') || !document.hasFocus()) return setOn(false);
+      if (covered() || !document.hasFocus()) return setOn(false);
       set((was) => {
         const way = next.current.shift();
         return move(way !== undefined && turns(was, way) ? { ...was, way } : was);
@@ -26,6 +27,7 @@ export function Snake({ back }: GameProps) {
     }, k.speed);
     return () => clearInterval(t);
   }, [on, k?.speed]);
+  useEffect(() => { if (s.score && !s.over) play('place'); }, [s.score]);
   useEffect(() => {
     if (!s.over) return;
     setOn(false);
@@ -65,7 +67,7 @@ export function Snake({ back }: GameProps) {
         <canvas ref={canvas} width={W * 40} height={H * 40} role="img" aria-label={`Snake, ${s.score} eaten`} />
         {!on && !s.over && <button class="main go_" onClick={() => setOn(true)}>{s.score ? 'Go on' : 'Start'}</button>}
       </div>
-      {s.over && <Says title={s.food < 0 ? 'Nothing left to eat' : 'That hurt'} text={`${s.score} eaten`} again={start} />}
+      {s.over && <Says title={s.food < 0 ? 'Nothing left to eat' : 'That hurt'} text={`${s.score} eaten`} again={start} tone={s.food < 0 ? 'win' : 'lose'} />}
     </Frame>
   );
 }

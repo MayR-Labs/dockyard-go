@@ -49,7 +49,7 @@ export function Games({ open, pick }: { open: GameId | null; pick: (id: GameId |
   return (
     <section class="screen games" aria-label="Games">
       <div class="inner_">
-        <h1>Games</h1>
+        <div class="top"><h1>Games</h1></div>
         <p>All of them work without the internet, and your results stay on this computer.</p>
         <button class="big_" onClick={() => pick('typing')}>
           <span class="grow"><b>{GAME_NAMES.typing}</b><span>{typing.about}</span><small>{typing.best(rec(kept.typing)) || 'Try it for a minute'}</small></span>

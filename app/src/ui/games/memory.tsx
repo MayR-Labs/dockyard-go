@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { shuffled } from '../../shared/games/index.ts';
 import { num, oneOf, rec } from '../../shared/read.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKept, useSeconds } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 const SIZES = [['12 cards', 12], ['20 cards', 20], ['30 cards', 30]] as const;
 const THINGS = [['⚓️', 'anchor'], ['🚢', 'ship'], ['🐙', 'octopus'], ['🦀', 'crab'], ['🐠', 'fish'], ['🐬', 'dolphin'], ['🦞', 'lobster'], ['🌊', 'wave'], ['🏝️', 'island'], ['🧭', 'compass'], ['🐚', 'shell'], ['🦑', 'squid'], ['🐢', 'turtle'], ['🐳', 'whale'], ['⛵️', 'sailing boat']] as const;
@@ -28,12 +29,14 @@ export function Memory({ back }: GameProps) {
   const turn = (i: number) => {
     if (found.includes(i) || (open.length === 1 && open[0] === i)) return;
     // A third card may be turned before the two before it are back
+    play('flip');
     const one = open.length === 1 ? open[0]! : null;
     if (one === null) return setOpen([i]);
     setTurns(turns + 1);
     if (cards[one] !== cards[i]) return setOpen([one, i]);
     const all = [...found, one, i];
     setFound(all);
+    if (all.length < cards.length) play('good');
     setOpen([]);
     if (all.length === cards.length) keep({ best: { ...k.best, [k.size]: Math.min(turns + 1, k.best[k.size] ?? turns + 1) } });
   };

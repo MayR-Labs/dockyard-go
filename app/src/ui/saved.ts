@@ -35,7 +35,10 @@ export function changeHome(id: string, change: Partial<Home>): Promise<unknown> 
   if (now) put(homeKey(id), { ...now, home: { ...now.home, ...change } });
   return act('saveHome', id, change);
 }
+export const useMe = () => useSaved<Me>('me', () => act('me'));
 export function changeMe(change: Partial<Me>): Promise<unknown> {
+  const mine = cells.get('me') as Me | undefined;
+  if (mine) put('me', { ...mine, ...change });
   for (const [k, v] of cells) if (k.startsWith('home ')) put(k, { ...(v as HomeOf), me: { ...(v as HomeOf).me, ...change } });
   return act('saveMe', change);
 }

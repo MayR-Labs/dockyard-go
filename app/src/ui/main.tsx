@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameId } from '../shared/games/index.ts';
 import type { KeyId } from '../shared/keys.ts';
-import type { Mine } from '../shared/model.ts';
+import { type Mine, type Pin, PINS } from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Command, FindResult, Layout, Size, Toast, View } from '../shared/view.ts';
 import { Adding, Catalogue, type Entry } from './catalogue.tsx';
@@ -11,9 +11,9 @@ import { type Doors, Palette } from './palette.tsx';
 import { type Dev, Panes } from './panes.tsx';
 import { addTask } from './saved.ts';
 import { ring } from './sounds.ts';
-import { Pill } from './timer.tsx';
+import { BarPanel, Pins } from './bar.tsx';
 import { AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspacePanel } from './panels.tsx';
-import { act, Dots, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
+import { act, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
 
 const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
 const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
@@ -24,13 +24,14 @@ const Share = lazy(() => import('./move.tsx').then((x) => x.Share));
 const OpenShared = lazy(() => import('./move.tsx').then((x) => x.OpenShared));
 const Backup = lazy(() => import('./move.tsx').then((x) => x.Backup));
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
+const TasksPanel = lazy(() => import('./tasks.tsx').then((x) => x.TasksPanel));
 const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
 
 /** What is there in place of the pages */
-type Screen = null | 'home' | 'catalogue' | 'games' | 'about';
+type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'shot' | 'share' | 'shared' | 'backup' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'share' | 'shared' | 'backup' | 'change-home' | { settings: string } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -66,6 +67,10 @@ function Dockyard({ v }: { v: View }) {
   const dev: Dev | null = v.dev ? { sizes, size: (id, s) => setSizes(({ [id]: _, ...rest }) => (s ? { ...rest, [id]: s } : rest)), shot: shoot } : null;
   const layout = over && typeof over === 'object' && 'layout' in over ? over : null;
 
+  const noting = over && typeof over === 'object' && 'jots' in over ? over : null;
+  const bar = over && typeof over === 'object' && 'bar' in over ? over : null;
+  const playing = (id: GameId | null) => { setGame(id); setOver('games'); };
+
   const endFind = () => {
     if (finding) void act('endFind', finding);
     setFinding(null);
@@ -80,6 +85,8 @@ function Dockyard({ v }: { v: View }) {
     if (w.second) void act('closeSide', w.side);
     else setOver('split');
   };
+  // A round or notifications show in the bar by themselves. What doesn't fit is under the three dots.
+  const room = Math.max(2, Math.floor((width - (wide ? 760 : 470)) / 42));
 
   // Home comes first in some workspaces, but not when something else opened one, such as a notification
   const entering = useRef(0);
@@ -94,7 +101,10 @@ function Dockyard({ v }: { v: View }) {
     if (what === 'close') { close(); setScreen(null); }
     else if (what === 'enter') { close(); enter(); }
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
-    else if (what === 'games') { close(); setGame(null); setScreen(screen === 'games' && !game && w.apps.length ? null : 'games'); }
+    else if (what === 'games') { if (over === 'games' && game !== 'typing') close(); else playing(null); }
+    else if (what === 'typing') { if (over === 'games' && game === 'typing') close(); else playing('typing'); }
+    else if (what === 'jots') setOver(noting ? null : { jots: null });
+    else if (what === 'bar') setOver(bar ? null : { bar: undefined });
     else if (what === 'catalogue' || what === 'about') { close(); setScreen(what); }
     else if (what === 'shot') { if (over === 'shot') close(); else { close(); shoot(); } }
     else if (what === 'share') { if (w.apps.length) setOver('share'); else setToast({ text: 'There is nothing to share yet', detail: 'Add an app to this workspace first' }); }
@@ -105,6 +115,8 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'layout') setOver(layout ? null : { layout: undefined });
     else setOver(over === what ? null : what);
   };
+  const pin = (p: Pin) => { if (p === 'focus') void act('focus', !v.focusing); else run.current(p); };
+  const pinned: Pin | null = over === 'games' ? (game === 'typing' ? 'typing' : 'games') : noting ? 'jots' : layout ? 'layout' : typeof over === 'string' && over in PINS ? (over as Pin) : over ? null : inFront === 'home' || inFront === 'catalogue' ? inFront : null;
   useEffect(() => {
     window.dockyard.onCommand((x) => run.current(x));
     window.dockyard.onToast(setToast);
@@ -133,7 +145,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: (id) => { setGame(id); setScreen('games'); }, add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver({ jots: null }), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: playing, add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
@@ -158,7 +170,7 @@ function Dockyard({ v }: { v: View }) {
             const on = x.id === w.id;
             return (
               <button key={x.id} class={`tab ${on ? 'on' : ''}`} aria-current={on} title={on ? 'Change this workspace' : i < 9 ? `${mod}${i + 1}` : ''} onDragOver={mayDrop} onDrop={(e) => drop(e, undefined, x.id)}
-                onClick={() => { if (on && !screen) setOver({ workspace: x.id }); else { if (on) setScreen(null); else enter(); void act('openWorkspace', x.id); } }}>
+                onClick={() => { close(); if (on && !screen) setOver({ workspace: x.id }); else { if (on) setScreen(null); else enter(); void act('openWorkspace', x.id); } }}>
                 <span>{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}
               </button>
             );
@@ -174,15 +186,8 @@ function Dockyard({ v }: { v: View }) {
           </button>
         )}
         <div style={{ display: 'flex' }}>
-          <Pill v={v} open={() => setOver('timer')} />
-          <button class="icon" aria-label="Notes" title={`Notes ${keysFor('jots')}`} onClick={() => setOver('jots')}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4.5 3h11v9.5l-4.5 4.5H4.5zM15.5 12.5H11V17M7.5 7h5M7.5 10h3" /></svg></button>
-          <button class="icon" aria-label={`Notifications${v.dnd ? ', do not disturb is on' : v.notes.length ? `, ${v.notes.length} new` : ''}`} title="Notifications" onClick={() => setOver('notifications')}>
-            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12 5 8Z" /><path d="M8.3 16a2 2 0 0 0 3.4 0" />{v.dnd && <path d="m3 3 14 14" />}</svg>
-            {v.notes.length > 0 && !v.dnd && <span class="dot" />}
-          </button>
- {width >= 760 && <><button class="icon" aria-label="Layout" title="Layout" onClick={() => setOver({ layout: undefined })}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d={{ left: 'M7.5 3.5v13', right: 'M12.5 3.5v13', top: 'M2.5 8h15', bottom: 'M2.5 12h15', none: '' }[side ?? 'none']} /></svg></button>
-          <button class="icon" aria-label="Theme" title="Theme" onClick={() => setOver('theme')}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 1 0 14Z" fill="currentColor" /></svg></button></>}
-          <button class="icon" aria-label="More" title="More" onClick={() => setOver('more')}><Dots /></button>
+          <Pins v={v} room={room} on={pinned} run={pin} change={(at) => setOver({ bar: at })} />
+          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{v.notes.length > 0 && !v.dnd && !look.pins.slice(0, room).includes('notifications') && <span class="dot" />}</button>
         </div>
       </header>
 
@@ -191,7 +196,7 @@ function Dockyard({ v }: { v: View }) {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} games={() => { setGame(null); setScreen('games'); }} v={v} /> : inFront === 'games' ? <Games open={game} pick={setGame} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} dev={dev} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
+            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={(id) => setOver({ jots: id })} timer={() => setOver('timer')} v={v} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} dev={dev} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
             {side !== 'right' && <div class="edge side" />}
           </div>
           {side !== 'bottom' && <div class="edge bottom" />}
@@ -202,7 +207,10 @@ function Dockyard({ v }: { v: View }) {
       {over === 'split' && <SplitWith apps={w.apps.filter((a) => a.id !== w.open)} close={close} add={() => { close(); setScreen('catalogue'); }} />}
       {over === 'profiles' && <Profiles v={v} close={close} />}
       {over === 'notifications' && <Notifications v={v} close={close} />}
-      {over === 'jots' && <Jots key={w.id} w={w} close={close} />}
+      {noting && <Jots key={w.id} w={w} first={noting.jots} close={close} />}
+      {over === 'games' && <Float name={game === 'typing' ? 'Typing Test' : 'Games'} width={game === 'typing' ? 980 : 1040} height={game === 'typing' ? 590 : 720} close={close}><Games open={game} pick={setGame} /></Float>}
+      {over === 'tasks' && <TasksPanel key={w.id} w={w} close={close} />}
+      {bar && <BarPanel v={v} at={bar.bar} close={close} />}
       {over === 'timer' && <TimerPanel v={v} close={close} />}
       {over === 'shot' && target && <Shot key={target.id} a={target} close={close} say={setToast} />}
       {over === 'share' && <Share w={w} close={close} say={setToast} />}
@@ -210,7 +218,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'backup' && <Backup close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More dev={v.dev} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setGame(null); setScreen(x); }} />}
+      {over === 'more' && <More dev={v.dev} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
@@ -228,9 +236,12 @@ function More({ dev, run, shoot, close, show, go }: { dev: boolean; run: (c: Com
   return (
     <Panel name="More" place="right menu" close={close}>
       {line('Home', () => go('home'), 'home')}
-      {line('Notes', () => show('jots'), 'jots')}
-      {line('Games', () => go('games'), 'games')}
+      {line('Tasks', () => show('tasks'), 'tasks')}
+      {line('Notes', () => run('jots'), 'jots')}
+      {line('Typing Test', () => run('typing'), 'typing')}
+      {line('Games', () => run('games'), 'games')}
       {line('Pomodoro and focus mode', () => show('timer'), 'timer')}
+      {line('Notifications', () => show('notifications'), 'notifications')}
       <hr />
       {line('Screenshot', () => { close(); shoot(); }, 'shot')}
       {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}
@@ -241,6 +252,7 @@ function More({ dev, run, shoot, close, show, go }: { dev: boolean; run: (c: Com
       <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}
       {line('Theme', () => show('theme'), 'theme')}
+      {line('Top bar', () => run('bar'))}
       <hr />
       {line('Keyboard shortcuts', () => show('shortcuts'), 'shortcuts')}
       {line('About Dockyard and MLabs', () => go('about'))}
@@ -251,23 +263,20 @@ function More({ dev, run, shoot, close, show, go }: { dev: boolean; run: (c: Com
 const vars = (c: object) => Object.fromEntries(Object.entries(c).map(([k, x]) => [`--${k}`, x]));
 
 function SplitWith({ apps, close, add }: { apps: AppView[]; close: () => void; add: () => void }) {
-  const box = useRef<HTMLElement>(null);
-  useEffect(() => box.current?.querySelector<HTMLElement>('.hit')?.focus(), []);
+  const box = useRef<HTMLDivElement>(null);
   const key = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') close();
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     const all = [...box.current!.querySelectorAll<HTMLElement>('.hit')];
     if (by) all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus();
   };
   return (
-    <>
-      <button class="scrim" aria-label="Close" tabIndex={-1} onClick={close} />
-      <section ref={box} role="dialog" aria-modal="true" aria-label="Open beside it" class="panel right" style={{ top: '108px' }} onKeyDown={key}>
+    <Panel name="Open beside it" place="right" close={close}>
+      <div ref={box} onKeyDown={key}>
         <h2 style={{ marginBottom: '10px' }}>Open beside it</h2>
-        {apps.map((a) => <button key={a.id} class="hit" onClick={() => { close(); void act('split', a.id); }}><Tile app={a} size={30} /><span class="grow cut" style={{ fontWeight: 600 }}>{full(a)}</span></button>)}
-        <button class="hit" onClick={add}><span class="plus" style={{ width: '30px', height: '30px' }}>+</span><span style={{ fontWeight: 600 }}>Add an app first</span></button>
-      </section>
-    </>
+        {apps.map((a, i) => <button key={a.id} class="hit" {...(i ? {} : { 'data-first': true })} onClick={() => { close(); void act('split', a.id); }}><Tile app={a} size={30} /><span class="grow cut" style={{ fontWeight: 600 }}>{full(a)}</span></button>)}
+        <button class="hit" {...(apps.length ? {} : { 'data-first': true })} onClick={add}><span class="plus" style={{ width: '30px', height: '30px' }}>+</span><span style={{ fontWeight: 600 }}>Add an app first</span></button>
+      </div>
+    </Panel>
   );
 }
 

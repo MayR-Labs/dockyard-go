@@ -187,3 +187,10 @@ test('own apps are read with care, and their icon goes along', () => {
   assert.deepEqual(again.mine, mine);
   assert.equal(again.profiles[0]!.workspaces[0]!.apps[0]!.art, art);
 });
+
+test('the bar at the top has only what there is, and once', () => {
+  const was = m.defaultLook();
+  assert.deepEqual(m.readLook({ pins: ['games', 'games', 'spy', 7, 'toString', 'jots'] }, was).pins, ['games', 'jots']);
+  assert.deepEqual(m.readLook({ pins: [] }, was).pins, []);
+  assert.deepEqual(m.readLook({ pins: 'x' }, was).pins, [...m.USUAL_PINS]);
+});

@@ -22,10 +22,11 @@ The first version of the new Dockyard, written anew after
 - **Layout**: the app list on any side of the window or hidden, with names or only icons, with icons of any size from 18 to 72 pixels, and any width. Drag it, right-click it, or use ⌘K.
 - **A window that remembers** its size and place, also when it was maximised or snapped to a side. The first one fills most of the screen.
 - **Themes**: light, dark or the system's, eight colours, twelve gradients or two colours of your own, a coloured or plain frame.
-- **Home** in every workspace: the time, one aim, tasks, a quote, and a photo that comes with Dockyard, from Wikimedia Commons, or from you.
+- **Home** in every workspace: a greeting by name, the time, one aim, tasks, the Pomodoro, notes and a quote, on glass over a photo that comes with Dockyard, from Wikimedia Commons, or from you.
 - **Pomodoro** with rounds, breaks and sounds of your choice, and **focus mode**, which hides the apps you marked and holds back notifications.
-- **Notes** for each workspace.
-- **Eleven games** that need no internet, with a typing test that makes the sound of a keyboard.
+- **Notes** for each workspace, with titles and a search, on glass over any page.
+- **A top bar** with the tools you choose, in the order you like.
+- **Eleven games** that need no internet, with a typing test that sounds like a good keyboard. They float over whatever page is open.
 - **Your own apps**, with a name and an icon, and a form to suggest one for the catalogue.
 - **Screenshots** of what you see, a part of it, or the whole page.
 - **Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing the data of one site.

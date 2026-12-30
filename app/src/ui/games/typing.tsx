@@ -2,7 +2,7 @@ import { Component } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Kind, KINDS, textFor, tidy } from '../../shared/games/texts.ts';
 import { judge, KEYS, learned, LENGTHS, type Point, readTyping, type Result, speed, type Stroke, type Typing as Kept, weakest } from '../../shared/games/typing.ts';
-import { ding, tap } from '../sounds.ts';
+import { ding, tap, warm } from '../sounds.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, useKeys, useKept } from './kit.tsx';
 
 /** One word. It is only drawn again when something in it changed, so that a long text stays quick. */
@@ -35,6 +35,7 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
   const strokes = useRef<Stroke[]>([]);
   const box = useRef<HTMLDivElement>(null);
   const [up, setUp] = useState(0);
+  useEffect(() => warm(k.sound), [k.sound]);
   const now = useRef(typed);
   now.current = typed;
   const words = useMemo(() => {
@@ -83,12 +84,12 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
 
   useKeys((e) => {
     setCaps(e.getModifierState('CapsLock'));
-    if (e.key === 'Escape') { e.preventDefault(); start(); return; }
+    if (e.key === 'Escape') { if (now.current || done || letters) { e.preventDefault(); start(); } return; }
     if (done) { if (e.key === 'Enter') { e.preventDefault(); start(); } return; }
     if (editing) return;
     if (e.key === 'Backspace') {
       e.preventDefault();
-      if (!e.repeat) tap(k.sound, k.volume, true);
+      if (!e.repeat) tap(k.sound, k.volume, 'Backspace');
       const was = now.current;
       now.current = e.altKey ? was.replace(/\S*\s*$/, '') : was.slice(0, -1);
       setTyped(now.current);
@@ -104,13 +105,13 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
     const want = text[was.length]!;
     const ok = e.key === want;
     strokes.current.push({ t: at - began.current, want, ok });
-    tap(k.sound, k.volume, e.key === ' ');
+    tap(k.sound, k.volume, e.key);
     now.current = was + e.key;
     setTyped(now.current);
     if (now.current.length === text.length) finish(Math.max(1, at - began.current));
   });
   useEffect(() => {
-    const off = (e: KeyboardEvent) => { if (!done && !editing && !e.metaKey && !(e.target as HTMLElement).closest('input, textarea, select') && ([...e.key].length === 1 || e.key === 'Backspace')) tap(k.sound, k.volume, e.key === ' ' || e.key === 'Backspace', true); };
+    const off = (e: KeyboardEvent) => { if (!done && !editing && !e.metaKey && !(e.target as HTMLElement).closest('input, textarea, select') && ([...e.key].length === 1 || e.key === 'Backspace')) tap(k.sound, k.volume, e.key, true); };
     window.addEventListener('keyup', off);
     return () => window.removeEventListener('keyup', off);
   }, [k.sound, k.volume, done, editing]);
@@ -128,10 +129,10 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
   const left = k.seconds ? Math.max(0, Math.ceil(k.seconds - ms / 1000)) : Math.floor(ms / 1000);
   const all = k.results.filter((r) => r.kind === k.kind && r.seconds === k.seconds);
   return (
-    <Frame name="Typing Test" back={back} class="typing"
+    <Frame name="Typing Test" back={back} class="typing" own
       facts={<><Fact name="Best">{all.length ? `${Math.round(Math.max(...all.map((r) => r.wpm)))} wpm` : '–'}</Fact><Fact name="Tests">{k.results.length}</Fact></>}
       tools={<>
-        <Pick name="Sound of the keys" value={k.sound} options={KEYS} pick={(sound) => { keep({ sound }); tap(sound, k.volume); setTimeout(() => tap(sound, k.volume, false, true), 90); }} />
+        <Pick name="Sound of the keys" value={k.sound} options={KEYS} pick={(sound) => { keep({ sound }); tap(sound, k.volume); setTimeout(() => tap(sound, k.volume, 'f', true), 90); }} />
         {k.sound !== 'none' && <input type="range" class="loud" aria-label="How loud the keys are" min={5} max={100} step={5} value={k.volume} onInput={(e) => keep({ volume: Number(e.currentTarget.value) })} onChange={(e) => { tap(k.sound, k.volume); e.currentTarget.blur(); }} />}
       </>}>
       {!done && (
@@ -145,7 +146,7 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
         <>
           <div class="live"><strong class={k.seconds && left <= 5 && running ? 'soon' : ''}>{k.seconds ? left : clockOf(left)}</strong><span>{running && ms > 1500 ? `${Math.round(speed(good, ms))} wpm` : letters ? `Practice for ${[...letters].map((c) => c.toUpperCase()).join(' ')}` : 'Type to begin'}</span>{running && <span>{Math.round((good / Math.max(1, strokes.current.length)) * 100)}% right</span>}</div>
           <div class="text" aria-label="The text to type"><div ref={box} style={{ transform: `translateY(${-up}px)` }}>{words.map((w, i) => <Word key={i} want={w.want} got={typed.slice(w.at, w.at + w.want.length)} at={typed.length - w.at} />)}</div></div>
-          <p class="hint under">{caps ? <b>Caps Lock is on</b> : <>Esc begins again. {k.sound === 'none' ? 'The keys are silent.' : ''}</>}</p>
+          <p class="hint under">{caps ? <b>Caps Lock is on</b> : <>{running ? 'Esc begins again.' : 'Esc closes this.'} {k.sound === 'none' ? 'The keys are silent.' : ''}</>}</p>
         </>
       )}
     </Frame>

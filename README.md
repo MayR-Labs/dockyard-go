@@ -14,8 +14,12 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png" alt="Home over a photo of the sea: the time, a greeting, the aim of the day and a list of tasks" width="100%"></a><br><b>A home for each workspace</b><br><sub>The time, one aim, your tasks, a quote and a photo.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png" alt="Home over a photo of the sea: the time, a greeting by name, the aim of the day, and tasks, a Pomodoro and notes on glass" width="100%"></a><br><b>A home for each workspace</b><br><sub>It greets you by name, with your aim, tasks, notes and a photo.</sub></td>
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/palette.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/palette.png" alt="A search field over the window, with apps, workspaces and commands below it" width="100%"></a><br><b>Go anywhere with ⌘K</b><br><sub>Apps, workspaces, profiles and commands.</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/notes.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/notes.png" alt="Notes on glass over two web pages: a list of them on the left, and one that is open" width="100%"></a><br><b>Notes over any page</b><br><sub>They belong to a workspace, and float over whatever you do.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/typing.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/typing.png" alt="A typing test on glass over two web pages, with the time, the speed and the text" width="100%"></a><br><b>A typing test, anywhere</b><br><sub>With keys that sound good, and the ones that slow you down.</sub></td>
 </tr>
 <tr>
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/catalogue.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/catalogue.png" alt="The catalogue: a search field, categories, stacks of apps and single apps" width="100%"></a><br><b>685 apps to pick from</b><br><sub>Or paste any web address, and make it yours.</sub></td>
@@ -43,20 +47,21 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🪟 Split view** shows two apps side by side, and each workspace remembers its own.
 - **⌨️ ⌘K** goes to any app or workspace and runs the common commands.
 - **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Hold `⌘` and scroll on it, or pinch, to change the size of the icons. Right-click it for the rest: a slider for that size, the count of apps that are awake, and the bar above the page. Each profile has its own.
+- **🧷 A top bar of your own.** Pomodoro, tasks, notes, the typing test, games and more. Right-click it to choose which are there, and drag them into the order you like.
 - **🎨 Themes**: light, dark or your system's, eight colours, and twelve gradients or two colours of your own.
 
 **For the work itself**
 
-- **🏠 Home** in every workspace: the time, one aim for today, tasks, a quote and a photo. The photos come with Dockyard. If you choose so, a new one comes from Wikimedia Commons every day, or you use your own.
+- **🏠 Home** in every workspace: it greets you by name, with the time, one aim for today, tasks, a Pomodoro, your latest notes and a quote on glass over a photo. The photos come with Dockyard. If you choose so, a new one comes from Wikimedia Commons every day, or you use your own.
 - **🍅 Pomodoro**, with rounds, breaks and a sound as you like them, and the minutes you did each day.
 - **🎯 Focus mode** hides the apps you marked and keeps notifications quiet until you are done.
-- **📝 Notes** for each workspace, one key away.
+- **📝 Notes** for each workspace. They float over whatever page is open: write, search, change, delete, and bring back what you deleted by mistake.
 - **➕ Your own apps.** What isn't in the catalogue gets a name and an icon from you, and stays on your computer. [Suggest it for everybody](CONTRIBUTING.md#suggest-an-app) if you like.
 - **📸 Screenshots** of what you see, a part of it, or the whole page, to copy or save.
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
-- **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake.
+- **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was.
 - **🔒 No account, no tracking, no server.** What you do stays on your computer.
 
 ---
@@ -120,9 +125,9 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | `⌥⌘1` to `⌥⌘9` | Go to an app of this workspace. `Alt+1` to `Alt+9` on Windows and Linux |
 | `⌥⌘0` | Home. `Alt+0` |
 | `⌘J` | The app you were in before |
-| `⌥⌘N`, `⌥⌘T`, `⌥⌘F` | Notes, the Pomodoro, focus mode. `Ctrl+Shift+J`, `T`, `F` |
+| `⌥⌘N`, `⌥⌘K`, `⌥⌘T`, `⌥⌘F` | Notes, tasks, the Pomodoro, focus mode. `Ctrl+Shift+J`, `K`, `T`, `F` |
 | `⌥⌘S`, `⌥⌘I` | Screenshot, inspect. `Ctrl+Shift+X`, `I` |
-| `⌥⌘G` | Games. `Ctrl+Shift+G` |
+| `⌥⌘G`, `⌥⌘Y` | Games, the typing test. `Ctrl+Shift+G`, `Y` |
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app |
 | `⌘T`, `⌘N` | Add an app, new workspace |
 | `⌘\`, `⌘;` | Split view, and go to its other side |

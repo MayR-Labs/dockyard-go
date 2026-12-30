@@ -3,6 +3,7 @@ import { make, slide, solved, type Tiles } from '../../shared/games/sliding.ts';
 import { PHOTOS } from '../../shared/photos.ts';
 import { bool, num, oneOf, rec } from '../../shared/read.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 const SIZES = [['3 by 3', 3], ['4 by 4', 4], ['5 by 5', 5]] as const;
 interface Best { moves: number; seconds: number }
@@ -31,6 +32,7 @@ function Board({ k, keep, done, help, setHelp, back }: { k: Kept; keep: (x: Part
   const go = (at: number) => {
     const next = done ? null : slide(k.tiles, k.size, at);
     if (!next) return;
+    play('slide');
     const moves = k.moves + 1;
     const was = k.best[k.size];
     keep({ tiles: next, moves, ...(solved(next) ? { best: { ...k.best, [k.size]: { moves: Math.min(moves, was?.moves ?? moves), seconds: Math.min(k.seconds, was?.seconds ?? k.seconds) } } } : {}) });

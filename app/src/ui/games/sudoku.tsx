@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { clashes, type Grid, type Level, LEVELS, make, peers } from '../../shared/games/sudoku.ts';
 import { bool, num, oneOf, rec } from '../../shared/read.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
+import { play } from '../sounds.ts';
 
 const NAMES = [['Easy', 'easy'], ['Medium', 'medium'], ['Hard', 'hard'], ['Expert', 'expert']] as const;
 interface Kept { level: Level; puzzle: Grid; answer: Grid; now: Grid; notes: number[]; seconds: number; hints: number; done: boolean; check: boolean; best: Partial<Record<Level, number>> }
@@ -30,6 +31,7 @@ export function Sudoku({ back }: GameProps) {
 
   const write = (d: number, asNote = pencil) => {
     if (!k || k.done || k.puzzle[at]) return;
+    play(d ? 'place' : 'slide');
     setPast([...past.slice(-200), { now: k.now, notes: k.notes }]);
     if (asNote && d) return void keep({ notes: k.now[at] ? k.notes : k.notes.with(at, k.notes[at]! ^ (1 << (d - 1))) });
     const same = k.now[at] === d;
@@ -49,6 +51,7 @@ export function Sudoku({ back }: GameProps) {
     const i = k.now[at] === k.answer[at] ? k.now.findIndex((n, j) => n !== k.answer[j]) : at;
     if (i < 0) return;
     setAt(i);
+    play('place');
     setPast([...past, { now: k.now, notes: k.notes }]);
     const now = k.now.with(i, k.answer[i]!);
     keep({ now, notes: k.notes.with(i, 0), hints: k.hints + 1, done: now.every((n, j) => n === k.answer[j]) });
