@@ -3,84 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Guide, GUIDES, guideOf } from '../shared/guides.ts';
 import type { SyncDevice, SyncLook, SyncState, SyncThere, SyncView, Toast, View } from '../shared/view.ts';
 import { act, Icon, Panel, Switch } from './parts.tsx';
-
-const SHORTEST = 10;
-type Bad = { error: string; code: string };
-const failed = (x: unknown): x is Bad => typeof x === 'object' && x !== null && 'error' in x;
-const Alert = ({ children }: { children: ComponentChildren }) => <p class="hint" role="alert" style={{ color: 'var(--danger)' }}>{children}</p>;
-const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
-/** Asks the rest of Dockyard, and keeps what went wrong */
-function useAsk() {
-  const [busy, setBusy] = useState(false);
-  const [bad, setBad] = useState('');
-  const here = useRef(true);
-  useEffect(() => () => { here.current = false; }, []);
-  const ask = async <T,>(name: string, ...args: unknown[]): Promise<T | null> => {
-    setBusy(true);
-    setBad('');
-    const x = await act(name, ...args).catch(() => ({ error: 'That didn’t work. Try it again.', code: 'other' }));
-    if (!here.current) return null;
-    setBusy(false);
-    if (failed(x)) { setBad(x.error); return null; }
-    return x as T;
-  };
-  return { busy, bad, setBad, ask };
-}
-
-/** A password that can be looked at while it is typed */
-function Secret({ id, label, value, set, fresh, first }: { id: string; label: string; value: string; set: (x: string) => void; fresh?: boolean; first?: boolean }) {
-  const [seen, setSeen] = useState(false);
-  return (
-    <>
-      <label for={id}>{label}</label>
-      <div class="secret_"><input id={id} class="field" {...(first ? { 'data-first': true } : {})} type={(seen ? 'text' : 'password') as 'password'} autocomplete={fresh ? 'new-password' : 'off'} spellcheck={false} value={value} onInput={(e) => set(e.currentTarget.value)} /><button type="button" aria-pressed={seen} onClick={() => setSeen(!seen)}>{seen ? 'Hide' : 'Show'}</button></div>
-    </>
-  );
-}
-
-/** A new password with a hint, the same wherever one is made */
-function NewPassword({ word, busy, bad, children, done }: { word: string; busy: boolean; bad: string; children?: ComponentChildren; done: (password: string, hint: string) => void }) {
-  const [one, setOne] = useState('');
-  const [two, setTwo] = useState('');
-  const [hint, setHint] = useState('');
-  const ready = one.length >= SHORTEST && one === two && !busy;
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); if (ready) done(one, hint); }}>
-      <Secret id="s-one" label="Password" fresh first value={one} set={setOne} />
-      <Secret id="s-two" label="The same password again" fresh value={two} set={setTwo} />
-      <p class="hint" aria-live="polite">{one && one.length < SHORTEST ? `At least ${SHORTEST} characters. A few words in a row are easy to remember.` : two && one !== two ? 'The two are not the same yet.' : 'Four or five words that have nothing to do with each other are very strong.'}</p>
-      <label for="s-hint">A hint, if you like</label>
-      <input id="s-hint" class="field" maxLength={120} autocomplete="off" value={hint} placeholder="Something only you understand" onInput={(e) => setHint(e.currentTarget.value)} />
-      <p class="hint">You see it when you connect another computer. The hint isn’t locked, so don’t put the password in it.</p>
-      {children}
-      {bad && <Alert>{bad}</Alert>}
-      <div class="row end"><button class="main" disabled={!ready}>{busy ? 'One moment…' : word}</button></div>
-    </form>
-  );
-}
-
-/** The key that opens it when the password is forgotten. It is shown now, and never again */
-let keeping = false;
-function Recovery({ code, done }: { code: string; done: () => void }) {
-  const [kept, setKept] = useState(false);
-  const [saved, setSaved] = useState(false);
-  useEffect(() => { keeping = true; return () => { keeping = false; }; }, []);
-  const [copied, setCopied] = useState(false);
-  return (
-    <>
-      <h2 tabIndex={-1} data-first>Keep your recovery key</h2>
-      <p class="lead">If you ever forget your password, this key opens your Dockyard. It is shown only now. Without the password and without this key nobody can open it, and that includes us.</p>
-      <div class="code_" role="group" aria-label="Your recovery key">{code.split('-').map((x, i) => <span key={i}>{x}</span>)}</div>
-      <div class="row">
-        <button class="calm soft_" onClick={() => void act('saveRecovery', code).then(() => { setSaved(true); setKept(true); }, () => {})}>{saved ? 'It is in your Downloads' : 'Save as a file'}</button>
-        <button class="calm soft_" onClick={() => { void act('copySecret', code); setCopied(true); setKept(true); }}>{copied ? 'Copied for a minute' : 'Copy'}</button>
-      </div>
-      <p class="hint">Print it, or put it in a password manager. Not beside the address of your database.</p>
-      <div class="row end">{!kept && <button class="calm" onClick={done}>Go on without it</button>}<button class="main" disabled={!kept} onClick={done}>I’ve kept it safe</button></div>
-    </>
-  );
-}
+import { Alert, isKeeping, many, NewPassword, Recovery, Secret, useAsk } from './safe.tsx';
 
 /** An address is given, and looked at. The certificate is shown if nobody vouches for it */
 function AddressForm({ how, word = 'Connect', done, back }: { how: 'syncLook' | 'syncMove'; word?: string; done: (x: Exclude<SyncLook, { is: 'untrusted' | 'newer' }>) => void; back?: (() => void) | undefined }) {
@@ -237,7 +160,7 @@ export function SyncPanel({ v, close, say }: { v: View; close: () => void; say: 
   // It is asked once: setting it up turns it on before the recovery key was shown
   const [setup, setSetup] = useState(v.sync.state === 'off');
   // A stray Escape doesn’t take away a key that is shown only once
-  const shut = () => { if (!keeping) close(); };
+  const shut = () => { if (!isKeeping()) close(); };
   return (
     <Panel name="Sync" place="middle tall sync" close={shut} dim>
       {setup ? <Connect v={v} from="new" away={close} done={() => setSetup(false)} /> : v.sync.state === 'off' ? <Off again={() => setSetup(true)} /> : <Connected s={v.sync} close={close} say={say} />}

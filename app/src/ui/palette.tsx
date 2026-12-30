@@ -31,6 +31,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...GAMES.flatMap((g) => has(g === 'typing' ? 'typing' : 'games', cmd(`Play ${GAME_NAMES[g]}`, () => doors.game(g), { art: g === 'typing' ? 'typing' : 'games' }, 'Game'))),
     ...has('qr', cmd('QR code of this page', () => doors.run('qr'), { art: 'qr' })),
     ...has('docs', cmd('Markdown editor', () => doors.run('docs'), { art: 'docs' })),
+    ...has('pass', cmd('Passwords', () => doors.run('pass'), { art: 'pass' }), ...(current && v.pass.state !== 'none' ? [cmd('Sign in with a kept password', () => doors.run('key'), { art: 'pass' })] : []), ...(v.pass.state === 'open' ? [cmd('Lock passwords', () => void act('passLock'), { art: 'pass' })] : [])),
     ...has('ads', cmd('Ad blocking', () => doors.run('ads'), { art: 'ads' })),
     ...has('json', cmd('Look into a data file', () => doors.run('json'), { art: 'json' })),
     ...has('seo', cmd('SEO audit of this page', () => doors.run('seo'), { art: 'seo' })),

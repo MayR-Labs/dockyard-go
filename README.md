@@ -75,6 +75,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
 - **🧾 A data viewer** for CSV, TSV, JSON, XML, YAML, TOML and Markdown: tables to sort and search, trees with the path of each value, and pages that are easy to read. On a page, for a download, or for any file of yours.
+- **🔑 Passwords**, if you want: kept when you sign in, filled in with one click, and only on the exact site. They are locked with a key that only you have, and offered to the right login of a site. [How it works](docs/passwords.md).
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
 - **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was.
 - **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database of your own only if you turn on sync.
@@ -158,9 +159,9 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 
 ## 🔐 Logins and privacy
 
-You sign in on the site's own page, and Dockyard doesn't see your password. The site's cookies stay on your computer, as in a browser. [docs/logins.md](docs/logins.md) says where, and what protects them.
+You sign in on the site's own page. Dockyard keeps your passwords only if you ask it to, locked with a key that only you have. [docs/passwords.md](docs/passwords.md) says how. The site's cookies stay on your computer, as in a browser. [docs/logins.md](docs/logins.md) says where, and what protects them.
 
-[Sync](docs/sync.md) is off until you set it up. It locks everything on your computer first, so whoever runs your database can't read it, and neither can we. Logins to websites are never synced.
+[Sync](docs/sync.md) is off until you set it up. It locks everything on your computer first, so whoever runs your database can't read it, and neither can we. The cookies that keep you signed in are never synced.
 
 - **Google** accepts Dockyard, because Dockyard says openly what it is. Google may change its mind: officially it doesn't want sign-ins inside other apps. If it refuses, `⋯` and **Open in browser** still works.
 - **Passkeys may not work.** On a Mac, Touch ID and iCloud passkeys need an app signed with a paid Apple account, which one made on your computer can't have. Choose **Try another way** and use your password.

@@ -9,7 +9,7 @@ interface Say { close: () => void; say: (t: Toast) => void }
 const SHORTEST = 10;
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const Alert = ({ children }: { children: ComponentChildren }) => <p class="hint" role="alert" style={{ color: 'var(--danger)' }}>{children}</p>;
-const FileButton = ({ id, accept, take, children, main }: { id: string; accept: string; take: (f: File) => void; children: ComponentChildren; main?: boolean }) => (
+export const FileButton = ({ id, accept, take, children, main }: { id: string; accept: string; take: (f: File) => void; children: ComponentChildren; main?: boolean }) => (
   <label class={`${main ? 'main' : 'calm'} file`}>{children}<input id={id} type="file" class="gone" accept={accept} onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) take(f); }} /></label>
 );
 
@@ -66,7 +66,7 @@ export function OpenShared({ close, say, done }: { done: () => void } & Say) {
 }
 
 /** Everything in one locked file, and back */
-export function Backup({ close, say }: Say) {
+export function Backup({ close, say, kept }: Say & { /** How many passwords there are */ kept: number }) {
   const [tab, setTab] = useState<'make' | 'open'>('make');
   useEffect(() => () => void act('forgetBackup'), []);
   return (
@@ -76,22 +76,23 @@ export function Backup({ close, say }: Say) {
         <button class={tab === 'make' ? 'on' : ''} aria-pressed={tab === 'make'} onClick={() => setTab('make')}>Make one</button>
         <button class={tab === 'open' ? 'on' : ''} aria-pressed={tab === 'open'} onClick={() => setTab('open')}>Bring one back</button>
       </div>
-      {tab === 'make' ? <MakeBackup close={close} say={say} /> : <Restore />}
+      {tab === 'make' ? <MakeBackup close={close} say={say} kept={kept} /> : <Restore />}
     </Panel>
   );
 }
 
-function MakeBackup({ close, say }: Say) {
+function MakeBackup({ close, say, kept }: Say & { kept: number }) {
   const [one, setOne] = useState('');
   const [two, setTwo] = useState('');
   const [logins, setLogins] = useState(false);
+  const [passwords, setPasswords] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bad, setBad] = useState('');
   const ready = one.length >= SHORTEST && one === two && !busy;
   const make = () => {
     if (!ready) return;
     setBusy(true);
-    void act('backup', one, logins).then((file) => { close(); say({ text: 'The backup is in your Downloads', detail: 'Click to show it', file: String(file) }); }, () => { setBusy(false); setBad('It couldn’t be saved. Is the disk full?'); });
+    void act('backup', one, logins, passwords).then((file) => { close(); say({ text: 'The backup is in your Downloads', detail: 'Click to show it', file: String(file) }); }, () => { setBusy(false); setBad('It couldn’t be saved. Is the disk full?'); });
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); make(); }}>
@@ -102,6 +103,7 @@ function MakeBackup({ close, say }: Say) {
       <input id="b-two" class="field" type="password" autocomplete="new-password" value={two} onInput={(e) => setTwo(e.currentTarget.value)} />
       <p class="hint" aria-live="polite">{one && one.length < SHORTEST ? `At least ${SHORTEST} characters. A few words in a row are easy to remember.` : two && one !== two ? 'The two are not the same yet.' : 'Keep it in your password manager. Without it nobody can open the file, not even we.'}</p>
       <label class="item" style={{ marginTop: '10px' }}><input type="checkbox" checked={logins} onChange={(e) => setLogins(e.currentTarget.checked)} /><span class="grow"><b>Stay signed in</b><small>Puts your logins in the file too. Whoever has the file and its password is then you on those sites. Some sites ask you to sign in again anyway.</small></span></label>
+      {kept > 0 && <label class="item"><input type="checkbox" checked={passwords} onChange={(e) => setPasswords(e.currentTarget.checked)} /><span class="grow"><b>Passwords too</b><small>They stay locked inside the file as well. To open them you need the password that they have now, or your recovery key.</small></span></label>}
       {bad && <Alert>{bad}</Alert>}
       <div class="row end"><button type="button" class="calm" onClick={close}>Cancel</button><button class="main" disabled={!ready}>{busy ? 'One moment…' : 'Save the backup'}</button></div>
     </form>
@@ -129,7 +131,7 @@ function Restore() {
     <>
       <p class="lead">Made on {new Date(is.made).toLocaleString(undefined, { dateStyle: 'long', timeStyle: 'short' })}.</p>
       <div class="items">{is.profiles.map((p, i) => <div key={i} class="item"><span class="grow"><b>{p.name}</b><small>{many(p.workspaces, 'workspace')}, {many(p.apps, 'app')}</small></span></div>)}</div>
-      <p class="hint">{is.logins ? 'Your logins are in it, so most apps stay signed in.' : 'Your logins are not in it, so on a new computer you sign in to each app once.'}{is.photos > 0 && ` ${many(is.photos, 'photo')} of your own ${is.photos === 1 ? 'is' : 'are'} added.`}</p>
+      <p class="hint">{is.logins ? 'Your logins are in it, so most apps stay signed in.' : 'Your logins are not in it, so on a new computer you sign in to each app once.'}{is.photos > 0 && ` ${many(is.photos, 'photo')} of your own ${is.photos === 1 ? 'is' : 'are'} added.`}{is.passwords > 0 && ` ${many(is.passwords, 'password')} ${is.passwords === 1 ? 'is' : 'are'} in it. They come beside those that are here, and open with the password they had then.`}</p>
       <div class="warn_"><b>This replaces what is in Dockyard now</b><p>Your windows close and open again with what is in the backup. Apps that aren’t in it are signed out here. The list from before is kept in Dockyard’s folder.</p></div>
       <div class="row end"><button class="calm" onClick={() => setIs(null)}>Back</button><button class="stop" disabled={busy} onClick={() => { setBusy(true); void act('restore'); }}>{busy ? 'One moment…' : 'Replace everything'}</button></div>
     </>

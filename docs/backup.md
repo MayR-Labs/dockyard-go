@@ -6,6 +6,8 @@
 
 **Stay signed in** puts the cookies of your logins in the file too. It is off until you turn it on, because whoever has the file and its password is then you on those sites. Some sites tie a login to one computer, and ask you to sign in again anyway.
 
+**Passwords too** puts your [passwords](passwords.md) in the file, if you keep any. They stay locked inside it as well, so they need the password that they have at that moment, or your recovery key. When you bring them back they come beside those that are there, and none is replaced.
+
 **Bring one back** shows what is in a backup, and only then replaces what is in Dockyard. Your own photos that are there already stay. The list from before is kept beside the new one, as `dockyard.json.before-restore-…`:
 
 | System | Folder |

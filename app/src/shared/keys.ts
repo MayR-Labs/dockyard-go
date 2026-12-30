@@ -24,6 +24,7 @@ export const KEYS = {
   reload: ['Page', 'Reload', 'CmdOrCtrl+R'],
   find: ['Page', 'Find in page', 'CmdOrCtrl+F'],
   print: ['Page', 'Print, or save as a PDF', 'CmdOrCtrl+P'],
+  key: ['Page', 'Sign in with a kept password', alt('P', 'Ctrl+Shift+E')],
   copyAddress: ['Page', 'Copy the address', 'CmdOrCtrl+Shift+C'],
   shot: ['Page', 'Screenshot', alt('S', 'Ctrl+Shift+X')],
   inspect: ['Page', 'Inspect, for developers', alt('I', 'Ctrl+Shift+I')],

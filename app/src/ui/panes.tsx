@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { RATIO } from '../shared/model.ts';
-import type { AppView, FindResult, Size, WorkspaceView } from '../shared/view.ts';
+import type { AppView, FindResult, PassView, Size, WorkspaceView } from '../shared/view.ts';
 import { hostOf } from '../shared/web.ts';
 import { DevBar } from './dev.tsx';
-import { act, Dots, focusOnce, full, Icon, Moon } from './parts.tsx';
+import { AskBar } from './pass.tsx';
+import { act, Dots, focusOnce, full, Icon, keysFor, Moon } from './parts.tsx';
 
 function FindBar({ a, result, close }: { a: AppView; result: FindResult | null; close: () => void }) {
   const [text, setText] = useState('');
@@ -36,10 +37,14 @@ function useRoom(): [{ w: number; h: number }, (el: HTMLElement | null) => void]
 
 export interface Dev { sizes: Record<string, Size>; size: (id: string, s: Size | null) => void; shot: () => void }
 
-function Pane({ dev, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { dev: Dev | null; a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
+/** What the panes need to know of the passwords */
+export interface Safe { v: PassView; key: (app: string) => void; unlock: (app: string, user: string) => void }
+
+function Pane({ dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { dev: Dev | null; safe: Safe; a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
   const live = a.awake && !a.failed && !away;
   const [room, hole] = useRoom();
   const size = dev?.sizes[a.id];
+  const ask = live ? safe.v.asks.find((x) => x.app === a.id) : undefined;
   const scale = size ? Math.min(1, (room.w - 32) / size.w, (room.h - 32) / size.h) : 1;
   return (
     <section class={`pane ${focus ? 'focus' : ''}`} aria-label={full(a)} style={{ flex: `${grow} 1 0` }} onPointerDown={() => split && !focus && void act('side', side)}>
@@ -50,10 +55,12 @@ function Pane({ dev, a, side, focus, split, roomy, bar, grow, away, finding, res
         <button aria-label={a.loading && live ? 'Stop' : 'Reload'} title={a.loading && live ? 'Stop' : 'Reload'} onClick={() => void act(a.loading && live ? 'stop' : 'reload', a.id)}><Icon name={a.loading && live ? 'stop' : 'reload'} /></button>
         <div class="title grow cut"><b>{a.name}</b>{a.label && <span style={{ marginLeft: '8px' }}>{a.label}</span>}{roomy && !finding && <span style={{ marginLeft: '14px', color: 'var(--ink2)' }}>{hostOf(a.address)}</span>}</div>
         {finding && live && <FindBar a={a} result={result} close={endFind} />}
+        {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
         <button aria-label={split ? 'Close this side' : 'Split view'} title={split ? 'Close this side' : 'Split view'} onClick={() => (split ? void act('closeSide', side) : startSplit())}><Icon name={split ? 'close' : 'split'} /></button>
         <button aria-label={`Settings of ${full(a)}`} title="App settings" onClick={settings}><Dots /></button>
         {a.loading && live && <span class="busy" />}
       </div>}
+      {ask && <AskBar key={ask.site} ask={ask} locked={safe.v.state !== 'open'} unlock={(user) => safe.unlock(a.id, user)} />}
       {dev && live && <DevBar a={a} size={size} scale={scale} set={(s) => dev.size(a.id, s)} shot={dev.shot} />}
       <div class="hole" ref={hole}>
         {live && size ? <div class="device" data-page={a.id} data-size={`${size.w} ${size.h}`} style={{ width: `${Math.floor(size.w * scale)}px`, height: `${Math.floor(size.h * scale)}px` }} /> : live ? <div class="fill" data-page={a.id} /> : away ? (
@@ -70,7 +77,7 @@ function Pane({ dev, a, side, focus, split, roomy, bar, grow, away, finding, res
   );
 }
 
-export function Panes({ dev, w, focusing, down, bar, finding, result, endFind, dragging, startSplit, settings }: { dev: Dev | null; w: WorkspaceView; focusing: boolean; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
+export function Panes({ dev, safe, w, focusing, down, bar, finding, result, endFind, dragging, startSplit, settings }: { dev: Dev | null; safe: Safe; w: WorkspaceView; focusing: boolean; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
   const [drag, setDrag] = useState<number | null>(null);
   const box = useRef<HTMLElement>(null);
   const ends = useRef<(() => void) | null>(null);
@@ -112,7 +119,7 @@ export function Panes({ dev, w, focusing, down, bar, finding, result, endFind, d
     e.preventDefault();
     void act('ratio', w.ratio + by);
   };
-  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} dev={dev} a={a} side={side} grow={grow} away={focusing && a.away} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(dev) || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
+  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} dev={dev} safe={safe} a={a} side={side} grow={grow} away={focusing && a.away} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(dev) || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
   return (
     <main ref={box} class={down ? 'down' : ''}>
       {pane(one, 0, two ? ratio : 1)}

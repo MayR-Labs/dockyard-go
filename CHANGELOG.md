@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Passwords.** After you sign in, Dockyard asks whether to keep the password, and next time one click on the key above the page fills it in, also when a site asks for the name first and the password after it. Nothing is filled by itself, and only on the exact site. Each one belongs to a login, so Gmail for work offers the one for work. It makes new ones, of characters or of five words, and says which are used twice or easy to guess. Bring yours from Chrome, Edge, Firefox, Safari, Bitwarden or 1Password, and take them out again at any time. They are locked with a key that only you have, and lock themselves after 15 minutes, when the computer sleeps, and when its screen is locked. With sync they go to your other computers, locked twice, and a backup can have them. [How it works](docs/passwords.md).
+- **Dockyard says when there is a new version**, under the three dots. It asks GitHub once a day, sends nothing about you, and can be turned off under About.
+- `SECURITY.md`, for whoever finds a hole.
+
+### Changed
+
+- With kept passwords, changing the password of the sync, making a new recovery key and “I lost a computer” need them to be unlocked, because both have the same password.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

@@ -11,6 +11,8 @@ import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
 import { bringCookies, type Inside } from './inside.ts';
 import { Ads } from './ads.ts';
+import { News } from './news.ts';
+import { Keeper } from './passwords/keeper.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
 import { Sync } from './sync/engine.ts';
@@ -36,6 +38,8 @@ export class Dockyard {
   readonly store: Store;
   readonly dir: string;
   readonly ads: Ads;
+  readonly news: News;
+  readonly keeper: Keeper;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
   readonly #calls = new Set<number>();
@@ -50,8 +54,10 @@ export class Dockyard {
     this.dir = dir;
     store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
     this.ads = new Ads(this);
+    this.news = new News(this);
     this.photos = new Photos(dir);
     this.rooms = new Rooms(this);
+    this.keeper = new Keeper(this, dir);
     this.sync = new Sync(this, dir);
     this.sync.load();
     store.onSave = () => this.sync.saved();
@@ -391,6 +397,7 @@ export class Dockyard {
       next.resting = Object.fromEntries(Object.entries(old.resting).filter(([l]) => !used.has(l)));
       this.store.replace(next);
       this.ads.apply();
+      if (b.passwords) this.keeper.vault.restore(b.passwords);
       this.notes = [];
     } finally {
       this.restoring = false;
@@ -418,7 +425,7 @@ export class Dockyard {
     const app = (a: m.SavedApp): AppView => {
       const page = this.pages.get(a.id);
       const h = page && !page.gone ? page.contents.navigationHistory : null;
-      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, badge: this.badgeOf(a.id), address: page?.address ?? a.url, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, badge: this.badgeOf(a.id), address: page?.address ?? a.url, keys: this.keeper.keysOf(a.id), back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
     return {
@@ -430,7 +437,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: this.keeper.view(), news: this.news.view(),
     };
   }
 }

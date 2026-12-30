@@ -12,13 +12,13 @@ export interface Kdf { name: 'scrypt'; N: number; r: number; p: number }
 export const KDF: Kdf = { name: 'scrypt', N: 2 ** 17, r: 8, p: 1 };
 export class WrongKey extends Error {}
 
-const lock = (key: Buffer, what: Buffer, about: string): Buffer => {
+export const lock = (key: Buffer, what: Buffer, about: string): Buffer => {
   const nonce = randomBytes(12);
   const c = createCipheriv('aes-256-gcm', key, nonce).setAAD(Buffer.from(about, 'utf8'));
   const inside = Buffer.concat([c.update(what), c.final()]);
   return Buffer.concat([Buffer.from([1]), nonce, c.getAuthTag(), inside]);
 };
-const open = (key: Buffer, all: Buffer, about: string): Buffer => {
+export const open = (key: Buffer, all: Buffer, about: string): Buffer => {
   if (all.length < 29 || all[0] !== 1) throw new WrongKey('It is locked in a way that this Dockyard doesn’t know.');
   const d = createDecipheriv('aes-256-gcm', key, all.subarray(1, 13), { authTagLength: 16 }).setAAD(Buffer.from(about, 'utf8')).setAuthTag(all.subarray(13, 29));
   try {
@@ -27,7 +27,7 @@ const open = (key: Buffer, all: Buffer, about: string): Buffer => {
     throw new WrongKey('That key doesn’t open it.');
   }
 };
-const derive = (key: Buffer, what: string): Buffer => Buffer.from(hkdfSync('sha256', key, Buffer.alloc(0), `dockyard-sync ${what}`, 32));
+export const derive = (key: Buffer, what: string): Buffer => Buffer.from(hkdfSync('sha256', key, Buffer.alloc(0), `dockyard-sync ${what}`, 32));
 
 // ---------- the key, and who can open it ----------
 
@@ -75,7 +75,7 @@ export function tells(hint: string, password: string): boolean {
 // ---------- records ----------
 
 /** Short things all look equally long, and long ones say only about how long they are */
-function padded(b: Buffer): Buffer {
+export function padded(b: Buffer): Buffer {
   const n = b.length + 4;
   let size = 256;
   if (n > size) {
@@ -88,7 +88,7 @@ function padded(b: Buffer): Buffer {
   b.copy(out, 4);
   return out;
 }
-const unpadded = (b: Buffer): Buffer => { const n = b.readUInt32BE(); if (n > b.length - 4) throw new WrongKey('It is damaged.'); return b.subarray(4, 4 + n); };
+export const unpadded = (b: Buffer): Buffer => { const n = b.readUInt32BE(); if (n > b.length - 4) throw new WrongKey('It is damaged.'); return b.subarray(4, 4 + n); };
 
 /** Locks and opens records of one vault */
 export class Box {

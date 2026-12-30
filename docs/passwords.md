@@ -1,0 +1,69 @@
+# Passwords
+
+Dockyard keeps your passwords only if you ask it to, locked with a key that only you have. Until you begin, under **⋯ → Passwords**, it doesn't look at what you type, and asks nothing.
+
+## Day to day
+
+**Keep one.** Sign in as always. When it worked, a bar above the page asks whether to keep the password: **Save**, **Not now**, or **Never here**. If the site has a new password for a name that you have already, it asks whether to change it.
+
+**Fill it in.** A key shows above the page when there is a password for that site. Click it, or press `⌥⌘P` (`Ctrl+Shift+E` on Windows and Linux). With several names you choose one. If a site asks for the name first and the password on the next page, one click is enough for both. Dockyard never presses the button of the site for you.
+
+**Make a new one.** On a page that asks for a new password, the key has **Fill in a new password**, with 20 characters or as many as the site allows, and **Fill in five new words**, for one that you have to type somewhere.
+
+**The right login.** A password belongs to the login that it was kept in. If you have Gmail twice, each offers its own first.
+
+**Look through them**, under **⋯ → Passwords**: search, copy, change and delete. It shows which are used more than once and which are easy to guess. That is worked out on your computer, and nobody is asked. The last five passwords of each entry stay, for when a site refused the new one.
+
+## Come and go
+
+**Options → Bring passwords from elsewhere** reads the CSV file of Chrome, Edge, Firefox, Safari, Bitwarden and 1Password. That file can be read by everybody who gets it, so delete it afterwards.
+
+**Options → Take them out** saves all of them as a CSV file, after you type your password again. It isn't locked either.
+
+A [backup](backup.md) can have them too, if you tick **Passwords too**. There they stay locked.
+
+## With sync
+
+With [sync](sync.md) on, your passwords have the same password and the same recovery key as the sync, and go to your other computers. Each computer has its own copy, so filling in never waits for the database, and works without internet.
+
+If you change one entry on two computers at the same time, both stay, and you delete the one that doesn't work.
+
+## What protects you
+
+- **Only the exact site.** The scheme, the name and the port have to be those where the password was kept. `https://github.com.example.net` gets nothing, and neither does `http://github.com`. Dockyard asks Chromium where the page is, not the page.
+- **Only when you click.** No page can start it, and nothing is filled when a page opens.
+- **Only what you can see.** Fields that are hidden, tiny or outside of the page stay empty. So do sign-ins in a frame of another site.
+- **Pages never see your list.** A site gets the one password that you chose. It isn't told that there are others.
+- **It locks itself** after 15 minutes without use (from 5 minutes to 4 hours, as you choose), when the computer sleeps, when its screen is locked, and when Dockyard ends.
+- **What you copy** leaves the clipboard after 30 seconds, if it is still there.
+
+### What it can't do
+
+- **A weak password can be guessed** by somebody who has a copy of the file. Guessing is made slow, but four or five random words are what makes it hopeless.
+- **Whoever controls your computer while they are unlocked** can get at them, as with every password manager. Programs that run as you can read the memory of Dockyard. When it locks, it overwrites the key where it kept it, but JavaScript may leave copies behind that we can't reach.
+- **The site gets what you fill in**, and so does everything that the site loads.
+- **Nobody can help** if you lose both your password and your recovery key. There is no way in, and that includes us.
+- **No outside expert has looked at it yet.** The code is open, and [we want to hear what you find](../SECURITY.md).
+
+Passkeys, codes for the second step, cards and sharing with others aren't in it.
+
+## If something happens
+
+| | |
+| :-- | :-- |
+| You forgot the password | Type the recovery key in its place. Then choose a new password under **Options**, or under **Sync** if you use it |
+| You have neither | They can't be opened. Use **Forgot your password?** on each site |
+| You lost a computer | Use **I lost a computer** under [Sync](sync.md). Then change the passwords that matter most, because the copy on that computer can still be guessed at |
+| Your sync has a new key and these don't | Dockyard says so, with **Lock them again** |
+| Some are **from before** | They came from a backup, or from a time with another password. Open them once with the password or recovery key of then |
+| The file is damaged | Dockyard keeps it as it is, and uses the copy from before if that one is good |
+
+## For those who want to look
+
+- One key of 32 random bytes is made for the passwords. It isn't the key of the sync, and is never on the disk in the open.
+- In `passwords.json`, readable only for you, that key is locked twice: with your password, through **scrypt** (N = 131072, r = 8, p = 1, with 16 random bytes of salt), and with the recovery key, which is 160 random bits.
+- Each entry is JSON, filled up so that its size says little, and locked with **AES-256-GCM** under a key that comes from it with HKDF-SHA-256. The additional data names what it is and which key it belongs to. The sync locks it once more, with its own key.
+- Somebody who only has the file sees how many entries there are, when each was last used, and prints of the sites where you said **Never here**. A print can't be read, but whoever has the file can test whether a certain site is one of them.
+- All of it is from the crypto of Node. Nothing is our own.
+
+The code is in [`app/src/main/passwords`](../app/src/main/passwords). What finds the fields in a page is [`app/src/shared/sign.ts`](../app/src/shared/sign.ts). It runs apart from the scripts of the page. The tests are in `app/test/passwords.test.ts`, `app/test/passwords-sync.test.ts` and `app/test/e2e-pass.mjs`, where pages try to get at what isn't theirs.

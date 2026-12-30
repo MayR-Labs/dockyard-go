@@ -61,11 +61,17 @@ Whoever runs the database can't read your things. They can see: your hint, how m
 | :-- | :-- |
 | You forgot the password | Type the recovery key in its place. Then choose a new password under **⋯ → Sync** |
 | You have neither | A computer that is still connected can choose a new password. If there is none, it can't be opened, by anyone |
-| You lost a computer | **I lost a computer** shows two steps: a new password for the database, and a new key for everything. What is on that computer is still there, so sign out of your sites elsewhere too |
+| You lost a computer | **I lost a computer** shows two steps: a new password for the database, and a new key for everything. What is on that computer is still there, so sign out of your sites elsewhere too, and change the passwords that you kept |
 | The database moved | **Another address** |
 | Somebody put the database back to an older time | Dockyard stops and says so. Click **Put it together** on each computer |
 | You want to leave | **Stop syncing**. Everything stays on this computer. If you connect it again later and keep both, what you changed in the meantime goes along. You can also delete it from the database, for all computers |
 | You bring back a backup | Sync is turned off on this computer, so that old things don't replace new ones elsewhere. Connect it again afterwards |
+
+## Passwords
+
+If you keep [passwords](passwords.md) in Dockyard, they go along, locked twice: with a key of their own, and then as every other record. They have the same password and the same recovery key as the sync, so there is one to remember. A computer that is connected, but where they aren't unlocked, carries them without being able to read them.
+
+A Dockyard before 0.4 carries them too and doesn't show them. If you use **I lost a computer** on such an old one, the passwords don't get their new key there. A newer Dockyard notices, and asks you to lock them again.
 
 A backup is still a good idea: what you delete on one computer is deleted on all of them.
 

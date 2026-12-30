@@ -150,6 +150,7 @@ async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMen
   else if (p.selectionText.trim()) items.push({ role: 'copy' });
   else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) });
   if (at) items.push(...fillMenu(to, wc, p.frame, at));
+  if (p.isEditable && to.keeper.keeps && /^https?:/.test(p.pageURL)) { const mine = await to.keeper.menuOf(wc); if (wc.isDestroyed()) return; if (mine.length) items.push({ type: 'separator' }, ...mine); }
   if (to.state.dev) items.push({ type: 'separator' }, { label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) });
   Menu.buildFromTemplate(items).popup();
 }

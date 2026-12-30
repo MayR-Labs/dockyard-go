@@ -5,7 +5,7 @@ import { type DocStyle, picturesIn } from '../docs.ts';
 import { newId, num, rec, str } from '../read.ts';
 import type { Saved } from '../model.ts';
 import { type Days, readDays } from '../timer.ts';
-import { alive, changes, Clock, compose, type Flat, flatten, type How, isWritten, joining, merge, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
+import { alive, type Change, changes, Clock, compose, type Flat, flatten, type How, isWritten, joining, merge, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
 
 export interface Kept {
   device: string;
@@ -38,7 +38,8 @@ export function readKept(raw: unknown): Kept {
   return { ...usual, device: str(k.device, usual.device), ownLayout: k.ownLayout === true, records, revs: rec(k.revs) as Kept['revs'], texts: rec(k.texts) as Kept['texts'], dirty: Array.isArray(k.dirty) ? k.dirty.filter((x) => typeof x === 'string' && x in records) : [], base: rec(k.base) as Flat, others: readDays(k.others), cursor: num(k.cursor, 0), tag: str(k.tag, ''), last: str(k.last, ''), mark: num(k.mark, 0) };
 }
 
-const textOf = (r: Rec | undefined): Stamp => r?.f.text?.[1] ?? '';
+/** The field that must not get lost: what somebody wrote, or a password. Its moment, by which two computers see that both changed it */
+const textOf = (r: Rec | undefined): Stamp => (r?.f.text ?? r?.f.shut)?.[1] ?? '';
 
 export class Replica {
   readonly kept: Kept;
@@ -65,6 +66,14 @@ export class Replica {
     return found.length > 0;
   }
 
+  /** What isn't in the state, such as a password. Whoever has it says what changed, and nothing is compared */
+  put(found: Change[]): boolean {
+    const keys = record(this.kept.records, found, this.#clock);
+    for (const key of keys) this.#mark(key);
+    this.#written();
+    return keys.length > 0;
+  }
+
   /** A record from the database, already opened. It says whether anything is different here now */
   receive(key: string, theirs: Rec, rev: number): boolean {
     const k = this.kept;
@@ -77,14 +86,15 @@ export class Replica {
     let next = mine ? merge(mine, theirs) : theirs;
     if (waits && mine && isWritten(key)) {
       // A note is what somebody wrote. Nothing of that is lost because two computers were apart
+      const what = key.startsWith('secret:') ? 'shut' : 'text';
       const [here, there, before] = [textOf(mine), textOf(theirs), k.texts[key] ?? ''];
-      if (alive(mine) && alive(theirs) && here !== before && there !== before && here !== there && !same(mine.f.text?.[0], theirs.f.text?.[0])) {
+      if (alive(mine) && alive(theirs) && here !== before && there !== before && here !== there && !same(mine.f[what]?.[0], theirs.f[what]?.[0])) {
         const [kept, lost, from] = here > there ? [mine, theirs, 'other version'] : [theirs, mine, k.computer];
-        const [name, other] = twin(key, kept, lost.f.text![0], from, this.#clock);
+        const [name, other] = twin(key, kept, lost.f[what]![0], from, this.#clock);
         k.records[name] = other;
         this.#mark(name);
         more = true;
-      } else if (alive(mine) && here !== before && !alive(next)) next = { f: { ...mine.f, text: [mine.f.text![0], this.#clock.next()] }, gone: theirs.gone! };
+      } else if (alive(mine) && here !== before && !alive(next)) next = { f: { ...mine.f, [what]: [mine.f[what]![0], this.#clock.next()] }, gone: theirs.gone! };
       else if (!alive(mine) && alive(theirs) && there !== before) next = theirs;
     }
     k.records[key] = next;

@@ -4,6 +4,8 @@ import { type Answer, answers, type Field, persona, type Region } from '../share
 
 const LOCALES: Record<Region, LocaleDefinition[]> = { NG: [en_NG], GH: [en_GH], ZA: [en_ZA], IN: [en_IN], US: [en_US], GB: [en_GB], DE: [de], FR: [fr], ES: [es], BR: [pt_BR], JP: [ja] };
 export const fake = (fields: Field[], region: Region): Answer[] => { const f = new Faker({ locale: [...LOCALES[region], en, base] }); return answers(f, persona(f, region), fields); };
+/** Words for a password that one can remember */
+export const words = (): string[] => Object.values(en.word ?? {}).flat().filter((w): w is string => typeof w === 'string');
 /** A page often asks for the rest of the same form, when a country has brought its states */
 export function again(): (fields: Field[], region: Region) => Answer[] {
   let who: { f: Faker; p: ReturnType<typeof persona>; region: Region } | null = null;

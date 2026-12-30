@@ -4,6 +4,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import './viewer.ts';
 import './fill.ts';
+import './sign.ts';
 
 interface Wish { title: string; body: string; tag: string; silent: boolean }
 

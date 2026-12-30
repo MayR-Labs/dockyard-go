@@ -13,6 +13,8 @@ export interface AppView extends SavedApp {
   address: string;
   back: boolean;
   forward: boolean;
+  /** How many passwords there are for its page. Null if it has nothing to do with them */
+  keys: number | null;
 }
 
 export interface WorkspaceView {
@@ -55,7 +57,14 @@ export interface View {
   welcomed: boolean;
   sync: SyncView;
   ads: AdsView;
+  pass: PassView;
+  /** A newer Dockyard, if there is one */
+  news: { on: boolean; version: string | null };
 }
+/** Passwords. `stale` means that the sync got a new key and these didn't, `left` that some are under a password from before */
+export interface PassView { state: 'none' | 'locked' | 'open' | 'newer' | 'broken'; count: number; minutes: number; left: number; nevers: number; synced: boolean; stale: boolean; asks: PassAsk[] }
+/** Whether to keep what somebody signed in with. The password itself isn't told */
+export interface PassAsk { app: string; site: string; user: string; /** Dockyard made it */ made: boolean; /** There is one for that name */ change: boolean }
 /** `old` means that new lists couldn't be had, and those from before are used */
 export interface AdsView { on: boolean; trackers: boolean; except: string[]; state: 'off' | 'loading' | 'ready' | 'old' | 'failed'; at: number; /** How much was stopped on the page of each app */ here: Record<string, number> }
 
@@ -81,7 +90,7 @@ export interface SyncView {
 export interface SyncDevice { id: string; name: string; system: string; seen: number; here: boolean }
 /** What is behind an address */
 export type SyncLook = { is: 'empty'; place: string } | { is: 'dockyard'; hint: string; recovery: boolean; place: string } | { is: 'untrusted'; print: string; place: string } | { is: 'newer' };
-export interface SyncThere { profiles: string[]; apps: number; notes: number; /** There is something on this computer too */ here: boolean; computer: string }
+export interface SyncThere { passwords: number; profiles: string[]; apps: number; notes: number; /** There is something on this computer too */ here: boolean; computer: string }
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
@@ -95,11 +104,11 @@ export interface Behind { rect: Rect; src: string }
 /** A picture of a page, and a part of it from 0 to 1 */
 export interface Shot { src: string; width: number; height: number; /** The page was longer than a picture can be */ cut: boolean }
 /** What is in a backup, before it is brought back */
-export interface BackupIs { made: number; profiles: { name: string; workspaces: number; apps: number }[]; photos: number; logins: boolean }
+export interface BackupIs { made: number; profiles: { name: string; workspaces: number; apps: number }[]; photos: number; logins: boolean; passwords: number }
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'json' | 'sync' | 'fresh';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'fresh';
 
 export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean }
 

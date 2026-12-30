@@ -23,6 +23,7 @@ const KIT: [Tool, string, string][] = [
   ['docs', 'Markdown', 'Documents with maths and diagrams, as PDF'],
   ['seo', 'SEO audit', 'How well a page is found, and what to mend'],
   ['ads', 'Ad blocking', 'Fewer ads and trackers, once you turn it on'],
+  ['pass', 'Passwords', 'Kept and filled in, locked with your key'],
   ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
   ['json', 'Data viewer', 'CSV, JSON, YAML, Markdown and more, easy to read'],
   ['typing', 'Typing Test', 'See how fast your fingers are'],

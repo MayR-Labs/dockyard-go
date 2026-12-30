@@ -15,6 +15,7 @@ export const LINKS = {
   site: 'https://dockyard.mlabs.ng',
   code: 'https://github.com/MayR-Labs/dockyard-go',
   issues: 'https://github.com/MayR-Labs/dockyard-go/issues',
+  news: 'https://github.com/MayR-Labs/dockyard-go/releases/latest',
   licence: 'https://github.com/MayR-Labs/dockyard-go/blob/main/LICENSE',
   parts: 'https://github.com/MayR-Labs/dockyard-go/blob/main/docs/third-party.md',
 } as const;

@@ -42,18 +42,54 @@ await step('one computer makes it, and what is in the database can’t be read',
   const files = ['sync.json', 'sync-key.json'].map((f) => fs.statSync(path.join(desk.home, f)));
   if (process.platform !== 'win32') for (const f of files) assert.equal(f.mode & 0o77, 0, 'nobody else on this computer reads it');
 });
+const pass = async (who) => { const l = await good(act(who, 'passList')); return Object.fromEntries(await Promise.all(l.map(async (x) => [`${x.user}${x.other ? ' (other)' : ''}`, (await good(act(who, 'passOne', x.id))).password]))); };
+const entry = (user, password) => ({ site: 'https://github.com/login', login: '', user, password, note: '' });
+await step('passwords get the password of the sync, and the other computer had some of its own', async () => {
+  assert.match((await act(desk, 'passMake', 'quite another one')).error, /isn’t the password of your sync/);
+  assert.equal((await act(desk, 'syncState')).state, 'idle');
+  const { recovery } = await good(act(desk, 'passMake', word));
+  assert.notEqual(recovery, kept);
+  kept = recovery;
+  await good(act(desk, 'passAdd', entry('ada', 'desk-secret-1')));
+  await good(act(lap, 'passMake', 'only of the laptop'));
+  await good(act(lap, 'passAdd', entry('eve', 'lap-secret-1')));
+  await wait(200);
+  await act(desk, 'syncNow');
+});
 await step('another one gets everything with the password, and its window goes on with that', async () => {
   const there = await good(act(lap, 'syncLook', url));
   assert.deepEqual([there.is, there.hint], ['dockyard', 'Four words']);
   assert.match((await act(lap, 'syncEnter', 'wrong password')).error, /isn’t the password/);
   const what = await good(act(lap, 'syncEnter', word));
-  assert.deepEqual([what.profiles, what.apps, what.here], [['Personal'], 3, false]);
+  assert.deepEqual([what.profiles, what.apps, what.passwords, what.here], [['Personal'], 3, 1, false]);
   await act(lap, 'syncJoin', 'replace', 'Laptop', false).catch(() => {}); // the window makes way for another
   lap.use(await until(async () => { const l = await lap.Line.to(lap.isUi); return (await l.run(`document.querySelectorAll('.list [data-sort]').length === 3`)) && l; }, 'its apps in a new window'));
   assert.equal(lap.state().welcomed, true);
   assert.deepEqual(first(lap).apps.map((a) => a.id), first(desk).apps.map((a) => a.id));
   assert.ok(fs.readdirSync(lap.home).some((f) => f.includes('before-sync')), 'a copy of what was here');
   await until(async () => (await act(desk, 'syncNow'), (await act(desk, 'syncDevices')).length === 2), 'both computers on the list');
+});
+await step('the passwords of both are at both, and open with the one of the sync', async () => {
+  await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), Object.keys(await pass(desk)).length === 2), 'two at the desk');
+  await act(lap, 'passLock');
+  assert.equal((await act(lap, 'passUnlock', 'only of the laptop')).code, 'wrong');
+  await good(act(lap, 'passUnlock', word));
+  for (const who of [desk, lap]) assert.deepEqual(await pass(who), { ada: 'desk-secret-1', eve: 'lap-secret-1' });
+  await act(desk, 'passLock');
+  await good(act(desk, 'passUnlock', kept.toLowerCase()));
+});
+await step('changed at both ends at once, none is lost, and one that is deleted is gone at both', async () => {
+  const [a, e] = ['ada', 'eve'].map((u) => act(desk, 'passList').then((l) => l.find((x) => x.user === u).id));
+  await Promise.all([act(desk, 'passChange', await a, { password: 'desk-secret-2' }), act(lap, 'passChange', await a, { password: 'lap-secret-2' })].map(good));
+  await until(async () => { await act(desk, 'syncNow'); await act(lap, 'syncNow'); const [x, y] = [await pass(desk), await pass(lap)]; return JSON.stringify(Object.entries(x).sort()) === JSON.stringify(Object.entries(y).sort()) && ['desk-secret-2', 'lap-secret-2'].every((p) => Object.values(x).includes(p)); }, 'both of them at both');
+  // Locked, it still carries what the other did
+  await act(desk, 'passLock');
+  await good(act(lap, 'passChange', await e, { password: 'lap-secret-3' }));
+  await wait(200);
+  await act(lap, 'syncNow');
+  await act(desk, 'syncNow');
+  await good(act(desk, 'passUnlock', word));
+  assert.equal((await pass(desk)).eve, 'lap-secret-3');
 });
 await step('what is done at one is soon at the other, while its pages stay open', async () => {
   const w = first(desk).id;
@@ -104,6 +140,11 @@ await step('an app that is deleted at one goes at the other, but its login stays
 await step('a new password doesn’t disturb the others, and a new key asks them for it', async () => {
   await good(act(lap, 'syncPassword', 'another good one', 'Three words'));
   await good(act(desk, 'syncNow'));
+  await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), await act(desk, 'passLock'), /changed it on another computer/.test((await act(desk, 'passUnlock', word)).error)), 'the new password here too');
+  await good(act(desk, 'passUnlock', 'another good one'));
+  await act(lap, 'passLock');
+  assert.match((await act(lap, 'syncRenew', 'a third good one', '')).error, /Unlock your passwords first/);
+  await good(act(lap, 'passUnlock', 'another good one'));
   await act(desk, 'renameWorkspace', first(desk).id, 'Noon');
   await wait(200);
   await act(lap, 'syncNow');
@@ -115,6 +156,9 @@ await step('a new password doesn’t disturb the others, and a new key asks them
   assert.match((await act(desk, 'syncUnlock', word)).error, /isn’t the password/);
   await good(act(desk, 'syncUnlock', recovery.toLowerCase()));
   await until(async () => (await act(lap, 'syncNow'), first(lap).name === 'Night'), 'what was done in the meantime');
+  await until(async () => (await act(desk, 'syncNow'), await act(desk, 'passLock'), (await act(desk, 'passUnlock', 'a third good one')) === true), 'the passwords with the new one');
+  assert.equal((await pass(desk)).eve, 'lap-secret-3');
+  assert.equal((await act(desk, 'passState')).stale, false);
 });
 const { readAddress } = await import('../src/main/sync/address.ts');
 const shelf = async () => {
@@ -209,11 +253,12 @@ await step('what was done in the last second goes too when Dockyard ends', async
 await step('it is taken out of the database again', async () => {
   const s = await shelf();
   const all = Buffer.concat((await s.since(0)).map((r) => r.body)).toString('latin1');
-  assert.ok(all.length > 1000 && !/Last words|Buy rope|Plan|example/.test(all));
+  assert.ok(all.length > 1000 && !/Last words|Buy rope|Plan|example|secret-|github/.test(all));
   await s.destroy();
   await s.close();
   await until(async () => (await act(lap, 'syncNow'), (await act(lap, 'syncState')).state === 'gone'), 'word that it is gone');
   assert.equal(first(lap).name, 'Last words', 'and everything is still here');
+  assert.equal((await pass(lap)).eve, 'lap-secret-3', 'the passwords too');
 });
 one.close();
 two.close();

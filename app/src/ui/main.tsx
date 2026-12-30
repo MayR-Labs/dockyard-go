@@ -16,6 +16,7 @@ import { BarPanel, inUse, Pins } from './bar.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
 import { needsYou, SyncPanel } from './sync.tsx';
 import { AdsPanel } from './ads.tsx';
+import { PassPanel } from './pass.tsx';
 import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
 import { put, useSort } from './sort.ts';
 
@@ -38,7 +39,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'qr' | 'calc' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'qr' | 'calc' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> } | { pass: (() => void) | null };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -76,6 +77,9 @@ function Dockyard({ v }: { v: View }) {
 
   const noting = over && typeof over === 'object' && 'jots' in over ? over : null;
   const bar = over && typeof over === 'object' && 'bar' in over ? over : null;
+  const safe = over && typeof over === 'object' && 'pass' in over ? over : null;
+  /** Fills the page, or asks for the password first and then goes on */
+  const signIn = (app: string) => void act('passKey', app).then((x) => { if (x === 'locked') setOver({ pass: () => { close(); signIn(app); } }); else if (x === 'none') setOver({ pass: null }); else close(); });
   const playing = (id: GameId | null) => { setGame(id); setOver('games'); };
 
   const endFind = () => {
@@ -118,6 +122,8 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'seo') { close(); void act('seo', inFront === 'catalogue' ? undefined : target?.id); }
     else if (what === 'fill') { close(); if (target && !inFront) void act('fill', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can fill a form in it' }); }
     else if (what === 'print') { close(); if (target && !inFront) void act('print', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can print its page' }); }
+    else if (what === 'pass') setOver(safe ? null : { pass: null });
+    else if (what === 'key') { if (target && !inFront) signIn(target.id); else setOver({ pass: null }); }
     else if (what === 'games') { if (over === 'games' && game !== 'typing') close(); else playing(null); }
     else if (what === 'typing') { if (over === 'games' && game === 'typing') close(); else playing('typing'); }
     else if (what === 'jots') setOver(noting ? null : { jots: null });
@@ -133,7 +139,7 @@ function Dockyard({ v }: { v: View }) {
     else setOver(over === what ? null : what);
   };
   const pin = (p: Pin) => { if (p === 'focus') void act('focus', !v.focusing); else run.current(p); };
-  const pinned: Pin | null = over === 'games' ? (game === 'typing' ? 'typing' : 'games') : noting ? 'jots' : layout ? 'layout' : typeof over === 'string' && over in PINS ? (over as Pin) : over ? null : inFront === 'home' || inFront === 'catalogue' ? inFront : null;
+  const pinned: Pin | null = over === 'games' ? (game === 'typing' ? 'typing' : 'games') : noting ? 'jots' : safe ? 'pass' : layout ? 'layout' : typeof over === 'string' && over in PINS ? (over as Pin) : over ? null : inFront === 'home' || inFront === 'catalogue' ? inFront : null;
   useEffect(() => {
     window.dockyard.onCommand((x) => run.current(x));
     window.dockyard.onToast(setToast);
@@ -210,7 +216,7 @@ function Dockyard({ v }: { v: View }) {
         )}
         <div style={{ display: 'flex' }}>
           <Pins v={v} room={room} on={pinned} run={pin} change={(at) => setOver({ bar: at })} />
-          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{needsYou(v.sync) ? <span class="dot" /> : v.notes.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
+          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{needsYou(v.sync) || v.news.version ? <span class="dot" /> : v.notes.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
         </div>
       </header>
 
@@ -219,7 +225,7 @@ function Dockyard({ v }: { v: View }) {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={(id) => setOver({ jots: id })} timer={() => setOver('timer')} v={v} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} dev={dev} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
+            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={(id) => setOver({ jots: id })} timer={() => setOver('timer')} v={v} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} dev={dev} safe={{ v: v.pass, key: signIn, unlock: (app, user) => setOver({ pass: () => { close(); void act('passAnswer', app, 'save', user); } }) }} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
             {side !== 'right' && <div class="edge side" />}
           </div>
           {side !== 'bottom' && <div class="edge bottom" />}
@@ -233,6 +239,7 @@ function Dockyard({ v }: { v: View }) {
       {noting && <Jots key={w.id} w={w} first={noting.jots} close={close} />}
       {over === 'games' && <Float name={game === 'typing' ? 'Typing Test' : 'Games'} width={game === 'typing' ? 980 : 1040} height={game === 'typing' ? 590 : 720} close={close}><Games open={game} pick={setGame} /></Float>}
       {over === 'qr' && <Qr a={inFront === 'catalogue' ? undefined : target} close={close} say={setToast} />}
+      {safe && <PassPanel v={v} a={inFront ? undefined : target} close={close} say={setToast} sync={() => setOver('sync')} then={safe.pass} />}
       {over === 'ads' && <AdsPanel v={v} a={inFront ? undefined : target} close={close} />}
       {over === 'calc' && <Calc close={close} say={setToast} />}
       {over === 'tasks' && <TasksPanel key={w.id} w={w} close={close} />}
@@ -241,11 +248,11 @@ function Dockyard({ v }: { v: View }) {
       {over === 'shot' && target && <Shot key={target.id} a={target} close={close} say={setToast} />}
       {sharing && <Share w={sharing} close={close} say={setToast} />}
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
-      {over === 'backup' && <Backup close={close} say={setToast} />}
+      {over === 'backup' && <Backup close={close} say={setToast} kept={v.pass.count} />}
       {over === 'sync' && <SyncPanel v={v} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More dev={v.dev} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
+      {over === 'more' && <More dev={v.dev} news={v.news.version} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
@@ -260,15 +267,16 @@ function Dockyard({ v }: { v: View }) {
 }
 
 /** What is not in the frame by itself */
-function More({ dev, stuck, off, run, shoot, close, show, go }: { dev: boolean; stuck: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
+function More({ dev, news, stuck, off, run, shoot, close, show, go }: { dev: boolean; news: string | null; stuck: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'],
-    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['json', 'Data viewer', 'Data viewer', () => run('json')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['json', 'Data viewer', 'Data viewer', () => run('json')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['pass', 'Passwords', 'Passwords', () => run('pass')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
   ] as [Art, string, string, () => void, KeyId?][]).filter(([t]) => !isTool(t) || !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>
       {tools.length > 0 && <div class="kits">{tools.map(([t, short, name, run_, key]) => <button key={t} aria-label={name} title={`${name}${key ? ` ${keysFor(key)}` : ''}`} onClick={run_}><Drawing of={t} size={38} /><span>{short}</span></button>)}</div>}
+      {news && line(`Dockyard ${news} is out`, () => go('about'))}
       {line('Home', () => go('home'), 'home')}
       {line('Notifications', () => show('notifications'), 'notifications')}
       {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}

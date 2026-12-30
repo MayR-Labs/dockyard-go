@@ -279,11 +279,13 @@ export function joining(mine: Saved, there: Saved, computer: string): Saved {
   return s;
 }
 
-/** What somebody writes at length: a note, or a document. Nothing of it is lost when two computers were apart */
-export const isWritten = (key: string): boolean => /^(jot|doc):/.test(key);
+/** What somebody writes at length: a note, or a document. And a password. Nothing of it is lost when two computers were apart */
+export const isWritten = (key: string): boolean => /^(jot|doc|secret):/.test(key);
 /** Another one with the text that would have been lost */
 export function twin(key: string, r: Rec, text: Value, from: string, clock: Clock): [string, Rec] {
   const t = clock.next();
+  // It is locked, so nobody can say here whether it is the same. The vault does that when it is open
+  if (key.startsWith('secret:')) return [`secret:${newId()}`, { f: { shut: [text, t], of: [key.slice(7), t] } }];
   const f = Object.fromEntries(Object.entries(r.f).map(([k, [v]]) => [k, [v, t] as [Value, Stamp]]));
   return [`${key.slice(0, 3)}:${newId()}`, { f: { ...f, text: [text, t], title: [otherTitle(str(r.f.title?.[0], ''), str(text, ''), from), t] } }];
 }

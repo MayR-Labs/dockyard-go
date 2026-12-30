@@ -14,6 +14,7 @@ import type { Layout, Part } from '../shared/view.ts';
 import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
+import { siteName } from '../shared/secrets.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
 import { fill } from './fill.ts';
 import { freeName, partition } from './page.ts';
@@ -216,6 +217,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     copyShot: (part: Part | null) => to.shots.copy(w.profile, part),
     saveShot: (part: Part | null) => to.shots.save(w.profile, part),
     forgetShot: () => to.shots.forget(w.profile),
+    news(on: boolean) { s().news = Boolean(on); to.changed(true); void to.news.ask(); },
     dev(on: boolean) {
       s().dev = Boolean(on);
       const line = Menu.getApplicationMenu()?.getMenuItemById('dev');
@@ -369,9 +371,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       p().open = x.id;
       done();
     },
-    async backup(password: string, logins: boolean) {
+    async backup(password: string, logins: boolean, passwords = false) {
       if (String(password).length < SHORTEST) throw new Error('That password is too short');
-      const all = await seal(await pack(to, logins === true), String(password));
+      const all = await seal(await pack(to, logins === true, passwords === true), String(password));
       const now = new Date();
       const two = (n: number) => String(n).padStart(2, '0');
       const file = freeName(electron.getPath('downloads'), `Dockyard ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.dockyard-backup`);
@@ -490,9 +492,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => to.sync.make(String(password), String(hint), String(computer))),
     syncEnter: (text: string) => to.sync.answer(() => to.sync.enter(String(text))),
     /** This window may go, so it gets its answer first */
-    syncJoin(how: string, computer: string, ownLayout: boolean) {
+    syncJoin: (how: string, computer: string, ownLayout: boolean) => to.sync.answer(async () => {
+      await to.sync.ready();
       setImmediate(() => { try { to.sync.join(how === 'replace' ? 'replace' : 'join', String(computer), ownLayout === true); } catch (e) { dialog.showErrorBox('It could not be connected', e instanceof Error ? e.message : String(e)); } });
-    },
+      return true;
+    }),
     syncState: () => to.sync.view(),
     syncNow: () => to.sync.run(),
     syncDevices: () => to.sync.devices(),
@@ -518,9 +522,51 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     copySecret: (text: string) => copyBriefly(String(text)),
     saveRecovery(text: string) {
       const file = freeName(electron.getPath('downloads'), 'Dockyard recovery key.txt');
-      fs.writeFileSync(file, `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my synced Dockyard if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });
+      fs.writeFileSync(file, `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my Dockyard, with its sync and its passwords, if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });
       w.tell('toast', { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file });
     },
+
+    // ---------- passwords ----------
+    passList: () => to.keeper.answer(() => to.keeper.list()),
+    passOne: (id: string) => to.keeper.answer(() => to.keeper.one(String(id))),
+    passCopy: (id: string, what: string, old = -1) => to.keeper.answer(() => { to.keeper.copy(String(id), what === 'user' ? 'user' : 'password', Number(old)); return true; }),
+    passAdd: (x: { site?: unknown; login?: unknown; user?: unknown; password?: unknown; note?: unknown }) => to.keeper.answer(() => to.keeper.vault.add({ site: addressFrom(String(x.site ?? '')) ?? '', login: String(x.login ?? ''), user: String(x.user ?? '').trim(), password: String(x.password ?? ''), note: String(x.note ?? '') })),
+    passChange: (id: string, x: Record<string, unknown>) => to.keeper.answer(() => {
+      const text = (k: string) => (typeof x[k] === 'string' ? { [k]: k === 'site' ? (addressFrom(x[k]) ?? '') : x[k] } : {});
+      to.keeper.vault.change(String(id), { ...text('site'), ...text('login'), ...text('user'), ...text('password'), ...text('note') });
+      return true;
+    }),
+    passRemove: (id: string) => to.keeper.answer(async () => {
+      const x = to.keeper.one(String(id));
+      if (!(await sure(`Delete the password for ${siteName(x.site)}?`, `${x.user ? `It belongs to ${x.user}. ` : ''}Your account there isn’t touched.${to.sync.on ? ' It is deleted on your other computers too.' : ''}`, 'Delete it'))) return false;
+      to.keeper.vault.remove(String(id));
+      return true;
+    }),
+    passMade: (kind: string) => to.keeper.made(kind === 'words' ? 'words' : 'characters'),
+    passMake: (password: string) => to.keeper.answer(() => to.keeper.make(String(password))),
+    passUnlock: (text: string) => to.keeper.answer(() => to.keeper.unlock(String(text))),
+    passUnlockOld: (text: string) => to.keeper.answer(async () => { if (!(await to.keeper.vault.unlockOld(String(text)))) throw new Error('None of them opens with that.'); return true; }),
+    passLock: () => to.keeper.vault.lock(),
+    passState: () => to.keeper.view(),
+    passPassword: (password: string) => to.keeper.answer(() => to.keeper.password(String(password))),
+    passRecovery: () => to.keeper.answer(() => to.keeper.recovery()),
+    passRenew: (password: string) => to.keeper.answer(() => to.keeper.renew(String(password))),
+    passMinutes: (n: number) => to.keeper.vault.minutesTo(Number(n)),
+    passNevers: () => to.keeper.vault.forgetNevers(),
+    /** Fills the page that is in front, or shows what there is to choose from */
+    passKey: (id: string) => to.keeper.key(own(id).app.id),
+    passFill: (id: string, one: string) => to.keeper.answer(async () => { const p = page(id); if (p && !p.gone) await to.keeper.fill(p.contents, String(one)); return true; }),
+    passAnswer: (id: string, yes: string, user?: string) => to.keeper.answer(() => to.keeper.answered(own(id).app.id, yes === 'save' ? 'save' : yes === 'never' ? 'never' : 'no', user)),
+    passRead: (text: string) => to.keeper.answer(() => { const x = to.keeper.read(String(text).slice(0, 20_000_000)); if (!x) throw new Error('There are no passwords in that file. It has to be a CSV file from a browser or a password manager.'); return x; }),
+    passBring: () => to.keeper.answer(() => to.keeper.bringIn()),
+    passTake: (password: string) => to.keeper.answer(() => to.keeper.takeOut(String(password), freeName(electron.getPath('downloads'), 'Dockyard passwords.csv'))),
+    passWipe: (password: string) => to.keeper.answer(async () => {
+      if (!(await to.keeper.vault.is(String(password)))) throw new Error('That isn’t the password.');
+      if (!(await sure(`Delete all ${to.keeper.vault.count} passwords?`, `They can’t be brought back.${to.sync.on ? ' They are deleted on your other computers too.' : ''} Your accounts aren’t touched.`, 'Delete all passwords'))) return false;
+      return to.keeper.wipe(String(password));
+    }),
+    /** The names of the logins, to say which one a password belongs to */
+    passLogins: () => [...new Map(s().profiles.flatMap(m.appsOf).map((a) => [a.login, { login: a.login, name: a.label ? `${a.name}, ${a.label}` : a.name, url: a.url }])).values()],
 
     // ---------- the rest ----------
     tool(id: string, on: boolean) {

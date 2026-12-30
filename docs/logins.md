@@ -22,7 +22,7 @@ Whoever can read this folder can use your logins, as with the folder of any brow
 
 - **On Windows**, cookies are encrypted with a key that belongs to your Windows account.
 - **On macOS and Linux they are not encrypted by Dockyard.** A Mac ties such a key to the signature of an app, and an app that is made on your computer has a new signature after every update: macOS would ask for your password each time. Turn on FileVault, or the disk encryption of your Linux, and the folder is encrypted with the rest when the computer is off.
-- Your passwords are not in there. Dockyard doesn't save them, and has no password manager.
+- **Your passwords are not in there.** Dockyard keeps your passwords only if you ask it to, locked with a key that only you have. [Passwords](passwords.md) says how.
 
 ## Sites that refuse
 

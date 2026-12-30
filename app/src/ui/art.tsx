@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'fill' | 'ads';
+export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'fill' | 'ads' | 'pass';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -93,6 +93,11 @@ const DRAWN: Record<Art, ComponentChildren> = {
     <G id="f1" a="#ffb3d1" b="#db2777" /><G id="f2" a="#fff7c2" b="#ffc42e" /><Ground r={22} /><rect x="7" y="12" width="44" height="43" rx="9" fill={on('f1')} /><Shine d="M16 13.200h26" />
     <rect x="13" y="19" width="32" height="8.500" rx="3.500" fill="#fff" /><path d="M17.500 23.200h13" stroke="#db2777" stroke-width="2.600" stroke-linecap="round" /><rect x="13" y="31" width="32" height="8.500" rx="3.500" fill="#fff" /><path d="M17.500 35.200h8" stroke="#db2777" stroke-width="2.600" stroke-linecap="round" /><rect x="13" y="43" width="15" height="7" rx="3.500" fill="#7a1145" />
     <path d="m33 50 13.500-19" stroke="#3b1d5e" stroke-width="5" stroke-linecap="round" /><path d="m43.700 35 2.800-4" stroke="#fff" stroke-width="5" stroke-linecap="round" /><path d="M50 9c1.500 7.500 3.500 9.500 11 11-7.500 1.500-9.500 3.500-11 11-1.500-7.500-3.500-9.500-11-11 7.500-1.500 9.500-3.500 11-11Z" fill={on('f2')} stroke="#fff" stroke-width="1.400" stroke-linejoin="round" />
+  </>,
+  pass: <>
+    <G id="k1" a="#ffe08a" b="#f59f00" /><G id="k2" a="#8b7bff" b="#3f2bb8" /><G id="k3" a="#e9e4ff" b="#b3a5ff" up /><Ground r={21} />
+    <path d="M20 27v-7a12 12 0 0 1 24 0v7" fill="none" stroke={on('k3')} stroke-width="6" stroke-linecap="round" /><rect x="9" y="25" width="46" height="31" rx="10" fill={on('k2')} /><Shine d="M18 26.400h28" />
+    <circle cx="23" cy="40.500" r="8" fill={on('k1')} /><circle cx="23" cy="40.500" r="3" fill="#3f2bb8" /><path d="M30 40.500h18M43 40.500v6M48 40.500v4.500" fill="none" stroke={on('k1')} stroke-width="4.400" stroke-linecap="round" stroke-linejoin="round" /><path d="M31 39.700h15" stroke="#fff" stroke-opacity=".6" stroke-width="1.100" stroke-linecap="round" />
   </>,
   ads: <>
     <G id="b1" a="#5eead4" b="#0f766e" /><G id="b2" a="#0f9488" b="#064e49" /><Ground r={16} />

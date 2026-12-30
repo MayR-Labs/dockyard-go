@@ -10,6 +10,8 @@ import { cleanName, num, rec, str } from '../../shared/read.ts';
 import type { SyncDevice, SyncLook, SyncState, SyncThere, SyncView } from '../../shared/view.ts';
 import type { Dockyard } from '../dockyard.ts';
 import { SHORTEST } from '../backup.ts';
+import { allGone, fromRecords, toChanges } from '../passwords/carry.ts';
+import { VaultError } from '../passwords/vault.ts';
 import { writeSafely } from '../store.ts';
 import { type Address, certificateOf, explain, isCertificate, readAddress, type Trust, Trouble } from './address.ts';
 import { Box, KDF, newKey, newRecovery, readRecovery, tells, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from './crypto.ts';
@@ -31,7 +33,7 @@ interface Secret {
   last: number;
 }
 /** Somebody at the door: they gave an address, and what is behind it was looked at */
-interface Door { url: string; address: Address; trust: Trust | null; vault: Vault | null; key: Buffer | null; replica: Replica | null }
+interface Door { url: string; address: Address; trust: Trust | null; vault: Vault | null; key: Buffer | null; replica: Replica | null; /** What was typed, for the passwords that are there too */ text: string }
 
 const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
 const [SOON, REST, OFTEN] = [Math.max(40, MINUTE / 15), MINUTE, 15 * MINUTE];
@@ -64,6 +66,8 @@ export class Sync {
   #work: Promise<void> | null = null;
   #failed = 0;
   #looked = 0;
+  /** The passwords haven't heard yet what the sync knows, such as after a start */
+  #owed = true;
 
   constructor(to: Dockyard, dir: string) {
     this.#to = to;
@@ -150,7 +154,8 @@ export class Sync {
   async #round(look: boolean): Promise<void> {
     const r = this.#replica!;
     try {
-      if (r.collect(this.#to.state)) this.#keep();
+      const mine = r.collect(this.#to.state);
+      if (this.#secretsOut() || mine) this.#keep();
       if (!look && !r.waiting) { this.#later(OFTEN); return; }
       this.#forced = false;
       this.#rest('working', '');
@@ -160,7 +165,7 @@ export class Sync {
       this.#secret!.last = Date.now();
       this.#writeSecret();
       this.#rest('idle', this.#message);
-      if (r.collect(this.#to.state) || r.waiting) this.#soon(SOON);
+      if (r.collect(this.#to.state) || this.#secretsOut() || r.waiting) this.#soon(SOON);
       else this.#later(OFTEN);
     } catch (e) {
       if (e instanceof Paused) { this.#rest(e.state, e.message); return; }
@@ -226,14 +231,43 @@ export class Sync {
     const rows = await shelf.since(r.kept.cursor);
     // Whatever was done here while the database answered comes first. Otherwise nobody would notice that both changed the same note
     const mine = r.collect(this.#to.state);
+    const own = this.#secretsOut();
     const news = this.#take(r, box, rows);
     if (all) r.missing();
+    if (news || this.#owed) this.#secretsIn();
     if (news) this.#to.arrived(r.apply(this.#to.state));
-    if (mine || news || rows.length || r.kept.cursor !== v.seq || !r.kept.tag) {
+    if (mine || own || news || rows.length || r.kept.cursor !== v.seq || !r.kept.tag) {
       [r.kept.cursor, r.kept.tag] = [v.seq, signAt(v, v.seq) ?? ''];
       this.#keep();
     }
     return news;
+  }
+
+  // The passwords have a file of their own, and are locked before they come here. That file is always written first,
+  // and it knows what the sync hasn't heard of yet. So after a crash at any moment it is only said once more.
+
+  /** What is new among the passwords here. It says whether there was anything */
+  #secretsOut(): boolean {
+    const { vault } = this.#to.keeper;
+    const n = vault.news();
+    if (!n.lock && !Object.keys(n.secrets).length) return false;
+    this.#replica!.put(toChanges(n));
+    this.#keep();
+    vault.told(n);
+    return true;
+  }
+  #secretsIn(): void {
+    this.#owed = true;
+    const { secrets, lock } = fromRecords(this.#replica!.kept.records);
+    this.#to.keeper.vault.arrived(secrets, lock);
+    this.#owed = false;
+    this.#secretsOut();
+  }
+  /** What changes the password, or connects, changes that of the passwords too. So they have to be open */
+  #openToo(): boolean {
+    const { state } = this.#to.keeper.vault;
+    if (state === 'locked') throw new Trouble('other', 'Unlock your passwords first, under Passwords. They get the same password.');
+    return state === 'open';
   }
 
   /** Takes in what is new there, and gives what is new here */
@@ -322,9 +356,11 @@ export class Sync {
   devices(): SyncDevice[] { return this.#devices; }
   get url(): string { return this.#secret?.url ?? ''; }
   get on(): boolean { return this.#secret !== null; }
+  get epoch(): number { return this.#secret?.epoch ?? 0; }
 
   #explained(e: unknown, a?: Address): Trouble {
     if (e instanceof WrongKey) return new Trouble('login', e.message);
+    if (e instanceof VaultError) return new Trouble('other', e.message);
     if (e instanceof Trouble) return e;
     const at = a ?? this.#door?.address ?? (this.#secret ? readAddress(this.#secret.url) : null);
     return at ? explain(e, at) : new Trouble('other', (e as Error).message);
@@ -346,7 +382,7 @@ export class Sync {
     const address = readAddress(url);
     const before = this.#door;
     let trust = before?.address.host === address.host && before.trust && before.trust.print === trusted ? before.trust : null;
-    this.#door = { url, address, trust, vault: null, key: null, replica: null };
+    this.#door = { url, address, trust, vault: null, key: null, replica: null, text: '' };
     let shelf: Shelf;
     try {
       shelf = await connect(address, trust);
@@ -379,6 +415,7 @@ export class Sync {
     const d = this.#door;
     if (!d || d.vault) throw new Trouble('other', 'Give the address of the database first.');
     this.#good(password, this.#hint(hint));
+    const passwords = this.#openToo();
     const [key, vault, recovery] = [newKey(), randomBytes(12).toString('hex'), newRecovery()];
     const w = await wrap(key, password, vault, 1);
     const v: Vault = { format: FORMAT, vault, epoch: 1, seq: 0, ...w, recovery: wrapRecovery(key, recovery, vault, 1), hint: this.#hint(hint), trail: '' };
@@ -390,11 +427,20 @@ export class Sync {
       await shelf.close().catch(() => {});
     }
     this.#begin(d, v, key, new Replica(newKept(cleanName(computer, usualName()))));
+    if (passwords) await this.#same(password, recovery);
+    this.#to.keeper.vault.tellAll();
     this.#replica!.collect(this.#to.state);
     this.#keep();
     this.#writeSecret();
     void this.run();
     return { recovery };
+  }
+
+  /** The passwords have the same password, and the same recovery key */
+  async #same(password: string | null, recovery: string | null): Promise<void> {
+    const { vault } = this.#to.keeper;
+    if (password) await vault.password(password, this.epoch);
+    if (recovery) vault.recovery(recovery);
   }
 
   async #opened(v: Vault, text: string): Promise<Buffer> {
@@ -416,15 +462,28 @@ export class Sync {
       if (!v) throw new Trouble('other', 'There is no Dockyard in that database any more.');
       d.vault = v;
       d.key = await this.#opened(v, text);
+      d.text = text;
       const r = new Replica(newKept(usualName()));
       this.#take(r, new Box(d.key, v.vault, v.epoch), await shelf.since(0));
       [r.kept.cursor, r.kept.tag] = [v.seq, signAt(v, v.seq) ?? ''];
       d.replica = r;
       const is = (kind: string) => Object.entries(r.kept.records).filter(([k, x]) => k.startsWith(`${kind}:`) && alive(x)).map(([, x]) => str(x.f.name?.[0], ''));
-      return { profiles: is('profile'), apps: is('app').length, notes: is('jot').length, here: worthKeeping(this.#to.state), computer: usualName() };
+      const theirs = Object.values(fromRecords(r.kept.records).secrets).filter(Boolean).length;
+      return { passwords: theirs, profiles: is('profile'), apps: is('app').length, notes: is('jot').length, here: worthKeeping(this.#to.state), computer: usualName() };
     } finally {
       await shelf.close().catch(() => {});
     }
+  }
+
+  /** The passwords of both become one before anything else, because that can go wrong. No password is ever thrown away, whatever was chosen */
+  async ready(): Promise<void> {
+    const d = this.#door;
+    if (!d?.vault || !d.replica) throw new Trouble('other', 'Type the password first.');
+    const { vault } = this.#to.keeper;
+    if (vault.state !== 'open' && vault.state !== 'locked') return;
+    const { lock } = fromRecords(d.replica.kept.records);
+    if (lock && lock !== 'gone') { if (vault.differs(lock)) { this.#openToo(); await vault.adopt(lock, d.text); } }
+    else { this.#openToo(); if (!readRecovery(d.text)) await vault.password(d.text, d.vault.epoch); }
   }
 
   /** And then becomes one with it: `join` keeps what is here too, `replace` doesn't */
@@ -435,6 +494,8 @@ export class Sync {
     const before = how === 'join' ? this.#before(d.vault.vault) : null;
     // A state that is older than that, such as a backup, says nothing about what was changed since
     const known = before && before.mark <= this.#to.state.mark ? new Replica(before) : null;
+    const { vault } = this.#to.keeper;
+    if (known) { const n = vault.news(); known.put(toChanges(n)); vault.told(n); } else vault.apart(new Set(Object.keys(fromRecords(d.replica.kept.records).secrets)));
     known?.rejoined(this.#to.state, d.replica.kept);
     this.#begin(d, d.vault, d.key, known ?? d.replica);
     const r = this.#replica!;
@@ -443,6 +504,7 @@ export class Sync {
     const next = known ? r.apply(this.#to.state) : how === 'join' ? r.joined(this.#to.state, before !== null) : r.replaced(this.#to.state);
     next.welcomed = true;
     this.#to.arrived(next);
+    this.#secretsIn();
     this.#keep();
     this.#writeSecret();
     void this.run();
@@ -513,23 +575,42 @@ export class Sync {
     return x;
   }
 
+  /** Whether that is the password of the sync. The passwords get the same one */
+  async is(password: string): Promise<void> {
+    const s = this.#secret!;
+    await this.#alone(() => this.#through(async (shelf) => {
+      const v = await this.#ours(shelf);
+      await unwrap(v, password, v.vault, v.epoch).then((k) => k.fill(0), (e: unknown) => { throw e instanceof WrongKey ? new WrongKey('That isn’t the password of your sync. Your passwords have the same one.') : e; });
+      if (s.epoch !== v.epoch) throw new Trouble('other', BEFORE);
+    }));
+  }
+
   /** Only what locks the key is new. So every computer stays connected */
   async password(password: string, hint: string): Promise<void> {
     this.#good(password, this.#hint(hint));
+    const passwords = this.#openToo();
     const s = this.#secret!;
     await this.#alone(() => this.#through(async (shelf) => {
       const v = await this.#ours(shelf);
       await shelf.rewrap(v.epoch, { ...(await wrap(Buffer.from(s.key!, 'base64'), password, v.vault, v.epoch, KDF)), recovery: v.recovery, hint: this.#hint(hint) });
       s.hint = this.#hint(hint);
     }));
+    if (passwords) await this.#same(password, null);
     this.#writeSecret();
     this.#to.changed();
     void this.run(false);
   }
   /** The one from before is no good any more */
   async recovery(): Promise<{ recovery: string }> {
-    const s = this.#secret!;
+    const passwords = this.#openToo();
     const recovery = newRecovery();
+    await this.recoveryTo(recovery);
+    if (passwords) await this.#same(null, recovery);
+    void this.run(false);
+    return { recovery };
+  }
+  async recoveryTo(recovery: string): Promise<void> {
+    const s = this.#secret!;
     await this.#alone(() => this.#through(async (shelf) => {
       const v = await this.#ours(shelf);
       await shelf.rewrap(v.epoch, { ...v, recovery: wrapRecovery(Buffer.from(s.key!, 'base64'), recovery, v.vault, v.epoch) });
@@ -537,13 +618,12 @@ export class Sync {
     s.recovery = true;
     this.#writeSecret();
     this.#to.changed();
-    void this.run(false);
-    return { recovery };
   }
 
   /** For a computer that was lost: everything again under a new key. The others have to type the new password */
   async renew(password: string, hint: string): Promise<{ recovery: string }> {
     this.#good(password, this.#hint(hint));
+    const passwords = this.#openToo();
     const [s, r] = [this.#secret!, this.#replica!];
     const [key, recovery] = [newKey(), newRecovery()];
     await this.#alone(() => this.#through(async (shelf) => {
@@ -566,6 +646,7 @@ export class Sync {
       }
       throw new Trouble('offline', 'Other computers are writing at the moment. Try it again in a minute.');
     }));
+    if (passwords) await this.#to.keeper.vault.renew(password, recovery, this.epoch);
     void this.run();
     return { recovery };
   }
@@ -576,6 +657,14 @@ export class Sync {
     this.#devices = this.#devices.filter((d) => d.id !== id);
     this.#to.changed();
     void this.run(false);
+  }
+
+  /** All passwords go, here and on every other computer */
+  noSecrets(): void {
+    const r = this.#replica;
+    if (!r) return;
+    r.put(allGone(r.kept.records));
+    this.#keep();
   }
 
   /** How this computer is part of it */

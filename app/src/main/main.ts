@@ -131,6 +131,7 @@ function start(): void {
   let ended = false;
   app.on('will-quit', (e) => {
     store.flush();
+    dockyard.keeper.end();
     if (ended || !dockyard.sync.on) return;
     // What was changed in the last seconds goes to the other computers too. That takes a moment, and never long
     e.preventDefault();

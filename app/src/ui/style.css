@@ -1062,3 +1062,27 @@ button.item > svg { flex: none; color: var(--ink2); }
 @container (max-width: 600px) { .tape { display: none; } .three, .asks { grid-template-columns: 1fr; } }
 
 .ad-count { display: flex; align-items: center; gap: 14px; margin: 4px 0 10px; padding: 14px 16px; border-radius: 18px; background: var(--fill); color: var(--on, #fff); } .ad-count.off { background: var(--soft); color: var(--ink); } .ad-count b { font: 800 34px/1 'Nunito', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+
+/* Passwords */
+.panel.pass_ { width: min(620px, calc(100% - 24px)); }
+.pass_ .items { max-height: none; }
+.pass_ .safe_ { max-height: min(420px, 48vh); }
+.pass_ .safe_ .item { padding: 0 4px 0 0; }
+.pass_ .safe_ .item > .grow { min-height: 50px; padding: 5px 10px; border-radius: 8px; text-align: left; }
+.pass_ .safe_ .item > .grow:hover { background: var(--soft); }
+.pass_ .safe_ b, .pass_ .safe_ small { display: block; overflow: hidden; text-overflow: ellipsis; }
+.pass_ .few_ { margin-top: 8px; }
+.pass_ .facts_ { margin: 14px 0 0; padding: 0 0 0 20px; line-height: 1.5; }
+.pass_ .facts_ li { margin: 8px 0; }
+.pass_ .pair_ { margin: 14px 0 8px; }
+.pass_ .plain_ { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; font-weight: 500; overflow-wrap: anywhere; user-select: text; }
+.pass_ .note_ { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.pass_ .nothing_ .row { margin-top: 14px; }
+.pass_ .left_ { margin-top: 8px; font-size: 14px; } .pass_ .left_ summary { cursor: pointer; font-weight: 600; } .pass_ .left_ ul { max-height: 120px; overflow-y: auto; margin: 6px 0; padding-left: 20px; }
+.pane .bar .has_ { color: var(--accentInk); }
+.askbar { display: flex; align-items: center; gap: 8px; min-height: 52px; flex: none; padding: 6px 10px 6px 16px; background: var(--surface); border-bottom: 1px solid var(--line); }
+.askbar > svg { flex: none; color: var(--accentInk); }
+.askbar b { flex: 1 1 auto; min-width: 60px; }
+.askbar .field { flex: 0 1 220px; min-width: 90px; height: 38px; font-size: 14px; }
+.askbar button { flex: none; min-height: 38px; }
+.about .news_ { margin: 18px 0; border-color: var(--accentInk); } .about .news_ code { padding: 2px 6px; border-radius: 6px; background: var(--soft); font: 14px ui-monospace, Menlo, Consolas, monospace; user-select: text; }
