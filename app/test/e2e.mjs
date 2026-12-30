@@ -334,6 +334,7 @@ await step('a gradient, own colours, the shortcuts and About', async () => {
   await click('More');
   await click('Keyboard shortcuts');
   await until(() => ui.run(`document.querySelectorAll('.keyline').length > 25`), 'the shortcuts');
+  await until(() => ui.run(`document.activeElement?.getAttribute('aria-label') === 'Search the shortcuts'`), 'the search field');
   await ui.type('split');
   await until(() => ui.run(`document.querySelectorAll('.keyline').length === 2`), 'the ones for a split');
   await ui.key('Escape', 'Escape', 27);
