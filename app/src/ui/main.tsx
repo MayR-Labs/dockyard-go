@@ -105,6 +105,7 @@ function Dockyard({ v }: { v: View }) {
     if (what === 'close') { close(); setScreen(null); }
     else if (what === 'enter') { close(); enter(); }
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
+    else if (what === 'pdf') { close(); void act('pdf'); }
     else if (what === 'games') { if (over === 'games' && game !== 'typing') close(); else playing(null); }
     else if (what === 'typing') { if (over === 'games' && game === 'typing') close(); else playing('typing'); }
     else if (what === 'jots') setOver(noting ? null : { jots: null });
@@ -188,7 +189,7 @@ function Dockyard({ v }: { v: View }) {
           <button class="icon" aria-label="New workspace" title="New workspace" style={{ fontSize: '20px' }} onClick={() => setOver('new-workspace')}>+</button>
         </nav>
         {toast ? (
-          <button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button>
+          <>{toast.pdf && <button class="toast edit" onClick={() => { setToast(null); void act('pdf', toast.file); }}><b>Edit it</b></button>}<button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button></>
         ) : (
           <button class={`search ${wide ? '' : 'small'}`} aria-label="Go to or do anything" onClick={() => setOver('palette')}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
@@ -256,6 +257,7 @@ function More({ dev, off, run, shoot, close, show, go }: { dev: boolean; off: To
       {has('timer') && line('Pomodoro and focus mode', () => show('timer'), 'timer')}
       {line('Notifications', () => show('notifications'), 'notifications')}
       <hr />
+      {has('pdf') && line('Edit a PDF', () => run('pdf'))}
       {has('shot') && line('Screenshot', () => { close(); shoot(); }, 'shot')}
       {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}
       <hr />

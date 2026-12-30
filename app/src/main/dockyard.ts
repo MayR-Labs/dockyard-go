@@ -6,6 +6,7 @@ import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
 import { Online } from './online.ts';
+import { Pdfs } from './pdf.ts';
 import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
 import { bringCookies, type Inside } from './inside.ts';
@@ -25,6 +26,7 @@ export class Dockyard {
   readonly icons: Icons;
   readonly photos: Photos;
   readonly online = new Online();
+  readonly pdfs: Pdfs;
   readonly timer: Timer;
   readonly shots = new Shots();
   readonly store: Store;
@@ -43,6 +45,7 @@ export class Dockyard {
     this.dir = dir;
     store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
     this.photos = new Photos(dir);
+    this.pdfs = new Pdfs(this);
     this.timer = new Timer(this, 60_000 / MINUTE);
     this.icons = new Icons(dir, () => this.changed());
     nativeTheme.on('updated', () => this.changed());

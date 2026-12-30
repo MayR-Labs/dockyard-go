@@ -1,4 +1,4 @@
-import { app as electron, Menu, type MenuItemConstructorOptions, shell } from 'electron';
+import { app as electron, BrowserWindow, Menu, type MenuItemConstructorOptions, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import type { Command } from '../shared/view.ts';
 import { type KeyId, KEYS, keyOf } from '../shared/keys.ts';
@@ -72,7 +72,9 @@ export function setMenu(to: Dockyard): void {
       { label: 'Open a shared workspace…', click: say('shared') },
       { label: 'Backup…', click: say('backup') },
       line,
-      { ...k('closeWindow'), click: () => to.front()?.win.close() },
+      { label: 'Edit a PDF…', click: say('pdf') },
+      line,
+      { ...k('closeWindow'), click: () => (BrowserWindow.getFocusedWindow() ?? to.front()?.win)?.close() },
       ...(mac ? [] : [line, { role: 'quit' as const }]),
     ] },
     { role: 'editMenu' },

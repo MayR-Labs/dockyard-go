@@ -44,6 +44,7 @@ header .who { display: flex; align-items: center; gap: 9px; height: 44px; paddin
 .dot { position: absolute; top: 9px; right: 9px; width: 10px; height: 10px; border-radius: 50%; background: #ffd91c; border: 2px solid var(--frame); }
 .toast { display: flex; flex-direction: column; justify-content: center; height: 44px; max-width: 320px; padding: 0 16px; border-radius: 9px; background: #ffd91c; color: #1a1d1f; text-align: left; flex: 0 1 auto; min-width: 0; line-height: 1.25; }
 .toast b { display: block; font-weight: 700; }
+.toast.edit { flex: none; margin-right: 6px; }
 .toast span { font-size: 12.5px; }
 
 .body { flex: 1; min-height: 0; display: flex; }

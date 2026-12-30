@@ -417,6 +417,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       to.notes = to.notes.filter((n) => !mine.has(n.app));
       to.changed();
     },
+    pdf(file?: string) {
+      if (file === undefined || (/\.pdf$/i.test(file) && path.dirname(file) === electron.getPath('downloads'))) to.pdfs.open(file ?? null);
+    },
     showFile(file: string) {
       const dir = electron.getPath('downloads');
       if (path.dirname(path.resolve(String(file))) === path.resolve(dir)) shell.showItemInFolder(path.resolve(String(file)));

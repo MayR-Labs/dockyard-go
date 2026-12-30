@@ -8,9 +8,10 @@ fs.rmSync(out, { recursive: true, force: true });
 const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'warning', external: ['electron'] };
 await Promise.all([
   build({ ...common, entryPoints: ['src/main/main.ts'], outfile: `${out}/main.mjs`, platform: 'node', format: 'esm', target: 'node24' }),
-  build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
+  build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts', pdf: 'src/preload/pdf.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
   build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', style: 'src/pdf/style.css' }, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
 ]);
 fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
 const fonts = 'node_modules/@fontsource-variable/hanken-grotesk';
@@ -19,5 +20,15 @@ fs.copyFileSync(`${fonts}/LICENSE`, `${out}/font-LICENSE.txt`);
 const round = 'node_modules/@fontsource-variable/nunito'; // the soft one, for the clock and the greetings
 for (const set of ['latin', 'latin-ext', 'vietnamese']) fs.copyFileSync(`${round}/files/nunito-${set}-wght-normal.woff2`, `${out}/round-${set}.woff2`);
 fs.copyFileSync(`${round}/LICENSE`, `${out}/round-LICENSE.txt`);
+// PDF.js, and what it needs for old fonts and rare pictures. Without its engine for scripts: those of a PDF never run
+const pdfjs = 'node_modules/pdfjs-dist';
+fs.copyFileSync('src/pdf/pdf.html', `${out}/pdf/pdf.html`);
+fs.copyFileSync(`${pdfjs}/build/pdf.worker.min.mjs`, `${out}/pdf/worker.mjs`);
+fs.copyFileSync(`${pdfjs}/LICENSE`, `${out}/pdf/pdfjs-LICENSE.txt`);
+fs.copyFileSync('node_modules/@cantoo/pdf-lib/LICENSE.md', `${out}/pdf/pdf-lib-LICENSE.txt`);
+fs.cpSync(`${pdfjs}/cmaps`, `${out}/pdf/cmaps`, { recursive: true });
+fs.cpSync(`${pdfjs}/standard_fonts`, `${out}/pdf/fonts`, { recursive: true });
+fs.cpSync(`${pdfjs}/iccs`, `${out}/pdf/iccs`, { recursive: true });
+fs.cpSync(`${pdfjs}/wasm`, `${out}/pdf/wasm`, { recursive: true, filter: (f) => !/quickjs|nowasm/i.test(f) });
 fs.cpSync('assets', out, { recursive: true });
 fs.writeFileSync(`${out}/package.json`, `${JSON.stringify({ name: 'dockyard', productName: 'Dockyard', version: '0.0.0', main: 'main.mjs' })}\n`);

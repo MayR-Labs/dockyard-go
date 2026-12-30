@@ -211,7 +211,7 @@ function prepare(to: Dockyard, login: string): Session {
     to.downloads.set(item, wc);
     item.once('done', (__, how) => {
       to.downloads.delete(item);
-      to.toast(wc, how === 'completed' ? { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file } : { text: `${path.basename(file)} was not downloaded` });
+      to.toast(wc, how === 'completed' ? { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file, ...(/\.pdf$/i.test(file) && !to.state.off.includes('pdf') ? { pdf: true } : {}) } : { text: `${path.basename(file)} was not downloaded` });
     });
   });
   return s;

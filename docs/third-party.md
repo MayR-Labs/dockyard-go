@@ -8,6 +8,8 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Chromium](https://www.chromium.org) | BSD and others | Shows the sites. Its full list, `LICENSES.chromium.html`, comes with Electron |
 | [Preact](https://preactjs.com) | MIT, Copyright (c) 2015-present Jason Miller | Draws Dockyard's own screens |
 | [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) | SIL Open Font License 1.1 | The typeface. The licence is in `app/dist/font-LICENSE.txt` |
+| [PDF.js](https://mozilla.github.io/pdf.js/) | Apache 2.0 | Shows PDFs and arranges their pages. With the fonts, tables and decoders it comes with, whose licences are beside them in `app/dist/pdf` |
+| [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | MIT | Puts what you write and draw into the copy of a PDF |
 | [Nunito](https://github.com/googlefonts/nunito) | SIL Open Font License 1.1 | The soft typeface of the clock and the greetings. The licence is in `app/dist/round-LICENSE.txt` |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 | The weather on Home, for a place that you choose. Dockyard asks for it over the internet, and only then |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |

@@ -5,6 +5,7 @@ import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
 import { Dockyard, emptyTrash } from './dockyard.ts';
 import { setMenu } from './menu.ts';
+import { announcePdf } from './pdf.ts';
 import { Store } from './store.ts';
 
 // Only for tests and for trying things out: a folder of its own
@@ -22,6 +23,7 @@ if (home) {
 
 // Dockyard says what it is. Google refuses a browser that pretends to be another.
 
+announcePdf();
 if (!app.requestSingleInstanceLock()) app.quit();
 else void app.whenReady().then(start, fail);
 

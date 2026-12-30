@@ -1,0 +1,1 @@
+"use strict";var e=require("electron");e.contextBridge.exposeInMainWorld("pdf",{ready:()=>e.ipcRenderer.invoke("pdf:ready"),name:n=>e.ipcRenderer.invoke("pdf:name",n),dirty:n=>e.ipcRenderer.invoke("pdf:dirty",n),save:(n,i)=>e.ipcRenderer.invoke("pdf:save",n,i),show:()=>e.ipcRenderer.invoke("pdf:show")});

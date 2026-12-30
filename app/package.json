@@ -13,11 +13,13 @@
     "preact": "11.3.0"
   },
   "devDependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@fontsource-variable/hanken-grotesk": "^6.0.1",
     "@fontsource-variable/nunito": "^6.0.1",
     "@types/node": "^26.6.12",
     "electron": "45.8.2",
     "esbuild": "0.28.2",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "7.1.2"
   }
 }

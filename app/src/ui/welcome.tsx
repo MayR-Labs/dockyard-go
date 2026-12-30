@@ -15,6 +15,7 @@ const KIT: [Tool, string, string][] = [
   ['jots', 'Notes', 'Write something down, over any app'],
   ['timer', 'Pomodoro', 'Rounds of focus, with the noise turned off'],
   ['shot', 'Screenshots', 'Of a page, whole or in part'],
+  ['pdf', 'PDF', 'Write on one, sign it, arrange its pages'],
   ['typing', 'Typing Test', 'See how fast your fingers are'],
   ['games', 'Games', 'Ten small ones, for a short break'],
 ];

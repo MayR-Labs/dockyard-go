@@ -25,6 +25,8 @@ export const PARTS: readonly (readonly [name: string, licence: string, url: stri
   ['Chromium', 'BSD and others', 'https://www.chromium.org'],
   ['Preact', 'MIT', 'https://preactjs.com'],
   ['Hanken Grotesk', 'SIL Open Font License 1.1', 'https://github.com/marcologous/hanken-grotesk'],
+  ['PDF.js', 'Apache 2.0', 'https://mozilla.github.io/pdf.js/'],
+  ['pdf-lib', 'MIT', 'https://github.com/cantoo-scribe/pdf-lib'],
   ['Nunito', 'SIL Open Font License 1.1', 'https://github.com/googlefonts/nunito'],
   ['Open-Meteo', 'CC BY 4.0', 'https://open-meteo.com'],
   ['Twelve photos by twelve photographers', 'CC0', 'https://commons.wikimedia.org/wiki/Category:Unsplash'],
