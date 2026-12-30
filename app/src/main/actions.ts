@@ -240,6 +240,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
 
     board: () => to.rooms.open('draw'),
+    docs: () => to.rooms.open('docs'),
     /** The form that was clicked last, or the only one there is */
     fill(id: string) { const x = page(id); if (x) void fill(to, x.contents, x.contents.focusedFrame, true); },
     /** On paper, or as a PDF. It opens with a picture of how it will be */

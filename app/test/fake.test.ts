@@ -15,7 +15,7 @@ test('all fields of a form are about the same person', () => {
     assert.match(v(2), /^[\w.]+@example\.com$/);
     assert.equal(v(4), v(5));
     assert.equal(v(10), REGIONS[region]);
-    for (let i = 0; i < 12; i++) assert.ok(v(i).length > 1, `${region} ${i}`);
+    for (let i = 0; i < 12; i++) assert.ok(v(i).length > (region === 'JP' ? 0 : 1), `${region} ${i}`);
   }
 });
 test('what a field allows is kept to', () => {

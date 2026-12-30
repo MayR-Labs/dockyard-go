@@ -8,6 +8,7 @@
 // with the records. So what this Dockyard leaves out, because it is too much or too new for it, is
 // never taken for something that the person deleted.
 
+import type { Doc } from '../docs.ts';
 import type { Home, Jot, Me } from '../home.ts';
 import { type Look, type Mine, type Profile, readState, type Saved, type SavedApp, type Workspace } from '../model.ts';
 import { cleanName, newId, num, rec, str } from '../read.ts';
@@ -104,6 +105,7 @@ const THEME = ['mode', 'color', 'blend', 'tint'] as const satisfies readonly (ke
 const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars'] as const satisfies readonly (keyof Me)[];
 const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound', 'away', 'art'] as const satisfies readonly (keyof SavedApp)[];
 const MINE = ['name', 'url', 'category', 'color', 'art'] as const satisfies readonly (keyof Mine)[];
+const DOC = ['title', 'text', 'at', 'style'] as const satisfies readonly (keyof Doc)[];
 const JOT = ['title', 'text', 'at'] as const satisfies readonly (keyof Jot)[];
 const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.fromEntries(keys.map((k) => [as + k, (from as Fields)[k]]));
 
@@ -132,6 +134,8 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
     }
   }
   lists('mine', s.mine, (x) => pick(x, MINE));
+  lists('doc', s.docs, (d) => pick(d, DOC));
+  for (const p of s.pics) out[`pic:${p.id}`] = { src: p.src, at: p.at };
   const me = pick(s.me, ME);
   if (s.me.photos === 'mine') delete me.photos; // those pictures are only on this computer
   out['me:me'] = { ...me, off: [...s.off].sort(), ...pick(s.pomodoro, Object.keys(s.pomodoro), 'timer.') };
@@ -239,6 +243,8 @@ export function compose(all: Records, old: Saved, how: How): Saved {
       };
     }),
     mine: of('mine').map((x) => ({ ...x.f, id: x.id })),
+    docs: of('doc').map((x) => ({ ...x.f, id: x.id })),
+    pics: of('pic').map((x) => ({ ...x.f, id: x.id })),
     me: { ...old.me, ...Object.fromEntries(ME.filter((k) => k in me).map((k) => [k, me[k]])) },
     off: me.off ?? old.off,
     pomodoro: { ...old.pomodoro, ...under(me, 'timer.') },
@@ -255,7 +261,7 @@ function sum(now: Days, before: Days, after: Days): Days {
 // ---------- two Dockyards that become one ----------
 
 /** Whether there is anything here that somebody would miss */
-export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
+export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
 
 /**
  * Gets what is here ready to go to a Dockyard that is there already: a profile of the same name becomes
@@ -273,11 +279,13 @@ export function joining(mine: Saved, there: Saved, computer: string): Saved {
   return s;
 }
 
-/** Another note with the text that would have been lost */
-export function twin(r: Rec, text: Value, from: string, clock: Clock): [string, Rec] {
+/** What somebody writes at length: a note, or a document. Nothing of it is lost when two computers were apart */
+export const isWritten = (key: string): boolean => /^(jot|doc):/.test(key);
+/** Another one with the text that would have been lost */
+export function twin(key: string, r: Rec, text: Value, from: string, clock: Clock): [string, Rec] {
   const t = clock.next();
   const f = Object.fromEntries(Object.entries(r.f).map(([k, [v]]) => [k, [v, t] as [Value, Stamp]]));
-  return [`jot:${newId()}`, { f: { ...f, text: [text, t], title: [otherTitle(str(r.f.title?.[0], ''), str(text, ''), from), t] } }];
+  return [`${key.slice(0, 3)}:${newId()}`, { f: { ...f, text: [text, t], title: [otherTitle(str(r.f.title?.[0], ''), str(text, ''), from), t] } }];
 }
 
 /** Reads what came out of the database. It was written by a computer of the same person, but perhaps by a newer Dockyard */

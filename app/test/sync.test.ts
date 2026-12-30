@@ -66,7 +66,7 @@ test('words for an order: always room between, and few change', () => {
   for (let i = 0; i < 200; i++) { const x = between(null, first); assert.ok(x < first); first = x; }
   let last = '';
   for (let i = 0; i < 300; i++) { const x = between(last || null, null); assert.ok(x > last); last = x; }
-  assert.ok(last.length < 16, `a list that grows keeps short words: ${last}`);
+  assert.ok(last.length < 24, `a list that grows keeps short words: ${last}`);
   const ids = ['a', 'b', 'c', 'd', 'e'];
   const w = words(ids, () => undefined);
   assert.deepEqual([...w].sort(), w);

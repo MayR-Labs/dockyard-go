@@ -18,7 +18,7 @@ button:disabled { opacity: .45; cursor: default; }
 h1, h2, p, ol { margin: 0; padding: 0; }
 .gone { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .grow { flex: 1; }
-.editor { height: 100%; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font: 14px/1.45 'Hanken Grotesk', system-ui, sans-serif; }
+#root > .editor { height: 100%; display: flex; flex-direction: column; background: var(--surface); color: var(--ink); font: 14px/1.45 'Hanken Grotesk', system-ui, sans-serif; }
 .main { min-height: 40px; padding: 0 20px; border-radius: 20px; background: var(--fill); color: #fff; font-weight: 600; white-space: nowrap; }
 .calm { min-height: 38px; padding: 0 14px; border-radius: 19px; font-weight: 600; }
 .calm:hover, .icon:hover:enabled, .tool:hover, .zoom:hover, .size:hover { background: var(--soft); }

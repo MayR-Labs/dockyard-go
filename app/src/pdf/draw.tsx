@@ -98,9 +98,9 @@ function Board() {
   };
   useEffect(() => { void Promise.all([room.ready(), board.load()]).then(([r, s]) => { const all = readScene(s); setReady(r); setScene(all); loaded.current = true; if (all.items.length) requestAnimationFrame(() => fit(all.items)); }); }, []);
   // It is kept by itself, and is there again the next time
-  const keep = () => { clearTimeout(later.current); later.current = undefined; void board.keep(now.current); };
+  const keep = () => { clearTimeout(later.current); later.current = undefined; return board.keep(now.current); };
   useEffect(() => { if (!loaded.current) return; clearTimeout(later.current); later.current = setTimeout(keep, 600); }, [scene]);
-  useEffect(() => { const f = () => { if (later.current) keep(); }; window.addEventListener('pagehide', f); window.addEventListener('blur', f); return () => { window.removeEventListener('pagehide', f); window.removeEventListener('blur', f); }; }, []);
+  useEffect(() => { const f = () => { if (later.current) keep(); }; Object.assign(window, { leave: () => (later.current ? keep() : undefined) }); window.addEventListener('blur', f); return () => { window.removeEventListener('blur', f); }; }, []);
   useEffect(() => { if (!says || says.file) return; const t = setTimeout(() => say(null), 6000); return () => clearTimeout(t); }, [says]);
 
   const set = (next: Partial<Scene>, quiet = false) => {

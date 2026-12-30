@@ -68,6 +68,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, and arrange their pages. Dockyard saves a copy.
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
+- **✍️ A Markdown editor** with maths, tables, code and diagrams, on real pages. Save as a PDF, a web page or Markdown. Your documents go along with sync.
 - **🎨 A drawing board** for a quick sketch, saved as PNG or SVG.
 - **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.

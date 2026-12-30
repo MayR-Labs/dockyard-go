@@ -4,7 +4,7 @@
 import { newId, num, rec, str } from '../read.ts';
 import type { Saved } from '../model.ts';
 import { type Days, readDays } from '../timer.ts';
-import { alive, changes, Clock, compose, type Flat, flatten, type How, joining, merge, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
+import { alive, changes, Clock, compose, type Flat, flatten, type How, isWritten, joining, merge, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
 
 export interface Kept {
   device: string;
@@ -37,7 +37,6 @@ export function readKept(raw: unknown): Kept {
   return { ...usual, device: str(k.device, usual.device), ownLayout: k.ownLayout === true, records, revs: rec(k.revs) as Kept['revs'], texts: rec(k.texts) as Kept['texts'], dirty: Array.isArray(k.dirty) ? k.dirty.filter((x) => typeof x === 'string' && x in records) : [], base: rec(k.base) as Flat, others: readDays(k.others), cursor: num(k.cursor, 0), tag: str(k.tag, ''), last: str(k.last, ''), mark: num(k.mark, 0) };
 }
 
-const isJot = (key: string) => key.startsWith('jot:');
 const textOf = (r: Rec | undefined): Stamp => r?.f.text?.[1] ?? '';
 
 export class Replica {
@@ -75,12 +74,12 @@ export class Replica {
     const waits = this.#dirty.has(key);
     let more = false;
     let next = mine ? merge(mine, theirs) : theirs;
-    if (waits && mine && isJot(key)) {
+    if (waits && mine && isWritten(key)) {
       // A note is what somebody wrote. Nothing of that is lost because two computers were apart
       const [here, there, before] = [textOf(mine), textOf(theirs), k.texts[key] ?? ''];
       if (alive(mine) && alive(theirs) && here !== before && there !== before && here !== there && !same(mine.f.text?.[0], theirs.f.text?.[0])) {
         const [kept, lost, from] = here > there ? [mine, theirs, 'other version'] : [theirs, mine, k.computer];
-        const [name, other] = twin(kept, lost.f.text![0], from, this.#clock);
+        const [name, other] = twin(key, kept, lost.f.text![0], from, this.#clock);
         k.records[name] = other;
         this.#mark(name);
         more = true;
@@ -110,6 +109,9 @@ export class Replica {
     this.#mark(key);
     this.#written();
   }
+
+  /** Something came that an older Dockyard here didn't know, and kept for this one */
+  get unknown(): boolean { return Object.keys(this.kept.records).some((key) => /^(doc|pic):/.test(key) && !this.kept.base[key] && alive(this.kept.records[key])); }
 
   /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
   apply(state: Saved): Saved {
@@ -156,8 +158,8 @@ export class Replica {
       if (!alive(r) && key !== 'me:me') continue;
       delete all[key];
       // Written on here while it wasn't connected
-      if (r && /^(jot|task):/.test(key) && str(f.text, '').trim() && !same(f.text, r.f.text?.[0])) {
-        const [name, other] = isJot(key) ? twin(r, f.text, k.computer, this.#clock) : [`task:${newId()}`, { f: { ...r.f, text: [f.text, this.#clock.next()], done: [f.done, this.#clock.last] } } as Rec];
+      if (r && /^(jot|doc|task):/.test(key) && str(f.text, '').trim() && !same(f.text, r.f.text?.[0])) {
+        const [name, other] = isWritten(key) ? twin(key, r, f.text, k.computer, this.#clock) : [`task:${newId()}`, { f: { ...r.f, text: [f.text, this.#clock.next()], done: [f.done, this.#clock.last] } } as Rec];
         k.records[name] = other;
         this.#mark(name);
       }

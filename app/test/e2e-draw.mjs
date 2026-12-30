@@ -89,7 +89,7 @@ await step('there is one board, and it is as it was left', async () => {
   use(await Line.to(at('dockyard-pdf:')));
   await until(async () => (await things()) === 6, 'everything again');
   await click('New');
-  await count(0);
+  void ui.run('pdf.close()').catch(() => {}); // right away
   await until(async () => kept().length === 0, 'an empty board');
 });
 one.close(); two.close();

@@ -94,6 +94,7 @@ export class Sync {
       store.state = this.#replica.recovered(store.state);
       this.#keep();
     }
+    if (this.#replica.unknown) { this.#replica.collect(store.state); store.state = this.#replica.apply(store.state); this.#keep(); }
     this.#rest(this.#secret.key ? 'idle' : 'password', '');
     powerMonitor.on('resume', () => this.looked(true));
     this.#soon(SOON / 4);

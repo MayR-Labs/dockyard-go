@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, protocol, session, shell, type WebContents } from 'electron';
+import { app as electron, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents } from 'electron';
+import { type Doc, fileBase, MOST, readDoc, readPics, used, written } from '../shared/docs.ts';
 import * as m from '../shared/model.ts';
 import { PAPERS, readPrint, readPrinters, toPaper, toPdf } from '../shared/print.ts';
 import { palette } from '../shared/theme.ts';
@@ -20,6 +21,7 @@ const ROOMS = {
   pdf: { title: 'PDF', width: 1160, height: 840 },
   print: { title: 'Print', width: 1080, height: 780 },
   draw: { title: 'Drawing board', width: 1180, height: 800 },
+  docs: { title: 'Markdown', width: 1280, height: 860 },
 } as const;
 export type Room = keyof typeof ROOMS;
 interface Open { win: BrowserWindow; room: Room; file: string | null; /** What it opens in place of a file */ data: { name: string; data: Uint8Array } | null; saved: string | null; dirty: boolean; /** The page that goes on paper, and what it is called */ paper: { from: WebContents; name: string } | null; made: Uint8Array | null }
@@ -34,18 +36,21 @@ export class Rooms {
 
   constructor(to: Dockyard) {
     this.#to = to;
-    const s = session.fromPartition('pdf');
     const dir = path.join(import.meta.dirname, 'pdf');
-    s.protocol.handle(SCHEME, async (q) => {
-      const name = decodeURIComponent(new URL(q.url).pathname).slice(1);
-      const file = path.resolve(/^(font|round|hand)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
-      if (!file.startsWith(import.meta.dirname + path.sep)) return new Response(null, { status: 404 });
-      const body = await fs.promises.readFile(file).catch(() => null);
-      return body ? new Response(new Uint8Array(body), { headers: { 'content-type': KINDS[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': RULES } }) : new Response(null, { status: 404 });
-    });
-    s.webRequest.onBeforeRequest((d, done) => done({ cancel: !/^(dockyard-pdf|data|blob|devtools):/.test(d.url) }));
-    s.setPermissionRequestHandler((_, __, done) => done(false));
-    s.on('will-download', (e) => e.preventDefault());
+    for (const [name, rules, may] of [['pdf', RULES, /^(dockyard-pdf|data|blob|devtools):/], ['docs', RULES.replace('img-src', 'img-src https:'), /^(dockyard-pdf|data|blob|devtools|https):/]] as const) {
+      const s = session.fromPartition(name);
+      s.protocol.handle(SCHEME, async (q) => {
+        const name = decodeURIComponent(new URL(q.url).pathname).slice(1);
+        const file = path.resolve(/^(font|round|hand)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
+        if (!file.startsWith(import.meta.dirname + path.sep)) return new Response(null, { status: 404 });
+        const body = await fs.promises.readFile(file).catch(() => null);
+        return body ? new Response(new Uint8Array(body), { headers: { 'content-type': KINDS[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': rules } }) : new Response(null, { status: 404 });
+      });
+      // A document may show a picture from the web. Everything else has no internet at all
+      s.webRequest.onBeforeRequest((d, done) => done({ cancel: !may.test(d.url) || (d.url.startsWith('https:') && d.resourceType !== 'image') }));
+      s.setPermissionRequestHandler((_, __, done) => done(false));
+      s.on('will-download', (e) => e.preventDefault());
+    }
 
     const of = (e: Electron.IpcMainInvokeEvent, room?: Room): Open => {
       const o = this.#open.get(e.sender.id);
@@ -130,19 +135,50 @@ export class Rooms {
       return keep(o, `Drawing.${kind}`, bytes);
     });
     ipcMain.handle('board:copy', (e, png: unknown) => { of(e, 'draw'); if (!(png instanceof Uint8Array)) throw new Error('Not a picture'); return clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]); });
+    // ---------- documents in Markdown ----------
+    const state = () => this.#to.state;
+    const listed = (docs: Doc[]) => { state().docs = docs; state().pics = used(docs, state().pics, Date.now()); this.#to.store.save(); return docs; };
+    ipcMain.handle('docs:load', (e) => { of(e, 'docs'); return { docs: state().docs, pics: state().pics, mode: (state().kit.docs as { mode?: string } | undefined)?.mode }; });
+    ipcMain.handle('docs:mode', (e, mode: unknown) => { of(e, 'docs'); state().kit.docs = { mode: String(mode).slice(0, 10) }; this.#to.store.save(); });
+    ipcMain.handle('docs:save', (e, doc: unknown, was: unknown) => { of(e, 'docs'); return listed(written(state().docs, readDoc(doc), was ? readDoc(was) : null)); });
+    ipcMain.handle('docs:remove', (e, id: unknown) => { of(e, 'docs'); return listed(state().docs.filter((d) => d.id !== id)); });
+    ipcMain.handle('docs:picture', (e, raw: unknown) => {
+      of(e, 'docs');
+      const [pic] = readPics([{ ...(raw as object), at: Date.now() }]);
+      const pics = used(state().docs, state().pics, Date.now());
+      if (!pic || pics.reduce((n, p) => n + p.src.length, pic.src.length) > MOST.pics) return false;
+      state().pics = [...pics, pic];
+      this.#to.store.save();
+      return true;
+    });
+    ipcMain.handle('docs:pdf', async (e, name: unknown) => {
+      const o = of(e, 'docs');
+      const made = await e.sender.printToPDF({ printBackground: true, preferCSSPageSize: true, generateTaggedPDF: true, generateDocumentOutline: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+      o.saved = null;
+      return keep(o, `${fileBase(String(name))}.pdf`, made);
+    });
+    ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
+    ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown) => {
+      const o = of(e, 'docs');
+      if (!['html', 'md'].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
+      o.saved = null;
+      return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
+    });
+    ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { of(e, 'docs'); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
+    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs'); if (/^(https?|mailto):/i.test(String(url))) void shell.openExternal(String(url)); });
     ipcMain.handle('room:close', (e) => of(e).win.close());
   }
 
   open(room: Room = 'pdf', what: { file?: string; data?: Open['data']; paper?: Open['paper'] } = {}): void {
-    // There is one board, and two windows of it would write over each other
-    if (room === 'draw') for (const x of this.#open.values()) if (x.room === 'draw') { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
+    // There is one of these, because two windows would write over each other
+    if (room === 'draw' || room === 'docs') for (const x of this.#open.values()) if (x.room === room) { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
     // One is enough for what is printed
     if (room === 'print') for (const x of this.#open.values()) if (x.room === 'print') x.win.close();
     const { title, width, height } = ROOMS[room];
     const win = new BrowserWindow({
       width, height, minWidth: 640, minHeight: 480, title: `${title}, Dockyard`, autoHideMenuBar: true, backgroundColor: '#e9ebea',
       ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}),
-      webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, partition: 'pdf' },
+      webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' ? 'docs' : 'pdf' },
     });
     const wc = win.webContents;
     const { id } = wc;
@@ -150,8 +186,23 @@ export class Rooms {
     this.#open.set(id, o);
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-navigate', (e) => e.preventDefault());
+    if (room === 'docs') wc.on('context-menu', (_, p) => {
+      const words: MenuItemConstructorOptions[] = p.dictionarySuggestions.slice(0, 5).map((w) => ({ label: w, click: () => wc.replaceMisspelling(w) }));
+      if (words.length) words.push({ type: 'separator' });
+      if (p.isEditable || p.selectionText.trim()) Menu.buildFromTemplate([...words, ...(p.isEditable ? [{ role: 'cut' as const }] : []), { role: 'copy' }, ...(p.isEditable ? [{ role: 'paste' as const }, { role: 'pasteAndMatchStyle' as const }, { role: 'selectAll' as const }] : [])]).popup();
+    });
     win.on('page-title-updated', (e) => e.preventDefault());
+    let left: 'asked' | 'saved' | null = null;
     win.on('close', (e) => {
+      if ((room === 'docs' || room === 'draw') && left !== 'saved') {
+        // These save by themselves, and what was done in the last moment has to be kept too. A page that hangs isn't waited for
+        e.preventDefault();
+        if (left) return;
+        left = 'asked';
+        const saved = wc.executeJavaScript('window.leave?.()').catch((x: unknown) => console.error(x));
+        void Promise.race([saved, new Promise((done) => setTimeout(done, 2000))]).then(() => { left = 'saved'; if (!win.isDestroyed()) win.close(); if (this.#to.quitting) electron.quit(); });
+        return;
+      }
       if (!o.dirty) return;
       const leave = dialog.showMessageBoxSync(win, { type: 'question', message: 'Close it without saving?', detail: 'What you changed in this PDF is lost.', buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 }) === 0;
       if (leave) return;
@@ -161,6 +212,11 @@ export class Rooms {
     win.on('closed', () => this.#open.delete(id));
     void wc.loadURL(`${SCHEME}://app/${room}.html`);
   }
+
+  /** Something came from another computer */
+  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs') o.win.webContents.send('docs:tell', 'changed'); }
+  /** ⌘P in one of them */
+  print(win: BrowserWindow): void { win.webContents.send('docs:tell', 'print'); }
 
   /** Whether a window is one of these, so that ⌘P in it isn't for the page behind */
   is(win: BrowserWindow | null): Room | null { return (win && [...this.#open.values()].find((o) => o.win === win)?.room) ?? null; }

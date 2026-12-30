@@ -17,6 +17,13 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Nunito](https://github.com/googlefonts/nunito) | SIL Open Font License 1.1 | The soft typeface of the clock and the greetings. The licence is in `app/dist/round-LICENSE.txt` |
 | [Caveat](https://github.com/googlefonts/caveat) | SIL Open Font License 1.1 | The handwriting of the drawing board and the PDF editor. The licence is in `app/dist/hand-LICENSE.txt` |
 | [Faker](https://github.com/faker-js/faker) | MIT | The people who don’t exist, for filling a form. The licence is in `app/dist/fake/faker-LICENSE.txt` |
+| [unified, remark and rehype](https://unifiedjs.com) | MIT | Read Markdown, and make a clean page of it. The licences of everything in the Markdown editor are in `app/dist/pdf/markdown-LICENSES.txt` |
+| [KaTeX](https://katex.org) | MIT | Maths and chemistry in Markdown |
+| [Mermaid](https://mermaid.js.org) | MIT | Diagrams in Markdown |
+| [Milkdown](https://milkdown.dev) | MIT | The Markdown editor where you write in the document itself. It is built on ProseMirror and Vue, both MIT |
+| [CodeMirror](https://codemirror.net) | MIT | The Markdown editor where you write the source |
+| [highlight.js](https://highlightjs.org) | BSD-3-Clause | Colours in the code of a document |
+| [Source Serif, EB Garamond, Inter, Atkinson Hyperlegible Next and JetBrains Mono](https://fontsource.org) | SIL Open Font License 1.1 | Typefaces for documents |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 | The weather on Home, for a place that you choose. Dockyard asks for it over the internet, and only then |
 | [Exchange Rate API](https://www.exchangerate-api.com) | Free with its name shown | The exchange rates of the calculator. Dockyard asks for all of them at once, at most once a day, and only when you open Currency |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |

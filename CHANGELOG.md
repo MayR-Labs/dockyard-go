@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - **Print, or save as a PDF, with `⌘P`.** You see how the page will be on paper before it is: which pages, the paper, its margins and size, upright or on its side, with colours or without. It goes to a printer, to a PDF in your Downloads, or first to the PDF editor to write on.
 - **JSON and XML are shown as a tree**, when a page is only that. Search it with `⌘F`, see a list as a table and sort it, copy a value, its path or a table as CSV, and see where a broken file is broken. Large files stay quick, and long numbers stay as they were written.
+- **A Markdown editor**, the one of [MD2PDF](https://md2pdf.mlabs.ng). Write in the document as it looks, in the source, or in both, with LaTeX maths, chemistry, tables, code, diagrams, notes and pictures. Choose its fonts, colours, paper, cover, contents and watermark, or begin with one of eight templates. Save it as a PDF, one HTML file or Markdown, copy it into a mail, or print it. Documents are kept in Dockyard, are in its backup, and go along to your other computers with sync. When two of them write on the same one, both texts stay.
 - **A drawing board.** A pen, a highlighter, shapes, arrows, text, pictures and a rubber, on a board without an edge. It keeps what you drew, and saves it as PNG or SVG, with or without paper behind it.
 - **Text in the PDF editor has a typeface and a style**: Helvetica, Times, Courier, Nunito or handwriting, bold, italic, underlined and struck through, in any size. There are shapes and arrows too.
 - **Any colour you like**, in the PDF editor, on the drawing board and for QR codes, from a field of colours, by its code, or taken from anywhere on your screen with the eyedropper.
@@ -26,6 +27,7 @@ All notable changes to this project are documented here. The format follows
 - **The buttons in the bar at the top work again.** In 0.2.0 a click on them did nothing.
 - Dockyard quits when an empty PDF window is open, without asking about changes that nobody made.
 - The first steps fit in a small window.
+- The drawing board keeps what you drew in the second before you close it.
 - Sync with MySQL 8.4 as it comes: with the certificate that it makes for itself, and on your own computer without one.
 
 ## [0.2.0] - 2026-12-30

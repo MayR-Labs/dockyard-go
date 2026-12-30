@@ -6,7 +6,7 @@ import { build } from 'esbuild';
 const out = 'dist';
 fs.rmSync(out, { recursive: true, force: true });
 const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'warning', external: ['electron'] };
-await Promise.all([
+const made = await Promise.all([
   build({ ...common, entryPoints: ['src/main/main.ts'], outfile: `${out}/main.mjs`, platform: 'node', format: 'esm', target: 'node24' }),
   build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts', pdf: 'src/preload/pdf.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
   // One for each kind of database, read only when somebody has that. What they can do without isn't there
@@ -14,7 +14,8 @@ await Promise.all([
   build({ ...common, entryPoints: { faker: 'src/main/faker.ts' }, outdir: `${out}/fake`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
   build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
-  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx' }, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { docs: 'src/docs/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'], loader: { '.woff2': 'file', '.woff': 'empty', '.ttf': 'empty' }, assetNames: 'type/[name]' }),
   build({ ...common, entryPoints: { style: 'src/pdf/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
 ]);
 fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
@@ -27,9 +28,31 @@ fs.copyFileSync(`${round}/LICENSE`, `${out}/round-LICENSE.txt`);
 const hand = 'node_modules/@fontsource-variable/caveat'; // as if by hand, on the drawing board and in PDFs
 for (const set of ['latin', 'latin-ext']) fs.copyFileSync(`${hand}/files/caveat-${set}-wght-normal.woff2`, `${out}/hand-${set}.woff2`);
 fs.copyFileSync(`${hand}/LICENSE`, `${out}/hand-LICENSE.txt`);
+// The typefaces of documents. Names in many languages of Africa and Europe need more than the first set
+let typeCss = '';
+for (const pack of ['source-serif-4', 'eb-garamond', 'inter', 'jetbrains-mono', 'atkinson-hyperlegible-next']) {
+  const from = `node_modules/@fontsource-variable/${pack}`;
+  for (const sheet of ['wght.css', 'wght-italic.css']) for (const face of fs.readFileSync(`${from}/${sheet}`, 'utf8').match(/@font-face \{[^}]+\}/g)) {
+    const file = /files\/([\w-]+-(?:latin|latin-ext|vietnamese)-wght-(?:normal|italic)\.woff2)/.exec(face)?.[1];
+    if (!file || /(greek|cyrillic)/.test(file)) continue;
+    fs.mkdirSync(`${out}/pdf/type`, { recursive: true });
+    fs.copyFileSync(`${from}/files/${file}`, `${out}/pdf/type/${file}`);
+    typeCss += `${face.replace(/\s+/g, ' ').replace(/url\([^)]+\) format\('[^']+'\)/, `url(type/${file}) format('woff2')`)}\n`;
+  }
+  fs.copyFileSync(`${from}/LICENSE`, `${out}/pdf/type/${pack}-LICENSE.txt`);
+}
+fs.writeFileSync(`${out}/pdf/type.css`, typeCss);
+// The licence of everything that is in the windows of the tools
+const packs = [...new Set(made.flatMap((x) => Object.keys(x.metafile?.inputs ?? {})).map((f) => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
+const texts = packs.map((dir) => {
+  const is = JSON.parse(fs.readFileSync(`${dir}/package.json`, 'utf8'));
+  const file = fs.readdirSync(dir).find((f) => /^(licen[cs]e|copying)/i.test(f));
+  return `${is.name} ${is.version}, ${typeof is.license === 'string' ? is.license : 'see below'}\n\n${file ? fs.readFileSync(`${dir}/${file}`, 'utf8').trim() : `By ${typeof is.author === 'string' ? is.author : (is.author?.name ?? is.name)}. Its package has no text of the licence.`}`;
+});
+fs.writeFileSync(`${out}/pdf/markdown-LICENSES.txt`, `${texts.join(`\n\n${'-'.repeat(80)}\n\n`)}\n`);
 // PDF.js, and what it needs for old fonts and rare pictures. Without its engine for scripts: those of a PDF never run
 const pdfjs = 'node_modules/pdfjs-dist';
-for (const room of ['pdf', 'print', 'draw']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room));
+for (const room of ['pdf', 'print', 'draw', 'docs']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', room === 'docs' ? 'docs.css' : 'style.css').replace('</head>', room === 'docs' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
 fs.copyFileSync('node_modules/@faker-js/faker/LICENSE', `${out}/fake/faker-LICENSE.txt`);
 fs.copyFileSync(`${pdfjs}/build/pdf.worker.min.mjs`, `${out}/pdf/worker.mjs`);
 fs.copyFileSync(`${pdfjs}/LICENSE`, `${out}/pdf/pdfjs-LICENSE.txt`);

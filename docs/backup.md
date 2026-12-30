@@ -2,7 +2,7 @@
 
 ## A backup
 
-**More → Backup** puts everything of Dockyard's own in one locked file in your Downloads: profiles, workspaces, apps, tasks, notes, your photos, settings and what the games keep. You choose its password. Nobody can open the file without it, so keep it in your password manager.
+**More → Backup** puts everything of Dockyard's own in one locked file in your Downloads: profiles, workspaces, apps, tasks, notes, Markdown documents, your photos, settings and what the games keep. You choose its password. Nobody can open the file without it, so keep it in your password manager.
 
 **Stay signed in** puts the cookies of your logins in the file too. It is off until you turn it on, because whoever has the file and its password is then you on those sites. Some sites tie a login to one computer, and ask you to sign in again anyway.
 
