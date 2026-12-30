@@ -128,6 +128,8 @@ export interface Saved {
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
   trash: string[];
+  /** Logins whose apps were deleted at another computer, and since when. They stay for a month, in case that was a mistake */
+  resting: Record<string, number>;
 }
 
 export const COLORS = {
@@ -183,7 +185,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, off: [], welcomed: false, mark: 0, allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, off: [], welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
 }
 
 // ---------- finding things ----------
@@ -390,7 +392,8 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash };
+  const resting = Object.fromEntries(Object.entries(rec(from.resting)).filter((e): e is [string, number] => /^[a-z0-9]{6,32}$/.test(e[0]) && num(e[1], 0) > 0 && !used.has(e[0]) && !trash.includes(e[0])));
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
 }
 
 export const MAX_MINE = 200;

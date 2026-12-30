@@ -10,6 +10,9 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) | SIL Open Font License 1.1 | The typeface. The licence is in `app/dist/font-LICENSE.txt` |
 | [PDF.js](https://mozilla.github.io/pdf.js/) | Apache 2.0 | Shows PDFs and arranges their pages. With the fonts, tables and decoders it comes with, whose licences are beside them in `app/dist/pdf` |
 | [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | MIT | Puts what you write and draw into the copy of a PDF |
+| [node-postgres](https://node-postgres.com) | MIT | Speaks with your PostgreSQL database, if you sync with one |
+| [MySQL2](https://github.com/sidorares/node-mysql2) | MIT | The same for MySQL, MariaDB and TiDB |
+| [MongoDB driver](https://github.com/mongodb/node-mongodb-native) | Apache 2.0 | The same for MongoDB. The licences of all three are in `app/dist/db` |
 | [Nunito](https://github.com/googlefonts/nunito) | SIL Open Font License 1.1 | The soft typeface of the clock and the greetings. The licence is in `app/dist/round-LICENSE.txt` |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 | The weather on Home, for a place that you choose. Dockyard asks for it over the internet, and only then |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |

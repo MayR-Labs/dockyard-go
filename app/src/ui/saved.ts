@@ -8,6 +8,14 @@ import { act } from './parts.tsx';
 
 const cells = new Map<string, unknown>();
 const watching = new Map<string, Set<() => void>>();
+const loads = new Map<string, () => Promise<unknown>>();
+/** Something came from another computer. What is in sight is asked for again, and the rest when it is opened */
+export const refresh = () => { for (const [key, all] of watching) if (all.size) again(key); };
+function again(key: string): void {
+  const now = cells.get(key);
+  // Whoever typed on in the meantime has something newer, which is on its way to be saved
+  void loads.get(key)?.().then((v) => { if (cells.get(key) === now) put(key, v); else again(key); });
+}
 const put = (key: string, v: unknown) => {
   cells.set(key, v);
   for (const f of watching.get(key) ?? []) f();
@@ -19,6 +27,7 @@ export function useSaved<T>(key: string, load: () => Promise<unknown>): T | null
     const f = () => again((n) => n + 1);
     const all = watching.get(key) ?? new Set();
     watching.set(key, all.add(f));
+    loads.set(key, load);
     void load().then((v) => put(key, v));
     return () => void all.delete(f);
   }, [key]);

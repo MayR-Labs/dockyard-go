@@ -11,7 +11,7 @@ export interface Inside { made: number; state: m.Saved; photos: Record<string, s
 const loginsOf = (s: m.Saved) => [...new Set(s.profiles.flatMap(m.appsOf).map((a) => a.login))];
 
 export async function pack(to: Dockyard, logins: boolean): Promise<unknown> {
-  const { trash: _, mark: __, ...state } = to.state;
+  const { trash: _, mark: __, resting: ___, ...state } = to.state;
   const cookies: Record<string, Cookie[]> = {};
   if (logins) for (const l of loginsOf(to.state)) cookies[l] = await session.fromPartition(partition(l)).cookies.get({});
   return { version: 1, by: electron.getVersion(), made: Date.now(), state, photos: to.photos.all(), cookies };
@@ -22,7 +22,7 @@ export function unpack(raw: unknown): Inside {
   if (Number(b.version) > 1) throw new Error('This backup was made by a newer Dockyard. Update this one first.');
   const strings = Object.entries(rec(b.photos)).filter((e): e is [string, string] => typeof e[1] === 'string');
   const cookies = Object.entries(rec(b.cookies)).flatMap(([login, all]): [string, Cookie[]][] => (list(all).length ? [[login, list(all) as Cookie[]]] : []));
-  return { made: Number(b.made) || Date.now(), state: { ...m.readState(b.state), mark: 0 }, photos: Object.fromEntries(strings), cookies: Object.fromEntries(cookies) };
+  return { made: Number(b.made) || Date.now(), state: { ...m.readState(b.state), mark: 0, resting: {} }, photos: Object.fromEntries(strings), cookies: Object.fromEntries(cookies) };
 }
 
 export const describe = (b: Inside): BackupIs => ({

@@ -120,6 +120,7 @@ jobs:
           SHOTS: ${{ runner.temp }}/shots
         run: |
           node --version
+          (cd app && npm ci --ignore-scripts --no-audit --no-fund) # the tests make and read PDFs
           mkdir -p "$SHOTS"
           program="$("$RUNNER_TEMP/dockyard.exe" where)"
           for t in app/test/e2e*.mjs; do
@@ -143,6 +144,39 @@ jobs:
         run: |
           "$RUNNER_TEMP/dockyard.exe" remove --data --yes
           ! "$RUNNER_TEMP/dockyard.exe" where
+
+  # Sync is tried with each kind of database, and with a certificate that nobody vouches for
+  databases:
+    name: Sync with real databases
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start them
+        run: |
+          docker run -d --name pg -p 5432:5432 -e POSTGRES_USER=dock -e POSTGRES_PASSWORD=dock postgres:17
+          docker run -d --name my -p 3306:3306 -e MYSQL_DATABASE=dock -e MYSQL_USER=dock -e MYSQL_PASSWORD=dock -e MYSQL_RANDOM_ROOT_PASSWORD=1 mysql:8.4
+          docker run -d --name mongo -p 27017:27017 mongo:8 --replSet rs0 --bind_ip_all
+          for i in $(seq 60); do
+            docker exec mongo mongosh --quiet --eval 'try { rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] }) } catch {}; quit(db.hello().isWritablePrimary ? 0 : 1)' && docker exec pg pg_isready -h 127.0.0.1 -U dock && docker exec my mysqladmin ping -h 127.0.0.1 -udock -pdock --silent && exit 0
+            sleep 2
+          done
+          exit 1
+
+      - name: Try them
+        working-directory: app
+        env:
+          DOCKYARD_TEST_DB: "postgresql://dock:dock@127.0.0.1:5432/dock mysql://dock:dock@127.0.0.1:3306/dock mongodb://127.0.0.1:27017/dock?replicaSet=rs0"
+          DOCKYARD_TEST_TLS: "mysql://dock:dock@localhost:3306/dock?ssl=true"
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test --test-force-exit test/databases.test.ts
 
   build:
     name: Build

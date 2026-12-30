@@ -1,0 +1,562 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { powerMonitor, safeStorage } from 'electron';
+import { alive, readRec, worthKeeping } from '../../shared/sync/records.ts';
+import { newKept, readKept, Replica } from '../../shared/sync/replica.ts';
+import { cleanName, num, rec, str } from '../../shared/read.ts';
+import type { SyncDevice, SyncLook, SyncState, SyncThere, SyncView } from '../../shared/view.ts';
+import type { Dockyard } from '../dockyard.ts';
+import { SHORTEST } from '../backup.ts';
+import { writeSafely } from '../store.ts';
+import { type Address, certificateOf, explain, isCertificate, readAddress, type Trust, Trouble } from './address.ts';
+import { Box, KDF, newKey, newRecovery, readRecovery, tells, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from './crypto.ts';
+import { FORMAT, KeyChanged, type Row, type Shelf, type Vault } from './db/shelf.ts';
+
+/** What this computer needs to get in. It is only in a file that no other user of the computer can read */
+interface Secret {
+  url: string;
+  trust: Trust | null;
+  vault: string;
+  epoch: number;
+  /** Null when it has to be asked for: always after a start, if they want that, or because there is a new one */
+  key: string | null;
+  ask: boolean;
+  hint: string;
+  recovery: boolean;
+  /** It is on the list of computers. If it isn't any more, somebody took it off */
+  listed: boolean;
+  last: number;
+}
+/** Somebody at the door: they gave an address, and what is behind it was looked at */
+interface Door { url: string; address: Address; trust: Trust | null; vault: Vault | null; key: Buffer | null; replica: Replica | null }
+
+const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
+const [SOON, REST, OFTEN] = [Math.max(40, MINUTE / 15), MINUTE, 15 * MINUTE];
+/** After it didn't work, it waits longer and longer */
+const AGAIN = [0.5, 1, 3, 10, 20].map((n) => n * MINUTE);
+const DRIVERS = { postgres: 'postgres.cjs', mysql: 'mysql.cjs', mongo: 'mongo.cjs' } as const;
+const need = createRequire(path.join(import.meta.dirname, 'main.mjs'));
+/** Each driver is large, and is read only when there is such a database */
+const connect = (a: Address, trust: Trust | null) => (need(`./db/${DRIVERS[a.kind]}`) as { open(a: Address, t: Trust | null): Promise<Shelf> }).open(a, trust);
+
+const usualName = () => cleanName(os.hostname().replace(/\.(local|lan|home)$/i, '').replaceAll('-', ' '), 'This computer');
+
+export class Sync {
+  readonly #to: Dockyard;
+  readonly #files: { kept: string; secret: string };
+  #secret: Secret | null = null;
+  #replica: Replica | null = null;
+  #door: Door | null = null;
+  #state: SyncState = 'off';
+  #message = '';
+  #devices: SyncDevice[] = [];
+  #timer: NodeJS.Timeout | null = null;
+  #work: Promise<void> | null = null;
+  #failed = 0;
+  #looked = 0;
+
+  constructor(to: Dockyard, dir: string) {
+    this.#to = to;
+    this.#files = { kept: path.join(dir, 'sync.json'), secret: path.join(dir, 'sync-key.json') };
+  }
+
+  // ---------- files ----------
+
+  /** At the start, before any window is there */
+  load(): void {
+    const { store } = this.#to;
+    try {
+      const all = rec(JSON.parse(fs.readFileSync(this.#files.secret, 'utf8')));
+      const s = rec(typeof all.locked === 'string' ? JSON.parse(safeStorage.decryptString(Buffer.from(all.locked, 'base64'))) : all);
+      const t = rec(s.trust);
+      this.#secret = { url: str(s.url, ''), trust: typeof t.pem === 'string' ? { pem: t.pem, print: str(t.print, ''), exact: t.exact === true } : null, vault: str(s.vault, ''), epoch: num(s.epoch, 1), key: s.ask === true ? null : str(s.key, '') || null, ask: s.ask === true, hint: str(s.hint, ''), recovery: s.recovery === true, listed: s.listed === true, last: num(s.last, 0) };
+      this.#replica = new Replica(readKept(JSON.parse(fs.readFileSync(this.#files.kept, 'utf8'))));
+    } catch (e) {
+      const none = (e as NodeJS.ErrnoException).code === 'ENOENT';
+      if (none && !this.#secret) return;
+      // Without what was known, it has to be connected again. Nothing is guessed, because a wrong guess could delete things
+      if (!this.#secret) { this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); return; }
+      this.#replica = null;
+    }
+    if (!this.#replica) { this.#secret = null; return this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); }
+    if (store.state.mark < this.#replica.kept.mark) {
+      store.state = this.#replica.recovered(store.state);
+      this.#keep();
+    }
+    this.#rest(this.#secret.key ? 'idle' : 'password', '');
+    powerMonitor.on('resume', () => this.looked(true));
+    this.#soon(SOON / 4);
+  }
+
+  #writeSecret(): void {
+    const s = this.#secret!;
+    const text = JSON.stringify({ version: 1, ...s, key: s.ask ? null : s.key });
+    // On a Mac the keychain would ask again after every update of Dockyard, and on Linux there may be none
+    const locked = process.platform === 'win32' && safeStorage.isEncryptionAvailable();
+    writeSafely(this.#files.secret, locked ? JSON.stringify({ version: 1, locked: safeStorage.encryptString(text).toString('base64') }) : text);
+  }
+  /** First the state, and then what is known of the database. That is never ahead of the state, so nothing looks deleted after a crash */
+  #keep(): void {
+    const { store } = this.#to;
+    const k = this.#replica!.kept;
+    k.mark = Math.max(k.mark, store.state.mark) + 1;
+    store.state.mark = k.mark;
+    store.flush();
+    writeSafely(this.#files.kept, JSON.stringify({ version: 1, ...k }));
+  }
+
+  // ---------- when ----------
+
+  /** Something was saved here */
+  saved(): void { if (this.#secret?.key && !this.#work) this.#soon(SOON); }
+  /** Somebody is back at this computer, so what others did should be here */
+  looked(now = false): void { if (this.#secret?.key && (now || Date.now() - this.#looked > REST)) { this.#looked = Date.now(); this.#soon(0, true); } }
+
+  #forced = true;
+  #soon(ms: number, look = false): void {
+    this.#forced ||= look;
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => { this.#timer = null; void this.run(this.#forced); }, ms);
+    this.#timer.unref?.();
+  }
+
+  /** One round. With nothing to send and nobody asking, the database is left asleep */
+  run(look = true): Promise<void> {
+    if (!this.#secret?.key || !this.#replica || ['password', 'removed', 'older', 'newer', 'gone'].includes(this.#state)) return Promise.resolve();
+    this.#work ??= this.#round(look).finally(() => { this.#work = null; });
+    return this.#work;
+  }
+  async #round(look: boolean): Promise<void> {
+    const r = this.#replica!;
+    try {
+      if (r.collect(this.#to.state)) this.#keep();
+      if (!look && !r.waiting) return;
+      this.#forced = false;
+      this.#rest('working', '');
+      await this.#through((shelf) => this.#exchange(shelf));
+      this.#failed = 0;
+      this.#looked = Date.now();
+      this.#secret!.last = Date.now();
+      this.#writeSecret();
+      this.#rest('idle', this.#message);
+      if (r.collect(this.#to.state) || r.waiting) this.#soon(SOON);
+      else this.#later(OFTEN);
+    } catch (e) {
+      if (e instanceof Paused) { this.#rest(e.state, e.message); return; }
+      const t = this.#explained(e);
+      this.#rest(t.code === 'offline' ? 'offline' : 'problem', t.message);
+      this.#later(AGAIN[Math.min(this.#failed++, AGAIN.length - 1)]!);
+    }
+  }
+  /** After a while, if somebody is there */
+  #later(ms: number): void {
+    if (this.#timer) return;
+    this.#timer = setTimeout(() => {
+      this.#timer = null;
+      if (this.#failed || [...this.#to.windows.values()].some((w) => w.focused)) void this.run();
+      else this.#later(ms);
+    }, ms);
+    this.#timer.unref?.();
+  }
+  /** Before Dockyard ends. What was done in the last moments should be there for the next computer */
+  async last(): Promise<void> {
+    if (this.#timer) clearTimeout(this.#timer);
+    if (this.#state !== 'idle' && this.#state !== 'working') return;
+    await this.#work;
+    await Promise.race([this.run(false), new Promise((r) => setTimeout(r, 5000))]);
+  }
+
+  async #through<T>(f: (s: Shelf) => Promise<T>): Promise<T> {
+    const s = this.#secret!;
+    const shelf = await connect(readAddress(s.url), s.trust);
+    try {
+      return await f(shelf);
+    } finally {
+      await shelf.close().catch(() => {});
+    }
+  }
+
+  // ---------- one round ----------
+
+  /** The one row, if it still is ours */
+  async #ours(shelf: Shelf): Promise<Vault> {
+    const s = this.#secret!;
+    const v = await shelf.look();
+    if (!v || v.vault !== s.vault) throw new Paused('gone', v ? 'There is another Dockyard in that database now.' : 'The Dockyard in that database was deleted. Everything on this computer is still here.');
+    if (v.format > FORMAT) throw new Paused('newer', 'Another computer has a newer Dockyard. Update this one, and it goes on.');
+    if (v.epoch !== s.epoch) { this.#locked(); throw new Paused('password', 'The database has a new key. Type the new password to go on.'); }
+    if (v.seq < this.#replica!.kept.cursor) throw new Paused('older', 'The database was put back to an older time. To keep both safe, the sync has stopped.');
+    [s.hint, s.recovery] = [v.hint, Boolean(v.recovery)];
+    return v;
+  }
+  #locked(): void { if (this.#secret) { this.#secret.key = null; this.#writeSecret(); } }
+
+  #box(): Box { const s = this.#secret!; return new Box(Buffer.from(s.key!, 'base64'), s.vault, s.epoch); }
+
+  /** Takes in what is new there, and gives what is new here */
+  async #exchange(shelf: Shelf): Promise<void> {
+    const r = this.#replica!;
+    const box = this.#box();
+    for (let left = 10; ; left--) {
+      const v = await this.#ours(shelf);
+      if (this.#take(r, box, await shelf.since(r.kept.cursor))) {
+        r.collect(this.#to.state); // whatever was done here while the database answered
+        this.#to.arrived(r.apply(this.#to.state));
+      }
+      if (r.kept.cursor !== v.seq) { r.kept.cursor = v.seq; this.#keep(); }
+      const out = r.outgoing();
+      if (!out.length) break;
+      if (!left) throw new Trouble('offline', 'Other computers are writing a lot at the moment. Dockyard tries again by itself.');
+      try {
+        if (!(await shelf.put(v.epoch, out.map((x) => sealed(box, x.key, x.rec, x.rev + 1))))) continue;
+      } catch (e) {
+        if (e instanceof KeyChanged) continue; // it is looked at again, and that says what happened
+        throw e;
+      }
+      r.sent(out);
+      this.#keep();
+      if (!r.waiting) break;
+    }
+    await this.#computers(shelf, box);
+  }
+
+  /** Opens what came, and says whether anything is different now */
+  #take(r: Replica, box: Box, rows: Row[]): boolean {
+    let news = false;
+    let bad = 0;
+    let names: Map<string, string> | null = null;
+    for (const row of rows) {
+      try {
+        const raw = rec(box.open(row.id, row.rev, row.body));
+        const x = readRec(raw);
+        const key = str(raw.k, '');
+        if (!x || box.name(key) !== row.id) throw new WrongKey();
+        news = r.receive(key, x, row.rev) || news;
+      } catch {
+        // Somebody, or something, wrote into it. If it is known here, the good one goes back
+        names ??= new Map(Object.keys(r.kept.records).map((k) => [box.name(k), k]));
+        const key = names.get(row.id);
+        if (key) r.spoiled(key, row.rev);
+        else bad++;
+      }
+    }
+    this.#message = bad ? `${bad === 1 ? 'One thing' : `${bad} things`} in the database can’t be read, and ${bad === 1 ? 'was' : 'were'} left out.` : '';
+    return news;
+  }
+
+  async #computers(shelf: Shelf, box: Box): Promise<void> {
+    const s = this.#secret!;
+    const { device, computer } = this.#replica!.kept;
+    const all = await shelf.devices();
+    const me = all.find((d) => d.id === device);
+    if (!me && s.listed) { this.#locked(); throw new Paused('removed', 'This computer was taken off the list from another one. Your things are still here. Type the password to connect it again.'); }
+    this.#devices = all.flatMap((d) => {
+      try {
+        const x = rec(box.open(`device:${d.id}`, 0, d.body));
+        return [{ id: d.id, name: cleanName(str(x.name, ''), 'A computer'), system: str(x.system, ''), seen: d.seen, here: d.id === device }];
+      } catch { return []; }
+    });
+    const mine = this.#devices.find((d) => d.here);
+    if (!mine || mine.name !== computer || Date.now() - mine.seen > 60_000) {
+      await shelf.putDevice({ id: device, body: box.seal(`device:${device}`, 0, { name: computer, system: process.platform }), seen: Date.now() });
+      const line = { id: device, name: computer, system: process.platform, seen: Date.now(), here: true };
+      this.#devices = [line, ...this.#devices.filter((d) => !d.here)];
+    }
+    s.listed = true;
+  }
+
+  // ---------- what the window sees ----------
+
+  #rest(state: SyncState, message: string): void {
+    [this.#state, this.#message] = [state, message];
+    this.#to.changed();
+  }
+  #say(text: string, detail: string): void { this.#to.front()?.tell('toast', { text, detail }); }
+
+  view(): SyncView {
+    const s = this.#secret;
+    if (!s || !this.#replica) return { state: 'off', message: '', last: 0, waiting: 0, computer: usualName(), ownLayout: false, ask: false, recovery: false, hint: '', kind: null, place: '' };
+    const a = readAddress(s.url);
+    const k = this.#replica.kept;
+    return { state: this.#state, message: this.#message, last: s.last, waiting: this.#replica.waiting, computer: k.computer, ownLayout: k.ownLayout, ask: s.ask, recovery: s.recovery, hint: s.hint, kind: a.kind, place: a.host };
+  }
+  devices(): SyncDevice[] { return this.#devices; }
+  get on(): boolean { return this.#secret !== null; }
+
+  #explained(e: unknown, a?: Address): Trouble {
+    if (e instanceof WrongKey) return new Trouble('login', e.message);
+    if (e instanceof Trouble) return e;
+    const at = a ?? this.#door?.address ?? (this.#secret ? readAddress(this.#secret.url) : null);
+    return at ? explain(e, at) : new Trouble('other', (e as Error).message);
+  }
+  /** For the window: an answer, or what went wrong in words */
+  async answer<T>(f: () => Promise<T>): Promise<T | { error: string; code: string }> {
+    try {
+      return await f();
+    } catch (e) {
+      const t = this.#explained(e);
+      return { error: t.message, code: t.code };
+    }
+  }
+
+  // ---------- connecting ----------
+
+  /** What is behind an address. `trusted` is the certificate that the person has just agreed to */
+  async look(url: string, trusted: string | null): Promise<SyncLook> {
+    const address = readAddress(url);
+    const before = this.#door;
+    let trust = before?.address.host === address.host && before.trust && before.trust.print === trusted ? before.trust : null;
+    this.#door = { url, address, trust, vault: null, key: null, replica: null };
+    let shelf: Shelf;
+    try {
+      shelf = await connect(address, trust);
+    } catch (e) {
+      if (trust || !isCertificate(e)) throw explain(e, address);
+      trust = await certificateOf(address).catch((x: unknown) => { throw explain(x, address); });
+      this.#door.trust = trust;
+      return { is: 'untrusted', print: trust.print, place: address.host };
+    }
+    try {
+      const v = await shelf.look();
+      this.#door.vault = v;
+      if (v && v.format > FORMAT) return { is: 'newer' };
+      return v ? { is: 'dockyard', hint: v.hint, recovery: Boolean(v.recovery), place: address.host } : { is: 'empty', place: address.host };
+    } catch (e) {
+      throw explain(e, address);
+    } finally {
+      await shelf.close().catch(() => {});
+    }
+  }
+
+  #good(password: string, hint: string): void {
+    if (password.length < SHORTEST) throw new Trouble('other', `Use at least ${SHORTEST} characters. A few words are easy to remember and hard to guess.`);
+    if (tells(hint, password)) throw new Trouble('other', 'The hint gives the password away. Everyone who can open the database can read the hint.');
+  }
+  readonly #hint = (h: string) => h.replace(/\s+/g, ' ').trim().slice(0, 120);
+
+  /** The first computer. It gives back the recovery key, which is shown once and is nowhere else */
+  async make(password: string, hint: string, computer: string): Promise<{ recovery: string }> {
+    const d = this.#door;
+    if (!d || d.vault) throw new Trouble('other', 'Give the address of the database first.');
+    this.#good(password, this.#hint(hint));
+    const [key, vault, recovery] = [newKey(), randomBytes(12).toString('hex'), newRecovery()];
+    const w = await wrap(key, password, vault, 1);
+    const v: Vault = { format: FORMAT, vault, epoch: 1, seq: 0, ...w, recovery: wrapRecovery(key, recovery, vault, 1), hint: this.#hint(hint) };
+    const shelf = await connect(d.address, d.trust);
+    try {
+      if (await shelf.look()) throw new Trouble('other', 'Somebody was first: there is a Dockyard in that database now.');
+      await shelf.create(v);
+    } finally {
+      await shelf.close().catch(() => {});
+    }
+    this.#begin(d, v, key, new Replica(newKept(cleanName(computer, usualName()))));
+    this.#replica!.collect(this.#to.state);
+    this.#keep();
+    this.#writeSecret();
+    void this.run();
+    return { recovery };
+  }
+
+  async #opened(v: Vault, text: string): Promise<Buffer> {
+    if (v.recovery && readRecovery(text)) { try { return unwrapRecovery(v.recovery, text, v.vault, v.epoch); } catch { /* a password may look like one */ } }
+    try {
+      return await unwrap(v, text, v.vault, v.epoch);
+    } catch (e) {
+      throw e instanceof WrongKey && e.message.includes('kind of key') ? e : new WrongKey(readRecovery(text) ? 'That recovery key doesn’t open it.' : 'That isn’t the password.');
+    }
+  }
+
+  /** Another computer: opens what is there with the password or the recovery key, and says what it is */
+  async enter(text: string): Promise<SyncThere> {
+    const d = this.#door;
+    if (!d?.vault) throw new Trouble('other', 'Give the address of the database first.');
+    const shelf = await connect(d.address, d.trust);
+    try {
+      const v = await shelf.look();
+      if (!v) throw new Trouble('other', 'There is no Dockyard in that database any more.');
+      d.vault = v;
+      d.key = await this.#opened(v, text);
+      const r = new Replica(newKept(usualName()));
+      this.#take(r, new Box(d.key, v.vault, v.epoch), await shelf.since(0));
+      r.kept.cursor = v.seq;
+      d.replica = r;
+      const is = (kind: string) => Object.entries(r.kept.records).filter(([k, x]) => k.startsWith(`${kind}:`) && alive(x)).map(([, x]) => str(x.f.name?.[0], ''));
+      return { profiles: is('profile'), apps: is('app').length, notes: is('jot').length, here: worthKeeping(this.#to.state), computer: usualName() };
+    } finally {
+      await shelf.close().catch(() => {});
+    }
+  }
+
+  /** And then becomes one with it: `join` keeps what is here too, `replace` doesn't */
+  join(how: 'join' | 'replace', computer: string, ownLayout: boolean): void {
+    const d = this.#door;
+    if (!d?.vault || !d.key || !d.replica) throw new Trouble('other', 'Type the password first.');
+    this.#to.store.copy('before-sync');
+    this.#begin(d, d.vault, d.key, d.replica);
+    const r = this.#replica!;
+    r.kept.computer = cleanName(computer, usualName());
+    r.kept.ownLayout = ownLayout;
+    const next = how === 'join' ? r.joined(this.#to.state) : r.replaced(this.#to.state);
+    next.welcomed = true;
+    this.#to.arrived(next);
+    this.#keep();
+    this.#writeSecret();
+    void this.run();
+  }
+
+  #begin(d: Door, v: Vault, key: Buffer, r: Replica): void {
+    this.#secret = { url: d.url, trust: d.trust, vault: v.vault, epoch: v.epoch, key: key.toString('base64'), ask: false, hint: v.hint, recovery: Boolean(v.recovery), listed: false, last: 0 };
+    this.#replica = r;
+    this.#door = null;
+    this.#failed = 0;
+    this.#devices = [];
+    this.#rest('idle', '');
+  }
+
+  // ---------- afterwards ----------
+
+  /** After a start, or because the key is another one */
+  async unlock(text: string): Promise<void> {
+    const s = this.#secret;
+    if (!s) return;
+    await this.#through(async (shelf) => {
+      const v = await shelf.look();
+      if (!v || v.vault !== s.vault) throw new Trouble('other', 'That Dockyard isn’t in the database any more.');
+      s.key = (await this.#opened(v, text)).toString('base64');
+      s.epoch = v.epoch;
+      s.listed = false;
+    });
+    this.#writeSecret();
+    this.#rest('idle', '');
+    await this.run();
+  }
+
+  /** The same database at another address, such as after its password was changed */
+  async move(url: string, trusted: string | null): Promise<SyncLook> {
+    const s = this.#secret!;
+    const x = await this.look(url, trusted);
+    if (x.is !== 'dockyard') return x;
+    const d = this.#door!;
+    if (d.vault!.vault !== s.vault) throw new Trouble('other', 'There is another Dockyard in that database. To use that one, disconnect this first.');
+    [s.url, s.trust] = [d.url, d.trust];
+    this.#door = null;
+    this.#writeSecret();
+    if (['offline', 'problem', 'gone'].includes(this.#state)) this.#rest(s.key ? 'idle' : 'password', '');
+    void this.run();
+    return x;
+  }
+
+  /** Only what locks the key is new. So every computer stays connected */
+  async password(password: string, hint: string): Promise<void> {
+    this.#good(password, this.#hint(hint));
+    const s = this.#secret!;
+    await this.#through(async (shelf) => {
+      const v = await this.#ours(shelf);
+      await shelf.rewrap(v.epoch, { ...(await wrap(Buffer.from(s.key!, 'base64'), password, v.vault, v.epoch, KDF)), recovery: v.recovery, hint: this.#hint(hint) });
+      s.hint = this.#hint(hint);
+    });
+    this.#writeSecret();
+    this.#to.changed();
+  }
+  /** The one from before is no good any more */
+  async recovery(): Promise<{ recovery: string }> {
+    const s = this.#secret!;
+    const recovery = newRecovery();
+    await this.#through(async (shelf) => {
+      const v = await this.#ours(shelf);
+      await shelf.rewrap(v.epoch, { ...v, recovery: wrapRecovery(Buffer.from(s.key!, 'base64'), recovery, v.vault, v.epoch) });
+    });
+    s.recovery = true;
+    this.#writeSecret();
+    this.#to.changed();
+    return { recovery };
+  }
+
+  /** For a computer that was lost: everything again under a new key. The others have to type the new password */
+  async renew(password: string, hint: string): Promise<{ recovery: string }> {
+    this.#good(password, this.#hint(hint));
+    await this.#work;
+    const [s, r] = [this.#secret!, this.#replica!];
+    const [key, recovery] = [newKey(), newRecovery()];
+    await this.#through(async (shelf) => {
+      for (let left = 5; left; left--) {
+        await this.#exchange(shelf);
+        const v = await this.#ours(shelf);
+        if (v.seq !== r.kept.cursor && this.#take(r, this.#box(), await shelf.since(r.kept.cursor))) continue;
+        const epoch = v.epoch + 1;
+        const box = new Box(key, v.vault, epoch);
+        const all = Object.entries(r.kept.records).map(([k, x]) => ({ key: k, rec: x, rev: r.kept.revs[k] ?? 0 }));
+        const { device, computer } = r.kept;
+        const next: Vault = { ...v, epoch, seq: v.seq + 1, ...(await wrap(key, password, v.vault, epoch)), recovery: wrapRecovery(key, recovery, v.vault, epoch), hint: this.#hint(hint) };
+        if (!(await shelf.renew(next, v, all.map((x) => sealed(box, x.key, x.rec, x.rev + 1)), [{ id: device, body: box.seal(`device:${device}`, 0, { name: computer, system: process.platform }) }]))) continue;
+        Object.assign(s, { key: key.toString('base64'), epoch, hint: next.hint, recovery: true } satisfies Partial<Secret>);
+        this.#writeSecret();
+        r.sent(all);
+        r.kept.cursor = next.seq;
+        this.#keep();
+        return;
+      }
+      throw new Trouble('offline', 'Other computers are writing at the moment. Try it again in a minute.');
+    });
+    void this.run();
+    return { recovery };
+  }
+
+  async removeDevice(id: string): Promise<void> {
+    if (id === this.#replica?.kept.device) return;
+    await this.#through(async (shelf) => { await this.#ours(shelf); await shelf.removeDevice(id); });
+    this.#devices = this.#devices.filter((d) => d.id !== id);
+    this.#to.changed();
+  }
+
+  /** How this computer is part of it */
+  change(x: { computer?: string; ownLayout?: boolean; ask?: boolean }): void {
+    const [s, r] = [this.#secret, this.#replica];
+    if (!s || !r) return;
+    if (typeof x.computer === 'string') r.kept.computer = cleanName(x.computer, r.kept.computer);
+    if (typeof x.ask === 'boolean') s.ask = x.ask;
+    if (typeof x.ownLayout === 'boolean' && x.ownLayout !== r.kept.ownLayout) {
+      r.collect(this.#to.state);
+      r.kept.ownLayout = x.ownLayout;
+      this.#to.arrived(r.apply(this.#to.state));
+    }
+    this.#keep();
+    this.#writeSecret();
+    this.#to.changed();
+    this.#soon(SOON, true);
+  }
+
+  /** Everything stays on this computer. `wipe` takes it out of the database too, for all computers */
+  async leave(wipe: boolean): Promise<void> {
+    await this.#work;
+    if (this.#secret) {
+      const device = this.#replica?.kept.device;
+      const go = this.#through(async (shelf) => { if (wipe) { await this.#oursOrNone(shelf); await shelf.destroy(); } else if (device) await shelf.removeDevice(device); });
+      if (wipe) await go;
+      else await Promise.race([go.catch(() => {}), new Promise((r) => setTimeout(r, 6000))]);
+    }
+    this.forget();
+  }
+  async #oursOrNone(shelf: Shelf): Promise<void> {
+    const v = await shelf.look();
+    if (v && v.vault !== this.#secret!.vault) throw new Trouble('other', 'There is another Dockyard in that database now, so nothing was deleted.');
+  }
+  forget(): void {
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = null;
+    [this.#secret, this.#replica, this.#door, this.#devices] = [null, null, null, []];
+    for (const f of Object.values(this.#files)) fs.rmSync(f, { force: true });
+    this.#rest('off', '');
+  }
+}
+
+const sealed = (box: Box, key: string, r: object, rev: number): Row => { const id = box.name(key); return { id, rev, body: box.seal(id, rev, { k: key, ...r }) }; };
+
+/** It goes no further until somebody does something */
+class Paused extends Error {
+  readonly state: SyncState;
+  constructor(state: SyncState, message: string) { super(message); this.state = state; }
+}

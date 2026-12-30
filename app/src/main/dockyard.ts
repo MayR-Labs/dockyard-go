@@ -12,6 +12,7 @@ import { Shots } from './shots.ts';
 import { bringCookies, type Inside } from './inside.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
+import { Sync } from './sync/engine.ts';
 import { Timer } from './timer.ts';
 import { ProfileWindow } from './window.ts';
 
@@ -29,6 +30,7 @@ export class Dockyard {
   readonly pdfs: Pdfs;
   readonly timer: Timer;
   readonly shots = new Shots();
+  readonly sync: Sync;
   readonly store: Store;
   readonly dir: string;
   notes: Note[] = [];
@@ -46,6 +48,9 @@ export class Dockyard {
     store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
     this.photos = new Photos(dir);
     this.pdfs = new Pdfs(this);
+    this.sync = new Sync(this, dir);
+    this.sync.load();
+    store.onSave = () => this.sync.saved();
     this.timer = new Timer(this, 60_000 / MINUTE);
     this.icons = new Icons(dir, () => this.changed());
     nativeTheme.on('updated', () => this.changed());
@@ -74,6 +79,47 @@ export class Dockyard {
       for (const w of this.windows.values()) w.draw();
       this.#count();
     });
+  }
+
+  /** Once there is a window to say it in */
+  later(f: () => void): void { setTimeout(f, 2500); }
+
+  /** What came from another computer takes the place of what there is, while everything goes on running */
+  arrived(next: m.Saved): void {
+    const old = this.state;
+    if (next === old) return;
+    const at = (s: m.Saved) => new Map(s.profiles.flatMap((p) => m.appsOf(p).map((app) => [app.id, { app, profile: p.id }] as const)));
+    const [before, after] = [at(old), at(next)];
+    for (const [id, page] of [...this.pages]) {
+      const [was, is] = [before.get(id), after.get(id)];
+      if (!is || is.profile !== was?.profile || is.app.login !== was.app.login) this.sleep(id);
+      else if (is.app.sound !== was.app.sound) page.contents.setAudioMuted(!is.app.sound);
+    }
+    const used = new Set([...after.values()].map((x) => x.app.login));
+    // An app that was deleted at another computer is gone here too, but its login stays for a while
+    for (const { app } of before.values()) if (!used.has(app.login)) next.resting[app.login] ??= Date.now();
+    for (const l of Object.keys(next.resting)) if (used.has(l)) delete next.resting[l];
+    this.store.state = next;
+    if (this.quitting) return;
+    this.notes = this.notes.filter((n) => after.has(n.app));
+    const gone = [...this.windows].filter(([id]) => !m.profileOf(next, id));
+    // Another window comes first: without any, Dockyard would end on Windows and Linux
+    if (gone.length === this.windows.size) {
+      const first = next.profiles[0]!;
+      first.bounds ??= gone[0]?.[1].win.getNormalBounds();
+      this.openProfile(first.id);
+    }
+    for (const [id, w] of gone) {
+      this.windows.delete(id);
+      this.shots.forget(id);
+      w.win.destroy();
+    }
+    next.windows = [...this.windows.keys()];
+    for (const [id, w] of this.windows) {
+      this.wakeShown(id);
+      w.fresh();
+    }
+    this.changed(true);
   }
 
   // ---------- windows ----------
@@ -326,6 +372,9 @@ export class Dockyard {
     const logins = [...new Set(apps.map((a) => a.login))];
     const next = b.state;
     const used = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.login));
+    // It is an old state, and the other computers shouldn't have to go back to it too
+    const apart = this.sync.on;
+    if (apart) await this.sync.leave(false);
     try {
       this.timer.stop();
       for (const id of [...this.pages.keys()]) this.sleep(id);
@@ -349,7 +398,7 @@ export class Dockyard {
     const line = Menu.getApplicationMenu()?.getMenuItemById('dev');
     if (line) line.checked = next.dev;
     this.front()?.show();
-    this.front()?.tell('toast', { text: 'The backup is back', detail: Object.keys(b.cookies).length ? 'Some apps may ask you to sign in again' : 'Sign in to an app when you open it' });
+    this.front()?.tell('toast', { text: 'The backup is back', detail: apart ? 'The sync is off now. Connect it again when you like' : Object.keys(b.cookies).length ? 'Some apps may ask you to sign in again' : 'Sign in to an app when you open it' });
     const kept = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.id));
     await this.drop(logins.filter((l) => !used.has(l)), apps.map((a) => a.id).filter((id) => !kept.has(id)));
   }
@@ -373,7 +422,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed,
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(),
     };
   }
 }
@@ -385,6 +434,11 @@ const card = (look: m.Look) => {
 
 /** Deletes the folders of logins that were given up. Only at the start, before anything opens them. */
 export function emptyTrash(store: Store, dir: string): void {
+  for (const [login, since] of Object.entries(store.state.resting)) {
+    if (Date.now() - since < 30 * 86_400_000) continue;
+    delete store.state.resting[login];
+    store.state.trash.push(login);
+  }
   const kept = store.state.trash.filter((login) => {
     try {
       fs.rmSync(path.join(dir, 'Partitions', partition(login).replace('persist:', '')), { recursive: true, force: true });

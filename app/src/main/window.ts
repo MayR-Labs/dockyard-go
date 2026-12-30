@@ -28,6 +28,8 @@ export class ProfileWindow {
   lastFocus = Date.now();
   /** The app that had the focus before this one */
   before: string | null = null;
+  /** The lists as this window has them, to tell what it changed from what came from elsewhere */
+  readonly seen = new Map<string, { id: string }[]>();
   /** One that was opened with its password, and may be brought back */
   backup: Inside | null = null;
 
@@ -67,6 +69,7 @@ export class ProfileWindow {
     this.win.on('focus', () => {
       this.lastFocus = Date.now();
       this.#focusRight();
+      to.sync.looked();
     });
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
@@ -198,6 +201,9 @@ export class ProfileWindow {
     this.draw();
     for (const [channel, x] of this.#queue.splice(0)) this.ui.webContents.send(channel, x);
   }
+
+  /** What it asked for before may be different now */
+  fresh(): void { this.tell('command', 'fresh'); }
 
   tell(channel: 'command', x: Command): void;
   tell(channel: 'toast', x: Toast): void;

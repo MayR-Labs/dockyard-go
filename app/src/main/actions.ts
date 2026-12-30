@@ -3,7 +3,7 @@ import path from 'node:path';
 import { app as electron, clipboard, dialog, Menu, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
-import { readHome, readJots, readMe } from '../shared/home.ts';
+import { type Jot, readHome, readJots, readMe, type Task } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
 import { isArt } from '../shared/read.ts';
 import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
@@ -11,6 +11,7 @@ import type { Layout, Part } from '../shared/view.ts';
 import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
+import { followed } from '../shared/sync/records.ts';
 import { freeName } from './page.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
@@ -351,10 +352,20 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- Home and notes ----------
     // The window asks for these when it shows them, and keeps them itself while it does
-    homeOf: (id: string) => ({ home: place(id).home, me: s().me }),
+    homeOf(id: string) {
+      const { home } = place(id);
+      w.seen.set(`tasks ${id}`, home.tasks);
+      return { home, me: s().me };
+    },
     saveHome(id: string, change: unknown) {
       const x = place(id);
-      x.home = readHome(change, x.home);
+      const next = readHome(change, x.home);
+      if (next.tasks !== x.home.tasks) {
+        const mine = next.tasks;
+        next.tasks = followed(w.seen.get(`tasks ${id}`) as Task[] | undefined, mine, x.home.tasks);
+        w.seen.set(`tasks ${id}`, mine);
+      }
+      x.home = next;
       to.changed(true);
     },
     me: () => s().me,
@@ -373,9 +384,16 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     myPhotos: () => to.photos.small(),
     addPhoto: (data: string) => to.photos.add(data),
     removePhoto: (name: string) => to.photos.remove(String(name)),
-    jotsOf: (id: string) => place(id).jots,
+    jotsOf(id: string) {
+      const { jots } = place(id);
+      w.seen.set(`jots ${id}`, jots);
+      return jots;
+    },
     saveJots(id: string, all: unknown) {
-      place(id).jots = readJots(all);
+      const x = place(id);
+      const mine = readJots(all);
+      x.jots = followed(w.seen.get(`jots ${id}`) as Jot[] | undefined, mine, x.jots);
+      w.seen.set(`jots ${id}`, mine);
       to.store.save();
     },
 
@@ -393,6 +411,45 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!GAMES.includes(id as never) || !small(what)) return;
       s().games[id] = what;
       to.store.save();
+    },
+
+    // ---------- sync ----------
+    syncLook: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.look(String(url), trusted && String(trusted))),
+    syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => to.sync.make(String(password), String(hint), String(computer))),
+    syncEnter: (text: string) => to.sync.answer(() => to.sync.enter(String(text))),
+    /** This window may go, so it gets its answer first */
+    syncJoin(how: string, computer: string, ownLayout: boolean) {
+      setImmediate(() => { try { to.sync.join(how === 'replace' ? 'replace' : 'join', String(computer), ownLayout === true); } catch (e) { dialog.showErrorBox('It could not be connected', e instanceof Error ? e.message : String(e)); } });
+    },
+    syncState: () => to.sync.view(),
+    syncNow: () => to.sync.run(),
+    syncDevices: () => to.sync.devices(),
+    syncRemoveDevice: (id: string) => to.sync.answer(async () => {
+      const d = to.sync.devices().find((x) => x.id === id);
+      if (!d || d.here || !(await sure(`Take ${d.name} off the list?`, 'It stops syncing, and needs your password to connect again. What is on it stays there. If you lost it, use “I lost a computer” instead: that makes a new key.', 'Take it off'))) return false;
+      await to.sync.removeDevice(id);
+      return true;
+    }),
+    syncPassword: (password: string, hint: string) => to.sync.answer(async () => { await to.sync.password(String(password), String(hint)); return true; }),
+    syncRecovery: () => to.sync.answer(() => to.sync.recovery()),
+    syncRenew: (password: string, hint: string) => to.sync.answer(() => to.sync.renew(String(password), String(hint))),
+    syncUnlock: (text: string) => to.sync.answer(async () => { await to.sync.unlock(String(text)); return true; }),
+    syncMove: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.move(String(url), trusted && String(trusted))),
+    syncChange: (x: { computer?: string; ownLayout?: boolean; ask?: boolean }) => to.sync.change(x ?? {}),
+    syncLeave: (wipe: boolean) => to.sync.answer(async () => {
+      if (!(await (wipe === true ? sure('Delete your Dockyard from the database?', 'It can’t be brought back from there. Every computer keeps what it has now, and they no longer sync.', 'Delete it') : sure('Stop syncing on this computer?', 'Everything stays on this computer and in your database. You can connect again with the address and your password.', 'Stop syncing')))) return false;
+      await to.sync.leave(wipe === true);
+      return true;
+    }),
+    /** Copies a secret, and takes it out of the clipboard again if it is still there after a while */
+    copySecret(text: string) {
+      clipboard.writeText(String(text));
+      setTimeout(async () => { if ((await clipboard.readText()) === text) clipboard.clear(); }, 60_000);
+    },
+    saveRecovery(text: string) {
+      const file = freeName(electron.getPath('downloads'), 'Dockyard recovery key.txt');
+      fs.writeFileSync(file, `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my synced Dockyard if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });
+      w.tell('toast', { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file });
     },
 
     // ---------- the rest ----------

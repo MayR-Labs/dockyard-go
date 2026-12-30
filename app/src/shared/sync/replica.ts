@@ -91,6 +91,14 @@ export class Replica {
     return !mine || !sameRec(mine, next);
   }
 
+  /** What the database has under this name can't be read, so the one from here has to go there again */
+  spoiled(key: string, rev: number): void {
+    if (rev <= (this.kept.revs[key] ?? 0) || !this.kept.records[key]) return;
+    this.kept.revs[key] = rev;
+    this.#mark(key);
+    this.#written();
+  }
+
   /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
   apply(state: Saved): Saved {
     const k = this.kept;

@@ -38,15 +38,24 @@ export class Store {
     }
   }
 
-  /** Takes another state. The file from before stays, under another name. */
-  replace(state: Saved): void {
+  /** The file as it is now stays, under another name */
+  copy(why: string): void {
     this.flush();
-    fs.copyFileSync(this.#file, `${this.#file}.before-restore-${Date.now()}`);
+    fs.copyFileSync(this.#file, `${this.#file}.${why}-${Date.now()}`);
+  }
+
+  /** Takes another state */
+  replace(state: Saved): void {
+    this.copy('before-restore');
     this.state = state;
     this.flush();
   }
 
+  /** Told whenever something is about to be saved */
+  onSave: (() => void) | null = null;
+
   save(): void {
+    this.onSave?.();
     this.#timer ??= setTimeout(() => this.#later(), 400);
   }
 
@@ -65,16 +74,21 @@ export class Store {
   flush(): void {
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = null;
-    const next = `${this.#file}.next`;
-    fs.writeFileSync(next, `${JSON.stringify(this.state, null, 1)}\n`, { mode: 0o600 });
-    for (let left = 12; ; left--) {
-      try {
-        return fs.renameSync(next, this.#file);
-      } catch (e) {
-        // On Windows a file can't be replaced while a virus scanner or a backup reads it
-        if (!left || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
-        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
-      }
+    writeSafely(this.#file, `${JSON.stringify(this.state, null, 1)}\n`);
+  }
+}
+
+/** There is never half a file. Only this user of the computer can read it */
+export function writeSafely(file: string, text: string): void {
+  const next = `${file}.next`;
+  fs.writeFileSync(next, text, { mode: 0o600 });
+  for (let left = 12; ; left--) {
+    try {
+      return fs.renameSync(next, file);
+    } catch (e) {
+      // On Windows a file can't be replaced while a virus scanner or a backup reads it
+      if (!left || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
 }

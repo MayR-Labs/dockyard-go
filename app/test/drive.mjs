@@ -132,10 +132,12 @@ export async function step(name, f) {
   try {
     await f();
     console.log(`ok    ${name} (${Date.now() - t} ms)`);
+    return true;
   } catch (e) {
     failed++;
     console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 4).join('\n      ')}`);
     await ui?.shot(`fail-${path.basename(process.argv[1], '.mjs')}-${failed}`);
+    return false;
   }
 }
 

@@ -89,7 +89,14 @@ function start(): void {
   app.on('activate', again);
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
   app.on('before-quit', () => { dockyard.quitting = true; });
-  app.on('will-quit', () => store.flush());
+  let ended = false;
+  app.on('will-quit', (e) => {
+    store.flush();
+    if (ended || !dockyard.sync.on) return;
+    // What was changed in the last seconds goes to the other computers too. That takes a moment, and never long
+    e.preventDefault();
+    void dockyard.sync.last().catch(() => {}).finally(() => { ended = true; store.flush(); app.quit(); });
+  });
   // A computer that shuts down may not wait for the rest
   process.on('SIGTERM', () => app.quit());
 }

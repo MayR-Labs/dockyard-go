@@ -9,6 +9,8 @@ const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'w
 await Promise.all([
   build({ ...common, entryPoints: ['src/main/main.ts'], outfile: `${out}/main.mjs`, platform: 'node', format: 'esm', target: 'node24' }),
   build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts', pdf: 'src/preload/pdf.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
+  // One for each kind of database, read only when somebody has that. What they can do without isn't there
+  build({ ...common, entryPoints: { postgres: 'src/main/sync/db/postgres.ts', mysql: 'src/main/sync/db/mysql.ts', mongo: 'src/main/sync/db/mongo.ts' }, outdir: `${out}/db`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24', external: ['electron', 'pg-native', 'cloudflare:sockets', 'kerberos', 'snappy', '@mongodb-js/zstd', '@aws-sdk/credential-providers', 'gcp-metadata', 'socks', 'aws4', 'mongodb-client-encryption'] }),
   build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
   build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', style: 'src/pdf/style.css' }, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
@@ -26,6 +28,7 @@ fs.copyFileSync('src/pdf/pdf.html', `${out}/pdf/pdf.html`);
 fs.copyFileSync(`${pdfjs}/build/pdf.worker.min.mjs`, `${out}/pdf/worker.mjs`);
 fs.copyFileSync(`${pdfjs}/LICENSE`, `${out}/pdf/pdfjs-LICENSE.txt`);
 fs.copyFileSync('node_modules/@cantoo/pdf-lib/LICENSE.md', `${out}/pdf/pdf-lib-LICENSE.txt`);
+for (const [name, file] of [['pg', 'LICENSE'], ['mysql2', 'License'], ['mongodb', 'LICENSE.md']]) fs.copyFileSync(`node_modules/${name}/${file}`, `${out}/db/${name}-LICENSE.txt`);
 fs.cpSync(`${pdfjs}/cmaps`, `${out}/pdf/cmaps`, { recursive: true });
 fs.cpSync(`${pdfjs}/standard_fonts`, `${out}/pdf/fonts`, { recursive: true });
 fs.cpSync(`${pdfjs}/iccs`, `${out}/pdf/iccs`, { recursive: true });

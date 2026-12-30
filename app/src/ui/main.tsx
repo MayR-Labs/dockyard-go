@@ -9,7 +9,7 @@ import { Adding, Catalogue, type Entry } from './catalogue.tsx';
 import { AppList } from './list.tsx';
 import { type Doors, Palette } from './palette.tsx';
 import { type Dev, Panes } from './panes.tsx';
-import { addTask } from './saved.ts';
+import { addTask, refresh } from './saved.ts';
 import { ring } from './sounds.ts';
 import { BarPanel, inUse, Pins } from './bar.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
@@ -33,7 +33,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'shared' | 'backup' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'shared' | 'backup' | 'sync' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -102,7 +102,8 @@ function Dockyard({ v }: { v: View }) {
   run.current = (what) => {
     const tool = toolOf(what);
     if (tool && v.off.includes(tool)) return setToast({ text: `${TOOLS[tool]}: turned off`, detail: 'Turn it on again under the three dots, Top bar and tools' });
-    if (what === 'close') { close(); setScreen(null); }
+    if (what === 'fresh') refresh();
+    else if (what === 'close') { close(); setScreen(null); }
     else if (what === 'enter') { close(); enter(); }
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
     else if (what === 'pdf') { close(); void act('pdf'); }
