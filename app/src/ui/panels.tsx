@@ -226,7 +226,7 @@ export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; a
 }
 
 /** What a right-click on an app offers */
-export function AppMenu({ v, a, at, close, open, beside, settings }: { v: View; a: AppView; at: Point; open: () => void; beside: () => void; settings: () => void } & Close) {
+export function AppMenu({ v, a, at, close, open, beside, settings, source }: { v: View; a: AppView; at: Point; open: () => void; beside: () => void; settings: () => void; source: () => void } & Close) {
   const w = v.workspaces.find((x) => x.apps.some((y) => y.id === a.id))!;
   const shown = a.id === w.open || a.id === w.second;
   const [moving, move] = useState(false);
@@ -235,7 +235,7 @@ export function AppMenu({ v, a, at, close, open, beside, settings }: { v: View; 
     { name: 'Back', run: () => move(false), keep: true }, null,
     ...others.map((x): Item => ({ name: x.name, run: () => void act('moveApp', a.id, x.id) })),
   ] : [
-    { name: 'Open', run: open }, { name: 'Open beside', run: beside, off: shown || w.apps.length < 2 }, { name: 'Open in browser', run: () => void act('outside', a.id) }, { name: 'Copy address', run: () => void act('copyAddress', a.id) },
+    { name: 'Open', run: open }, { name: 'Open beside', run: beside, off: shown || w.apps.length < 2 }, { name: 'Open in browser', run: () => void act('outside', a.id) }, { name: 'Copy address', run: () => void act('copyAddress', a.id) }, ...(v.off.includes('later') ? [] : [{ name: 'Read this page later', run: () => void act('readLater', a.id), off: !a.awake }]), ...(v.off.includes('source') ? [] : [{ name: 'View source', run: source, off: !a.awake || Boolean(a.failed) }]),
     null,
     { name: 'Reload', run: () => void act('reload', a.id), off: !a.awake }, { name: a.awake ? 'Sleep now' : 'Wake', run: () => void act(a.awake ? 'sleep' : 'wake', a.id) }, { name: a.sound ? 'Mute' : 'Turn the sound on', run: () => void act('changeApp', a.id, { sound: !a.sound }) },
     null,

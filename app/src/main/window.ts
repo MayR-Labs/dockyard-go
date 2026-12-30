@@ -103,6 +103,9 @@ export class ProfileWindow {
 
   shows(id: string): boolean { return this.#layout.panes.some((p) => p.id === id); }
 
+  /** The page to read that is in front, in place of the apps */
+  get reading(): string | null { return this.#layout.panes.find((p) => this.#to.reads.has(p.id))?.id ?? null; }
+
   /** Called by Dockyard's page, which knows where it left room */
   layout(l: Layout): void {
     const was = this.#layout.over;
@@ -122,10 +125,10 @@ export class ProfileWindow {
     const { width, height } = this.win.getContentBounds();
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
-    for (const a of m.appsOf(p)) {
-      const page = this.#to.pages.get(a.id);
+    for (const id of [...m.appsOf(p).map((a) => a.id), ...this.#to.reads.of(p.id)]) {
+      const page = this.#to.pages.get(id);
       if (!page || page.gone) continue;
-      const pane = this.#layout.panes.find((x) => x.id === a.id);
+      const pane = this.#layout.panes.find((x) => x.id === id);
       if (pane && !page.failed) {
         const r = pane.rect;
         const x = Math.max(0, Math.round(r.x));
@@ -161,7 +164,7 @@ export class ProfileWindow {
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
     const w = m.workspaceOf(p);
-    const id = w.side === 1 && w.second ? w.second : w.open;
+    const id = this.reading ?? (w.side === 1 && w.second ? w.second : w.open);
     const page = id ? this.#to.pages.get(id) : undefined;
     if (page && !page.gone && !page.failed && this.shows(id!)) page.contents.focus();
     else this.ui.webContents.focus();

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { dayOf } from '../shared/home.ts';
 import { countdown, type Days, inHours, leftOf, PHASES, READY, type Rules, type Run, SOUNDS, type Sound } from '../shared/timer.ts';
 import type { View } from '../shared/view.ts';
+import { Drawing } from './art.tsx';
 import { act, Choice, full, keysFor, Panel, Tile } from './parts.tsx';
 import { ring } from './sounds.ts';
 
@@ -34,7 +35,7 @@ export function Pill({ v, open }: { v: View; open: () => void }) {
   if (!r && !v.focusing) {
     return (
       <button class="icon" aria-label="Pomodoro" title={`Pomodoro and focus mode ${keysFor('timer')}`} onClick={open}>
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="10" cy="11.2" r="6.3" /><path d="M10 7.8v3.6l2.2 1.5M8 2.4h4" /></svg>
+        <Drawing of="timer" size={27} />
       </button>
     );
   }

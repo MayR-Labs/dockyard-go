@@ -129,7 +129,7 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
     lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...pick(w.home.show, Object.keys(w.home.show), 'show.') }));
     for (const w of p.workspaces) {
       lists('app', w.apps, (a) => ({ workspace: w.id, ...pick(a, APP) }));
-      lists('task', w.home.tasks, (t) => ({ workspace: w.id, text: t.text, done: t.done }));
+      lists('task', w.home.tasks, (t) => ({ workspace: w.id, text: t.text, done: t.done, ...(t.url ? { url: t.url } : {}) }));
       lists('jot', w.jots, (j) => ({ workspace: w.id, ...pick(j, JOT) }));
     }
   }

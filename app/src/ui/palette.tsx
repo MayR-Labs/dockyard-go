@@ -4,12 +4,12 @@ import type { Edge, Look, Tool } from '../shared/model.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
-import { addressFrom } from '../shared/web.ts';
+import { addressFrom, hostOf } from '../shared/web.ts';
 import { act, full, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
 interface Hit { key: string; name: string; more?: string; where: string; pic?: Pic; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
+export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -29,6 +29,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), ['person', p.solid], 'Profile')),
     cmd('Home', doors.home, 'home'), ...has('jots', cmd('Notes', doors.jots, { art: 'jots' })), ...has('tasks', cmd('Tasks', () => doors.run('tasks'), { art: 'tasks' })), ...has('games', cmd('Games', () => doors.game(null), { art: 'games' })),
     ...GAMES.flatMap((g) => has(g === 'typing' ? 'typing' : 'games', cmd(`Play ${GAME_NAMES[g]}`, () => doors.game(g), { art: g === 'typing' ? 'typing' : 'games' }, 'Game'))),
+    ...has('later', cmd('Read later', () => doors.run('later'), { art: 'later' })),
     ...has('qr', cmd('QR code of this page', () => doors.run('qr'), { art: 'qr' })),
     ...has('docs', cmd('Markdown editor', () => doors.run('docs'), { art: 'docs' })),
     ...has('pass', cmd('Passwords', () => doors.run('pass'), { art: 'pass' }), ...(current && v.pass.state !== 'none' ? [cmd('Sign in with a kept password', () => doors.run('key'), { art: 'pass' })] : []), ...(v.pass.state === 'open' ? [cmd('Lock passwords', () => void act('passLock'), { art: 'pass' })] : [])),
@@ -41,6 +42,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('timer', cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), { art: 'timer' }, 'Focus'), cmd('Pomodoro and focus mode', doors.timer, { art: 'timer' }, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'focus', 'Focus')),
     cmd('Add an app', doors.catalogue, 'add'), cmd('New workspace', () => doors.show('workspace'), 'workspace'),
     ...(current ? [
+      ...has('later', cmd('Read this page later', () => void act('readLater', current.id), { art: 'later' })), ...has('source', cmd('View the source of this page', () => doors.run('source'), { art: 'source' })),
       cmd('Back', () => void act('back', current.id), 'back'), cmd('Reload', () => void act('reload', current.id), 'reload'), cmd('Split view', doors.split, 'split'), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id), 'moon'), cmd(`Settings of ${full(current)}`, () => doors.show('settings'), 'settings'),
       ...has('fill', cmd('Fake fill the form', () => doors.run('fill'), { art: 'fill' })),
       cmd('Print, or save as a PDF', () => doors.run('print'), { art: 'print' }),
@@ -69,7 +71,9 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const more = q.length > 1 ? find(text, 3, v.mine).map((e): Hit => ({ key: `add ${e.url}`, name: `Add ${e.name}`, where: 'Catalogue', tile: e, run: go(() => doors.add(e)) })) : [];
   // What isn't an app or a command may be something to remember
   const task: Hit[] = q.length > 2 && !addressFrom(text) ? [{ key: 'task', name: `Add the task “${text.trim()}”`, where: 'Home', pic: { art: 'tasks' as const }, run: go(() => doors.task(text.trim())) }] : [];
-  const hits = [...known, ...more].slice(0, 9).concat(task);
+  const page = addressFrom(text);
+  const later = page ? has('later', { key: 'later', name: `Read ${hostOf(page)} later`, where: 'Read later', pic: { art: 'later' as const }, run: go(() => doors.later(page)) }) : [];
+  const hits = [...known, ...more].slice(0, 9).concat(task, later);
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
   const key = (e: KeyboardEvent) => {

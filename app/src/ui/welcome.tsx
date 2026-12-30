@@ -14,6 +14,7 @@ type Step = (typeof ALL)[number];
 const KIT: [Tool, string, string][] = [
   ['tasks', 'Tasks', 'A short list for each workspace'],
   ['jots', 'Notes', 'Write something down, over any app'],
+  ['later', 'Read later', 'Keep a page, and tick it off once it is read'],
   ['timer', 'Pomodoro', 'Rounds of focus, with the noise turned off'],
   ['shot', 'Screenshots', 'Of a page, whole or in part'],
   ['pdf', 'PDF', 'Write on one, sign it, arrange its pages'],
@@ -26,6 +27,7 @@ const KIT: [Tool, string, string][] = [
   ['pass', 'Passwords', 'Kept and filled in, locked with your key'],
   ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
   ['json', 'Data viewer', 'CSV, JSON, YAML, Markdown and more, easy to read'],
+  ['source', 'View source', 'What a page is made of, tidied up'],
   ['typing', 'Typing Test', 'See how fast your fingers are'],
   ['games', 'Games', 'Ten small ones, for a short break'],
 ];

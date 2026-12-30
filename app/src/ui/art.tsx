@@ -1,8 +1,9 @@
 import type { ComponentChildren } from 'preact';
+import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'fill' | 'ads' | 'pass';
+export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'fill' | 'ads' | 'pass' | 'later' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -17,7 +18,49 @@ const Pen = ({ x, y, k = 1, a = '#3b82f6', b = '#1e40af' }: { x: number; y: numb
   </g>
 );
 
-const DRAWN: Record<Art, ComponentChildren> = {
+/** A window with its list of apps, on the side where it is */
+const SIDE: Record<Edge | 'none', [x: number, y: number, w: number, h: number] | null> = { left: [11, 21, 11, 29], right: [42, 21, 11, 29], top: [11, 21, 42, 8], bottom: [11, 42, 42, 8], none: null };
+const Layout = ({ side }: { side: Edge | 'none' }) => { const at = SIDE[side]; const flat = side === 'top' || side === 'bottom'; return <>
+  <G id="l1" a="#7dd3fc" b="#0369a1" /><G id="l2" a="#fff" b="#dcecf7" up /><G id="l3" a="#ffb648" b="#f0780b" /><Ground y={58} r={23} />
+  <rect x="6" y="9" width="52" height="46" rx="10" fill={on('l1')} /><Shine d="M16 10.200h32" /><circle cx="13.500" cy="15.200" r="1.900" fill="#fff" fill-opacity=".85" /><circle cx="19.500" cy="15.200" r="1.900" fill="#fff" fill-opacity=".55" />
+  <rect x="11" y="21" width="42" height="29" rx="5" fill={on('l2')} />{at && <><rect x={at[0]} y={at[1]} width={at[2]} height={at[3]} rx="4" fill={on('l3')} />{[0, 1, 2].map((i) => <circle key={i} cx={flat ? at[0] + 7 + i * 8 : at[0] + 5.500} cy={flat ? at[1] + 4 : at[1] + 6 + i * 7.500} r="1.900" fill="#fff" />)}</>}
+</>; };
+
+const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
+  later: <>
+    <G id="v1" a="#8fd3ff" b="#2563c9" /><G id="v2" a="#fff" b="#dbe9fb" up /><G id="v3" a="#ff8a73" b="#d92d3f" /><Ground y={57} r={23} />
+    <path d="M5 16a5 5 0 0 1 5-5h12c5 0 8.500 1.800 10 5 1.500-3.200 5-5 10-5h12a5 5 0 0 1 5 5v31a5 5 0 0 1-5 5H42c-5 0-8 1-10 3.500C30 53 27 52 22 52H10a5 5 0 0 1-5-5Z" fill={on('v1')} />
+    <path d="M10 15h12.500c5 0 8 2 9.500 5.500V50c-2.500-2.200-6-3-10-3H10Z" fill={on('v2')} /><path d="M54 15H41.500c-5 0-8 2-9.500 5.500V50c2.500-2.200 6-3 10-3h12Z" fill="#fff" /><path d="M32 20.500V50" stroke="#a9c4e6" stroke-width="1.600" />
+    <path d="M15 24h11M15 31h11M15 38h7" stroke="#7fa3d1" stroke-width="2.800" stroke-linecap="round" /><path d="M39 11h11v23.500l-5.500-4.300-5.500 4.300Z" fill={on('v3')} /><Shine d="M40.500 12.400h8" />
+  </>,
+  source: <>
+    <G id="u1" a="#6ee7b7" b="#0b7285" /><Ground y={56} r={24} /><rect x="5" y="10" width="54" height="44" rx="10" fill={on('u1')} /><Shine d="M15 11.200h34" /><rect x="10" y="20" width="44" height="29" rx="6" fill="#062f3a" fill-opacity=".78" />
+    <circle cx="13" cy="15.400" r="1.900" fill="#fff" fill-opacity=".9" /><circle cx="19" cy="15.400" r="1.900" fill="#fff" fill-opacity=".6" />
+    <path d="m23.500 27.500-7 7 7 7M40.500 27.500l7 7-7 7" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><path d="m35 25.500-6 18" stroke="#ffd23f" stroke-width="4" stroke-linecap="round" />
+  </>,
+  home: <>
+    <G id="h1" a="#ff9a7a" b="#cf3a2b" /><G id="h2" a="#fff" b="#ffe3d3" up /><G id="h3" a="#5aa9ff" b="#1f4fc0" /><Ground y={57} r={22} />
+    <path d="M43 12h6.500v13H43Z" fill="#a8331f" /><path d="M13 29 32 14l19 15v22a5 5 0 0 1-5 5H18a5 5 0 0 1-5-5Z" fill={on('h2')} />
+    <path d="M29.300 8.200a4.400 4.400 0 0 1 5.400 0l23 18.300c3.300 2.700-.700 7.600-4 5L32 14.300 10.300 31.500c-3.300 2.600-7.300-2.300-4-5Z" fill={on('h1')} /><path d="M27 56V43.500a5 5 0 0 1 10 0V56Z" fill={on('h3')} /><circle cx="34.300" cy="49" r="1.200" fill="#ffd23f" /><circle cx="32" cy="29" r="4" fill="#ffd23f" />
+  </>,
+  notifications: <>
+    <G id="n1" a="#ffe28a" b="#f08c00" /><G id="n2" a="#ffb648" b="#c25e00" /><Ground y={58} r={19} />
+    <path d="M25 49h14a7 7 0 0 1-14 0Z" fill={on('n2')} /><circle cx="32" cy="9.500" r="4" fill={on('n2')} /><path d="M32 10c10.500 0 17 7.500 17 17.500 0 9 2 12.500 5.500 16 2.200 2.300 1 6.500-2.500 6.500H12c-3.500 0-4.700-4.200-2.500-6.500 3.500-3.500 5.500-7 5.500-16C15 17.500 21.500 10 32 10Z" fill={on('n1')} />
+    <path d="M22 27c0-5 2.500-9 7-10.500" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3.400" stroke-linecap="round" /><path d="M13.500 43.500h37" stroke="#a85700" stroke-opacity=".35" stroke-width="3" stroke-linecap="round" />
+  </>,
+  focus: <>
+    <G id="z1" a="#c4a5ff" b="#5b2fd0" /><G id="z2" a="#fff" b="#e6dcff" up /><Ground y={58} r={20} /><circle cx="31" cy="33" r="24" fill={on('z1')} /><circle cx="31" cy="33" r="17.500" fill={on('z2')} /><circle cx="31" cy="33" r="11.500" fill={on('z1')} /><circle cx="31" cy="33" r="5" fill="#fff" />
+    <path d="M31 33 50 14" stroke="#17242c" stroke-width="3.400" stroke-linecap="round" /><path d="m46 18 1-9 7-6 1.500 6.500L62 11l-6 7Z" fill="#ff6b5e" /><path d="m46 18 9.500-8.500L62 11l-6 7Z" fill="#c9302c" />
+  </>,
+  catalogue: <>
+    <G id="y1" a="#7ee8a2" b="#0f8a57" /><Ground y={57} r={22} />
+    <rect x="7" y="8" width="21" height="21" rx="7" fill="#5aa9ff" /><rect x="7" y="33" width="21" height="21" rx="7" fill="#ffb02e" /><rect x="33" y="8" width="21" height="21" rx="7" fill="#ff7a8f" /><Shine d="M13 9.300h9M39 9.300h9M13 34.300h9" />
+    <circle cx="44.500" cy="43.500" r="14" fill={on('y1')} stroke="#fff" stroke-width="2.200" /><path d="M44.500 37v13M38 43.500h13" stroke="#fff" stroke-width="4.200" stroke-linecap="round" />
+  </>,
+  theme: <>
+    <G id="i1" a="#fff1dc" b="#e2b27c" /><Ground y={57} r={22} /><path d="M32 7C17 7 5 17.500 5 31.500S16.500 56 30 56c5.500 0 7-3.500 5.500-7.300-1.700-4.500 1-8.700 6-8.700H50c5.500 0 9-3.500 9-9.500C59 17 47 7 32 7Z" fill={on('i1')} /><Shine d="M15 17c4-5 10-8 17-8" o={0.9} w={1.8} />
+    <circle cx="17" cy="33" r="5" fill="#e0344f" /><circle cx="22" cy="20.500" r="5" fill="#ff9f1c" /><circle cx="36" cy="16.500" r="5" fill="#22b573" /><circle cx="48" cy="25" r="5" fill="#2f7ff0" /><circle cx="24" cy="45.500" r="4.600" fill="#8b5cf6" />
+  </>,
   tasks: <>
     <G id="t1" a="#a7f3d0" b="#5fd3a7" /><G id="t2" a="#2fcf95" b="#077a55" />
     <Ground /><rect x="16" y="7" width="38" height="44" rx="9" fill={on('t1')} transform="rotate(8 35 29)" /><rect x="10" y="11" width="40" height="45" rx="9" fill={on('t2')} /><Shine d="M18 12.200h23" />
@@ -95,9 +138,9 @@ const DRAWN: Record<Art, ComponentChildren> = {
     <path d="m33 50 13.500-19" stroke="#3b1d5e" stroke-width="5" stroke-linecap="round" /><path d="m43.700 35 2.800-4" stroke="#fff" stroke-width="5" stroke-linecap="round" /><path d="M50 9c1.500 7.500 3.500 9.500 11 11-7.500 1.500-9.500 3.500-11 11-1.500-7.500-3.500-9.500-11-11 7.500-1.500 9.500-3.500 11-11Z" fill={on('f2')} stroke="#fff" stroke-width="1.400" stroke-linejoin="round" />
   </>,
   pass: <>
-    <G id="k1" a="#ffe08a" b="#f59f00" /><G id="k2" a="#8b7bff" b="#3f2bb8" /><G id="k3" a="#e9e4ff" b="#b3a5ff" up /><Ground r={21} />
-    <path d="M20 27v-7a12 12 0 0 1 24 0v7" fill="none" stroke={on('k3')} stroke-width="6" stroke-linecap="round" /><rect x="9" y="25" width="46" height="31" rx="10" fill={on('k2')} /><Shine d="M18 26.400h28" />
-    <circle cx="23" cy="40.500" r="8" fill={on('k1')} /><circle cx="23" cy="40.500" r="3" fill="#3f2bb8" /><path d="M30 40.500h18M43 40.500v6M48 40.500v4.500" fill="none" stroke={on('k1')} stroke-width="4.400" stroke-linecap="round" stroke-linejoin="round" /><path d="M31 39.700h15" stroke="#fff" stroke-opacity=".6" stroke-width="1.100" stroke-linecap="round" />
+    <G id="o1" a="#ffe08a" b="#f59f00" /><G id="o2" a="#8b7bff" b="#3f2bb8" /><G id="o3" a="#e9e4ff" b="#b3a5ff" up /><Ground r={21} />
+    <path d="M20 27v-7a12 12 0 0 1 24 0v7" fill="none" stroke={on('o3')} stroke-width="6" stroke-linecap="round" /><rect x="9" y="25" width="46" height="31" rx="10" fill={on('o2')} /><Shine d="M18 26.400h28" />
+    <circle cx="23" cy="40.500" r="8" fill={on('o1')} /><circle cx="23" cy="40.500" r="3" fill="#3f2bb8" /><path d="M30 40.500h18M43 40.500v6M48 40.500v4.500" fill="none" stroke={on('o1')} stroke-width="4.400" stroke-linecap="round" stroke-linejoin="round" /><path d="M31 39.700h15" stroke="#fff" stroke-opacity=".6" stroke-width="1.100" stroke-linecap="round" />
   </>,
   ads: <>
     <G id="b1" a="#5eead4" b="#0f766e" /><G id="b2" a="#0f9488" b="#064e49" /><Ground r={16} />
@@ -106,7 +149,7 @@ const DRAWN: Record<Art, ComponentChildren> = {
   </>,
 };
 
-export const Drawing = ({ of, size = 56 }: { of: Art; size?: number }) => <svg class="drawing" aria-hidden="true" width={size} height={size} viewBox="0 0 64 64" fill="none">{DRAWN[of]}</svg>;
+export const Drawing = ({ of, size = 56, side = 'left', off = false }: { of: Art; size?: number; /** Where the apps are listed, for that of the layout */ side?: Edge | null | undefined; /** Struck through */ off?: boolean }) => <svg class="drawing" aria-hidden="true" width={size} height={size} viewBox="0 0 64 64" fill="none">{of === 'layout' ? <Layout side={side ?? 'none'} /> : DRAWN[of]}{off && <><path d="M10 9 55 54" stroke="#fff" stroke-width="10" stroke-linecap="round" /><path d="M10 9 55 54" stroke="#cc3340" stroke-width="5.500" stroke-linecap="round" /></>}</svg>;
 
 /** Lines for what is a command and not a tool, on a field of 18 by 18 */
 const SIGNS = {

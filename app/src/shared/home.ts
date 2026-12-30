@@ -3,8 +3,9 @@
 import { calendarFrom } from './calendar.ts';
 import { bool, cleanName, id, list, num, oneOf, rec, str, within } from './read.ts';
 import { type Place, readPlace } from './weather.ts';
+import { addressFrom, decoded, hostOf } from './web.ts';
 
-export interface Task { id: string; text: string; done: boolean }
+export interface Task { id: string; text: string; done: boolean; /** A page to read later. Reading it is the task */ url?: string }
 /** A note of the person's own. What sites send are notifications. */
 export interface Jot { id: string; title: string; text: string; at: number }
 
@@ -44,12 +45,28 @@ export interface Me {
   calendars: string[];
 }
 
-export const LIMIT = { tasks: 300, task: 300, jots: 300, jot: 40_000, title: 120, aim: 140, quotes: 8000, photos: 24, calendars: 8 };
+export const LIMIT = { tasks: 300, task: 300, url: 2000, jots: 300, jot: 40_000, title: 120, aim: 140, quotes: 8000, photos: 24, calendars: 8 };
 
 export const newHome = (): Home => ({ first: false, tasks: [], aim: { text: '', day: '', done: false }, show: { clock: true, greeting: true, aim: true, timer: true, tasks: true, jots: true, quote: true, weather: true, calendar: true }, skip: 0 });
 export const newMe = (): Me => ({ name: '', asked: false, sounds: true, h24: true, photos: 'dockyard', quotes: '', place: null, fahrenheit: false, calendars: [] });
 
 const line = (v: unknown, max: number) => cleanName(str(v, ''), '', max);
+
+/** The address of a page to read later, if it is one */
+export const linkFrom = (v: unknown): string | null => { const url = typeof v === 'string' && v.length <= LIMIT.url ? addressFrom(v) : null; return url && url.length <= LIMIT.url ? url : null; };
+/** An address that was written as one. A task called package.json is only a task */
+export const linkIn = (text: string): string | null => (/^(https?:\/\/|www\.)/i.test(text.trim()) ? linkFrom(text) : null);
+/** What a page is called until its title is known */
+export const linkName = (url: string): string => { const u = URL.parse(url); return u ? `${hostOf(url)}${decoded(u.pathname).replace(/\/$/, '')}`.slice(0, 120) : url; };
+/** With a page to read at the end of what is still to do. Null if it is there already, or there is no room */
+export function withLink(tasks: Task[], made: Task & { url: string }): Task[] | null {
+  if (tasks.length >= LIMIT.tasks || tasks.some((t) => t.url === made.url && !t.done)) return null;
+  return withTask(tasks, made);
+}
+/** The finished ones are at the end */
+export const withTask = (tasks: Task[], made: Task): Task[] => { const at = tasks.findIndex((t) => t.done); return at < 0 ? [...tasks, made] : tasks.toSpliced(at, 0, made); };
+
+const withUrl = (url: string | null) => (url ? { url } : {});
 
 /** Takes what is good of a change, or of a file, and keeps the rest as it was */
 export function readHome(raw: unknown, was: Home): Home {
@@ -58,7 +75,7 @@ export function readHome(raw: unknown, was: Home): Home {
   const show = rec(h.show);
   return {
     first: bool(h.first, was.first),
-    tasks: Array.isArray(h.tasks) ? h.tasks.slice(0, LIMIT.tasks).map(rec).map((t) => ({ id: id(t.id), text: line(t.text, LIMIT.task), done: bool(t.done, false) })).filter((t) => t.text) : was.tasks,
+    tasks: Array.isArray(h.tasks) ? h.tasks.slice(0, LIMIT.tasks).map(rec).map((t) => ({ id: id(t.id), text: line(t.text, LIMIT.task), done: bool(t.done, false), ...withUrl(linkFrom(t.url)) })).filter((t) => t.text) : was.tasks,
     aim: 'aim' in h ? { text: line(aim.text, LIMIT.aim), day: /^\d{4}-\d\d-\d\d$/.test(str(aim.day, '')) ? (aim.day as string) : '', done: bool(aim.done, false) } : was.aim,
     show: Object.fromEntries((Object.keys(HOME_PARTS) as HomePart[]).map((k) => [k, bool(show[k], was.show[k])])) as Home['show'],
     skip: Math.round(within(h.skip, 0, 1e6, was.skip)),

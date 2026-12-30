@@ -3,19 +3,20 @@ import { LIMIT, type Task } from '../shared/home.ts';
 import type { WorkspaceView } from '../shared/view.ts';
 import { confetti } from './confetti.ts';
 import { Icon, Panel } from './parts.tsx';
-import { addTask, changeHome, useHome } from './saved.ts';
+import { hostOf } from '../shared/web.ts';
+import { addTask, changeHome, reader, useHome } from './saved.ts';
 import { put, useSort } from './sort.ts';
 
-function Line({ t, change, move, next }: { t: Task; change: (x: Partial<Task> | null) => void; move: (by: number) => void; next: () => void }) {
+function Line({ t, open, change, move, next }: { t: Task; open: () => void; change: (x: Partial<Task> | null) => void; move: (by: number) => void; next: () => void }) {
   return (
     <div class={`one ${t.done ? 'done' : ''}`} data-task={t.id}>
       <button class="tick" role="checkbox" aria-checked={t.done} aria-label={t.text} onClick={(e) => { if (!t.done) confetti(e.currentTarget); change({ done: !t.done }); }}>{t.done && <Icon name="check" />}</button>
-      <textarea rows={1} aria-label={`Change ${t.text}`} maxLength={LIMIT.task} defaultValue={t.text} key={t.text}
+      {t.url ? <button class="page_" title={t.url} aria-label={`Open ${t.text}`} onClick={open} onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(e.key === 'ArrowUp' ? -1 : 1); } }}><span>{t.text}</span><small>{hostOf(t.url)}</small></button> : <textarea rows={1} aria-label={`Change ${t.text}`} maxLength={LIMIT.task} defaultValue={t.text} key={t.text}
         onBlur={(e) => { const text = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (text !== t.text) change(text ? { text } : null); }}
         onKeyDown={(e) => {
           if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); next(); }
           if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(e.key === 'ArrowUp' ? -1 : 1); }
-        }} />
+        }} />}
       <button class="take" aria-label={`Delete ${t.text}`} title="Delete" onClick={() => change(null)}><Icon name="close" /></button>
     </div>
   );
@@ -40,7 +41,7 @@ export function Tasks({ id, tasks, name = 'Tasks' }: { id: string; tasks: Task[]
         {tasks.map((t, i) => (
           <li key={t.id} class="line" data-sort={t.id}>
             <span class="hold" aria-hidden="true" title="Drag to move it" onPointerDown={grab(t.id).onPointerDown} />
-            <Line t={t} change={change(t)} move={(by) => place(t.id, i + by)} next={() => field.current?.focus()} />
+            <Line t={t} open={() => reader.open(id, t.id)} change={change(t)} move={(by) => place(t.id, i + by)} next={() => field.current?.focus()} />
           </li>
         ))}
       </ul>

@@ -83,6 +83,7 @@ li.on .small { box-shadow: 0 0 0 3px var(--accentInk); }
 .styles .icon[class*=type-] { width: 32px; height: 32px; font: 700 16px Georgia, 'Times New Roman', serif; }
 .styles .type-italic { font-style: italic !important; } .styles .type-under { text-decoration: underline; } .styles .type-strike { text-decoration: line-through; }
 @media (max-width: 1100px) { .styles { left: 50%; max-width: calc(100% - 24px); flex-wrap: wrap; justify-content: center; } }
+.much { display: flex; align-items: center; gap: 10px; padding: 0 6px 0 10px; font-weight: 600; white-space: nowrap; } .much input { width: 130px; accent-color: var(--fill); }
 .warn { position: absolute; left: 180px; top: 10px; padding: 6px 12px; border-radius: 14px; background: var(--surface); color: var(--ink2); font-size: 13px; pointer-events: none; }
 .says { position: absolute; left: 50%; bottom: 84px; translate: -50% 0; z-index: 5; max-width: calc(100% - 40px); display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 18px; border-radius: 24px; background: var(--ink); color: var(--surface); }
 .says button { flex: none; white-space: nowrap; }

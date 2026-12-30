@@ -1,11 +1,12 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { cutPaper, USUAL_CUT } from '../shared/ink.ts';
 import { newId } from '../shared/read.ts';
 import { put, useSort } from '../ui/sort.ts';
 import { bake } from './bake.ts';
 import { Drawn, even, Hold, isPlaced, type Look, lookOf, newShape, pictured, place, restyled, sizeOf, Styles, useFaces, Writing } from './items.tsx';
 import { type Doc, Locked, openPdf, Paper } from './paper.tsx';
-import { inkBox, type InkItem, type Item, LINE, type PageState, plan, type Point, scaled, shifted, straight, svgPath, type TextItem, turned, unturn } from './model.ts';
+import { type ImageItem, inkBox, type InkItem, type Item, LINE, type PageState, plan, type Point, scaled, shifted, straight, svgPath, type TextItem, turned, unturn } from './model.ts';
 
 interface Bridge {
   ready(): Promise<{ colors: Record<string, string>; dark: boolean; mac: boolean; file: { name: string; data: Uint8Array } | null; gone: boolean }>;
@@ -121,8 +122,21 @@ function PageView({ p, doc, number, scale, tool, look, faces, picked, pick, chan
   );
 }
 
-/** A small field to write one's name in, with a mouse, a finger or a pen */
-function Sign({ close, use }: { close: () => void; use: (strokes: Point[][]) => void }) {
+const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); [c.width, c.height] = [Math.max(1, Math.round(w)), Math.max(1, Math.round(h))]; return c; };
+/** Without its paper, if there is any. `close` leaves out what is empty around the ink, also of the one with paper */
+function withoutPaper(c: HTMLCanvasElement, how: number, close: boolean): { src: string; from: string; w: number; h: number } | null {
+  const pen = c.getContext('2d', { willReadFrequently: true })!;
+  const made = cutPaper(pen.getImageData(0, 0, c.width, c.height), how);
+  if (!made) return null;
+  const { x, y, w, h } = close ? made.box : { x: 0, y: 0, w: c.width, h: c.height };
+  const [ink, whole] = [canvas(w, h), canvas(w, h)];
+  ink.getContext('2d')!.putImageData(new ImageData(made.data, c.width, c.height), -x, -y);
+  whole.getContext('2d')!.drawImage(c, -x, -y);
+  return { src: ink.toDataURL('image/png'), from: whole.toDataURL('image/jpeg', 0.92), w, h };
+}
+
+/** A small field to write one's name in, with a mouse, a finger or a pen. Or a photo of it on paper */
+function Sign({ close, use, photo }: { close: () => void; use: (strokes: Point[][]) => void; photo: () => void }) {
   const [all, setAll] = useState<Point[][]>([]);
   const box = useRef<SVGSVGElement>(null);
   const on = useRef(false);
@@ -136,8 +150,23 @@ function Sign({ close, use }: { close: () => void; use: (strokes: Point[][]) => 
           <path d={svgPath(all)} fill="none" stroke="#14233b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
         <p>It is a drawing of your name, as on paper. Dockyard doesn’t keep it. Where the law or a bank asks for a digital signature with a certificate, this isn’t one.</p>
-        <div class="row"><button class="calm" onClick={() => setAll([])} disabled={!all.length}>Clear</button><span class="grow" /><button class="calm" ref={(el) => { if (el && !el.dataset.once) { el.dataset.once = '1'; el.focus(); } }} onClick={close}>Cancel</button><button class="main" disabled={!all.length} onClick={() => use(all)}>Put it on the page</button></div>
+        <div class="row"><button class="calm" onClick={() => setAll([])} disabled={!all.length}>Clear</button><button class="calm" title="A photo or a scan of it on paper. The paper is taken away" onClick={photo}>Use a photo of it</button><span class="grow" /><button class="calm" ref={(el) => { if (el && !el.dataset.once) { el.dataset.once = '1'; el.focus(); } }} onClick={close}>Cancel</button><button class="main" disabled={!all.length} onClick={() => use(all)}>Put it on the page</button></div>
       </section>
+    </div>
+  );
+}
+
+/** What can be done with a picture: without its paper, a signature lies on the page as if it was written there */
+function Paperless({ i, cut, remove }: { i: ImageItem; cut: (i: ImageItem, how: number | null) => Promise<unknown>; remove: () => void }) {
+  const [how, setHow] = useState(i.cut?.how ?? USUAL_CUT);
+  const [busy, setBusy] = useState(false);
+  const does = (x: number | null) => { setBusy(true); setTimeout(() => void cut(i, x).finally(() => setBusy(false)), 20); };
+  useEffect(() => { if (i.cut) setHow(i.cut.how); }, [i.cut?.how]);
+  return (
+    <div class="styles" role="group" aria-label="The picture">
+      <button type="button" class={`size ${i.cut ? 'on' : ''}`} aria-pressed={Boolean(i.cut)} disabled={busy} title="For something written on paper: only the ink stays" onClick={() => does(i.cut ? null : how)}>{busy ? 'One moment' : 'Remove the paper'}</button>
+      {i.cut && <label class="much">How much<input type="range" min={0} max={100} step={5} value={Math.round(how * 100)} aria-valuetext={`${Math.round(how * 100)} percent`} disabled={busy} onInput={(e) => setHow(Number(e.currentTarget.value) / 100)} onChange={(e) => does(Number(e.currentTarget.value) / 100)} /></label>}
+      <i /><button type="button" class="icon" aria-label="Delete it" title="Delete it" onClick={remove}><Icon name="bin" /></button>
     </div>
   );
 }
@@ -177,6 +206,8 @@ function Editor() {
   const faces = useFaces();
   const files = useRef<HTMLInputElement>(null);
   const pictures = useRef<HTMLInputElement>(null);
+  /** The next picture is of a signature */
+  const signs = useRef(false);
 
   useEffect(() => { void bridge.dirty(pages !== clean.current); }, [pages]);
   const set = (next: PageState[], quiet = false) => {
@@ -273,23 +304,39 @@ function Editor() {
     return [r.width / 2 / scale, (y - r.top) / scale];
   };
   const add = (p: PageState, i: Item) => { items(p.id, [...p.items, i]); setTool('pick'); pick(i.id); };
-  const picture = async (f: File) => {
+  const picture = async (f: File, sign = false) => {
     if (!here) return;
     const size = docs.current[here.doc]!.sizes[here.n]!;
     const bitmap = await createImageBitmap(f).catch(() => null);
     if (!bitmap) return say({ text: 'That file isn’t a picture that can be read.' });
     // Large photos would make a large file, and nobody sees more than this on paper
     const k = Math.min(1, 2200 / Math.max(bitmap.width, bitmap.height));
-    const c = document.createElement('canvas');
-    [c.width, c.height] = [Math.max(1, Math.round(bitmap.width * k)), Math.max(1, Math.round(bitmap.height * k))];
-    c.getContext('2d')!.drawImage(bitmap, 0, 0, c.width, c.height);
-    const src = f.type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.9) : c.toDataURL('image/png');
+    const c = canvas(bitmap.width * k, bitmap.height * k);
+    c.getContext('2d', { willReadFrequently: true })!.drawImage(bitmap, 0, 0, c.width, c.height);
+    const ink = sign ? withoutPaper(c, USUAL_CUT, true) : null;
+    if (sign && !ink) say({ text: 'There was no paper to take away from that picture, so it is as it was.' });
+    const src = ink?.src ?? (f.type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.9) : c.toDataURL('image/png'));
+    const [wide, high] = ink ? [ink.w, ink.h] : [c.width, c.height];
     const seen = here.turn % 180 ? size.h : size.w;
-    const w = Math.min(seen * 0.5, c.width * 0.75);
-    const h = (w * c.height) / c.width;
+    const w = sign ? Math.min(170, (80 * wide) / high) : Math.min(seen * 0.5, wide * 0.75);
+    const h = (w * high) / wide;
     const m = middle(here);
     const [x, y] = unturn([m[0] - w / 2, m[1] - h / 2], here.turn, size.w, size.h);
-    add(here, { id: newId(), kind: 'image', x, y, w, h, src, turn: here.turn });
+    add(here, { id: newId(), kind: 'image', x, y, w, h, src, turn: here.turn, ...(ink ? { cut: { from: ink.from, how: USUAL_CUT } } : {}) });
+  };
+  /** Takes the paper of a picture away, more or less of it, or puts it back with `null` */
+  const cut = async (i: ImageItem, how: number | null) => {
+    const { cut: was, ...plain } = i;
+    const put = (next: ImageItem) => setPages((now) => { const all = now.map((p) => (p.items.includes(i) ? { ...p, items: p.items.map((x) => (x === i ? next : x)) } : p)); past.current = [...past.current.slice(-99), now]; future.current = []; return all; });
+    if (how === null) return was && put({ ...plain, src: was.from });
+    const image = new Image();
+    image.src = was?.from ?? i.src;
+    await image.decode();
+    const c = canvas(image.naturalWidth, image.naturalHeight);
+    c.getContext('2d', { willReadFrequently: true })!.drawImage(image, 0, 0);
+    const made = withoutPaper(c, how, false);
+    if (!made) return say({ text: was ? 'Nothing would be left with that much taken away.' : 'There is no paper to take away from this picture. It works for something written or drawn on paper.' });
+    put({ ...plain, src: made.src, cut: { from: was?.from ?? i.src, how } });
   };
   const signed = (strokes: Point[][]) => {
     setAsks(null);
@@ -363,7 +410,7 @@ function Editor() {
   return (
     <div class={`editor ${ready.dark ? 'dark' : ''}`} style={vars} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const all = [...(e.dataTransfer?.files ?? [])]; const image = all.find((f) => f.type.startsWith('image/')); if (image && pages.length) void picture(image); else void take(all.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))); }}>
       <input ref={files} type="file" id="pdf-file" class="gone" tabIndex={-1} aria-hidden="true" accept="application/pdf,.pdf" multiple onChange={(e) => { const all = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void take(all); }} />
-      <input ref={pictures} type="file" id="picture-file" class="gone" tabIndex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void picture(f); }} />
+      <input ref={pictures} type="file" id="picture-file" class="gone" tabIndex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; const sign = signs.current; signs.current = false; if (f) { setAsks(null); void picture(f, sign); } }} />
       {!pages.length ? (
         <main class="empty">
           <div class="leaf" aria-hidden="true"><Icon name="add" /></div>
@@ -377,7 +424,7 @@ function Editor() {
         <>
           <header>
             <div class="group" role="group" aria-label="Tools">{toolButton('pick', 'Select', 'V')}{toolButton('text', 'Text', 'T')}{toolButton('draw', 'Draw', 'D')}{toolButton('marker', 'Highlight', 'H')}{toolButton('shape', 'Shape', 'S')}
-              <button class="tool" title="Put a picture on the page" onClick={() => pictures.current!.click()}><Icon name="image" /><span>Picture</span></button>
+              <button class="tool" title="Put a picture on the page" onClick={() => { signs.current = false; pictures.current!.click(); }}><Icon name="image" /><span>Picture</span></button>
               <button class="tool" title="Sign with your hand" onClick={() => { choose('pick'); setAsks('sign'); }}><Icon name="sign" /><span>Sign</span></button>
             </div>
             <span class="grow" />
@@ -416,13 +463,13 @@ function Editor() {
             {kind !== 'pick' && (
               <Styles kind={kind} look={seen} sizes={SIZES[kind]} set={restyle}>{found && <button type="button" class="icon" aria-label="Delete it" title="Delete it" onClick={remove}><Icon name="bin" /></button>}</Styles>
             )}
-            {kind === 'pick' && found && <div class="styles"><button class="size" onClick={remove}>Delete it</button></div>}
+            {kind === 'pick' && found?.i.kind === 'image' && <Paperless key={found.i.id} i={found.i} cut={cut} remove={remove} />}
             {(tool === 'draw' || tool === 'marker') && <p class="warn">To hide something for good, drawing over it isn’t enough: it stays in the file.</p>}
           </div>
           {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={() => void bridge.show()}>Show it</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}><Icon name="close" /></button></div>}
         </>
       )}
-      {asks === 'sign' && <Sign close={() => setAsks(null)} use={signed} />}
+      {asks === 'sign' && <Sign close={() => setAsks(null)} use={signed} photo={() => { signs.current = true; pictures.current!.click(); }} />}
       {asks && asks !== 'sign' && <Password name={asks.name} wrong={asks.wrong} forbids={asks.forbids} close={() => setAsks(null)} tell={(word) => void load(asks.name, asks.data, asks.then, word)} />}
     </div>
   );

@@ -11,16 +11,17 @@ export function setMenu(to: Dockyard): void {
   /** The label and the keys of a shortcut, from the one list of them */
   const k = (id: KeyId, more = '') => ({ label: KEYS[id][1] + more, accelerator: keyOf(id, mac) });
   const tell = (id: KeyId, c: Command, more = ''): MenuItemConstructorOptions => ({ ...k(id, more), click: say(c) });
-  const run = (f: (a: Actions, app: string | null, w: m.Workspace) => unknown) => () => {
+  /** With the page that is in front. That may be one to read, and `apps` leaves those out */
+  const run = (f: (a: Actions, app: string | null, w: m.Workspace) => unknown, apps = false) => () => {
     const w = to.front();
     const p = w && m.profileOf(to.state, w.profile);
     if (!w || !p) return;
     const x = m.workspaceOf(p);
-    void f(actions(to, w), x.side === 1 && x.second ? x.second : x.open, x);
+    void f(actions(to, w), (!apps && w.reading) || (x.side === 1 && x.second ? x.second : x.open), x);
   };
   /** The same, for something that shows an app: whatever is in front of the apps goes away */
   const go = (f: (a: Actions, app: string | null, w: m.Workspace) => unknown) => {
-    const click = run(f);
+    const click = run(f, true);
     return () => {
       click();
       to.front()?.tell('command', 'close');
@@ -113,6 +114,8 @@ export function setMenu(to: Dockyard): void {
       tell('find', 'find', '…'),
       tell('shot', 'shot', '…'),
       tell('key', 'key'),
+      onApp('later', (a, id) => a.readLater(id)),
+      tell('source', 'source'),
       onApp('copyAddress', (a, id) => a.copyAddress(id)),
       line,
       onApp('zoomIn', (a, id) => a.zoom(id, 1)),
@@ -125,6 +128,7 @@ export function setMenu(to: Dockyard): void {
       line,
       tell('tasks', 'tasks'),
       tell('jots', 'jots'),
+      { label: 'Read later', click: say('later') },
       tell('notifications', 'notifications'),
       tell('settings', 'settings'),
       ...(mac ? [] : [tell('theme', 'theme')]),

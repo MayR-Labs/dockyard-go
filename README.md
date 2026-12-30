@@ -65,7 +65,9 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
-- **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, and arrange their pages. Dockyard saves a copy.
+- **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, also from a photo of it without the paper, and arrange their pages. Dockyard saves a copy.
+- **🔖 Read later**: keep any link or page as a task. It opens in a tab of its own, and marking it as read finishes the task.
+- **🔎 View source** of any page, as it was sent or as it is now, tidied up and searchable.
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
 - **✍️ A Markdown editor** with maths, tables, code and diagrams, on real pages. Save as a PDF, a web page or Markdown. Your documents go along with sync.
@@ -77,7 +79,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧾 A data viewer** for CSV, TSV, JSON, XML, YAML, TOML and Markdown: tables to sort and search, trees with the path of each value, and pages that are easy to read. On a page, for a download, or for any file of yours.
 - **🔑 Passwords**, if you want: kept when you sign in, filled in with one click, and only on the exact site. They are locked with a key that only you have, and offered to the right login of a site. [How it works](docs/passwords.md).
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
-- **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was.
+- **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was. Without the internet they take the place of an app that can't be loaded.
 - **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database of your own only if you turn on sync.
 
 ---
@@ -147,6 +149,7 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app |
 | `⌘T`, `⌘N` | Add an app, new workspace |
 | `⌘\`, `⌘;` | Split view, and go to its other side |
+| `⌥⌘L`, `⌥⌘U` | Read this page later, view its source. `Alt+L`, `Alt+U` |
 | `⌘F`, `⌘R`, `⌘P` | Find in page, reload, print or save as a PDF |
 | `⌘[`, `⌘]`, `⌘⇧H` | Back, forward, the start page of the app |
 | `⌘+`, `⌘-`, `⌘0` | Zoom |

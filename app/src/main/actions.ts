@@ -11,6 +11,8 @@ import { isArt } from '../shared/read.ts';
 import { formatOf } from '../shared/data.ts';
 import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
 import type { Layout, Part } from '../shared/view.ts';
+import { sourceOf } from './source.ts';
+import { readLogin } from './reads.ts';
 import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
@@ -196,11 +198,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     reload(id: string, whole = false) {
       const x = page(id);
       if (!x) return void to.wake(id);
-      x.failed = null;
-      if (x.contents.isCrashed() || !x.contents.getURL()) void x.contents.loadURL(x.address).catch(() => {});
-      else if (whole) x.contents.reloadIgnoringCache();
-      else x.contents.reload();
-      to.changed();
+      x.again(whole);
+    },
+    /** There may be internet again: what couldn't be loaded without it is tried once more */
+    online() {
+      for (const id of [...m.appsOf(p()).map((a) => a.id), ...to.reads.of(w.profile)]) { const x = to.pages.get(id); if (x?.offline && !x.loading) x.again(); }
     },
     stop: (id: string) => page(id)?.contents.stop(),
     home: (id: string) => void page(id)?.contents.loadURL(own(id).app.url).catch(() => {}),
@@ -213,6 +215,26 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (text) page(id)?.contents.findInPage(String(text), { forward, findNext: !next });
       else page(id)?.contents.stopFindInPage('clearSelection');
     },
+    // ---------- to read later ----------
+    readLater(id: string) {
+      if (s().off.includes('later')) return w.tell('toast', { text: 'Read later: turned off', detail: 'Turn it on again under the three dots, Top bar and tools' });
+      const at = own(id);
+      const x = page(id);
+      if (x && !x.failed) to.reads.add(w, at.workspace, x.contents.getURL(), x.contents.getTitle());
+      else to.reads.add(w, at.workspace, x?.address ?? at.app.url, at.app.name);
+    },
+    addLater: (id: string, address: string) => to.reads.add(w, place(id), String(address)),
+    /** Opens it in a tab, and tells which */
+    read: (workspace: string, task: string) => to.reads.open(w.profile, place(workspace).id, String(task)),
+    readDone(id: string, done: boolean) { own(id); to.reads.done(id, done === true); },
+    closeRead(id: string) { own(id); if (to.reads.has(id)) to.sleep(id); },
+    clearReads: async () => {
+      if (!(await sure('Clear what these pages kept?', 'The cookies and storage of pages that you only read are deleted on this computer. Your list stays, and so do your apps.', 'Clear'))) return false;
+      await to.reads.clear(w.profile);
+      return true;
+    },
+    source: (id: string, how: string) => { const x = page(id); if (!x || x.failed) throw new Error('The page isn’t open'); return sourceOf(x.contents, how === 'now'); },
+
     // ---------- pictures of a page, and developer mode ----------
     async shot(id: string, whole: boolean) {
       const x = page(id);
@@ -293,7 +315,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     copyPicture: (png: Uint8Array) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]),
     /** Something that a tool made, in the Downloads */
     async keepFile(name: string, kind: string, data: string | Uint8Array) {
-      if (!['png', 'svg', 'csv', 'html', 'json', 'md', 'pdf'].includes(kind) || !(typeof data === 'string' || data instanceof Uint8Array) || data.length > 100_000_000) throw new Error('That can’t be saved');
+      if (!['png', 'svg', 'csv', 'html', 'json', 'md', 'pdf', 'txt'].includes(kind) || !(typeof data === 'string' || data instanceof Uint8Array) || data.length > 100_000_000) throw new Error('That can’t be saved');
       const file = freeName(electron.getPath('downloads'), `${m.cleanName(String(name), 'Dockyard', 100)}.${kind}`);
       await fs.promises.writeFile(file, data);
       return file;
@@ -422,7 +444,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!(await sure(`Delete the profile ${x.name}?`, `${apps.length ? `Its ${count(apps.length)} go with it, and you are signed out of them on this computer.` : 'It has no apps.'}`, 'Delete profile'))) return false;
       for (const a of apps) to.sleep(a);
       const open = to.windows.get(id);
-      const free = m.removeProfile(s(), id);
+      const free = [...m.removeProfile(s(), id), readLogin(id)];
       if (to.windows.size === (open ? 1 : 0)) to.openProfile(s().profiles[0]!.id);
       open?.win.destroy();
       to.changed(true);

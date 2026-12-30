@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { RATIO } from '../shared/model.ts';
-import type { AppView, FindResult, PassView, Size, WorkspaceView } from '../shared/view.ts';
+import type { AppView, FindResult, PassView, ReadView, Size, Toast, WorkspaceView } from '../shared/view.ts';
 import { hostOf } from '../shared/web.ts';
 import { DevBar } from './dev.tsx';
 import { AskBar } from './pass.tsx';
-import { act, Dots, focusOnce, full, Icon, keysFor, Moon } from './parts.tsx';
+import { act, Dots, focusOnce, full, Icon, keysFor, lazy, Moon } from './parts.tsx';
+
+const Source = lazy(() => import('./source.tsx').then((x) => x.Source));
 
 function FindBar({ a, result, close }: { a: AppView; result: FindResult | null; close: () => void }) {
   const [text, setText] = useState('');
@@ -40,8 +42,14 @@ export interface Dev { sizes: Record<string, Size>; size: (id: string, s: Size |
 /** What the panes need to know of the passwords */
 export interface Safe { v: PassView; key: (app: string) => void; unlock: (app: string, user: string) => void }
 
-function Pane({ dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { dev: Dev | null; safe: Safe; a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
+/** What a page to read has above it, in place of what is for apps */
+export interface Reading { done: boolean; finish: () => void; close: () => void }
+/** Whose source is shown, and what else a pane can open */
+export interface More { source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void }
+
+function Pane({ read, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; more: More; dev: Dev | null; safe: Safe; a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
   const live = a.awake && !a.failed && !away;
+  const source = live && more.source === a.id;
   const [room, hole] = useRoom();
   const size = dev?.sizes[a.id];
   const ask = live ? safe.v.asks.find((x) => x.app === a.id) : undefined;
@@ -56,20 +64,25 @@ function Pane({ dev, safe, a, side, focus, split, roomy, bar, grow, away, findin
         <div class="title grow cut"><b>{a.name}</b>{a.label && <span style={{ marginLeft: '8px' }}>{a.label}</span>}{roomy && !finding && <span style={{ marginLeft: '14px', color: 'var(--ink2)' }}>{hostOf(a.address)}</span>}</div>
         {finding && live && <FindBar a={a} result={result} close={endFind} />}
         {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
-        <button aria-label={split ? 'Close this side' : 'Split view'} title={split ? 'Close this side' : 'Split view'} onClick={() => (split ? void act('closeSide', side) : startSplit())}><Icon name={split ? 'close' : 'split'} /></button>
-        <button aria-label={`Settings of ${full(a)}`} title="App settings" onClick={settings}><Dots /></button>
+        {read ? <>
+          <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
+          <button class={`read_ ${read.done ? 'done' : ''}`} aria-pressed={read.done} title={read.done ? 'Put it back on the list' : 'It is done, and its tab closes'} onClick={read.finish}><Icon name="check" />{read.done ? 'Read' : 'Mark as read'}</button>
+          <button aria-label="Close this page" title="Close it. It stays on the list" onClick={read.close}><Icon name="close" /></button>
+        </> : <><button aria-label={split ? 'Close this side' : 'Split view'} title={split ? 'Close this side' : 'Split view'} onClick={() => (split ? void act('closeSide', side) : startSplit())}><Icon name={split ? 'close' : 'split'} /></button>
+        <button aria-label={`Settings of ${full(a)}`} title="App settings" onClick={settings}><Dots /></button></>}
         {a.loading && live && <span class="busy" />}
       </div>}
       {ask && <AskBar key={ask.site} ask={ask} locked={safe.v.state !== 'open'} unlock={(user) => safe.unlock(a.id, user)} />}
       {dev && live && <DevBar a={a} size={size} scale={scale} set={(s) => dev.size(a.id, s)} shot={dev.shot} />}
       <div class="hole" ref={hole}>
-        {live && size ? <div class="device" data-page={a.id} data-size={`${size.w} ${size.h}`} style={{ width: `${Math.floor(size.w * scale)}px`, height: `${Math.floor(size.h * scale)}px` }} /> : live ? <div class="fill" data-page={a.id} /> : away ? (
+        {source ? <Source key={a.address} a={a} close={more.endSource} say={more.say} /> : live && size ? <div class="device" data-page={a.id} data-size={`${size.w} ${size.h}`} style={{ width: `${Math.floor(size.w * scale)}px`, height: `${Math.floor(size.h * scale)}px` }} /> : live ? <div class="fill" data-page={a.id} /> : away ? (
           <div class="says"><h2>{full(a)} can wait</h2><p>You chose to have it out of sight while you focus. What it sends you is in Notifications afterwards.</p><button class="main" onClick={() => void act('focus', false)}>End focus mode</button></div>
         ) : (
           <div class="says">
-            {a.failed ? <h2>{a.name} can’t be shown</h2> : <><span style={{ color: 'var(--accentInk)' }}><Moon size={72} /></span><h2>{full(a)} is asleep</h2></>}
-            <p>{a.failed ?? 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.'}</p>
+            {a.offline ? <h2>{a.name} needs the internet</h2> : a.failed ? <h2>{a.name} can’t be shown</h2> : <><span style={{ color: 'var(--accentInk)' }}><Moon size={72} /></span><h2>{full(a)} is asleep</h2></>}
+            <p>{a.offline ? 'This computer is offline. The page comes back by itself once there is a connection.' : a.failed ?? 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.'}</p>
             <button class="main" onClick={() => void act(a.failed ? 'reload' : 'wake', a.id)}>{a.failed ? 'Try again' : `Wake ${a.name}`}</button>
+            {a.offline && more.play && <button class="calm" onClick={more.play}>Play a game while you wait</button>}
           </div>
         )}
       </div>
@@ -77,7 +90,10 @@ function Pane({ dev, safe, a, side, focus, split, roomy, bar, grow, away, findin
   );
 }
 
-export function Panes({ dev, safe, w, focusing, down, bar, finding, result, endFind, dragging, startSplit, settings }: { dev: Dev | null; safe: Safe; w: WorkspaceView; focusing: boolean; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
+/** A page to read, in a tab of its own */
+export const ReadPane = ({ a, read, more, dev, safe, finding, result, endFind }: { a: ReadView; read: Reading; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) => <main><Pane read={read} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={() => {}} settings={() => {}} /></main>;
+
+export function Panes({ more, dev, safe, w, focusing, down, bar, finding, result, endFind, dragging, startSplit, settings }: { more: More; dev: Dev | null; safe: Safe; w: WorkspaceView; focusing: boolean; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
   const [drag, setDrag] = useState<number | null>(null);
   const box = useRef<HTMLElement>(null);
   const ends = useRef<(() => void) | null>(null);
@@ -119,7 +135,7 @@ export function Panes({ dev, safe, w, focusing, down, bar, finding, result, endF
     e.preventDefault();
     void act('ratio', w.ratio + by);
   };
-  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} dev={dev} safe={safe} a={a} side={side} grow={grow} away={focusing && a.away} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(dev) || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
+  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} more={more} dev={dev} safe={safe} a={a} side={side} grow={grow} away={focusing && a.away} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(dev) || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
   return (
     <main ref={box} class={down ? 'down' : ''}>
       {pane(one, 0, two ? ratio : 1)}

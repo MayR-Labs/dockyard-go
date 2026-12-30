@@ -1,18 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, type Session, session, shell, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
+import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, shell, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
 import type { SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
-import { countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
+import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
 import { formatOf, unboxed } from '../shared/data.ts';
 import type { Dockyard } from './dockyard.ts';
 import { fillMenu, placeOf } from './fill.ts';
+
+/** What Chromium also says when the line is down: changed, no name, refused, timed out, no way there */
+const NO_LINE = new Set([-7, -21, -100, -101, -102, -105, -109, -118, -130, -137]);
 
 /** The page of one app, while it is awake */
 export class Page {
   readonly view: WebContentsView;
   loading = true;
   failed: string | null = null;
+  /** There was no internet for it. It stays so until the page is there, also while it is tried again */
+  offline = false;
   address: string;
   badge = 0;
   /** A page that sets its own badge is believed over its title */
@@ -38,8 +43,8 @@ export class Page {
     const changed = () => to.changed();
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
     wc.on('did-stop-loading', () => { this.loading = false; changed(); });
-    wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) this.failed = null; });
-    wc.on('did-navigate', () => { this.viewing = false; });
+    wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && !this.offline) this.failed = null; });
+    wc.on('did-navigate', () => { this.viewing = false; if (this.offline) { this.offline = false; this.failed = null; } });
     const moved = () => {
       this.address = wc.getURL() || this.address;
       const hint = signInHint(this.address);
@@ -48,9 +53,10 @@ export class Page {
     };
     wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
     wc.on('did-navigate-in-page', moved);
-    wc.on('did-fail-load', (_, code, why, _url, main) => {
+    wc.on('did-fail-load', (_, code, why, url, main) => {
       if (!main || code === -3) return; // -3 is a page that was left before it came
-      this.failed = code === -106 ? 'This computer is offline.' : code === -105 ? 'There is no site at this address.' : code <= -200 && code > -300 ? `The site’s security certificate isn’t right, so Dockyard didn’t open it (${why}).` : `The site didn’t answer (${why || code}).`;
+      this.offline = !atHome(url) && (code === -106 || (NO_LINE.has(code) && (this.offline || !net.isOnline())));
+      this.failed = this.offline ? 'This computer is offline.' : code === -106 ? 'This computer is offline.' : code === -105 ? 'There is no site at this address.' : code <= -200 && code > -300 ? `The site’s security certificate isn’t right, so Dockyard didn’t open it (${why}).` : `The site didn’t answer (${why || code}).`;
       changed();
     });
     wc.on('render-process-gone', (_, d) => {
@@ -58,7 +64,7 @@ export class Page {
       this.failed = d.reason === 'oom' ? 'The page ran out of memory.' : 'The page stopped working.';
       changed();
     });
-    wc.on('page-title-updated', (_, title) => { if (!this.#ownBadge) this.setBadge(countIn(title)); });
+    wc.on('page-title-updated', (_, title) => { if (!this.#ownBadge) this.setBadge(countIn(title)); to.reads.titled(this.id, title); });
     wc.on('page-favicon-updated', (_, icons) => void to.icons.keep(saved.id, wc.session, icons));
     wc.on('focus', () => to.focused(this.id));
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
@@ -88,6 +94,16 @@ export class Page {
     if (own) this.#ownBadge = true;
     if (n === this.badge) return;
     this.badge = n;
+    this.#to.changed();
+  }
+
+  /** Loads it once more */
+  again(whole = false): void {
+    if (!this.offline) this.failed = null; // else what is there in its place stays until it has come
+    const wc = this.contents;
+    if (wc.isCrashed() || !wc.getURL()) void wc.loadURL(this.address).catch(() => {});
+    else if (whole) wc.reloadIgnoringCache();
+    else wc.reload();
     this.#to.changed();
   }
 
@@ -141,14 +157,16 @@ function guard(to: Dockyard, wc: WebContents, home: () => string): void {
 async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMenuParams): Promise<void> {
   const at = to.state.off.includes('fill') || !/^https?:/.test(p.pageURL) ? null : await placeOf(wc, p.frame);
   if (wc.isDestroyed()) return;
+  const later = !to.state.off.includes('later');
+  const page = to.pageOf(wc);
   const items: MenuItemConstructorOptions[] = [];
   for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => wc.replaceMisspelling(word) });
   if (p.misspelledWord) items.push({ label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
-  if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: 'Open link in your browser', click: () => void shell.openExternal(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, { type: 'separator' });
+  if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: 'Open link in your browser', click: () => void shell.openExternal(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, ...(later && /^https?:/.test(p.linkURL) ? [{ label: 'Read this link later', click: () => to.reads.keep(wc, p.linkURL, p.linkText) }] : []), { type: 'separator' });
   if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Copy image', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Save image', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
   else if (p.selectionText.trim()) items.push({ role: 'copy' });
-  else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) });
+  else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) }, ...(later && /^https?:/.test(p.pageURL) ? [{ label: 'Read this page later', click: () => to.reads.keep(wc, wc.getURL(), wc.getTitle()) }] : []), ...(page && !to.state.off.includes('source') ? [{ label: 'View source', click: () => to.windowOf(page.id)?.tell('command', 'source') }] : []));
   if (at) items.push(...fillMenu(to, wc, p.frame, at));
   if (p.isEditable && to.keeper.keeps && /^https?:/.test(p.pageURL)) { const mine = await to.keeper.menuOf(wc); if (wc.isDestroyed()) return; if (mine.length) items.push({ type: 'separator' }, ...mine); }
   if (to.state.dev) items.push({ type: 'separator' }, { label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) });

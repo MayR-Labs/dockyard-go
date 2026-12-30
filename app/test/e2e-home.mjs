@@ -151,7 +151,7 @@ await step('the bar at the top is arranged, and tasks open from it', async () =>
   assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 3).join()`), 'Pomodoro,Notes,Tasks');
   await ui.shot('bar');
   await click('Back to how it was at first');
-  await pins((p) => p === 'timer tasks jots typing games notifications layout theme', 'as at first');
+  await pins((p) => p === 'timer tasks jots later typing games notifications layout theme', 'as at first');
   await ui.key('Escape', 'Escape', 27);
 });
 await step('a round runs, rings, is written down, and focus mode hides an app', async () => {

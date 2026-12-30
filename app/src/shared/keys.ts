@@ -27,6 +27,8 @@ export const KEYS = {
   key: ['Page', 'Sign in with a kept password', alt('P', 'Ctrl+Shift+E')],
   copyAddress: ['Page', 'Copy the address', 'CmdOrCtrl+Shift+C'],
   shot: ['Page', 'Screenshot', alt('S', 'Ctrl+Shift+X')],
+  later: ['Page', 'Read this page later', alt('L', 'Alt+L')],
+  source: ['Page', 'View source', alt('U', 'Alt+U')], // not Ctrl+U: that underlines in Google Docs
   inspect: ['Page', 'Inspect, for developers', alt('I', 'Ctrl+Shift+I')],
   zoomIn: ['Page', 'Zoom in', 'CmdOrCtrl+Plus'],
   zoomOut: ['Page', 'Zoom out', 'CmdOrCtrl+-'],

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { type Home, type Jot, type Me, type Task } from '../shared/home.ts';
+import { type Home, type Jot, linkIn, linkName, type Me, type Task, withTask } from '../shared/home.ts';
 import { newId } from '../shared/read.ts';
 import { act } from './parts.tsx';
 
@@ -54,10 +54,12 @@ export function changeMe(change: Partial<Me>): Promise<unknown> {
 export async function addTask(id: string, text: string): Promise<void> {
   if (!text.trim()) return;
   const { home } = (await act('homeOf', id)) as HomeOf;
-  const made: Task = { id: newId(), text: text.trim(), done: false };
-  const at = home.tasks.findIndex((t) => t.done); // the finished ones are at the end
-  await changeHome(id, { tasks: at < 0 ? [...home.tasks, made] : home.tasks.toSpliced(at, 0, made) }, home.tasks);
+  const url = linkIn(text); // an address is a page to read
+  await changeHome(id, { tasks: withTask(home.tasks, { id: newId(), text: url ? linkName(url) : text.trim(), done: false, ...(url ? { url } : {}) }) }, home.tasks);
 }
+
+/** Opens a page to read in its tab. The window says how, because it has the tabs */
+export const reader: { open: (workspace: string, task: string) => void } = { open: () => {} };
 
 // ---------- notes ----------
 const jotKey = (id: string) => `jots ${id}`;

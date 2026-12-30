@@ -9,6 +9,8 @@ export interface AppView extends SavedApp {
   loading: boolean;
   /** Why the page isn't there, in words */
   failed: string | null;
+  /** Because there is no internet. It is tried again by itself */
+  offline: boolean;
   badge: number;
   address: string;
   back: boolean;
@@ -16,6 +18,9 @@ export interface AppView extends SavedApp {
   /** How many passwords there are for its page. Null if it has nothing to do with them */
   keys: number | null;
 }
+
+/** A page to read later, while it is open: a tab, and not an app */
+export interface ReadView extends AppView { task: string; workspace: string; done: boolean }
 
 export interface WorkspaceView {
   id: string;
@@ -45,6 +50,7 @@ export interface View {
   timer: Run | null;
   profile: { id: string; name: string; look: Look };
   workspaces: WorkspaceView[];
+  reads: ReadView[];
   open: string;
   profiles: ProfileLine[];
   notes: Note[];
@@ -101,6 +107,9 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Layout { over: boolean; panes: { id: string; rect: Rect; /** The size the page is made to believe it has. It is drawn smaller if that doesn't fit */ size?: Size }[] }
 export interface Size { w: number; h: number }
 
+/** The source of a page: as the site sent it, or as it is by now */
+export interface Source { text: string; kind: 'html' | 'code' | 'text'; url: string; /** It was longer than this */ cut: boolean }
+
 /** A small picture of a page that is in sight, for the glass over it */
 export interface Behind { rect: Rect; src: string }
 
@@ -111,7 +120,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'fresh';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'fresh';
 
 export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean }
 
