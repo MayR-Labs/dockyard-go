@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { app as electron, clipboard, dialog, shell } from 'electron';
 import * as m from '../shared/model.ts';
+import { readHome, readJots, readMe } from '../shared/home.ts';
 import { addressFrom } from '../shared/web.ts';
 import type { Layout } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
@@ -18,6 +19,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
   const done = () => {
     to.wakeShown(w.profile);
     to.changed(true);
+  };
+  const place = (id: unknown) => {
+    const x = p().workspaces.find((y) => y.id === id);
+    if (!x) throw new Error('There is no such workspace in this profile');
+    return x;
   };
   const page = (id: unknown) => to.pages.get(own(id).app.id);
   const sure = async (message: string, detail: string, yes: string) =>
@@ -216,6 +222,32 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     look(change: Partial<m.Look>) {
       p().look = m.readLook(change, p().look);
       to.changed(true);
+    },
+
+    // ---------- Home and notes ----------
+    // The window asks for these when it shows them, and keeps them itself while it does
+    homeOf: (id: string) => ({ home: place(id).home, me: s().me }),
+    saveHome(id: string, change: unknown) {
+      const x = place(id);
+      x.home = readHome(change, x.home);
+      to.changed(true);
+    },
+    saveMe(change: unknown) {
+      s().me = readMe(change, s().me);
+      to.store.save();
+    },
+    async photo(id: string) {
+      const x = place(id);
+      const from = s().me.photos;
+      return from === 'none' ? null : to.photos.of(from, x.id, x.home.skip);
+    },
+    myPhotos: () => to.photos.small(),
+    addPhoto: (data: string) => to.photos.add(data),
+    removePhoto: (name: string) => to.photos.remove(String(name)),
+    jotsOf: (id: string) => place(id).jots,
+    saveJots(id: string, all: unknown) {
+      place(id).jots = readJots(all);
+      to.store.save();
     },
 
     // ---------- the rest ----------

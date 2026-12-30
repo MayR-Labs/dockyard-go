@@ -7,15 +7,19 @@ import { Adding, Catalogue, type Entry } from './catalogue.tsx';
 import { AppList } from './list.tsx';
 import { type Doors, Palette } from './palette.tsx';
 import { Panes } from './panes.tsx';
+import { addTask } from './saved.ts';
 import { AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspacePanel } from './panels.tsx';
 import { act, Dots, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
 
+const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
+const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
+const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
 
 /** What is there in place of the pages */
-type Screen = null | 'catalogue' | 'about';
+type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -30,13 +34,13 @@ function useWidth(): number {
 
 function Dockyard({ v }: { v: View }) {
   const [over, setOver] = useState<Over>(null);
-  const [screen, setScreen] = useState<Screen>(null);
   const [finding, setFinding] = useState<string | null>(null);
   const [found, setFound] = useState<FindResult | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [drag, setDrag] = useState(false);
   const width = useWidth();
   const w = v.workspaces.find((x) => x.id === v.open) ?? v.workspaces[0]!;
+  const [screen, setScreen] = useState<Screen>(w.homeFirst ? 'home' : null);
   const target = w.apps.find((a) => a.id === (w.side === 1 && w.second ? w.second : w.open));
   const inFront: Screen = screen ?? (w.apps.length ? null : 'catalogue');
   const catalogue = inFront === 'catalogue';
@@ -62,9 +66,19 @@ function Dockyard({ v }: { v: View }) {
     else setOver('split');
   };
 
+  // Home comes first in some workspaces, but not when something else opened one, such as a notification
+  const entering = useRef(0);
+  const enter = () => { setScreen(null); entering.current = Date.now(); };
+  useLayoutEffect(() => {
+    if (Date.now() - entering.current < 1500 && w.homeFirst) setScreen('home');
+    entering.current = 0;
+  }, [w.id]);
+
   const run = useRef<(c: Command) => void>(() => {});
   run.current = (what) => {
     if (what === 'close') { close(); setScreen(null); }
+    else if (what === 'enter') { close(); enter(); }
+    else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
     else if (what === 'catalogue' || what === 'about') { close(); setScreen(what); }
     else if (what === 'find') { close(); if (target && !inFront) setFinding(target.id); }
     else if (what === 'split') { close(); if (!inFront) split(); }
@@ -99,7 +113,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), about: () => setScreen('about'), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
@@ -124,7 +138,7 @@ function Dockyard({ v }: { v: View }) {
             const on = x.id === w.id;
             return (
               <button key={x.id} class={`tab ${on ? 'on' : ''}`} aria-current={on} title={on ? 'Change this workspace' : i < 9 ? `${mod}${i + 1}` : ''} onDragOver={mayDrop} onDrop={(e) => drop(e, undefined, x.id)}
-                onClick={() => { if (on && !screen) setOver({ workspace: x.id }); else { setScreen(null); void act('openWorkspace', x.id); } }}>
+                onClick={() => { if (on && !screen) setOver({ workspace: x.id }); else { if (on) setScreen(null); else enter(); void act('openWorkspace', x.id); } }}>
                 <span>{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}
               </button>
             );
@@ -140,6 +154,7 @@ function Dockyard({ v }: { v: View }) {
           </button>
         )}
         <div style={{ display: 'flex' }}>
+          <button class="icon" aria-label="Notes" title={`Notes ${keysFor('jots')}`} onClick={() => setOver('jots')}><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M4.5 3h11v9.5l-4.5 4.5H4.5zM15.5 12.5H11V17M7.5 7h5M7.5 10h3" /></svg></button>
           <button class="icon" aria-label={`Notifications${v.dnd ? ', do not disturb is on' : v.notes.length ? `, ${v.notes.length} new` : ''}`} title="Notifications" onClick={() => setOver('notifications')}>
             <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M5 8a5 5 0 0 1 10 0c0 4 1.5 5 1.5 5h-13S5 12 5 8Z" /><path d="M8.3 16a2 2 0 0 0 3.4 0" />{v.dnd && <path d="m3 3 14 14" />}</svg>
             {v.notes.length > 0 && !v.dnd && <span class="dot" />}
@@ -151,11 +166,11 @@ function Dockyard({ v }: { v: View }) {
       </header>
 
       <div class={`body ${side ?? ''}`}>
-        {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={inFront !== null} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} settings={(id) => setOver({ settings: id })} layout={(at) => setOver({ layout: at })} mayDrop={mayDrop} drop={drop} dragging={setDrag} />}
+        {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={inFront !== null} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} settings={(id) => setOver({ settings: id })} layout={(at) => setOver({ layout: at })} mayDrop={mayDrop} drop={drop} dragging={setDrag} />}
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} done={() => setScreen(null)} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
+            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
             {side !== 'right' && <div class="edge side" />}
           </div>
           {side !== 'bottom' && <div class="edge bottom" />}
@@ -166,6 +181,8 @@ function Dockyard({ v }: { v: View }) {
       {over === 'split' && <SplitWith apps={w.apps.filter((a) => a.id !== w.open)} close={close} add={() => { close(); setScreen('catalogue'); }} />}
       {over === 'profiles' && <Profiles v={v} close={close} />}
       {over === 'notifications' && <Notifications v={v} close={close} />}
+      {over === 'jots' && <Jots key={w.id} w={w} close={close} />}
+      {over === 'change-home' && <HomePanel w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
       {over === 'more' && <More close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
@@ -183,6 +200,9 @@ function More({ close, show, go }: { close: () => void; show: (o: Over) => void;
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   return (
     <Panel name="More" place="right menu" close={close}>
+      {line('Home', () => go('home'), 'home')}
+      {line('Notes', () => show('jots'), 'jots')}
+      <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}
       {line('Theme', () => show('theme'), 'theme')}
       <hr />

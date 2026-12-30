@@ -25,6 +25,7 @@ export const PARTS: readonly (readonly [name: string, licence: string, url: stri
   ['Chromium', 'BSD and others', 'https://www.chromium.org'],
   ['Preact', 'MIT', 'https://preactjs.com'],
   ['Hanken Grotesk', 'SIL Open Font License 1.1', 'https://github.com/marcologous/hanken-grotesk'],
+  ['Twelve photos by twelve photographers', 'CC0', 'https://commons.wikimedia.org/wiki/Category:Unsplash'],
   ['Cobra', 'Apache 2.0', 'https://github.com/spf13/cobra'],
   ['winres', '0BSD', 'https://github.com/tc-hib/winres'],
   ['Go', 'BSD', 'https://go.dev'],

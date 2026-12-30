@@ -8,6 +8,7 @@ export const KEYS = {
   palette: ['Go', 'Go to or do anything', 'CmdOrCtrl+K'],
   workspaceN: ['Go', 'Workspace 1 to 9', 'CmdOrCtrl+1…9'],
   appN: ['Go', 'App 1 to 9 of this workspace', alt('1…9', 'Alt+1…9')],
+  home: ['Go', 'Home', alt('0', 'Alt+0')],
   nextApp: ['Go', 'Next app', 'Ctrl+Tab'],
   previousApp: ['Go', 'Previous app', 'Ctrl+Shift+Tab'],
   lastApp: ['Go', 'The app you were in before', 'CmdOrCtrl+J'],
@@ -34,6 +35,7 @@ export const KEYS = {
   shortcuts: ['Window', 'This list', 'CmdOrCtrl+/'],
   closeWindow: ['Window', 'Close window', 'CmdOrCtrl+Shift+W'],
 
+  jots: ['Make', 'Notes', alt('N', 'Ctrl+Shift+J')],
   catalogue: ['Make', 'Add an app', 'CmdOrCtrl+T'],
   workspace: ['Make', 'New workspace', 'CmdOrCtrl+N'],
   profiles: ['Make', 'Profiles', 'CmdOrCtrl+Shift+P'],

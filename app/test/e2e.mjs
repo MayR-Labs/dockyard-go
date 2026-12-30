@@ -65,7 +65,7 @@ class Line {
   }
   /** The page is there, and not the empty one before it */
   ready() { return until(() => this.run(`location.protocol !== 'about:' && document.readyState === 'complete' && Boolean(document.querySelector('h1, header'))`), 'the page'); }
-  async key(key, code, vk, modifiers = 0) { for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers }); }
+  async key(key, code, vk, modifiers = 0, text) { for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers, ...(text && type === 'keyDown' ? { text } : {}) }); }
   type(text) { return this.send('Input.insertText', { text }); }
   async mouse(type, x, y, more = {}) { await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more }); }
   /** Whoever sits at this computer may move the mouse over the window in the middle of it. Then it is done again. */
@@ -329,6 +329,64 @@ await step('a gradient, own colours, the shortcuts and About', async () => {
   await click('About Dockyard');
   await until(async () => (await text()).includes('MLabs Technologies Ltd') && (await text()).includes('with Chromium'), 'About');
   await click('Done');
+  await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages again');
+});
+await step('Home has tasks, one thing for today, a photo and a quote', async () => {
+  const home = (f, what) => saved((s) => f(s.profiles[0].workspaces.find((w) => w.id === s.profiles[0].open).home, s), what);
+  await click('Home');
+  await until(() => ui.run(`document.querySelector('.home .back.here')?.naturalWidth === 1920`), 'the photo');
+  assert.equal(await ui.run(`document.querySelectorAll('[data-page]').length`), 0, 'no page lies over it');
+  await ui.run(`document.querySelector('.tasks form input').focus()`);
+  for (const t of ['first task', 'second task']) { await ui.type(t); await ui.key('Enter', 'Enter', 13, 0, '\r'); }
+  await home((h) => h.tasks.length === 2, 'two tasks');
+  await ui.run(`document.querySelector('.tasks .tick').click()`);
+  await home((h) => h.tasks[1].text === 'first task' && h.tasks[1].done, 'the finished one goes last');
+  await ui.run(`document.querySelector('#aim').focus()`);
+  await ui.type('ship it');
+  await ui.key('Enter', 'Enter', 13, 0, '\r');
+  await home((h) => h.aim.text === 'ship it', 'the one thing');
+  await ui.shot('home');
+  await click('Change Home');
+  await until(() => ui.run(`Boolean(document.querySelector('.panel .switch'))`), 'its panel');
+  await click('Show it when this workspace opens');
+  await click('Quote');
+  await home((h) => h.first && !h.show.quote, 'the choices');
+  await ui.run(`(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; c.getContext('2d').fillRect(0, 0, 900, 600); return dockyard.act('addPhoto', c.toDataURL('image/jpeg')); })()`);
+  assert.equal(await ui.run(`dockyard.act('addPhoto', 'data:image/jpeg;base64,bm90IGEgcGljdHVyZQ==')`), false, 'only pictures');
+  await click('My own');
+  await until(() => ui.run(`document.querySelector('.home .back.here')?.naturalWidth === 900 && document.querySelectorAll('.mine .shot').length === 1`), 'an own photo');
+  await click('Dockyard’s');
+  await ui.key('Escape', 'Escape', 27);
+});
+await step('⌘K writes a task down, and Home comes first where it should', async () => {
+  await click('Go to or do anything');
+  await until(() => ui.run(`document.activeElement?.getAttribute('role') === 'combobox'`), 'the field');
+  await ui.type('call the bank');
+  await until(() => ui.run(`document.querySelector('.hit.on')?.textContent.includes('Add the task')`), 'the task');
+  await ui.key('Enter', 'Enter', 13);
+  await until(() => ui.run(`[...document.querySelectorAll('.tasks textarea')].some((x) => x.value === 'call the bank')`), 'it on Home');
+  await click('Talk');
+  await until(async () => (await text()).includes('Add to Talk'), 'the other workspace');
+  await click('Main');
+  await until(() => ui.run(`Boolean(document.querySelector('.home .tasks'))`), 'Home first');
+  await ui.run(`dockyard.act('saveHome', ${JSON.stringify(state().profiles[0].open)}, { first: false })`);
+});
+await step('notes are kept with their workspace', async () => {
+  await click('Notes');
+  await until(() => ui.run(`document.activeElement?.tagName === 'TEXTAREA'`), 'the note');
+  await ui.type('a thing to remember');
+  await saved((s) => s.profiles[0].workspaces.some((w) => w.jots[0]?.text === 'a thing to remember'), 'the note in the file');
+  await click('New note');
+  await ui.type('another');
+  await saved((s) => s.profiles[0].workspaces.some((w) => w.jots.length === 2), 'two');
+  await ui.shot('notes');
+  const remove = () => ui.run(`[...document.querySelectorAll('.jots button')].find((b) => b.textContent.startsWith('Delete')).click()`);
+  await remove();
+  await until(async () => (await text()).includes('Delete it for good'), 'the question');
+  await remove();
+  await saved((s) => s.profiles[0].workspaces.some((w) => w.jots.length === 1), 'one left');
+  await ui.key('Escape', 'Escape', 27);
+  await ui.run(`document.querySelector('.app:not(.goes-home)').click()`);
   await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages again');
 });
 await step('a page of an app can’t use what is for the window', async () => {

@@ -8,12 +8,19 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Chromium](https://www.chromium.org) | BSD and others | Shows the sites. Its full list, `LICENSES.chromium.html`, comes with Electron |
 | [Preact](https://preactjs.com) | MIT, Copyright (c) 2015-present Jason Miller | Draws Dockyard's own screens |
 | [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) | SIL Open Font License 1.1 | The typeface. The licence is in `app/dist/font-LICENSE.txt` |
+| [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |
 | [Cobra](https://github.com/spf13/cobra) | Apache 2.0 | The commands of the `dockyard` program |
 | [pflag](https://github.com/spf13/pflag) | BSD 3-Clause | Their options |
 | [mousetrap](https://github.com/inconshreveable/mousetrap) | Apache 2.0 | Notices a double click on Windows |
 | [winres](https://github.com/tc-hib/winres) | 0BSD | Puts the name and icon in the Windows program |
 | [resize](https://github.com/nfnt/resize) | ISC | Used by winres |
 | [Go](https://go.dev), with `golang.org/x` | BSD 3-Clause | The language `dockyard` is written in |
+
+## Photos
+
+The photos behind Home come from Wikimedia Commons, where they are under CC0: Matthew Kane, Austin Schmid, Kamil Manka, Blair Fraser, Mehmet Kürşat Değer, Jared Evans, Jamie MacPherson, Jeff Golenski, Luke Pamer, Benjamin Child, Roger Burkhard and Amy Hanley. Dockyard shows the name with each photo, and a click opens its page.
+
+If you choose online photos, Dockyard shows featured landscapes of Wikimedia Commons. Each has its own licence, shown beside the name of its photographer.
 
 ## Names and logos
 

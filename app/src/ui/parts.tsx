@@ -47,7 +47,8 @@ export function Tile({ app, size = 32 }: { app: { name: string; color: string; u
 
 const PATHS = {
   back: 'M11 4 6 9l5 5', forward: 'm7 4 5 5-5 5', reload: 'M14 6.5A5.5 5.5 0 1 0 14.5 10M14.5 3v4h-4', stop: 'm5 5 8 8m0-8-8 8', close: 'm4.5 4.5 9 9m0-9-9 9',
-  split: 'M3 3.5h12v11H3zM9 3.5v11', edit: 'm3.5 14.5 .8-3.3L12 3.5l2.5 2.5-7.7 7.7-3.3.8ZM10.5 5l2.5 2.5', up: 'm4.5 11 4.5-4.5 4.5 4.5', down: 'm4.5 7 4.5 4.5L13.5 7', chevron: 'm5 7 4 4 4-4', check: 'm3.5 9.5 3.5 3.5 7.5-8', plus: 'M9 3.5v11M3.5 9h11',
+  split: 'M3 3.5h12v11H3zM9 3.5v11', edit: 'm3.5 14.5 .8-3.3L12 3.5l2.5 2.5-7.7 7.7-3.3.8ZM10.5 5l2.5 2.5', up: 'm4.5 11 4.5-4.5 4.5 4.5', down: 'm4.5 7 4.5 4.5L13.5 7', chevron: 'm5 7 4 4 4-4', check: 'm3.5 9.5 3.5 3.5 7.5-8', plus: 'M9 3.5v11M3.5 9h11', note: 'M4 2.5h10v9l-4 4H4zM14 11.5h-4v4M6.5 6h5M6.5 9h3',
+  home: 'M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4',
 };
 export function Icon({ name }: { name: keyof typeof PATHS }) {
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d={PATHS[name]} /></svg>;

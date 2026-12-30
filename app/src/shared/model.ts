@@ -1,6 +1,7 @@
 // What Dockyard remembers, and the rules for changing it. Nothing in here knows
 // about Electron, so all of it can be tested by itself.
 
+import { type Home, type Jot, type Me, newHome, newMe, readHome, readJots, readMe } from './home.ts';
 import { bool, cleanName, color, id, isColor, list, newId, num, oneOf, rec, str, within } from './read.ts';
 
 export { cleanName, newId };
@@ -36,6 +37,8 @@ export interface Workspace {
   side: 0 | 1;
   /** How much of the width the first pane has, in percent */
   ratio: number;
+  home: Home;
+  jots: Jot[];
 }
 
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
@@ -82,6 +85,8 @@ export interface Saved {
   /** The profiles whose windows were open, to open them again */
   windows: string[];
   dnd: boolean;
+  /** What Home is like in every workspace */
+  me: Me;
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -132,7 +137,7 @@ export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usua
 
 export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL });
 
-export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50 });
+export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50, home: newHome(), jots: [] });
 
 export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
   const first = newWorkspace('Main');
@@ -141,7 +146,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -325,7 +330,7 @@ export function readState(raw: unknown): Saved {
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
       const second = has(w.second) === open ? null : has(w.second);
-      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50 };
+      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
       setRatio(made, num(w.ratio, 50));
       return made;
     });
@@ -344,7 +349,7 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), allowed, trash };
 }
 
 export function isWebAddress(v: unknown): boolean {

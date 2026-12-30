@@ -5,6 +5,7 @@ import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
+import { Photos } from './photos.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
 import { ProfileWindow } from './window.ts';
@@ -18,6 +19,7 @@ export class Dockyard {
   readonly pages = new Map<string, Page>();
   readonly downloads = new Map<DownloadItem, WebContents>();
   readonly icons: Icons;
+  readonly photos: Photos;
   readonly store: Store;
   readonly dir: string;
   notes: Note[] = [];
@@ -30,6 +32,7 @@ export class Dockyard {
   constructor(store: Store, dir: string) {
     this.store = store;
     this.dir = dir;
+    this.photos = new Photos(dir);
     this.icons = new Icons(dir, () => this.changed());
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
@@ -308,7 +311,7 @@ export class Dockyard {
       platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
       profile: { id: p.id, name: p.name, look: p.look },
-      workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps) })),
+      workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),

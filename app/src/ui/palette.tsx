@@ -2,10 +2,11 @@ import { useRef, useState } from 'preact/hooks';
 import type { Edge, Look } from '../shared/model.ts';
 import type { AppView, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
+import { addressFrom } from '../shared/web.ts';
 import { act, full, Panel, Tile } from './parts.tsx';
 
 interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; url?: string; icon?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; about: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
+export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; task: (text: string) => void; about: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -22,7 +23,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const commands: Hit[] = [
     ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'Workspace')),
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), 'Profile', p.solid)),
-    cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
+    cmd('Home', doors.home), cmd('Notes', doors.jots), cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
     ...(current ? [cmd('Back', () => void act('back', current.id)), cmd('Reload', () => void act('reload', current.id)), cmd('Split view', doors.split), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Copy the address of this page', () => void act('copyAddress', current.id)), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
     cmd('Sleep apps not in view', () => void act('sleepIdle')),
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd)),
@@ -41,7 +42,9 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const rank = (h: Hit) => { const n = h.name.toLowerCase(); return n.startsWith(q) || h.more?.toLowerCase().startsWith(q) ? 0 : ` ${n} ${h.more?.toLowerCase() ?? ''}`.includes(` ${q}`) ? 1 : 2; };
   const known = [...apps, ...commands].filter((h) => { const all = `${h.name} ${h.more ?? ''} ${h.where}`.toLowerCase(); return words.every((x) => all.includes(x)); }).sort((a, b) => (q ? rank(a) - rank(b) : 0)).slice(0, q ? 8 : 9);
   const more = q.length > 1 ? find(text, 3).map((e): Hit => ({ key: `add ${e.url}`, name: `Add ${e.name}`, where: 'Catalogue', tile: e, run: go(() => doors.add(e)) })) : [];
-  const hits = [...known, ...more].slice(0, 10);
+  // What isn't an app or a command may be something to remember
+  const task: Hit[] = q.length > 2 && !addressFrom(text) ? [{ key: 'task', name: `Add the task “${text.trim()}”`, where: 'Home', tile: { name: '✓', color: '#5b666c' }, run: go(() => doors.task(text.trim())) }] : [];
+  const hits = [...known, ...more].slice(0, 9).concat(task);
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
   const key = (e: KeyboardEvent) => {

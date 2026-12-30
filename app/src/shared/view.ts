@@ -23,6 +23,8 @@ export interface WorkspaceView {
   side: 0 | 1;
   ratio: number;
   badge: number;
+  /** Home comes first when this workspace opens */
+  homeFirst: boolean;
 }
 
 export interface ProfileLine { id: string; name: string; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number }
@@ -48,7 +50,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Layout { over: boolean; panes: { id: string; rect: Rect }[] }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'about' | 'shortcuts';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'about' | 'shortcuts';
 
 export interface Toast { text: string; detail?: string; file?: string }
 

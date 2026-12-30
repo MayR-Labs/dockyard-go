@@ -43,7 +43,7 @@ export function setMenu(to: Dockyard): void {
     const w = to.front();
     if (!w || !x) return;
     actions(to, w).openWorkspace(x.id);
-    w.tell('command', 'close');
+    w.tell('command', 'enter');
   };
   const beside = (by: number) => {
     const p = profile();
@@ -74,6 +74,7 @@ export function setMenu(to: Dockyard): void {
     { role: 'editMenu' },
     { label: 'Go', submenu: [
       tell('palette', 'palette', '…'),
+      tell('home', 'home'),
       line,
       onApp('back', (a, id) => a.back(id)),
       onApp('forward', (a, id) => a.forward(id)),
@@ -101,6 +102,7 @@ export function setMenu(to: Dockyard): void {
       tell('split', 'split'),
       { ...k('otherSide'), click: run((a, _, w) => w.second && a.side(w.side ? 0 : 1)) },
       line,
+      tell('jots', 'jots'),
       tell('notifications', 'notifications'),
       tell('settings', 'settings'),
       ...(mac ? [] : [tell('theme', 'theme')]),
