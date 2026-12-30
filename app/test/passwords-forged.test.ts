@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fromRecords } from '../src/main/passwords/carry.ts';
+import { allGone, fromRecords } from '../src/main/passwords/carry.ts';
 import type { Lock } from '../src/main/passwords/vault.ts';
 import { newRecovery } from '../src/main/sync/crypto.ts';
 import { CODE, Computer, later, now, OTHER, pair, says, Shelf, WORD } from './passwords-kit.ts';
@@ -115,7 +115,7 @@ test('many false locks don’t push out a true one that nobody has opened yet', 
   a.sync(s);
   b.sync(s);
   const real = lockOf(a);
-  for (let n = 0; n < 5; n++) { put(b, { ...real, key: junk, recovery: junk, at: now() + n }); b.sync(s); }
+  for (let n = 0; n < 14; n++) { put(b, { ...real, key: junk, recovery: junk, at: now() + n }); b.sync(s); }
   assert.equal(await b.opens(WORD), false);
   assert.equal(await b.opens(OTHER), true);
   a.v.lock();
@@ -140,4 +140,53 @@ test('a lock whose seal is broken isn’t used on a new computer, though the pas
   const d = new Computer('With its own');
   await d.v.make(WORD, CODE);
   await assert.rejects(d.v.adopt({ ...was, at: 1e14 - 1 }, WORD), says('other'));
+});
+test('a note, and what there is no more room for', async () => {
+  const { a, b, both, id } = await pair();
+  const [was] = bodies(a);
+  a.v.change(id, { note: 'first school' });
+  both();
+  a.r.put([{ key: was!.key, set: { shut: was!.shut } }]);
+  both();
+  const notes = (c: Computer) => c.v.list().map((x) => c.v.get(x.id).note);
+  assert.equal(b.v.deleted, 1);
+  b.v.bringBack();
+  both();
+  for (const c of [a, b]) assert.ok(notes(c).includes('first school'));
+  // Somebody fills the place for what was deleted, with what nobody can open or with the name of the true key
+  for (const by of [`${'9'.repeat(24)}.1.${'9'.repeat(16)}`, (was!.shut as { by: string }).by]) for (const shut of [false, true]) {
+    const all = a.has();
+    if (shut) { a.v.lock(); b.v.lock(); }
+    const names = Array.from({ length: 10_050 }, (_, n) => `secret:junk${by[0]}${shut}${n}`);
+    a.r.put(names.map((key) => ({ key, set: { shut: { by, body: junk }, of: null } })));
+    both();
+    a.r.put(names.map((key) => ({ key, set: null })));
+    both();
+    a.r.put(bodies(a).map(({ key }) => ({ key, set: null })));
+    both();
+    for (const c of [a, b]) assert.equal(await c.opens(WORD), true);
+    both();
+    for (const c of [a, b]) { if (c.v.deleted) c.v.bringBack(); both(); }
+    for (const c of [a, b]) for (const x of all) assert.ok(c.has().includes(x), `${x} ${by[0]} ${shut}`);
+  }
+});
+test('the lock of passwords that were given up doesn’t come back', async () => {
+  for (const shut of [false, true]) {
+    const { a, b, both } = await pair();
+    const old = lockOf(a);
+    a.r.put(allGone(a.r.kept.records));
+    a.v.wipe();
+    both();
+    const code = newRecovery();
+    await a.v.make(WORD, code);
+    a.v.add({ site: 'https://new.example', user: 'ada', password: 'new' });
+    both();
+    assert.equal(await b.opens(WORD), true);
+    both();
+    if (shut) { a.v.lock(); b.v.lock(); }
+    put(a, old);
+    both();
+    for (const c of [a, b]) { c.restart(); assert.equal(await c.opens(CODE), false); assert.equal(await c.opens(code), true); assert.deepEqual(c.has(), ['new.example ada new']); }
+    assert.equal(lockOf(a).vault === old.vault, false);
+  }
 });

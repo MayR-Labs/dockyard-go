@@ -74,7 +74,7 @@ export function Writing({ t, scale, change, stop }: { t: TextItem; scale: number
   return (
     <textarea aria-label="Text" spellcheck={false} value={t.text} wrap="off" ref={(el) => { if (el && !el.dataset.once) { el.dataset.once = '1'; el.focus(); } }}
       style={{ left: `${t.x * scale}px`, top: `${t.y * scale}px`, font: fontOf(t, t.size * scale), lineHeight: LINE, color: t.color, textDecoration: [t.under && 'underline', t.strike && 'line-through'].filter(Boolean).join(' ') || 'none', transform: `rotate(${-t.turn}deg)`, minWidth: `${t.size * scale * 4}px` }}
-      onInput={(e) => change(e.currentTarget.value)} onBlur={(e) => { if (!(e.relatedTarget as Element | null)?.closest('.styles')) stop(false); }}
+      onInput={(e) => change(e.currentTarget.value)} onBlur={(e) => { if (document.activeElement === e.currentTarget) return; /* only the window lost it */ if (!(e.relatedTarget as Element | null)?.closest('.styles')) stop(false); }}
       onKeyDown={(e) => {
         const by = (e.metaKey || e.ctrlKey) && !e.altKey ? ({ b: 'bold', i: 'italic', u: 'under' } as const)[e.key.toLowerCase()] : undefined;
         if (by) { e.preventDefault(); document.querySelector<HTMLElement>(`[data-type="${by}"]`)?.click(); }

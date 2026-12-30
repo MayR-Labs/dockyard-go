@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
 
 - With kept passwords, changing the password of the sync and making a new recovery key need them to be unlocked, because both have the same password. “I lost a computer” doesn't wait for that, and the passwords get their new key when you unlock them.
 
+### Fixed
+
+- In the PDF editor and on the drawing board, a look at another window no longer ends the text that you are writing.
+
 ## [0.3.0] - 2026-12-30
 
 ### Added

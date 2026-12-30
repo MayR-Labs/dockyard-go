@@ -138,6 +138,10 @@ await step('a text has a typeface, a style and any colour, and a shape goes besi
   await ui.run(`(() => { const s = document.querySelector('.styles select'); s.value = 'serif'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   for (const x of ['Bold', 'Italic', 'Underline', 'Strikethrough']) await click(x);
   assert.equal(await ui.run(`document.activeElement?.tagName`), 'TEXTAREA', 'and one can go on writing');
+  // Another window comes to the front: the field gets the event, and is still the one that is chosen
+  await ui.run(`document.activeElement.dispatchEvent(new FocusEvent('blur'))`);
+  await wait(150);
+  assert.equal(await ui.run(`document.activeElement?.tagName`), 'TEXTAREA', 'also after a look at another window');
   await ui.type(' twice');
   await click('Another colour');
   await until(() => ui.run(`document.querySelector('.picker')?.matches(':popover-open')`), 'the colours');
