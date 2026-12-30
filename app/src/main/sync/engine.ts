@@ -271,7 +271,7 @@ export class Sync {
   /** The row as it was seen last */
   #row = '';
   /** The passwords don't have the password and the recovery key of the sync, such as after one was changed while it was off */
-  get apart(): boolean { const { vault } = this.#to.keeper; return this.on && this.#row !== '' && vault.row !== this.#row; }
+  get apart(): boolean { const { vault } = this.#to.keeper; return this.on && this.#row !== '' && (vault.row !== this.#row || vault.other); }
   #openToo(): boolean {
     const { state } = this.#to.keeper.vault;
     if (state === 'locked') throw new Trouble('other', 'Unlock your passwords first, under Passwords. They get the same password.');

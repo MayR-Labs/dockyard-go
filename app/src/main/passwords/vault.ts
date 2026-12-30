@@ -52,10 +52,14 @@ const byOf = (l: Name) => `${l.vault}.${l.epoch}.${l.kid}`;
 const idOf = (l: Lock) => `${byOf(l)} ${l.at} ${l.key} ${l.recovery}`;
 const sealOf = (l: Lock, key: Buffer) => createHmac('sha256', derive(key, 'lock')).update(JSON.stringify([l.vault, l.epoch, l.kid, l.salt, l.kdf.N, l.kdf.r, l.kdf.p, l.key, l.recovery, l.older, l.sync, l.row, l.at])).digest();
 const sealed = (l: Lock, by: string, key: Buffer | undefined) => { const s = key && raw(l.seals[by] ?? ''); return Boolean(s && s.length === 32 && timingSafeEqual(s, sealOf(l, key))); };
-/** Every computer puts them in the same order, so all come to the same one */
-const over = (a: Lock, b: Lock): boolean => a.vault !== b.vault ? a.vault < b.vault : a.epoch !== b.epoch ? a.epoch > b.epoch : a.at !== b.at ? a.at > b.at : idOf(a) > idOf(b);
+/** Of two for the same passwords. Every computer puts them in the same order, so all come to the same one */
+const over = (a: Lock, b: Lock): boolean => a.epoch !== b.epoch ? a.epoch > b.epoch : a.at !== b.at ? a.at > b.at : idOf(a) > idOf(b);
 /** What was deleted elsewhere can be had back for so long. If so many go in a day, or all of them, somebody is asked */
 const [KEPT, DAY] = [30 * 86_400_000, 86_400_000];
+/** Whoever has the new one still has all that the old one was */
+const holds = (now: Secret, old: Secret): boolean => now.site === old.site && (now.user === old.user || !old.user) && (now.password === old.password || now.before.some((b) => b.password === old.password));
+/** While it is locked nobody can say which of them is real, so many are kept, and the password is tried on some */
+const [LOCKS, TRIES] = [60, 12];
 const newKid = () => randomBytes(8).toString('hex');
 const MANY = 5;
 const place = (l: Name) => `passwords-${l.vault}-${l.kid}`; // so that a lock of the sync never fits here, nor the other way round
@@ -260,7 +264,17 @@ export class Vault {
     return keys;
   }
   /** Of the locks whose key is known and that are as they were made, the one that counts */
-  #best(keys: Map<string, Buffer>): Lock | null { return this.#locks.filter((l) => !l.aside && sealed(l, byOf(l), keys.get(byOf(l)))).reduce<Lock | null>((a, b) => (a && over(a, b) ? a : b), null); }
+  #best(keys: Map<string, Buffer>): Lock | null {
+    const good = this.#locks.filter((l) => !l.aside && sealed(l, byOf(l), keys.get(byOf(l))));
+    // Of different passwords, those that the sync has. All computers see the same ones there
+    const vault = good.find((l) => l.vault === this.#there)?.vault ?? good.find((l) => l.vault === this.#locks[0]!.vault)?.vault ?? good[0]?.vault;
+    return good.filter((l) => l.vault === vault).reduce<Lock | null>((a, b) => (a && over(a, b) ? a : b), null);
+  }
+  /** The name of the passwords that the sync has. Empty without one */
+  get #there(): string { return this.#record.slice(0, 24); }
+  /** The sync has other passwords than these. Only somebody who knows the password of the sync can say which are right */
+  get other(): boolean { return this.#record !== '' && this.#locks.length > 0 && this.#there !== this.#locks[0]!.vault; }
+  #tells(best: Lock): boolean { return this.#record !== '' && this.#record !== idOf(best) && this.#there === best.vault; }
 
   /** With the password or the recovery key */
   async unlock(text: string): Promise<void> {
@@ -270,7 +284,8 @@ export class Vault {
     const keys = new Map<string, Buffer>();
     const opens: Lock[] = [];
     const wipe = () => { for (const k of keys.values()) k.fill(0); };
-    for (const l of next ? [had[0]!, next, ...had.slice(1)] : had) {
+    const last = had.find((l) => idOf(l) === this.#proved);
+    for (const l of [...new Set([had[0]!, ...(last ? [last] : []), ...(next ? [next] : []), ...had])].slice(0, TRIES)) {
       if (keys.has(byOf(l))) continue;
       const k = await this.#try(l, text);
       if (!k) continue;
@@ -280,22 +295,21 @@ export class Vault {
     const mine = opens.filter((l) => !l.aside);
     if (!mine.length) { wipe(); throw new VaultError('wrong', opens.length ? 'That is the password of what you brought back or had before. Type the one that you have now, and open the others after that.' : readRecovery(text) ? 'That recovery key doesn’t open it.' : 'That isn’t the password.'); }
     let best = this.#best(keys);
+    if (!best && !(next && mine.includes(next))) { wipe(); throw new VaultError('other', 'Somebody changed the lock of your passwords in the database, so this computer doesn’t use it. Unlock them on a computer where you had them before. That puts it right for all.'); }
     const after = best;
     // A newer one that was made by somebody who had this key. It is another password, and this one isn't good any more
     const newer = after && had.some((l) => !l.aside && l.epoch > after.epoch && !keys.has(byOf(l)) && sealed(l, byOf(after), keys.get(byOf(after))));
     const early = next && mine.includes(next);
     if (newer || (best && !early && !mine.includes(best) && !(await this.#try(best, text)))) { wipe(); throw new VaultError('before', 'That was the password before. It was changed on another computer.'); }
     if (this.#locks !== had || this.#next !== next || this.#state !== 'locked') { wipe(); return this.unlock(text); } // something came while this was worked out
-    // Somebody changed something about the only one that there is. What it opens with is right, so it is made whole again
-    if (!best && mine[0] !== next) best = this.#sealed({ ...mine[0]!, at: this.#after(mine[0]!.at) }, keys);
     try {
       if (early && (this.#waits === null || !best)) { this.#promote(); best = this.#locks[0]!; }
       const drop = next && !early && this.#waits === null;
-      if (best !== this.#locks[0] || this.#proved !== idOf(best!) || drop || (this.#record && this.#record !== idOf(best!))) this.#do(() => {
+      if (best !== this.#locks[0] || this.#proved !== idOf(best!) || drop || this.#tells(best!)) this.#do(() => {
         this.#locks = [best!, ...had.filter((l) => l !== best)];
         this.#proved = idOf(best!);
         if (drop) this.#next = null;
-        this.#newLock ||= this.#record !== '' && this.#record !== idOf(best!);
+        this.#newLock ||= this.#tells(best!);
       });
     } catch { /* the disk is full. They can be read all the same */ }
     this.#opened(keys);
@@ -482,7 +496,9 @@ export class Vault {
   }
   #promote(): void {
     const next = this.#next!;
-    this.#do(() => { this.#locks = [next, ...this.#locks.filter((l) => byOf(l) !== byOf(next))]; [this.#next, this.#waits, this.#proved, this.#newLock] = [null, null, idOf(next), true]; });
+    // Over other passwords it goes only with the sync, which asked for its password
+    const tells = this.#waits !== null || !this.other;
+    this.#do(() => { this.#locks = [next, ...this.#locks.filter((l) => byOf(l) !== byOf(next))]; [this.#next, this.#waits, this.#proved] = [null, null, idOf(next)]; this.#newLock ||= tells; });
     const key = this.#nextKey;
     this.#nextKey = null;
     if (this.#state !== 'open') { key?.fill(0); return; }
@@ -502,18 +518,22 @@ export class Vault {
   #trimmed(locks: Lock[]): Lock[] {
     const needed = new Set([...this.#entries.values(), ...this.#prior.values(), ...[...this.#stash.values()].map((s) => s.x)].map((x) => x.by));
     const kept: Lock[] = [];
+    // Nobody can tell the real ones from others yet
+    if (this.#state !== 'open') { const some = [...new Map(locks.map((l) => [idOf(l), l])).values()]; if (some.length <= LOCKS) return some.length === this.#locks.length && some.every((l, i) => l === this.#locks[i]) ? this.#locks : some; }
     for (const l of [...locks].sort((a, b) => Number(idOf(b) === this.#proved) - Number(idOf(a) === this.#proved))) {
       const [id, by] = [idOf(l), byOf(l)];
       if (kept.some((k) => idOf(k) === id)) continue;
-      if (l === locks[0] || id === this.#proved || id === this.#record || (this.#state !== 'open' && l === locks[1]) || (needed.has(by) && !kept.some((k) => byOf(k) === by))) kept.push(l);
+      if (l === locks[0] || id === this.#proved || id === this.#record || (needed.has(by) && !kept.some((k) => byOf(k) === by))) kept.push(l);
     }
     const all = [locks[0]!, ...kept.filter((l) => l !== locks[0])];
     return all.length === this.#locks.length && all.every((l, i) => l === this.#locks[i]) ? this.#locks : all;
   }
+  /** Something that another computer deleted or replaced. Each has a name of its own, so that nothing takes its place */
+  #keep(x: Shut): void { if (this.#stash.size < 2 * MOST.all) this.#stash.set(newId(), { x: { by: x.by, body: x.body }, at: this.#now() }); }
   /** Puts everything whose key is known under the one that counts */
   #settle(): void {
     const best = this.#state === 'open' ? this.#best(this.#keys) : null;
-    if (best && best !== this.#locks[0]) this.#do(() => { this.#locks = [best, ...this.#locks.filter((x) => x !== best)]; this.#proved = idOf(best); this.#newLock ||= this.#record !== idOf(best); });
+    if (best && best !== this.#locks[0]) this.#do(() => { this.#locks = [best, ...this.#locks.filter((x) => x !== best)]; this.#proved = idOf(best); this.#newLock ||= this.#tells(best); });
     const l = this.#locks[0];
     const key = l && this.#keys.get(byOf(l));
     if (this.#state !== 'open' || !key) return;
@@ -527,18 +547,20 @@ export class Vault {
     const [first, double] = [new Map<string, string>(), new Set<string>()];
     for (const id of [...this.#entries.keys()].sort()) { const x = this.#entries.get(id)!; const s = x.of ? null : this.#open(id); if (!s) continue; if (first.has(printed(s))) double.add(id); else first.set(printed(s), id); }
     // Of those deleted elsewhere, the ones that are here under another name weren't lost
-    const here = new Set([...this.#entries.keys()].flatMap((id) => { const s = this.#open(id); return s ? [printed(s)] : []; }));
-    const back = [...this.#stash].filter(([, y]) => known(y.x)).filter(([, y]) => { const s = this.#unlocked('', y.x); return !s || here.has(printed(s)); });
-    const aged = [...[...this.#stash].filter(([, y]) => y.x.by !== now && known(y.x))].filter((e) => !back.includes(e));
-    if (!old.length && !twins.length && !double.size && !settled.length && !back.length && !aged.length && this.#trimmed(this.#locks) === this.#locks) return;
+    const here = new Map<string, Secret[]>();
+    for (const id of this.#entries.keys()) { const s = this.#open(id); if (s) here.set(s.site, [...(here.get(s.site) ?? []), s]); }
+    const seen = new Set<string>();
+    const back = [...this.#stash].filter(([, y]) => { if (!known(y.x)) return false; const s = this.#unlocked('', y.x); if (!s || (here.get(s.site) ?? []).some((h) => holds(h, s)) || seen.has(printed(s))) return true; seen.add(printed(s)); return false; });
+    const aged = [...this.#stash].some((e) => e[1].x.by !== now && known(e[1].x) && !back.includes(e));
+    if (!old.length && !twins.length && !double.size && !settled.length && !back.length && !aged && this.#trimmed(this.#locks) === this.#locks) return;
     this.#do(() => {
-      for (const [id] of settled) { const [x, p] = [this.#entries.get(id), this.#prior.get(id)!]; if (x && !this.#unlocked(id, x) && this.#unlocked(id, p)) { this.#entries.set(id, p); this.#news.add(id); } this.#prior.delete(id); }
+      for (const [id] of settled) { const [x, p] = [this.#entries.get(id), this.#prior.get(id)!]; const [now, old] = [x && this.#unlocked(id, x), this.#unlocked(id, p)]; if (x && !now && old) { this.#entries.set(id, p); this.#news.add(id); } else if (now && old && !holds(now, old)) this.#keep(p); this.#prior.delete(id); }
       for (const [id] of old) { const s = this.#open(id); if (s) { delete s.other; const { of } = this.#entries.get(id)!; this.#entries.set(id, { ...this.#shut(s, l, key), ...(of ? { of } : {}) }); this.#news.add(id); } }
       // The same change on two computers isn't two versions
       for (const [id, x] of twins) { const [a, b] = [this.#open(id), this.#open(x.of!)]; if (a && b && printed(a) === printed(b)) { this.#entries.delete(id); delete this.#used[id]; this.#news.add(id); } else if (a && !this.#entries.has(x.of!)) this.#put({ ...a, other: undefined }); }
       for (const id of double) if (this.#entries.has(id)) { this.#entries.delete(id); delete this.#used[id]; this.#news.add(id); }
       for (const [id] of back) this.#stash.delete(id);
-      for (const [id, y] of aged) { const s = this.#unlocked('', y.x); if (s) this.#stash.set(id, { x: this.#shut(s, l, key), at: y.at }); }
+      for (const [id, y] of this.#stash) if (known(y.x) && y.x.by !== now) { const s = this.#unlocked('', y.x); if (s) this.#stash.set(id, { x: this.#shut(s, l, key), at: y.at }); }
       this.#locks = this.#trimmed(this.#locks);
     });
   }
@@ -586,18 +608,19 @@ export class Vault {
     const record = real ? idOf(real) : '';
     if (!found.size && !more.length && does === 'none' && (this.#newLock || !newLock) && this.#record === record && this.#gone === gone) return;
     this.#do(() => {
-      const at = this.#now();
       for (const [id, x] of found) {
         const y = this.#entries.get(id);
         if (x) {
           // Until the new one could be opened, the one from before stays. Whoever has only the key of the sync could write anything there
-          if (y && !this.#prior.has(id) && !this.#unlocked(id, x)) this.#prior.set(id, y);
+          // It could also be a true one from long ago, or that of another entry. What the new one doesn't have any more is kept
+          const [then, old] = [this.#unlocked(id, x), y && this.#unlocked(id, y)];
+          if (y && then) { if (old && !holds(then, old)) this.#keep(y); } else if (y) { if (this.#prior.has(id)) this.#keep(y); else this.#prior.set(id, y); }
           this.#entries.set(id, x);
           continue;
         }
         const p = this.#prior.get(id);
-        this.#stash.set(id, { x: y!, at });
-        if (p) this.#stash.set(`${id}~`, { x: p, at });
+        this.#keep(y!);
+        if (p) this.#keep(p);
         this.#entries.delete(id);
         this.#prior.delete(id);
       }
@@ -622,7 +645,8 @@ export class Vault {
    */
   #judge(mine: Lock, theirs: Lock, left: boolean): 'take' | 'refuse' | 'beside' {
     if (sealed(theirs, byOf(mine), this.#keys.get(byOf(mine)))) return over(theirs, mine) ? 'take' : 'refuse';
-    if (byOf(theirs) === byOf(mine) || this.#keys.has(byOf(theirs))) return 'refuse';
+    const key = this.#keys.get(byOf(theirs));
+    if (key) return sealed(theirs, byOf(theirs), key) && (theirs.vault !== mine.vault || over(theirs, mine)) ? 'take' : 'refuse';
     return left || theirs.vault === mine.vault ? 'beside' : 'take';
   }
 
@@ -657,8 +681,8 @@ export class Vault {
     if (!key) throw new VaultError('wrong', 'The passwords in the database have another password. Unlock them on the other computer, and change it there.');
     this.#still(mine);
     const keys = this.#ring(theirs, key);
-    const whole = sealed(theirs, byOf(theirs), key) ? theirs : this.#sealed({ ...theirs, at: this.#after(theirs.at) }, keys);
-    this.#do(() => { this.#locks = [whole, ...this.#locks.map((l): Lock => ({ ...l, aside: true }))]; [this.#next, this.#waits, this.#proved, this.#record, this.#newLock] = [null, null, idOf(whole), idOf(theirs), whole !== theirs]; });
+    if (!sealed(theirs, byOf(theirs), key)) throw new VaultError('other', 'Somebody changed the lock of your passwords in the database. Unlock them on your other computer, which puts it right, and connect this one after that.');
+    this.#do(() => { this.#locks = [theirs, ...this.#locks.map((l): Lock => ({ ...l, aside: true }))]; [this.#next, this.#waits, this.#proved, this.#record, this.#newLock] = [null, null, idOf(theirs), idOf(theirs), false]; });
     for (const [by, k] of keys) this.#keys.set(by, k);
     this.#settle();
   }
@@ -670,7 +694,7 @@ export class Vault {
   /** What is in a backup comes beside what is here, and takes the place of nothing */
   restore(from: unknown): boolean {
     const x = rec(from);
-    const locks = (Array.isArray(x.locks) ? x.locks : []).map(readLock).filter((l): l is Lock => l !== null);
+    const locks = (Array.isArray(x.locks) ? x.locks : []).map(readMine).filter((l): l is Lock => l !== null);
     if (!locks.length || this.#state === 'newer') return false;
     // Each has another name from now on. Under the old one it would take the place of what the other computers have, which may be newer
     const all = Object.entries(rec(x.entries)).flatMap(([id, e]) => { const s = readShut(e); const here = this.#entries.get(id); return s && !(here && here.by === s.by && here.body === s.body) ? [[id, s] as const] : []; });

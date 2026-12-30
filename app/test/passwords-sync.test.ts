@@ -249,3 +249,45 @@ test('changed while it wasn’t connected, and connected anew: neither is lost',
   assert.deepEqual(a.has(), ['a.example ada mine', 'a.example ada theirs']);
   assert.deepEqual(b.has(), a.has());
 });
+test('deleted and begun anew elsewhere: the new ones count, whatever their name is, and the old recovery key is no good', async () => {
+  for (const word of [WORD, OTHER]) for (let i = 0; i < 3; i++) {
+    const { s, a, b, both } = await pair();
+    a.r.put(allGone(a.r.kept.records));
+    a.v.wipe();
+    a.sync(s);
+    if (i) b.sync(s);
+    const code = newRecovery();
+    await a.v.make(word, code);
+    a.v.add({ site: 'https://new.example', user: 'ada', password: 'new' });
+    both();
+    assert.equal(await b.opens(word), true);
+    both();
+    both();
+    for (const c of [a, b]) { assert.equal(await c.opens(code), true); assert.deepEqual(c.has(), ['new.example ada new']); }
+    if (word === WORD) continue;
+    // The old password still opens what this computer had. It must not go to the others
+    const c = new Computer('Third');
+    b.v.lock();
+    await b.v.unlock(WORD).catch(() => {});
+    both();
+    c.sync(s);
+    assert.deepEqual([await c.opens(OTHER), await c.opens(WORD)], [true, false]);
+  }
+});
+test('both get a new key while they are apart, each with another password: it comes to rest', async () => {
+  const { s, a, b, both } = await pair();
+  await a.v.renew('password of the desk', newRecovery(), 2);
+  await b.v.renew('password of the laptop', newRecovery(), 2);
+  both();
+  await a.v.unlockOld('password of the laptop');
+  if (b.v.state === 'locked') assert.equal(await b.opens('password of the laptop'), true);
+  await b.v.password('another of the laptop');
+  await b.v.unlockOld('password of the desk');
+  both();
+  const { seq } = s;
+  for (let i = 0; i < 5; i++) both();
+  assert.ok(s.seq - seq < 3, `${s.seq - seq} more`);
+  const works = async (c: Computer) => { const out = []; for (const x of ['password of the desk', 'another of the laptop']) out.push(await c.opens(x)); return out; };
+  both();
+  assert.deepEqual(await works(a), await works(b));
+});

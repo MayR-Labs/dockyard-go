@@ -365,6 +365,14 @@ test('a backup takes the place of nothing, also with another password, and a dam
   assert.deepEqual([b.left, b.list().length], [0, 2]);
   assert.equal(b.restore(JSON.parse(JSON.stringify(b.copy()))), true);
   assert.equal(b.count, 2, 'what is here already isn’t there twice');
+  // Also not from a backup of this one, on a computer without any
+  const c = new Vault(folder());
+  b.lock();
+  b.restore(JSON.parse(JSON.stringify(a.copy())));
+  c.restore(JSON.parse(JSON.stringify(b.copy())));
+  await assert.rejects(c.unlock(WORD), says('wrong'));
+  await b.unlock('another long password');
+  await b.unlockOld(WORD);
   // The password of the backup alone doesn't count, and doesn't say that something was changed
   b.lock();
   b.restore(JSON.parse(JSON.stringify(a.copy())));

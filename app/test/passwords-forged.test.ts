@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fromRecords } from '../src/main/passwords/carry.ts';
 import type { Lock } from '../src/main/passwords/vault.ts';
-import { CODE, Computer, later, now, OTHER, pair, Shelf, WORD } from './passwords-kit.ts';
+import { newRecovery } from '../src/main/sync/crypto.ts';
+import { CODE, Computer, later, now, OTHER, pair, says, Shelf, WORD } from './passwords-kit.ts';
 
 // Whoever has the key of the sync, such as from a file on a computer, and gets into the database, can write there whatever they like.
 
@@ -28,7 +29,7 @@ test('a lock that somebody made who has only the key of the sync: the right pass
       for (const c of [a, b]) assert.equal(await c.opens(CODE), true, `recovery key, ${i} ${shut}`);
       both();
     }
-    await a.v.renew(OTHER, CODE, 2);
+    (await a.v.readyNew(OTHER, CODE, 2, 'as the sync does it'))();
     both();
     assert.equal(await b.opens(OTHER), true, `a new key, ${i} ${shut}`);
     const c = new Computer('New');
@@ -69,4 +70,74 @@ test('two changes at the same moment, with a clock that is ahead: both computers
   const [x, y] = [await works(a), await works(b)];
   assert.deepEqual(x, y);
   assert.equal(x.filter(Boolean).length, 1);
+});
+const bodies = (c: Computer) => Object.entries(c.r.kept.records).filter(([k, x]) => k.startsWith('secret:') && !x.gone).map(([key, x]) => ({ key, shut: x.f.shut![0] as object }));
+test('true entries, from long ago or in the place of others: what they replace can be had back', async () => {
+  for (const shut of [false, true]) {
+    const { a, b, both, id } = await pair();
+    const [was] = bodies(a);
+    a.v.change(id, { password: 'the newer one' });
+    for (let n = 1; n <= 6; n++) a.v.add({ site: `https://${n}.example`, user: 'ada', password: `p${n}` });
+    both();
+    const all = a.has();
+    if (shut) { a.v.lock(); b.v.lock(); }
+    a.r.put([{ key: was!.key, set: { shut: was!.shut } }]);
+    both();
+    a.r.put(bodies(a).map(({ key }) => ({ key, set: { shut: was!.shut } })));
+    both();
+    for (const c of [a, b]) assert.equal(await c.opens(WORD), true);
+    both();
+    for (const c of [a, b]) {
+      if (c.v.deleted) c.v.bringBack();
+      both();
+      for (const x of all) assert.ok(c.has().includes(x), `${x}, ${shut}`);
+    }
+    assert.deepEqual(a.has(), b.has());
+  }
+});
+test('deleted, spoiled and deleted again: the good one is still there', async () => {
+  for (const shut of [false, true]) {
+    const { a, b, both } = await pair();
+    const [one] = bodies(a);
+    if (shut) { a.v.lock(); b.v.lock(); }
+    for (const set of [null, { shut: { ...one!.shut, body: junk } }, null]) { a.r.put([{ key: one!.key, set }]); both(); }
+    for (const c of [a, b]) { assert.equal(await c.opens(WORD), true); assert.equal(c.v.deleted, 1); }
+    a.v.bringBack();
+    both();
+    assert.equal(b.v.deleted, 0, 'it is here again');
+    assert.deepEqual(b.has(), ['a.example ada one']);
+  }
+});
+test('many false locks don’t push out a true one that nobody has opened yet', async () => {
+  const { s, a, b, both } = await pair();
+  b.v.lock();
+  await a.v.renew(OTHER, newRecovery(), 2);
+  a.sync(s);
+  b.sync(s);
+  const real = lockOf(a);
+  for (let n = 0; n < 5; n++) { put(b, { ...real, key: junk, recovery: junk, at: now() + n }); b.sync(s); }
+  assert.equal(await b.opens(WORD), false);
+  assert.equal(await b.opens(OTHER), true);
+  a.v.lock();
+  both();
+  assert.equal(await a.opens(OTHER), true);
+});
+test('a lock whose seal is broken isn’t used on a new computer, though the password would open it', async () => {
+  const { s, a } = await pair();
+  const was = lockOf(a);
+  await a.v.password(OTHER);
+  a.sync(s);
+  put(a, { ...was, at: 1e14 - 1 });
+  a.v.lock();
+  a.sync(s);
+  const c = new Computer('New');
+  c.sync(s);
+  await assert.rejects(c.v.unlock(WORD), says('other'));
+  assert.equal(await a.opens(OTHER), true);
+  a.sync(s);
+  c.sync(s);
+  assert.equal(await c.opens(OTHER), true);
+  const d = new Computer('With its own');
+  await d.v.make(WORD, CODE);
+  await assert.rejects(d.v.adopt({ ...was, at: 1e14 - 1 }, WORD), says('other'));
 });

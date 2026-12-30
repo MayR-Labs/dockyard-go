@@ -76,7 +76,7 @@ function Begin({ v, close, done }: { v: View; close: () => void; done: (code: st
 }
 
 /** So many went at once that it may not have been meant */
-const Lost = ({ n }: { n: number }) => n > 0 ? <div class="warn_"><b>{many(n, 'password')} {n === 1 ? 'was' : 'were'} deleted on another computer</b><p>Was that you? If not, bring {n === 1 ? 'it' : 'them'} back, and lock your sync with a new key, under Sync, I lost a computer.</p><div class="row"><button class="calm soft_" onClick={() => void act('passLost', true)}>Bring {n === 1 ? 'it' : 'them'} back</button><button class="calm soft_" onClick={() => void act('passLost', false)}>Delete here too</button></div></div> : null;
+const Lost = ({ n }: { n: number }) => n > 0 ? <div class="warn_"><b>{many(n, 'password')} {n === 1 ? 'was' : 'were'} deleted or replaced on another computer</b><p>Was that you? If not, bring {n === 1 ? 'it' : 'them'} back, and lock your sync with a new key, under Sync, I lost a computer.</p><div class="row"><button class="calm soft_" onClick={() => void act('passLost', true)}>Bring {n === 1 ? 'it' : 'them'} back</button><button class="calm soft_" onClick={() => void act('passLost', false)}>Delete here too</button></div></div> : null;
 
 function Unlock({ v, close, done }: { v: View; close: () => void; done: () => void }) {
   const [word, setWord] = useState('');
@@ -162,7 +162,7 @@ function Open({ v, a, close, say, sync }: { v: View; a: AppView | undefined; clo
           {row('New recovery key', v.pass.synced ? 'It is the one of your sync, and is made there' : 'If you lost it, or somebody saw it', () => (v.pass.synced ? sync() : to('recovery')))}
           {row('Bring passwords from elsewhere', 'From Chrome, Edge, Firefox, Safari, Bitwarden or 1Password', () => to('bring'))}
           {row('Take them out', 'All of them in a file that every password manager reads', () => to('take'))}
-          {v.pass.deleted > 0 && row(`Bring back ${many(v.pass.deleted, 'password')}`, 'Deleted on another computer in the last 30 days', () => { void act('passLost', true).then(() => { load(); to(null); }); })}
+          {v.pass.deleted > 0 && row(`Bring back ${many(v.pass.deleted, 'password')}`, 'Deleted or replaced on another computer in the last 30 days', () => { void act('passLost', true).then(() => { load(); to(null); }); })}
           {v.pass.nevers > 0 && row('Ask again on every site', `You said “Never” for ${many(v.pass.nevers, 'site')}`, () => void act('passNevers'))}
           {row('Delete all passwords', v.pass.synced ? 'Here, and on your other computers' : 'They can’t be brought back', () => to('wipe'), true)}
         </div>
