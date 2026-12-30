@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, clipboard, dialog, Menu, shell } from 'electron';
+import { app as electron, clipboard, ClipboardItem, dialog, Menu, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
+import { iconOf } from '../shared/icons.ts';
 import { isArt } from '../shared/read.ts';
 import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
 import type { Layout, Part } from '../shared/view.ts';
@@ -233,6 +234,44 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!(await sure(`Clear what ${hostOf(origin)} keeps?`, 'Its cookies, storage and cache on this computer are deleted for this login, and you are signed out there. Then the page loads again.', 'Clear'))) return false;
       await x.contents.session.clearData({ origins: [origin] });
       x.contents.reloadIgnoringCache();
+      return true;
+    },
+
+    /** On paper, or as a PDF. It opens with a picture of how it will be */
+    print(id: string) {
+      const x = page(id);
+      if (!x || x.failed) return w.tell('toast', { text: 'The page isn’t open', detail: 'Wait until it is there, then print it' });
+      to.rooms.open('print', { paper: { from: x.contents, name: x.contents.getTitle() || own(id).app.name } });
+    },
+    /** The icon of an app as a picture that can be put into another one. Without an app it is Dockyard's own */
+    iconData(id: string | null) {
+      const file = (name: string, type: string) => `data:image/${type};base64,${fs.readFileSync(path.join(import.meta.dirname, name)).toString('base64')}`;
+      if (id === null) return file('icon.png', 'png');
+      const { app } = own(id);
+      const ours = iconOf(app.name, app.url);
+      return app.art ?? (ours ? file(`icons/${ours}.webp`, 'webp') : to.icons.get(app.id));
+    },
+    copyPicture: (png: Uint8Array) => clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]),
+    /** Something that a tool made, in the Downloads */
+    async keepFile(name: string, kind: string, data: string | Uint8Array) {
+      if (!['png', 'svg', 'csv', 'html', 'json', 'md', 'pdf'].includes(kind) || !(typeof data === 'string' || data instanceof Uint8Array) || data.length > 100_000_000) throw new Error('That can’t be saved');
+      const file = freeName(electron.getPath('downloads'), `${m.cleanName(String(name), 'Dockyard', 100)}.${kind}`);
+      await fs.promises.writeFile(file, data);
+      return file;
+    },
+    /** How a tool was left */
+    kit: (tool: string) => s().kit[String(tool)] ?? null,
+    saveKit(tool: string, what: unknown) {
+      if (!/^[a-z]{2,12}$/.test(tool) || !small(what)) return;
+      s().kit[tool] = what;
+      to.store.save();
+    },
+    /** A page that Dockyard shows as a tree has a search of its own */
+    findHere(id: string) {
+      const x = page(id);
+      if (!x?.viewing) return false;
+      x.contents.focus();
+      x.contents.send('page:find');
       return true;
     },
 
@@ -469,7 +508,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       to.changed();
     },
     pdf(file?: string) {
-      if (file === undefined || (/\.pdf$/i.test(file) && path.dirname(file) === electron.getPath('downloads'))) to.pdfs.open(file ?? null);
+      if (file === undefined || (/\.pdf$/i.test(file) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('pdf', file ? { file } : {});
     },
     showFile(file: string) {
       const dir = electron.getPath('downloads');

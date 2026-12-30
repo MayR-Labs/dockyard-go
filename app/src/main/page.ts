@@ -4,6 +4,7 @@ import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemC
 import type { SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
+import { unboxed } from '../shared/data.ts';
 import type { Dockyard } from './dockyard.ts';
 
 /** The page of one app, while it is awake */
@@ -15,6 +16,8 @@ export class Page {
   badge = 0;
   /** A page that sets its own badge is believed over its title */
   #ownBadge = false;
+  /** It is shown as a tree of JSON or XML */
+  viewing = false;
   hiddenSince = Date.now();
   readonly #to: Dockyard;
   readonly id: string;
@@ -35,6 +38,7 @@ export class Page {
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
     wc.on('did-stop-loading', () => { this.loading = false; changed(); });
     wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument) this.failed = null; });
+    wc.on('did-navigate', () => { this.viewing = false; });
     const moved = () => {
       this.address = wc.getURL() || this.address;
       const hint = signInHint(this.address);
@@ -204,6 +208,8 @@ function prepare(to: Dockyard, login: string): Session {
     if (source) done({ video: source });
     else done(null);
   }, { useSystemPicker: true });
+
+  s.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (d, done) => done(d.resourceType === 'mainFrame' && d.responseHeaders && !to.state.off.includes('json') ? { responseHeaders: unboxed(d.url, d.responseHeaders) } : {}));
 
   s.on('will-download', (_, item, wc) => {
     const file = freeName(electron.getPath('downloads'), item.getFilename());

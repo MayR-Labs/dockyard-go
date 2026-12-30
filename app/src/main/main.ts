@@ -1,11 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
+import { app, clipboard, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
 import { Dockyard, emptyTrash } from './dockyard.ts';
 import { setMenu } from './menu.ts';
 import { announcePdf } from './pdf.ts';
+import { freeName } from './page.ts';
+import { cleanName } from '../shared/read.ts';
+import { palette } from '../shared/theme.ts';
 import { Store } from './store.ts';
 
 // Only for tests and for trying things out: a folder of its own
@@ -75,6 +78,22 @@ function start(): void {
   ipcMain.on('page:notify', page((p, n: number, w: { title: string; body: string; tag: string; silent: boolean }) => { if (Number.isInteger(n) && w && typeof w === 'object') dockyard.notify(p, n, w); }));
   ipcMain.on('page:unnotify', page((p, n: number) => dockyard.unnotify(p, n)));
   ipcMain.on('page:badge', page((p, n: number) => p.setBadge(Math.max(0, Math.min(99_999, Math.trunc(Number(n)) || 0)), true)));
+
+  // The tree of a page that is only JSON or XML. It is asked from behind the page, and may copy and save what is on it
+  ipcMain.handle('page:viewer', (e) => {
+    const p = dockyard.pageOf(e.sender);
+    if (!p || e.senderFrame !== e.sender.mainFrame || dockyard.state.off.includes('json')) return null;
+    const look = dockyard.find(p.id)!.profile.look;
+    const dark = look.mode === 'dark' || (look.mode === 'system' && nativeTheme.shouldUseDarkColors);
+    return { colors: palette(look, dark), dark, mac: process.platform === 'darwin' };
+  });
+  ipcMain.on('page:viewing', page((p) => { p.viewing = true; }));
+  ipcMain.on('page:copy', page((p, text: string) => { if (p.viewing && typeof text === 'string') clipboard.writeText(text); }));
+  ipcMain.on('page:keep', page((p, name: string, kind: string, text: string) => {
+    if (!p.viewing || !['json', 'xml'].includes(kind) || typeof text !== 'string') return;
+    const file = freeName(app.getPath('downloads'), `${cleanName(String(name), 'Data', 100)}.${kind}`);
+    fs.writeFile(file, text, (bad) => dockyard.toast(p.contents, bad ? { text: 'It couldn’t be saved', detail: 'Is the disk full?' } : { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file }));
+  }));
 
   setMenu(dockyard);
   for (const id of [...store.state.windows]) dockyard.openProfile(id);

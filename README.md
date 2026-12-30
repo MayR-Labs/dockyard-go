@@ -66,6 +66,9 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
 - **📄 PDFs**: write on them, draw, highlight, add pictures and your signature, and arrange their pages. Dockyard saves a copy.
+- **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
+- **🔳 QR codes** of the page you are on, with its logo and your colours.
+- **🧾 JSON and XML** as a tree and as tables, with a search and the path of each value.
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
 - **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was.
 - **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database of your own only if you turn on sync.
@@ -137,7 +140,7 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app |
 | `⌘T`, `⌘N` | Add an app, new workspace |
 | `⌘\`, `⌘;` | Split view, and go to its other side |
-| `⌘F`, `⌘R` | Find in page, reload |
+| `⌘F`, `⌘R`, `⌘P` | Find in page, reload, print or save as a PDF |
 | `⌘[`, `⌘]`, `⌘⇧H` | Back, forward, the start page of the app |
 | `⌘+`, `⌘-`, `⌘0` | Zoom |
 | `⌘⇧S` | Put the app to sleep |

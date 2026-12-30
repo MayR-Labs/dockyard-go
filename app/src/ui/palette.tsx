@@ -29,11 +29,13 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), ['person', p.solid], 'Profile')),
     cmd('Home', doors.home, 'home'), ...has('jots', cmd('Notes', doors.jots, { art: 'jots' })), ...has('tasks', cmd('Tasks', () => doors.run('tasks'), { art: 'tasks' })), ...has('games', cmd('Games', () => doors.game(null), { art: 'games' })),
     ...GAMES.flatMap((g) => has(g === 'typing' ? 'typing' : 'games', cmd(`Play ${GAME_NAMES[g]}`, () => doors.game(g), { art: g === 'typing' ? 'typing' : 'games' }, 'Game'))),
+    ...has('qr', cmd('QR code of this page', () => doors.run('qr'), { art: 'qr' })),
     ...has('pdf', cmd('Edit a PDF', () => doors.run('pdf'), { art: 'pdf' })),
     ...has('timer', cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), { art: 'timer' }, 'Focus'), cmd('Pomodoro and focus mode', doors.timer, { art: 'timer' }, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'focus', 'Focus')),
     cmd('Add an app', doors.catalogue, 'add'), cmd('New workspace', () => doors.show('workspace'), 'workspace'),
     ...(current ? [
       cmd('Back', () => void act('back', current.id), 'back'), cmd('Reload', () => void act('reload', current.id), 'reload'), cmd('Split view', doors.split, 'split'), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id), 'moon'), cmd(`Settings of ${full(current)}`, () => doors.show('settings'), 'settings'),
+      cmd('Print, or save as a PDF', () => doors.run('print'), { art: 'print' }),
       ...has('shot', cmd('Take a screenshot', doors.shot, { art: 'shot' })),
       ...(v.dev ? [cmd('Inspect', () => void act('inspect', current.id), 'code', 'Developer'), cmd('Full reload', () => void act('reload', current.id, true), 'reload', 'Developer'), cmd('Clear site data', () => void act('clearSite', current.id), 'clear', 'Developer')] : []),
       cmd('Copy the address of this page', () => void act('copyAddress', current.id), 'link'), cmd('Open this page in your browser', () => void act('outside', current.id), 'out'),

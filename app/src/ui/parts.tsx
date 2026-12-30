@@ -85,6 +85,7 @@ export function Choice<T>({ title, value, options, hint, pick }: { title: string
   );
 }
 
+export const Toggle = ({ title, on, set }: { title: string; on: boolean; set: (on: boolean) => void }) => <button type="button" class={`switch slim ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => set(!on)}><span><b>{title}</b></span><span class="knob" /></button>;
 export const Switch = ({ title, text, on, set }: { title: string; text: string; on: boolean; set: (on: boolean) => void }) => <button type="button" class={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => set(!on)}><span><b>{title}</b><small>{text}</small></span><span class="knob" /></button>;
 
 const mac = navigator.platform.startsWith('Mac');
@@ -162,7 +163,7 @@ export function Float({ name, width, height, close, children }: { name: string; 
   const y = fit(at?.y ?? 56 + (H - 56 - h) * 0.42, 60, H - h - 8);
   const shut = useRef(close);
   shut.current = close;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!box.current!.contains(document.activeElement)) box.current!.focus();
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented) shut.current(); }); };
     window.addEventListener('keydown', key);

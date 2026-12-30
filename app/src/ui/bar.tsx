@@ -17,6 +17,8 @@ const DRAWN: Record<Pin, ComponentChildren> = {
   notifications: <><path d="M5 8a5 5 0 0 1 10 0c0 4 1.500 5 1.500 5h-13S5 12 5 8Z" /><path d="M8.300 16a2 2 0 0 0 3.400 0" /></>,
   shot: <><path d="M2.500 6h3.300l1.500-2h5.400l1.500 2h3.300v10h-15z" /><circle cx="10" cy="10.700" r="2.900" /></>,
   pdf: <><path d="M5 2.500h7L16 6.500v11H5z" /><path d="M12 2.500v4h4M7.800 13.800l4.600-4.600 1.300 1.300-4.600 4.600H7.800z" /></>,
+  print: <><path d="M6 7.500v-5h8v5M6 14H3.500a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1V13a1 1 0 0 1-1 1H14" /><path d="M6 11.500h8v6H6z" /></>,
+  qr: <path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h2.500v2.500H12zM17 12v1M17 16v1h-1M12 17h1M5.500 5.500h.01M14.500 5.500h.01M5.500 14.500h.01" />,
   focus: <><circle cx="10" cy="10" r="7" /><circle cx="10" cy="10" r="2.600" /></>,
   catalogue: <path d="M3.500 3.500h5v5h-5zM11.500 3.500h5v5h-5zM3.500 11.500h5v5h-5zM14 11.500v5M11.500 14h5" />,
   layout: null,
@@ -28,7 +30,7 @@ export const PinIcon = ({ pin, side = 'left', off = false }: { pin: Pin; side?: 
     {off && <path d="m3 3 14 14" />}
   </svg>
 );
-const KEY: Partial<Record<Pin, KeyId>> = { home: 'home', timer: 'timer', tasks: 'tasks', jots: 'jots', typing: 'typing', games: 'games', notifications: 'notifications', shot: 'shot', focus: 'focus', catalogue: 'catalogue', layout: 'layout', theme: 'theme' };
+const KEY: Partial<Record<Pin, KeyId>> = { home: 'home', timer: 'timer', tasks: 'tasks', jots: 'jots', typing: 'typing', games: 'games', notifications: 'notifications', shot: 'shot', print: 'print', focus: 'focus', catalogue: 'catalogue', layout: 'layout', theme: 'theme' };
 const put = (pins: Pin[]) => void act('look', { pins });
 /** The ones whose tool isn't put away */
 export const inUse = (pins: Pin[], off: Tool[]) => pins.filter((p) => { const t = toolOf(p); return !t || !off.includes(t); });

@@ -6,7 +6,7 @@ import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
 import { Online } from './online.ts';
-import { Pdfs } from './pdf.ts';
+import { Rooms } from './pdf.ts';
 import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
 import { bringCookies, type Inside } from './inside.ts';
@@ -27,7 +27,8 @@ export class Dockyard {
   readonly icons: Icons;
   readonly photos: Photos;
   readonly online = new Online();
-  readonly pdfs: Pdfs;
+  /** The tools that have windows of their own */
+  readonly rooms: Rooms;
   readonly timer: Timer;
   readonly shots = new Shots();
   readonly sync: Sync;
@@ -47,7 +48,7 @@ export class Dockyard {
     this.dir = dir;
     store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
     this.photos = new Photos(dir);
-    this.pdfs = new Pdfs(this);
+    this.rooms = new Rooms(this);
     this.sync = new Sync(this, dir);
     this.sync.load();
     store.onSave = () => this.sync.saved();

@@ -1,9 +1,9 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import * as pdfjs from 'pdfjs-dist';
 import { newId } from '../shared/read.ts';
 import { put, useSort } from '../ui/sort.ts';
-import { bake, type Matrix, type Pictured, unlock } from './bake.ts';
+import { bake, type Pictured } from './bake.ts';
+import { type Doc, Locked, openPdf, Paper } from './paper.tsx';
 import { BASE, type ImageItem, inkBox, type InkItem, type Item, LINE, type PageState, plan, type Point, scaled, shifted, straight, svgPath, type TextItem, turned, unturn } from './model.ts';
 
 interface Bridge {
@@ -14,43 +14,8 @@ interface Bridge {
   show(): Promise<void>;
 }
 const bridge = (window as unknown as { pdf: Bridge }).pdf;
-pdfjs.GlobalWorkerOptions.workerSrc = 'worker.mjs';
 
-interface PageSize { w: number; h: number; view: Matrix }
-interface Doc { name: string; data: Uint8Array; pdf: pdfjs.PDFDocumentProxy; sizes: PageSize[] }
 type Tool = 'pick' | 'text' | 'draw' | 'marker';
-
-/** It has a password, or its maker allows no changes without one */
-class Locked extends Error {
-  readonly forbids: boolean;
-  constructor(forbids: boolean) { super(); this.forbids = forbids; }
-}
-
-/** Opens a file. The bytes are kept, because what PDF.js is given is gone afterwards */
-async function openPdf(name: string, data: Uint8Array, password?: string): Promise<Doc> {
-  const task = pdfjs.getDocument({ data: data.slice(), ...(password ? { password } : {}), cMapUrl: 'cmaps/', cMapPacked: true, standardFontDataUrl: 'fonts/', wasmUrl: 'wasm/', iccUrl: 'iccs/', enableXfa: false, isEvalSupported: false } as Parameters<typeof pdfjs.getDocument>[0]);
-  let pdf: pdfjs.PDFDocumentProxy;
-  try {
-    pdf = await task.promise;
-  } catch (e) {
-    if ((e as Error).name === 'PasswordException') throw new Locked(false);
-    throw e;
-  }
-  const may = await pdf.getPermissions();
-  if (!password && may && !may.has(pdfjs.PermissionFlag.MODIFY_CONTENTS)) { await task.destroy(); throw new Locked(true); }
-  const { info } = await pdf.getMetadata();
-  if (password || (info as { EncryptFilterName?: string | null }).EncryptFilterName) {
-    // From here on it is a file without a password, as the copy will be
-    await task.destroy();
-    return openPdf(name, await unlock(data, password ?? ''));
-  }
-  const sizes: PageSize[] = [];
-  for (let i = 1; i <= pdf.numPages; i++) {
-    const v = (await pdf.getPage(i)).getViewport({ scale: 1 });
-    sizes.push({ w: v.width, h: v.height, view: v.transform as Matrix });
-  }
-  return { name, data, pdf, sizes };
-}
 
 const COLORS: [string, string][] = [['Black', '#1a1d1f'], ['Blue', '#1254c4'], ['Red', '#c8321f'], ['Green', '#17753f'], ['Yellow', '#ffe14d'], ['Pink', '#ff9fcf'], ['Mint', '#9df0c0']];
 const START: Record<Tool, { color: string; size: number }> = { pick: { color: '#1a1d1f', size: 14 }, text: { color: '#1a1d1f', size: 14 }, draw: { color: '#1254c4', size: 2 }, marker: { color: '#ffe14d', size: 14 } };
@@ -65,37 +30,6 @@ const PATHS = {
   undo: 'M6.500 3 3 6.500 6.500 10M3 6.500h7.500a4 4 0 0 1 0 8H7', redo: 'M11.500 3 15 6.500 11.500 10M15 6.500H7.500a4 4 0 0 0 0 8H11', turn: 'M14 6.500A5.500 5.500 0 1 0 14.500 10M14.500 3v4h-4', bin: 'M3 5h12M7 5V3h4v2M4.500 5l.7 10h7.600l.7-10', plus: 'M9 4v10M4 9h10', minus: 'M4 9h10', close: 'm5 5 8 8M13 5l-8 8',
 };
 const Icon = ({ name }: { name: keyof typeof PATHS }) => <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={PATHS[name]} /></svg>;
-
-/** A page as it is in the file. It is drawn when it comes near, and let go when it is far, so that a long file stays light */
-function Paper({ doc, n, scale }: { doc: Doc; n: number; scale: number }) {
-  const box = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
-  const { w, h } = doc.sizes[n]!;
-  useEffect(() => {
-    const o = new IntersectionObserver((all) => setNear(all.at(-1)!.isIntersecting), { rootMargin: '700px' });
-    o.observe(box.current!);
-    return () => o.disconnect();
-  }, []);
-  useEffect(() => {
-    const at = box.current!;
-    if (!near) return void at.replaceChildren();
-    let gone = false;
-    let job: pdfjs.RenderTask | null = null;
-    const t = setTimeout(async () => {
-      const page = await doc.pdf.getPage(n + 1);
-      if (gone) return;
-      // Sharp on a dense screen, but never larger than a canvas can be
-      const dense = Math.min(window.devicePixelRatio, Math.sqrt(16_000_000 / (w * h * scale * scale)));
-      const viewport = page.getViewport({ scale: scale * dense });
-      const canvas = document.createElement('canvas');
-      [canvas.width, canvas.height] = [Math.max(1, Math.floor(viewport.width)), Math.max(1, Math.floor(viewport.height))];
-      job = page.render({ canvas, viewport });
-      await job.promise.then(() => { if (!gone) at.replaceChildren(canvas); }, () => {});
-    }, 60);
-    return () => { gone = true; clearTimeout(t); job?.cancel(); };
-  }, [near, scale, doc, n]);
-  return <div ref={box} class="paper" />;
-}
 
 const place = (i: TextItem | ImageItem) => `translate(${i.x} ${i.y}) rotate(${-i.turn})`;
 /** How large a text is, as the browser draws it */

@@ -2,11 +2,11 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameId } from '../shared/games/index.ts';
 import type { KeyId } from '../shared/keys.ts';
-import { type Mine, type Pin, PINS, type Tool, toolOf, TOOLS } from '../shared/model.ts';
+import { isTool, type Mine, type Pin, PINS, type Tool, toolOf, TOOLS } from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Command, FindResult, Layout, Size, Toast, View } from '../shared/view.ts';
 import { Adding, Catalogue, type Entry } from './catalogue.tsx';
-import { Drawing } from './art.tsx';
+import { type Art, Drawing } from './art.tsx';
 import { AppList } from './list.tsx';
 import { type Doors, Palette } from './palette.tsx';
 import { type Dev, Panes } from './panes.tsx';
@@ -23,6 +23,7 @@ const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
 const TimerPanel = lazy(() => import('./timer.tsx').then((x) => x.TimerPanel));
 const Make = lazy(() => import('./make.tsx').then((x) => x.Make));
 const Shot = lazy(() => import('./shot.tsx').then((x) => x.Shot));
+const Qr = lazy(() => import('./qr.tsx').then((x) => x.Qr));
 const Share = lazy(() => import('./move.tsx').then((x) => x.Share));
 const OpenShared = lazy(() => import('./move.tsx').then((x) => x.OpenShared));
 const Backup = lazy(() => import('./move.tsx').then((x) => x.Backup));
@@ -35,7 +36,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'shared' | 'backup' | 'sync' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'qr' | 'shared' | 'backup' | 'sync' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -109,6 +110,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'enter') { close(); enter(); }
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
     else if (what === 'pdf') { close(); void act('pdf'); }
+    else if (what === 'print') { close(); if (target && !inFront) void act('print', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can print its page' }); }
     else if (what === 'games') { if (over === 'games' && game !== 'typing') close(); else playing(null); }
     else if (what === 'typing') { if (over === 'games' && game === 'typing') close(); else playing('typing'); }
     else if (what === 'jots') setOver(noting ? null : { jots: null });
@@ -116,7 +118,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'catalogue' || what === 'about') { close(); setScreen(what); }
     else if (what === 'shot') { if (over === 'shot') close(); else { close(); shoot(); } }
     else if (what === 'share') { if (w.apps.length) setOver({ share: w.id }); else setToast({ text: 'There is nothing to share yet', detail: 'Add an app to this workspace first' }); }
-    else if (what === 'find') { close(); if (target && !inFront) setFinding(target.id); }
+    else if (what === 'find') { close(); if (target && !inFront) void act('findHere', target.id).then((there) => { if (!there) setFinding(target.id); }); }
     else if (what === 'split') { close(); if (!inFront) split(); }
     else if (what === 'settings') { if (target) setOver({ settings: target.id }); }
     else if (what === 'workspace') setOver('new-workspace');
@@ -223,6 +225,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'notifications' && <Notifications v={v} close={close} />}
       {noting && <Jots key={w.id} w={w} first={noting.jots} close={close} />}
       {over === 'games' && <Float name={game === 'typing' ? 'Typing Test' : 'Games'} width={game === 'typing' ? 980 : 1040} height={game === 'typing' ? 590 : 720} close={close}><Games open={game} pick={setGame} /></Float>}
+      {over === 'qr' && <Qr a={inFront === 'catalogue' ? undefined : target} close={close} say={setToast} />}
       {over === 'tasks' && <TasksPanel key={w.id} w={w} close={close} />}
       {bar && <BarPanel v={v} at={bar.bar} close={close} />}
       {over === 'timer' && <TimerPanel v={v} close={close} />}
@@ -252,8 +255,8 @@ function More({ dev, stuck, off, run, shoot, close, show, go }: { dev: boolean; 
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'],
-    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
-  ] as [Tool, string, string, () => void, KeyId?][]).filter(([t]) => !off.includes(t));
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+  ] as [Art, string, string, () => void, KeyId?][]).filter(([t]) => !isTool(t) || !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>
       {tools.length > 0 && <div class="kits">{tools.map(([t, short, name, run_, key]) => <button key={t} aria-label={name} title={`${name}${key ? ` ${keysFor(key)}` : ''}`} onClick={run_}><Drawing of={t} size={38} /><span>{short}</span></button>)}</div>}

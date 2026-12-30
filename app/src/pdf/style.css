@@ -83,3 +83,25 @@ li.on .small { box-shadow: 0 0 0 3px var(--accentInk); }
 .pad { display: block; width: 100%; height: 190px; border-radius: 16px; background: #fff linear-gradient(#b9c1c5, #b9c1c5) 50% 78% / 86% 1px no-repeat; box-shadow: 0 0 0 1px var(--line2); touch-action: none; cursor: crosshair; }
 .row { display: flex; align-items: center; gap: 6px; }
 @media (prefers-reduced-motion: no-preference) { .ask { animation: come .25s cubic-bezier(.2, .9, .25, 1); } @keyframes come { from { opacity: 0; transform: translateY(12px) scale(.98); } } }
+
+/* On paper */
+.printer aside { flex: none; width: 324px; display: flex; flex-direction: column; gap: 6px; padding: 20px 20px 18px; overflow-y: auto; border-left: 1px solid var(--line); background: var(--surface); }
+.printer h1 { font: 800 26px/1.2 'Nunito', system-ui, sans-serif; }
+.printer .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink2); }
+.printer .sum { min-height: 22px; margin-bottom: 8px; font-weight: 600; }
+.line_ { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.line_ > span:first-child { flex: none; font-weight: 600; }
+.line_ select, .line_ > input { width: 172px; height: 38px; padding: 0 12px; border: 1.5px solid var(--line2); border-radius: 11px; background: var(--surface); color: inherit; font: inherit; }
+.line_ > input[aria-invalid=true] { border-color: var(--danger); }
+.both { display: flex; align-items: center; gap: 8px; width: 172px; }
+.both input { flex: 1; min-width: 0; accent-color: var(--fill); }
+.both b { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.check input { width: 19px; height: 19px; accent-color: var(--fill); }
+.printer .wrong { color: var(--danger); font-size: 13px; font-weight: 600; }
+.wide { width: 100%; }
+.printer .calm.wide { background: var(--soft); }
+.told { padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 13px; overflow-wrap: anywhere; }
+.told .calm { min-height: 28px; padding: 0 8px; text-decoration: underline; }
+.printer main .none { margin: 80px auto; max-width: 380px; text-align: center; color: var(--ink2); font-size: 16px; }
+.printer .old { opacity: .55; transition: opacity .2s .2s; }
