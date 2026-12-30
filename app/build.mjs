@@ -14,9 +14,9 @@ const made = await Promise.all([
   build({ ...common, entryPoints: { faker: 'src/main/faker.ts' }, outdir: `${out}/fake`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
   build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
-  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx', seo: 'src/seo/main.tsx' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
   build({ ...common, entryPoints: { docs: 'src/docs/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'], loader: { '.woff2': 'file', '.woff': 'empty', '.ttf': 'empty' }, assetNames: 'type/[name]' }),
-  build({ ...common, entryPoints: { style: 'src/pdf/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { style: 'src/pdf/style.css', seo: 'src/seo/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
 ]);
 fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
 const fonts = 'node_modules/@fontsource-variable/hanken-grotesk';
@@ -52,7 +52,7 @@ const texts = packs.map((dir) => {
 fs.writeFileSync(`${out}/pdf/markdown-LICENSES.txt`, `${texts.join(`\n\n${'-'.repeat(80)}\n\n`)}\n`);
 // PDF.js, and what it needs for old fonts and rare pictures. Without its engine for scripts: those of a PDF never run
 const pdfjs = 'node_modules/pdfjs-dist';
-for (const room of ['pdf', 'print', 'draw', 'docs']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', room === 'docs' ? 'docs.css' : 'style.css').replace('</head>', room === 'docs' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
+for (const room of ['pdf', 'print', 'draw', 'docs', 'seo']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', room === 'docs' || room === 'seo' ? `${room}.css` : 'style.css').replace('</head>', room === 'docs' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
 fs.copyFileSync('node_modules/@faker-js/faker/LICENSE', `${out}/fake/faker-LICENSE.txt`);
 fs.copyFileSync(`${pdfjs}/build/pdf.worker.min.mjs`, `${out}/pdf/worker.mjs`);
 fs.copyFileSync(`${pdfjs}/LICENSE`, `${out}/pdf/pdfjs-LICENSE.txt`);

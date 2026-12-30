@@ -113,6 +113,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'pdf') { close(); void act('pdf'); }
     else if (what === 'draw') { close(); void act('board'); }
     else if (what === 'docs') { close(); void act('docs'); }
+    else if (what === 'seo') { close(); void act('seo', inFront === 'catalogue' ? undefined : target?.id); }
     else if (what === 'fill') { close(); if (target && !inFront) void act('fill', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can fill a form in it' }); }
     else if (what === 'print') { close(); if (target && !inFront) void act('print', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can print its page' }); }
     else if (what === 'games') { if (over === 'games' && game !== 'typing') close(); else playing(null); }
@@ -260,7 +261,7 @@ function More({ dev, stuck, off, run, shoot, close, show, go }: { dev: boolean; 
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'],
-    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
   ] as [Art, string, string, () => void, KeyId?][]).filter(([t]) => !isTool(t) || !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>

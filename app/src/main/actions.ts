@@ -15,7 +15,7 @@ import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
 import { fill } from './fill.ts';
-import { freeName } from './page.ts';
+import { freeName, partition } from './page.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
 
@@ -241,6 +241,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     board: () => to.rooms.open('draw'),
     docs: () => to.rooms.open('docs'),
+    /** Of the page that is in front, or of any other */
+    seo(id?: string) {
+      const x = id ? page(id) : null;
+      const url = x?.contents.getURL() ?? '';
+      to.rooms.open('seo', { look: x && /^https?:/.test(url) ? { url, app: own(id!).app.name, partition: partition(own(id!).app.login) } : null });
+    },
     /** The form that was clicked last, or the only one there is */
     fill(id: string) { const x = page(id); if (x) void fill(to, x.contents, x.contents.focusedFrame, true); },
     /** On paper, or as a PDF. It opens with a picture of how it will be */

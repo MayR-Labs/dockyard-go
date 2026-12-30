@@ -8,4 +8,5 @@ contextBridge.exposeInMainWorld('docs', {
   ...Object.fromEntries(['load', 'save', 'remove', 'picture', 'mode', 'pdf', 'paper', 'file', 'copy', 'link'].map((x) => [x, ask(`docs:${x}`)])),
   on: (run: (what: string) => void) => { ipcRenderer.on('docs:tell', (_, what: string) => run(what)); },
 });
+contextBridge.exposeInMainWorld('seo', Object.fromEntries(['start', 'get', 'visit', 'stop', 'keep'].map((x) => [x, ask(`seo:${x}`)])));
 contextBridge.exposeInMainWorld('paper', { look: ask('print:look'), make: ask('print:make'), save: ask('print:save'), edit: ask('print:edit'), send: ask('print:paper') });

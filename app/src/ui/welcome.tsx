@@ -21,6 +21,7 @@ const KIT: [Tool, string, string][] = [
   ['draw', 'Drawing board', 'Sketch it, and save it as a picture'],
   ['calc', 'Calculator', 'Sums, bits, loans, units and currencies'],
   ['docs', 'Markdown', 'Documents with maths and diagrams, as PDF'],
+  ['seo', 'SEO audit', 'How well a page is found, and what to mend'],
   ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
   ['json', 'JSON and XML', 'A tree and tables, not a wall of text'],
   ['typing', 'Typing Test', 'See how fast your fingers are'],

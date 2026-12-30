@@ -157,6 +157,8 @@ async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMen
 
 const prepared = new Set<string>();
 
+/** Pages that nobody sees may not ask anything, nor save a file */
+export const hushed = new Set<number>();
 /** What a site may do without a question */
 const FINE = new Set(['notifications', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'background-sync', 'persistent-storage', 'speaker-selection', 'storage-access', 'top-level-storage-access']);
 /** What it may do if the person agrees */
@@ -182,6 +184,7 @@ function prepare(to: Dockyard, login: string): Session {
   });
 
   s.setPermissionRequestHandler((wc, what, done, d) => {
+    if (hushed.has(wc.id)) return done(false);
     const from = origin(d.requestingUrl);
     if (FINE.has(what)) return done(true);
     if (what === 'media') {
@@ -215,7 +218,8 @@ function prepare(to: Dockyard, login: string): Session {
 
   s.webRequest.onHeadersReceived({ urls: ['http://*/*', 'https://*/*'] }, (d, done) => done(d.resourceType === 'mainFrame' && d.responseHeaders && !to.state.off.includes('json') ? { responseHeaders: unboxed(d.url, d.responseHeaders) } : {}));
 
-  s.on('will-download', (_, item, wc) => {
+  s.on('will-download', (e, item, wc) => {
+    if (wc && hushed.has(wc.id)) return e.preventDefault();
     const file = freeName(electron.getPath('downloads'), item.getFilename());
     item.setSavePath(file);
     to.downloads.set(item, wc);

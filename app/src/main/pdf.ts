@@ -4,9 +4,11 @@ import { app as electron, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMa
 import { type Doc, fileBase, MOST, readDoc, readPics, used, written } from '../shared/docs.ts';
 import * as m from '../shared/model.ts';
 import { PAPERS, readPrint, readPrinters, toPaper, toPdf } from '../shared/print.ts';
+import { newId } from '../shared/read.ts';
 import { palette } from '../shared/theme.ts';
 import type { Dockyard } from './dockyard.ts';
 import { freeName } from './page.ts';
+import { get, stopAll, visit } from './seo.ts';
 
 const SCHEME = 'dockyard-pdf';
 const BIGGEST = 400_000_000;
@@ -22,9 +24,10 @@ const ROOMS = {
   print: { title: 'Print', width: 1080, height: 780 },
   draw: { title: 'Drawing board', width: 1180, height: 800 },
   docs: { title: 'Markdown', width: 1280, height: 860 },
+  seo: { title: 'SEO audit', width: 1240, height: 860 },
 } as const;
 export type Room = keyof typeof ROOMS;
-interface Open { win: BrowserWindow; room: Room; file: string | null; /** What it opens in place of a file */ data: { name: string; data: Uint8Array } | null; saved: string | null; dirty: boolean; /** The page that goes on paper, and what it is called */ paper: { from: WebContents; name: string } | null; made: Uint8Array | null }
+interface Open { win: BrowserWindow; room: Room; file: string | null; /** What it opens in place of a file */ data: { name: string; data: Uint8Array } | null; saved: string | null; dirty: boolean; /** The page that goes on paper, and what it is called */ paper: { from: WebContents; name: string } | null; made: Uint8Array | null; /** The page that is looked at, and the login it has */ look: { url: string; app: string; partition: string } | null }
 
 /**
  * PDFs and other tools are opened in windows of their own. A file may come from anyone, so what reads it is shut in:
@@ -52,9 +55,9 @@ export class Rooms {
       s.on('will-download', (e) => e.preventDefault());
     }
 
-    const of = (e: Electron.IpcMainInvokeEvent, room?: Room): Open => {
+    const of = (e: Electron.IpcMainInvokeEvent, ...rooms: Room[]): Open => {
       const o = this.#open.get(e.sender.id);
-      if (!o || e.senderFrame !== e.sender.mainFrame || (room && o.room !== room)) throw new Error('Not for this page');
+      if (!o || e.senderFrame !== e.sender.mainFrame || (rooms.length && !rooms.includes(o.room))) throw new Error('Not for this page');
       return o;
     };
     const keep = async (o: Open, name: string, data: Uint8Array) => {
@@ -152,28 +155,48 @@ export class Rooms {
       return true;
     });
     ipcMain.handle('docs:pdf', async (e, name: unknown) => {
-      const o = of(e, 'docs');
+      const o = of(e, 'docs', 'seo');
+      o.win.setBackgroundColor('#ffffff'); // it is under the page on paper too
       const made = await e.sender.printToPDF({ printBackground: true, preferCSSPageSize: true, generateTaggedPDF: true, generateDocumentOutline: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
       o.saved = null;
       return keep(o, `${fileBase(String(name))}.pdf`, made);
     });
-    ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
+    ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs', 'seo'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
     ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown) => {
-      const o = of(e, 'docs');
-      if (!['html', 'md'].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
+      const o = of(e, 'docs', 'seo');
+      if (!['html', 'md', 'csv'].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
       o.saved = null;
       return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
     });
-    ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { of(e, 'docs'); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
-    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs'); if (/^(https?|mailto):/i.test(String(url))) void shell.openExternal(String(url)); });
+    ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { of(e, 'docs', 'seo'); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
+    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo'); if (/^(https?|mailto):/i.test(String(url))) void shell.openExternal(String(url)); });
+    // ---------- the SEO audit ----------
+    ipcMain.handle('seo:start', (e) => { const { look } = of(e, 'seo'); return { url: look?.url ?? '', app: look?.app ?? '' }; });
+    ipcMain.handle('seo:get', (e, url: unknown, from: unknown, how: unknown) => { of(e, 'seo'); return get(String(url), String(from), how === 'head' || how === 'picture' ? how : 'page'); });
+    ipcMain.handle('seo:visit', (e, url: unknown, signed: unknown) => {
+      const { look } = of(e, 'seo');
+      // The login goes only to the site that it belongs to
+      const own = signed && look && URL.parse(String(url))?.origin === URL.parse(look.url)?.origin;
+      if (signed && !own) throw new Error('Your login isn’t for this site');
+      return visit(String(url), own ? look.partition : null);
+    });
+    ipcMain.handle('seo:stop', (e) => { of(e, 'seo'); stopAll(); });
+    ipcMain.handle('seo:keep', (e, title: unknown, text: unknown) => {
+      of(e, 'seo');
+      const doc = readDoc({ id: newId(), title: String(title), text: String(text), at: Date.now(), style: {} });
+      if (state().docs.length >= MOST.docs) throw new Error('There are too many documents');
+      listed([...state().docs, doc]);
+      this.arrived();
+      this.open('docs');
+    });
     ipcMain.handle('room:close', (e) => of(e).win.close());
   }
 
-  open(room: Room = 'pdf', what: { file?: string; data?: Open['data']; paper?: Open['paper'] } = {}): void {
+  open(room: Room = 'pdf', what: { file?: string; data?: Open['data']; paper?: Open['paper']; look?: Open['look'] } = {}): void {
     // There is one of these, because two windows would write over each other
     if (room === 'draw' || room === 'docs') for (const x of this.#open.values()) if (x.room === room) { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
     // One is enough for what is printed
-    if (room === 'print') for (const x of this.#open.values()) if (x.room === 'print') x.win.close();
+    if (room === 'print' || room === 'seo') for (const x of this.#open.values()) if (x.room === room) x.win.close();
     const { title, width, height } = ROOMS[room];
     const win = new BrowserWindow({
       width, height, minWidth: 640, minHeight: 480, title: `${title}, Dockyard`, autoHideMenuBar: true, backgroundColor: '#e9ebea',
@@ -182,7 +205,7 @@ export class Rooms {
     });
     const wc = win.webContents;
     const { id } = wc;
-    const o: Open = { win, room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, saved: null, dirty: false, made: null };
+    const o: Open = { win, room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, look: what.look ?? null, saved: null, dirty: false, made: null };
     this.#open.set(id, o);
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-navigate', (e) => e.preventDefault());
@@ -209,7 +232,7 @@ export class Rooms {
       e.preventDefault();
       this.#to.quitting = false;
     });
-    win.on('closed', () => this.#open.delete(id));
+    win.on('closed', () => { this.#open.delete(id); if (room === 'seo') stopAll(); });
     void wc.loadURL(`${SCHEME}://app/${room}.html`);
   }
 

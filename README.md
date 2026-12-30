@@ -70,6 +70,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
 - **✍️ A Markdown editor** with maths, tables, code and diagrams, on real pages. Save as a PDF, a web page or Markdown. Your documents go along with sync.
 - **🎨 A drawing board** for a quick sketch, saved as PNG or SVG.
+- **🔎 An SEO audit** of any page or a whole site: how well it is found, shared and read on a phone, how fast and safe it is, and what to mend first.
 - **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
 - **🧾 JSON and XML** as a tree and as tables, with a search and the path of each value.
