@@ -102,6 +102,8 @@ export interface Saved {
   /** What each game keeps: results, and the board as it was left */
   games: Record<string, unknown>;
   mine: Mine[];
+  /** Developer mode */
+  dev: boolean;
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -161,7 +163,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -366,7 +368,7 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), allowed, trash };
 }
 
 export const MAX_MINE = 200;

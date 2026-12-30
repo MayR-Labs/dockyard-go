@@ -600,3 +600,29 @@ label.file:focus-within { outline: 3px solid #ffd91c; }
 .mineline { margin-top: 30px; }
 .mineline > div { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -12px; }
 .mineline .calm { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+
+/* Screenshots */
+.ways { display: grid; gap: 6px; margin: 14px 0 10px; }
+.way { display: flex; align-items: center; gap: 16px; min-height: 68px; padding: 10px 16px; border-radius: 12px; background: var(--soft); text-align: left; }
+.way:hover { box-shadow: inset 0 0 0 2px var(--accentInk); }
+.way svg { color: var(--accentInk); }
+.way b { display: block; font-size: 16px; }
+.way small { font-size: 14px; color: var(--ink2); }
+.sheet.picture { display: flex; flex-direction: column; width: min(1080px, calc(100% - 32px)); }
+.frame_ { flex: 1; min-height: 0; margin-top: 14px; padding: 18px; overflow: auto; display: flex; justify-content: safe center; align-items: flex-start; border-radius: 12px; background: var(--soft); }
+.frame_ > * { flex: 0 1 auto; max-width: 100%; box-shadow: 0 1px 10px rgba(0, 0, 0, .25); }
+.select_ { position: fixed; z-index: 20; background-size: 100% 100%; cursor: crosshair; overflow: hidden; touch-action: none; outline: none; }
+.select_ .shade { position: absolute; inset: 0; background: rgba(8, 14, 18, .42); }
+.select_ p { position: absolute; left: 50%; top: 24px; transform: translateX(-50%); padding: 10px 18px; border-radius: 10px; background: #1a1d1f; color: #fff; font-weight: 600; pointer-events: none; }
+.box_ { position: absolute; box-shadow: 0 0 0 2px #ffd91c, 0 0 0 9999px rgba(8, 14, 18, .42); }
+.box_ span { position: absolute; left: 0; top: 100%; margin-top: 8px; padding: 3px 9px; border-radius: 7px; background: #1a1d1f; color: #fff; font-size: 13px; white-space: nowrap; }
+
+/* Developer mode */
+.devbar { display: flex; align-items: center; gap: 2px; height: 42px; flex: none; padding: 0 8px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 13px; overflow-x: auto; scrollbar-width: none; }
+.devbar button { height: 32px; padding: 0 10px; border-radius: 7px; font-weight: 600; white-space: nowrap; flex: none; }
+.devbar button:hover { background: var(--soft); }
+.devbar .field.pick { height: 32px; flex: none; font-size: 13px; border-radius: 7px; }
+.devbar .note_ { padding: 0 6px; white-space: nowrap; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.pane .hole:has(.device) { overflow: hidden; }
+/* Paints around the page, and not over it */
+.device { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px var(--line2), 0 0 0 4000px var(--soft); }

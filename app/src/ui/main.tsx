@@ -4,11 +4,11 @@ import type { GameId } from '../shared/games/index.ts';
 import type { KeyId } from '../shared/keys.ts';
 import type { Mine } from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
-import type { AppView, Command, FindResult, Layout, Toast, View } from '../shared/view.ts';
+import type { AppView, Command, FindResult, Layout, Size, Toast, View } from '../shared/view.ts';
 import { Adding, Catalogue, type Entry } from './catalogue.tsx';
 import { AppList } from './list.tsx';
 import { type Doors, Palette } from './palette.tsx';
-import { Panes } from './panes.tsx';
+import { type Dev, Panes } from './panes.tsx';
 import { addTask } from './saved.ts';
 import { ring } from './sounds.ts';
 import { Pill } from './timer.tsx';
@@ -19,6 +19,7 @@ const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
 const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
 const TimerPanel = lazy(() => import('./timer.tsx').then((x) => x.TimerPanel));
 const Make = lazy(() => import('./make.tsx').then((x) => x.Make));
+const Shot = lazy(() => import('./shot.tsx').then((x) => x.Shot));
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
 const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
@@ -26,7 +27,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'games' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'shot' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -45,6 +46,7 @@ function Dockyard({ v }: { v: View }) {
   const [found, setFound] = useState<FindResult | null>(null);
   const [game, setGame] = useState<GameId | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
+  const [sizes, setSizes] = useState<Record<string, Size>>({});
   const [drag, setDrag] = useState(false);
   const width = useWidth();
   const w = v.workspaces.find((x) => x.id === v.open) ?? v.workspaces[0]!;
@@ -57,6 +59,8 @@ function Dockyard({ v }: { v: View }) {
   const wide = width >= 1000;
   const c = palette(v.profile.look, v.dark);
   const close = () => setOver(null);
+  const shoot = () => { if (!target || inFront) setToast({ text: 'Open an app first', detail: 'Then you can take a picture of its page' }); else setOver('shot'); };
+  const dev: Dev | null = v.dev ? { sizes, size: (id, s) => setSizes(({ [id]: _, ...rest }) => (s ? { ...rest, [id]: s } : rest)), shot: shoot } : null;
   const layout = over && typeof over === 'object' && 'layout' in over ? over : null;
 
   const endFind = () => {
@@ -89,6 +93,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
     else if (what === 'games') { close(); setGame(null); setScreen(screen === 'games' && !game && w.apps.length ? null : 'games'); }
     else if (what === 'catalogue' || what === 'about') { close(); setScreen(what); }
+    else if (what === 'shot') { if (over === 'shot') close(); else { close(); shoot(); } }
     else if (what === 'find') { close(); if (target && !inFront) setFinding(target.id); }
     else if (what === 'split') { close(); if (!inFront) split(); }
     else if (what === 'settings') { if (target) setOver({ settings: target.id }); }
@@ -114,7 +119,8 @@ function Dockyard({ v }: { v: View }) {
   useLayoutEffect(() => {
     const panes = [...document.querySelectorAll<HTMLElement>('[data-page]')].map((el) => {
       const { x, y, width: wide_, height } = el.getBoundingClientRect();
-      return { id: el.dataset.page!, rect: { x, y, width: wide_, height } };
+      const [w_, h_] = (el.dataset.size ?? '').split(' ').map(Number);
+      return { id: el.dataset.page!, rect: { x, y, width: wide_, height }, ...(w_ && h_ ? { size: { w: w_, h: h_ } } : {}) };
     });
     const l: Layout = { over: over !== null || drag || inFront !== null, panes: inFront ? [] : panes };
     const text = JSON.stringify(l);
@@ -123,7 +129,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), game: (id) => { setGame(id); setScreen('games'); }, add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), shot: shoot, game: (id) => { setGame(id); setScreen('games'); }, add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
@@ -181,7 +187,7 @@ function Dockyard({ v }: { v: View }) {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} games={() => { setGame(null); setScreen('games'); }} v={v} /> : inFront === 'games' ? <Games open={game} pick={setGame} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
+            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} games={() => { setGame(null); setScreen('games'); }} v={v} /> : inFront === 'games' ? <Games open={game} pick={setGame} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} dev={dev} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
             {side !== 'right' && <div class="edge side" />}
           </div>
           {side !== 'bottom' && <div class="edge bottom" />}
@@ -194,9 +200,10 @@ function Dockyard({ v }: { v: View }) {
       {over === 'notifications' && <Notifications v={v} close={close} />}
       {over === 'jots' && <Jots key={w.id} w={w} close={close} />}
       {over === 'timer' && <TimerPanel v={v} close={close} />}
+      {over === 'shot' && target && <Shot key={target.id} a={target} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More close={close} show={(o) => setOver(o)} go={(x) => { close(); setGame(null); setScreen(x); }} />}
+      {over === 'more' && <More dev={v.dev} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setGame(null); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
@@ -209,7 +216,7 @@ function Dockyard({ v }: { v: View }) {
 }
 
 /** What is not in the frame by itself */
-function More({ close, show, go }: { close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
+function More({ dev, shoot, close, show, go }: { dev: boolean; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   return (
     <Panel name="More" place="right menu" close={close}>
@@ -217,6 +224,9 @@ function More({ close, show, go }: { close: () => void; show: (o: Over) => void;
       {line('Notes', () => show('jots'), 'jots')}
       {line('Games', () => go('games'), 'games')}
       {line('Pomodoro and focus mode', () => show('timer'), 'timer')}
+      <hr />
+      {line('Screenshot', () => { close(); shoot(); }, 'shot')}
+      {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}
       <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}
       {line('Theme', () => show('theme'), 'theme')}

@@ -14,6 +14,11 @@ app.setName('Dockyard');
 const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', 'Dockyard');
 fs.mkdirSync(kept, { recursive: true });
 app.setPath('userData', kept);
+if (home) {
+  const downloads = path.join(kept, 'Downloads');
+  fs.mkdirSync(downloads, { recursive: true });
+  app.setPath('downloads', downloads);
+}
 
 // Dockyard says what it is. Google refuses a browser that pretends to be another.
 

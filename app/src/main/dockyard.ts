@@ -6,6 +6,7 @@ import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
 import { Photos } from './photos.ts';
+import { Shots } from './shots.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
 import { Timer } from './timer.ts';
@@ -22,6 +23,7 @@ export class Dockyard {
   readonly icons: Icons;
   readonly photos: Photos;
   readonly timer: Timer;
+  readonly shots = new Shots();
   readonly store: Store;
   readonly dir: string;
   notes: Note[] = [];
@@ -89,6 +91,7 @@ export class Dockyard {
   }
 
   closed(id: string): void {
+    this.shots.forget(id);
     this.windows.delete(id);
     const p = m.profileOf(this.state, id);
     if (p) for (const a of m.appsOf(p)) this.sleep(a.id);
@@ -322,6 +325,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
       mine: this.state.mine,
+      dev: this.state.dev,
     };
   }
 }

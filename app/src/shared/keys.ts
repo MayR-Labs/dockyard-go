@@ -22,6 +22,8 @@ export const KEYS = {
   reload: ['Page', 'Reload', 'CmdOrCtrl+R'],
   find: ['Page', 'Find in page', 'CmdOrCtrl+F'],
   copyAddress: ['Page', 'Copy the address', 'CmdOrCtrl+Shift+C'],
+  shot: ['Page', 'Screenshot', alt('S', 'Ctrl+Shift+X')],
+  inspect: ['Page', 'Inspect, for developers', alt('I', 'Ctrl+Shift+I')],
   zoomIn: ['Page', 'Zoom in', 'CmdOrCtrl+Plus'],
   zoomOut: ['Page', 'Zoom out', 'CmdOrCtrl+-'],
   zoomReset: ['Page', 'Actual size', 'CmdOrCtrl+0'],

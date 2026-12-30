@@ -90,7 +90,7 @@ export class ProfileWindow {
 
   attach(page: Page): void {
     this.win.contentView.addChildView(page.view);
-    this.#place();
+    this.place();
   }
 
   detach(page: Page): void {
@@ -109,10 +109,11 @@ export class ProfileWindow {
       else this.win.contentView.addChildView(this.ui, 0);
       if (this.focused) this.#focusRight();
     }
-    this.#place();
+    this.place();
   }
 
-  #place(): void {
+  /** Puts the pages where there is room for them */
+  place(): void {
     if (this.win.isDestroyed()) return;
     const { width, height } = this.win.getContentBounds();
     const p = m.profileOf(this.#to.state, this.profile);
@@ -126,6 +127,9 @@ export class ProfileWindow {
         const x = Math.max(0, Math.round(r.x));
         const y = Math.max(0, Math.round(r.y));
         page.view.setBounds({ x, y, width: Math.max(0, Math.min(width - x, Math.round(r.width))), height: Math.max(0, Math.min(height - y, Math.round(r.height))) });
+        const s = pane.size;
+        const fits = (n: number) => Number.isFinite(n) && n >= 100 && n <= 8000;
+        page.resize(s && fits(s.w) && fits(s.h) ? s : undefined, s ? r.width / s.w : 1);
       }
       page.view.setVisible(Boolean(pane) && !page.failed);
       if (pane) page.hiddenSince = Date.now();
@@ -163,7 +167,7 @@ export class ProfileWindow {
       if (process.platform !== 'darwin') this.win.setTitleBarOverlay({ color: corner, symbolColor: c.on, height: BAR - 1 });
     }
     this.win.setTitle(`${p.name}, Dockyard`);
-    this.#place();
+    this.place();
     const text = JSON.stringify(v);
     if (!this.#ready || text === this.#sent) return;
     this.#sent = text;

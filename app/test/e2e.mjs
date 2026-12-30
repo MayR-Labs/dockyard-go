@@ -57,7 +57,7 @@ class Line {
     await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
     return new Line(ws);
   }
-  send(method, params = {}) { const id = ++this.n; return new Promise((r) => { this.open.set(id, r); this.ws.send(JSON.stringify({ id, method, params })); }); }
+  send(method, params = {}) { const id = ++this.n; if (this.ws.readyState > 1) return Promise.resolve({ error: { message: 'The page is gone' } }); return new Promise((r) => { this.open.set(id, r); this.ws.send(JSON.stringify({ id, method, params })); }); }
   async run(code) {
     const { result, error } = await this.send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
     if (error || result.exceptionDetails) throw new Error(error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
@@ -99,7 +99,14 @@ const isUi = (t) => t.url.endsWith('/index.html');
 const at = (u) => (t) => t.url.startsWith(u);
 
 let ui;
-const click = (name) => ui.run(`(() => { const all = [...document.querySelectorAll('button')]; const b = all.find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim().startsWith(${JSON.stringify(name)})); if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | ')); b.click(); })()`);
+const press = (name) => ui.run(`(() => { const all = [...document.querySelectorAll('button')]; const b = all.find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim().startsWith(${JSON.stringify(name)})); if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | ')); b.click(); })()`);
+/** What a click opens may be loaded first, so a button has a moment to appear */
+const click = async (name) => {
+  for (let left = 20; ; left--) {
+    try { return await press(name); } catch (e) { if (!left || !/No button/.test(e.message)) throw e; }
+    await wait(100);
+  }
+};
 const text = () => ui.run('document.body.innerText');
 const state = () => JSON.parse(fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8'));
 const saved = (f, what) => until(async () => f(state()), what);
@@ -468,9 +475,53 @@ await step('an app of one’s own has a name and an icon, and comes back in the 
   await ui.run(`dockyard.act('removeMine', ${JSON.stringify(s.mine[0].id)})`);
   await saved((x) => x.mine.length === 0 && apps(x).some((y) => y.name === 'Shop admin'), 'the app without its entry');
 });
+await step('a page is photographed, whole and in part, and developer mode makes it a phone', async () => {
+  await ui.run(`dockyard.act('openWorkspace', ${JSON.stringify(state().profiles[0].workspaces[0].id)})`);
+  await until(() => ui.run(`Boolean(document.querySelector('[data-page]'))`), 'a page');
+  await ui.run(`dockyard.act('closeSide', 1)`);
+  const { id, url } = apps(state()).find((x) => x.label === 'other');
+  await ui.run(`dockyard.act('openApp', ${JSON.stringify(id)})`);
+  await until(() => ui.run(`document.querySelector('[data-page]')?.dataset.page === ${JSON.stringify(id)}`), 'the page in view');
+  const p = await Line.to(at(url));
+  await p.ready();
+  await p.run(`(document.body.insertAdjacentHTML('beforeend', '<div id="long" style="height:3000px;background:linear-gradient(red,blue)"></div>'), 1)`);
+  const files = () => fs.readdirSync(path.join(home, 'Downloads')).filter((f) => f.endsWith('.png'));
+  const pixels = (f) => { const b = fs.readFileSync(path.join(home, 'Downloads', f)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
+  const shoot = async (way) => { await click('More'); await click('Screenshot'); await click(way); };
+  await shoot('The whole page');
+  await until(() => ui.run(`Boolean(document.querySelector('.picture img')?.naturalWidth)`), 'the picture');
+  await ui.shot('screenshot');
+  await ui.run(`[...document.querySelectorAll('.picture button')].find((b) => b.textContent === 'Save').click()`);
+  await until(async () => files().length === 1, 'the file');
+  const dense = await p.run('devicePixelRatio');
+  assert.ok(pixels(files()[0])[1] >= 3000 * dense, String(pixels(files()[0])));
+  await shoot('A part of it');
+  await until(() => ui.run(`Boolean(document.querySelector('.select_'))`), 'the field to draw in');
+  const [x, y] = await ui.run(`(() => { const r = document.querySelector('.select_').getBoundingClientRect(); return [r.x, r.y]; })()`);
+  await ui.mouse('mousePressed', x + 20, y + 20);
+  await ui.mouse('mouseMoved', x + 220, y + 120);
+  await ui.mouse('mouseReleased', x + 220, y + 120);
+  await until(() => ui.run(`Boolean(document.querySelector('.picture [role=img]'))`), 'the part');
+  const first = files()[0];
+  await ui.run(`[...document.querySelectorAll('.picture button')].find((b) => b.textContent === 'Save').click()`);
+  await until(async () => files().length === 2, 'the second file');
+  const [w, h] = pixels(files().find((f) => f !== first));
+  assert.ok(Math.abs(w - 200 * dense) < 4 && Math.abs(h - 100 * dense) < 4, `${w} ${h}`);
+
+  await ui.run(`dockyard.act('dev', true)`);
+  await until(() => ui.run(`Boolean(document.querySelector('.devbar'))`), 'the bar for developers');
+  await ui.run(`(() => { const s = document.querySelector('.devbar select'); s.value = 'Phone'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await until(() => p.run('innerWidth === 390 && screen.width === 390'), 'a phone');
+  await p.run('location.reload()').catch(() => {});
+  await wait(500);
+  await until(() => p.run('innerWidth === 390'), 'still a phone');
+  await ui.run(`dockyard.act('dev', false)`);
+  await until(() => p.run('innerWidth !== 390'), 'the usual size');
+});
 await step('a page of an app can’t use what is for the window', async () => {
-  assert.equal(await a.run('typeof window.dockyard'), 'undefined');
-  assert.equal(await a.run('typeof require'), 'undefined');
+  const b = await Line.to(at(two.url));
+  assert.equal(await b.run('typeof window.dockyard'), 'undefined');
+  assert.equal(await b.run('typeof require'), 'undefined');
 });
 await step('logins and windows are there after a restart', async () => {
   await ui.run(`dockyard.act('openWorkspace', ${JSON.stringify(state().profiles[0].workspaces[0].id)})`);

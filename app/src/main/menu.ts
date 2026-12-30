@@ -93,6 +93,7 @@ export function setMenu(to: Dockyard): void {
     { label: 'View', submenu: [
       onApp('reload', (a, id) => a.reload(id)),
       tell('find', 'find', '…'),
+      tell('shot', 'shot', '…'),
       onApp('copyAddress', (a, id) => a.copyAddress(id)),
       line,
       onApp('zoomIn', (a, id) => a.zoom(id, 1)),
@@ -121,6 +122,9 @@ export function setMenu(to: Dockyard): void {
       line,
       onApp('sleep', (a, id) => a.sleep(id)),
       { label: 'Sleep apps not in view', click: run((a) => a.sleepIdle()) },
+      line,
+      { id: 'dev', label: 'Developer mode', type: 'checkbox', checked: to.state.dev, click: (i) => run((a) => a.dev(i.checked))() },
+      onApp('inspect', (a, id) => a.inspect(id)),
       line,
       { role: 'togglefullscreen' },
       ...(electron.isPackaged ? [] : [{ label: 'Inspect the window', click: () => to.front()?.ui.webContents.openDevTools({ mode: 'detach' }) }]),

@@ -1,12 +1,12 @@
 import path from 'node:path';
-import { app as electron, clipboard, dialog, shell } from 'electron';
+import { app as electron, clipboard, dialog, Menu, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
 import { isArt } from '../shared/read.ts';
-import { addressFrom, onTheWeb } from '../shared/web.ts';
-import type { Layout } from '../shared/view.ts';
+import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
+import type { Layout, Part } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
 
@@ -169,11 +169,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- the page ----------
     back: (id: string) => page(id)?.contents.navigationHistory.goBack(),
     forward: (id: string) => page(id)?.contents.navigationHistory.goForward(),
-    reload(id: string) {
+    reload(id: string, whole = false) {
       const x = page(id);
       if (!x) return void to.wake(id);
       x.failed = null;
       if (x.contents.isCrashed() || !x.contents.getURL()) void x.contents.loadURL(x.address).catch(() => {});
+      else if (whole) x.contents.reloadIgnoringCache();
       else x.contents.reload();
       to.changed();
     },
@@ -188,6 +189,40 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (text) page(id)?.contents.findInPage(String(text), { forward, findNext: !next });
       else page(id)?.contents.stopFindInPage('clearSelection');
     },
+    // ---------- pictures of a page, and developer mode ----------
+    async shot(id: string, whole: boolean) {
+      const x = page(id);
+      if (!x || x.failed) throw new Error('The page isn’t open');
+      const { app } = own(id);
+      return to.shots.take(w.profile, x, app.label ? `${app.name}, ${app.label}` : app.name, Boolean(whole));
+    },
+    copyShot: (part: Part | null) => to.shots.copy(w.profile, part),
+    saveShot: (part: Part | null) => to.shots.save(w.profile, part),
+    forgetShot: () => to.shots.forget(w.profile),
+    dev(on: boolean) {
+      s().dev = Boolean(on);
+      const line = Menu.getApplicationMenu()?.getMenuItemById('dev');
+      if (line) line.checked = s().dev;
+      if (!s().dev) for (const x of to.pages.values()) x.contents.closeDevTools();
+      to.changed(true);
+    },
+    inspect(id: string) {
+      const x = page(id)?.contents;
+      if (!x) return;
+      if (!s().dev) this.dev(true);
+      if (x.isDevToolsOpened()) x.closeDevTools();
+      else x.openDevTools(page(id)!.sized ? { mode: 'detach' } : undefined); // docked, they would take room from a phone
+    },
+    async clearSite(id: string) {
+      const x = page(id);
+      const origin = URL.parse(x?.address ?? '')?.origin;
+      if (!x || !origin?.startsWith('http')) return false;
+      if (!(await sure(`Clear what ${hostOf(origin)} keeps?`, 'Its cookies, storage and cache on this computer are deleted for this login, and you are signed out there. Then the page loads again.', 'Clear'))) return false;
+      await x.contents.session.clearData({ origins: [origin] });
+      x.contents.reloadIgnoringCache();
+      return true;
+    },
+
     endFind: (id: string) => page(id)?.contents.stopFindInPage('keepSelection'),
     zoom(id: string, by: number) {
       const a = own(id).app;
