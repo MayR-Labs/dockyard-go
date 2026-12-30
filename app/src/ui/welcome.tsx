@@ -24,7 +24,7 @@ const KIT: [Tool, string, string][] = [
   ['seo', 'SEO audit', 'How well a page is found, and what to mend'],
   ['ads', 'Ad blocking', 'Fewer ads and trackers, once you turn it on'],
   ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
-  ['json', 'JSON and XML', 'A tree and tables, not a wall of text'],
+  ['json', 'Data viewer', 'CSV, JSON, YAML, Markdown and more, easy to read'],
   ['typing', 'Typing Test', 'See how fast your fingers are'],
   ['games', 'Games', 'Ten small ones, for a short break'],
 ];

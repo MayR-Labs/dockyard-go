@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { app, clipboard, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
@@ -9,6 +10,7 @@ import { setMenu } from './menu.ts';
 import { announcePdf } from './pdf.ts';
 import { freeName } from './page.ts';
 import { cleanName } from '../shared/read.ts';
+import { FORMATS } from '../shared/data.ts';
 import { palette } from '../shared/theme.ts';
 import { Store } from './store.ts';
 
@@ -80,7 +82,8 @@ function start(): void {
   ipcMain.on('page:unnotify', page((p, n: number) => dockyard.unnotify(p, n)));
   ipcMain.on('page:badge', page((p, n: number) => p.setBadge(Math.max(0, Math.min(99_999, Math.trunc(Number(n)) || 0)), true)));
 
-  // The tree of a page that is only JSON or XML. It is asked from behind the page, and may copy and save what is on it
+  // A page that is only data or Markdown is shown so that one can read it. It is asked from behind the page, and may copy and save what is on it
+  const reading = new Map<number, Worker>();
   ipcMain.handle('page:viewer', (e) => {
     const p = dockyard.pageOf(e.sender);
     if (!p || e.senderFrame !== e.sender.mainFrame || dockyard.state.off.includes('json')) return null;
@@ -88,10 +91,21 @@ function start(): void {
     const dark = look.mode === 'dark' || (look.mode === 'system' && nativeTheme.shouldUseDarkColors);
     return { colors: palette(look, dark), dark, mac: process.platform === 'darwin' };
   });
+  // Reading may take long, or for ever if somebody made the file for that. So it is done elsewhere, and only for so long
+  ipcMain.handle('page:read', async (e, format: unknown, text: unknown) => {
+    if (!dockyard.pageOf(e.sender) || e.senderFrame !== e.sender.mainFrame || dockyard.state.off.includes('json') || !['yaml', 'toml', 'md'].includes(format as string) || typeof text !== 'string' || text.length > 5_000_000) return null;
+    void reading.get(e.sender.id)?.terminate(); // of the page that was here before
+    const w = new Worker(path.join(import.meta.dirname, 'view', 'worker.cjs'), { workerData: { format, text }, resourceLimits: { maxOldGenerationSizeMb: 512 } });
+    const { id } = e.sender;
+    reading.set(id, w);
+    try {
+      return await new Promise((done) => { w.once('message', done); w.once('error', () => done(null)); w.once('exit', () => done(null)); setTimeout(() => done(null), 8000); });
+    } finally { if (reading.get(id) === w) reading.delete(id); void w.terminate(); }
+  });
   ipcMain.on('page:viewing', page((p) => { p.viewing = true; }));
   ipcMain.on('page:copy', page((p, text: string) => { if (p.viewing && typeof text === 'string') clipboard.writeText(text); }));
   ipcMain.on('page:keep', page((p, name: string, kind: string, text: string) => {
-    if (!p.viewing || !['json', 'xml'].includes(kind) || typeof text !== 'string') return;
+    if (!p.viewing || !Object.hasOwn(FORMATS, kind) || typeof text !== 'string') return;
     const file = freeName(app.getPath('downloads'), `${cleanName(String(name), 'Data', 100)}.${kind}`);
     fs.writeFile(file, text, (bad) => dockyard.toast(p.contents, bad ? { text: 'It couldn’t be saved', detail: 'Is the disk full?' } : { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file }));
   }));

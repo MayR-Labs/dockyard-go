@@ -18,6 +18,8 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Caveat](https://github.com/googlefonts/caveat) | SIL Open Font License 1.1 | The handwriting of the drawing board and the PDF editor. The licence is in `app/dist/hand-LICENSE.txt` |
 | [Faker](https://github.com/faker-js/faker) | MIT | The people who don’t exist, for filling a form. The licence is in `app/dist/fake/faker-LICENSE.txt` |
 | [Ghostery Adblocker](https://github.com/ghostery/adblocker) | MPL-2.0 | Decides what is an ad, by lists. It is used as it is, and its source is at that address. The licence is in `app/dist/ads/adblocker-LICENSE.txt` |
+| [yaml](https://github.com/eemeli/yaml) | ISC | Reads YAML in the data viewer |
+| [smol-toml](https://github.com/squirrelchat/smol-toml) | BSD-3-Clause | Reads TOML in the data viewer |
 | [unified, remark and rehype](https://unifiedjs.com) | MIT | Read Markdown, and make a clean page of it. The licences of everything in the Markdown editor are in `app/dist/pdf/markdown-LICENSES.txt` |
 | [KaTeX](https://katex.org) | MIT | Maths and chemistry in Markdown |
 | [Mermaid](https://mermaid.js.org) | MIT | Diagrams in Markdown |

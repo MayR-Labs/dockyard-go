@@ -1,4 +1,4 @@
-// JSON and XML as a tree that can be opened, searched and shown as a table. The browser's own JSON.parse
+// Data as a tree that can be opened, searched and shown as a table. The browser's own JSON.parse
 // rounds long numbers and hides keys that are there twice. What is shown here is what was sent.
 
 export type Kind = 'object' | 'array' | 'string' | 'number' | 'bool' | 'null' | 'element' | 'text' | 'comment' | 'cdata' | 'instruction';
@@ -208,7 +208,7 @@ export function table(n: Node): { columns: string[]; rows: (Node | undefined)[][
     for (const c of m.keys()) if (!seen.has(c)) { seen.add(c); columns.push(c); }
     return m;
   });
-  columns.length = Math.min(columns.length, 60);
+  columns.length = Math.min(columns.length, 300);
   return { columns, rows: cells.map((m) => columns.map((c) => m.get(c))) };
 }
 /** What a cell or a line says of something that has more in it */
@@ -231,14 +231,104 @@ export function moment(n: Node): Date | null {
 /** Whether an answer is JSON. Some sites say that it is plain text, and then its name tells */
 export const isJson = (type: string, path: string): boolean => /^(application|text)\/([\w.-]+\+)?(json|x-ndjson|jsonl)$/.test(type) || (type === 'text/plain' && /\.(json|geojson|webmanifest|ndjson|jsonl|map|har)$/.test(path));
 
+export const FORMATS = { json: 'JSON', xml: 'XML', csv: 'CSV', tsv: 'TSV', yaml: 'YAML', toml: 'TOML', md: 'Markdown' } as const;
+export type Format = keyof typeof FORMATS;
+const ENDS: [Format, RegExp][] = [['json', /\.(json|geojson|webmanifest|ndjson|jsonl|ipynb|har)$/], ['xml', /\.(xml|rss|atom|xsd|kml|gpx|plist)$/], ['csv', /\.csv$/], ['tsv', /\.(tsv|tab)$/], ['yaml', /\.ya?ml$/], ['toml', /\.toml$/], ['md', /\.(md|markdown|mdown|mkd)$/]];
+/** By the end of its name */
+export const formatOf = (name: string): Format | null => ENDS.find(([, end]) => end.test(name.toLowerCase()))?.[0] ?? null;
+/** What a site sent. Many say of everything that it is plain text, and then its name tells */
+export function formatOfPage(type: string, path: string): Format | null {
+  if (isJson(type, path)) return 'json';
+  if (/^(application|text)\/([\w.-]+\+)?xml$/.test(type) && !/xhtml|svg/.test(type)) return 'xml';
+  const said = /^(?:application|text)\/(?:[\w.-]+\+|x-|vnd\.)?(csv|tab-separated-values|yaml|toml|markdown)$/.exec(type)?.[1];
+  if (said) return ({ csv: 'csv', 'tab-separated-values': 'tsv', yaml: 'yaml', toml: 'toml', markdown: 'md' } as const)[said as 'csv'];
+  const named = type === 'text/plain' ? formatOf(path) : null;
+  return named === 'xml' ? null : named;
+}
+
+/** The lines of a table in text. Commas are usual, and where a comma stands in numbers it is a semicolon */
+export function readCsv(whole: string, tabs = false): { rows: string[][]; by: string } {
+  const text = whole.replace(/^\uFEFF/, '');
+  const told = /^sep=(.)\r?\n/i.exec(text);
+  let by = told?.[1] ?? '\t';
+  if (!told && !tabs) {
+    // The sign that is there most in the first line, outside of quotes
+    const first = /^(?:"(?:[^"]|"")*"|[^"\n])*/.exec(text.replace(/^\s+/, ''))![0].replace(/"(?:[^"]|"")*"/g, '');
+    by = [',', ';', '\t', '|'].map((c) => [c, first.split(c).length] as const).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+  }
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let i = told?.[0].length ?? 0;
+  const n = text.length;
+  while (i < n) {
+    let cell = '';
+    if (text[i] === '"') {
+      for (i++; ; ) {
+        const q = text.indexOf('"', i);
+        if (q < 0) { cell += text.slice(i); i = n; break; }
+        cell += text.slice(i, q);
+        i = q + 1;
+        if (text[i] !== '"') break;
+        cell += '"';
+        i++;
+      }
+    }
+    // Up to the next sign. After a quote there is nothing more, or somebody forgot to double one
+    let j = i;
+    while (j < n && text[j] !== by && text[j] !== '\n' && text[j] !== '\r') j++;
+    cell += text.slice(i, j);
+    row.push(cell);
+    i = j;
+    if (text[i] === by) { i++; if (i >= n) row.push(''); else if (text[i] === '\n' || text[i] === '\r') row.push(''); else continue; if (i >= n) break; }
+    if (text[i] === '\r') i++;
+    if (text[i] === '\n') i++;
+    if (row.length > 1 || row[0]!.trim()) rows.push(row);
+    row = [];
+  }
+  if (row.length) rows.push(row);
+  return { rows, by };
+}
+/** Whether the first line has the names of the columns, and not something of its own already */
+export const namesFirst = (all: string[][]): boolean => all.length > 1 && all[0]!.every((c) => c.trim() && !isNumber(c)) && new Set(all[0]).size === all[0]!.length;
+const isNumber = (t: string) => { NUMBER.lastIndex = 0; return NUMBER.exec(t)?.[0].length === t.length && t !== ''; };
+/** Each line with its columns by name. Two of the same name get a number, and none gets lost because a line is longer */
+export function fromCsv(all: string[][], names: boolean): Node {
+  const wide = all.reduce((m, r) => Math.max(m, r.length), 0);
+  const columns: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < wide; i++) {
+    const own = (names && all[0]![i]?.trim()) || `Column ${i + 1}`;
+    let name = own;
+    for (let k = 2; seen.has(name); k++) name = `${own} (${k})`;
+    seen.add(name);
+    columns.push(name);
+  }
+  const root = node('array', null, null, '', []);
+  for (const r of names ? all.slice(1) : all) {
+    const me = node('object', root.kids!.length, root, '', []);
+    me.kids = r.map((t, i) => node(isNumber(t) ? 'number' : 'string', columns[i]!, me, t));
+    root.kids!.push(me);
+  }
+  return root;
+}
+
+/** Something that was read elsewhere, and comes without its ways up */
+export interface Bare { kind: Kind; key: Node['key']; text: string; kids?: Bare[] }
+export function fromBare(b: Bare, up: Node | null = null): Node {
+  const me = node(b.kind, b.key, up, b.text, b.kids ? [] : null);
+  if (b.kids) me.kids = b.kids.map((k) => fromBare(k, me));
+  return me;
+}
+
 /**
  * In a page with the rule `sandbox` nothing answers a click, the tree of its JSON neither. That one rule is taken off,
- * and only from JSON and plain text, which have no scripts that it could hold back. XML may have some, so there it stays.
+ * and only from JSON and other text, which have no scripts that it could hold back. XML may have some, so there it stays.
  */
 export function unboxed(url: string, headers: Record<string, string[]>): Record<string, string[]> {
   const of = (name: string) => Object.keys(headers).filter((k) => k.toLowerCase() === name);
   const type = headers[of('content-type')[0] ?? '']?.[0] ?? '';
   const nosniff = /nosniff/i.test(headers[of('x-content-type-options')[0] ?? '']?.[0] ?? '');
-  if (!isJson(type.split(';')[0]!.trim().toLowerCase(), url.split(/[?#]/)[0]!.toLowerCase()) || (/^text\/plain/i.test(type) && !nosniff)) return headers;
+  const format = formatOfPage(type.split(';')[0]!.trim().toLowerCase(), url.split(/[?#]/)[0]!.toLowerCase());
+  if (!format || format === 'xml' || (/^text\/plain/i.test(type) && !nosniff)) return headers;
   return { ...headers, ...Object.fromEntries(of('content-security-policy').map((k) => [k, headers[k]!.map((v) => v.split(',').map((one) => one.split(';').filter((r) => !/^\s*sandbox(\s|$)/i.test(r)).join(';')).join(','))])) };
 }

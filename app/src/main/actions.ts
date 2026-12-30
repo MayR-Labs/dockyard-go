@@ -8,6 +8,7 @@ import { LINKS } from '../shared/about.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
 import { isArt } from '../shared/read.ts';
+import { formatOf } from '../shared/data.ts';
 import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
 import type { Layout, Part } from '../shared/view.ts';
 import { readShared, share } from '../shared/share.ts';
@@ -546,6 +547,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     pdf(file?: string) {
       if (file === undefined || (/\.pdf$/i.test(file) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('pdf', file ? { file } : {});
+    },
+    /** A file of data, from the Downloads. Any other is chosen in the window itself */
+    data(file?: string) {
+      if (file === undefined || (formatOf(String(file)) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('data', file ? { file } : {});
     },
     showFile(file: string) {
       const dir = electron.getPath('downloads');

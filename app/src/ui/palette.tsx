@@ -32,6 +32,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('qr', cmd('QR code of this page', () => doors.run('qr'), { art: 'qr' })),
     ...has('docs', cmd('Markdown editor', () => doors.run('docs'), { art: 'docs' })),
     ...has('ads', cmd('Ad blocking', () => doors.run('ads'), { art: 'ads' })),
+    ...has('json', cmd('Look into a data file', () => doors.run('json'), { art: 'json' })),
     ...has('seo', cmd('SEO audit of this page', () => doors.run('seo'), { art: 'seo' })),
     ...has('draw', cmd('Drawing board', () => doors.run('draw'), { art: 'draw' })),
     ...has('calc', cmd('Calculator', () => doors.run('calc'), { art: 'calc' }, 'calc')),

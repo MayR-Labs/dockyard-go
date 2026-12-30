@@ -74,7 +74,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🛡️ Ad blocking**, if you turn it on, with open lists and without a server: fewer ads and trackers in every app but those you except.
 - **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
-- **🧾 JSON and XML** as a tree and as tables, with a search and the path of each value.
+- **🧾 A data viewer** for CSV, TSV, JSON, XML, YAML, TOML and Markdown: tables to sort and search, trees with the path of each value, and pages that are easy to read. On a page, for a download, or for any file of yours.
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
 - **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was.
 - **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database of your own only if you turn on sync.
@@ -172,16 +172,18 @@ You sign in on the site's own page, and Dockyard doesn't see your password. The 
 
 ```bash
 git clone https://github.com/MayR-Labs/dockyard-go && cd dockyard-go
-go run ./cmd/dockyard              # makes the app from what is in this folder
-
-cd app && npm ci                   # the window: TypeScript and Preact, inside Electron
-DOCKYARD_HOME=~/dockyard-test npm start   # opens it beside your own, with other data
-npm run check && npm test          # types, and the tests of the rules
-npm run build                      # into app/dist, which is committed: `go install` can't build it
-for t in test/e2e*.mjs; do node $t "$(go run ../cmd/dockyard where)"; done   # uses the real app
+make                    # lists all of these
+make test               # opens it beside your own, with the data in ~/dockyard-test
+make test:fresh         # the same, as if it were new
+make test:unique        # with new data each time, in ~/dockyard-test-<ulid>
+make test:clean         # deletes all test data. DRY=1 only says what
+make check              # types, the tests of the rules, and Go
+make check:app          # the tests in the real app
+make build              # writes app/dist, which is committed: `go install` can't build it
+go run ./cmd/dockyard   # makes the app from what is in this folder, and opens your own Dockyard with it
 ```
 
-`DOCKYARD_HOME` gives the app another folder for its data, so you can try things without touching your own. `scripts/electron.sh 45.9.0` moves to another Electron.
+For sync between two computers, open two: `make test` and `make test NAME=laptop`. The window is TypeScript and Preact inside Electron, in `app/`. `DOCKYARD_HOME` gives the app another folder for its data. `scripts/electron.sh 45.9.0` moves to another Electron.
 
 An app is missing, or something is wrong? [CONTRIBUTING.md](CONTRIBUTING.md) says how to tell us, and how to add an app yourself.
 

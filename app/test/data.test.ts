@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Bad, each, found, moment, type Node, onlyText, openNear, pathOf, readJson, readXml, rows, table, write } from '../src/shared/data.ts';
+import { Bad, each, formatOf, formatOfPage, found, fromBare, fromCsv, moment, namesFirst, type Node, onlyText, openNear, pathOf, readCsv, readJson, readXml, rows, table, write } from '../src/shared/data.ts';
+import { read } from '../src/view/read.ts';
 
 const all = (n: Node) => { const out: Node[] = []; each([n], (x) => out.push(x)); return out; };
 
@@ -50,4 +51,53 @@ test('a table, a search, and what is open at first', () => {
   assert.equal(all(n).filter((x) => found(x, 'u29')).length, 11);
   assert.equal(moment(n.kids![0]!.kids![0]!.kids![1]!)!.toISOString(), '2023-11-14T22:13:20.000Z');
   assert.equal(moment(readJson('5')), null);
+});
+
+test('CSV, as programs and people write it', () => {
+  const rows_ = (t: string, tabs = false) => readCsv(t, tabs).rows;
+  assert.deepEqual(rows_('a,b\r\n1,"x, ""y""\nz"\r\n\r\n,\r\n'), [['a', 'b'], ['1', 'x, "y"\nz'], ['', '']]);
+  assert.deepEqual(rows_('\uFEFFname;price\nLamp;1,5\nChair;2,5'), [['name', 'price'], ['Lamp', '1,5'], ['Chair', '2,5']]);
+  assert.deepEqual(rows_('sep=|\r\na|b\r\n1|2'), [['a', 'b'], ['1', '2']]);
+  assert.deepEqual(rows_('a\tb, c\n1\t2', true), [['a', 'b, c'], ['1', '2']]);
+  assert.deepEqual(rows_('"a, b"\tc\n1\t2'), [['a, b', 'c'], ['1', '2']]);
+  assert.deepEqual(rows_('a,b,\n1,2,'), [['a', 'b', ''], ['1', '2', '']]);
+  assert.deepEqual([rows_(''), rows_('\n\n'), rows_('one'), rows_('"never closed,1\n2')], [[], [], [['one']], [['never closed,1\n2']]]);
+  const n = fromCsv([['id', 'id', ''], ['007', '7', 'x', 'more'], ['1e3']], true);
+  assert.deepEqual(n.kids![0]!.kids!.map((k) => [k.key, k.kind, k.text]), [['id', 'string', '007'], ['id (2)', 'number', '7'], ['Column 3', 'string', 'x'], ['Column 4', 'string', 'more']]);
+  assert.deepEqual(table(n)!.rows.map((r) => r.map((c) => c?.text)), [['007', '7', 'x', 'more'], ['1e3', undefined, undefined, undefined]]);
+  assert.deepEqual([[['a', 'b'], ['1', '2']], [['1', 'b'], ['1', '2']], [['a', 'a'], ['1', '2']], [['a', 'b']]].map(namesFirst), [true, false, false, false]);
+});
+test('a long table is read at once', () => {
+  const text = Array.from({ length: 200_000 }, (_, i) => `${i},"Person ${i}",x${i},${i / 7}`).join('\n');
+  const t = performance.now();
+  assert.equal(fromCsv(readCsv(text).rows, false).kids!.length, 200_000);
+  assert.ok(performance.now() - t < 5000, `${performance.now() - t} ms`);
+});
+test('YAML and TOML', () => {
+  const y = (t: string) => { const r = read('yaml', t); return 'tree' in r ? write(fromBare(r.tree), false) : r; };
+  assert.equal(y('a: 1.10\nb: &x [yes, true, ~, 0x1F]\nc: *x\nbig: 12345678901234567890\nd: 2026-12-30\n"e f": |\n  two\n  lines\n'), '{"a":1.10,"b":["yes",true,null,0x1F],"c":["yes",true,null,0x1F],"big":12345678901234567890,"d":"2026-12-30","e f":"two\\nlines\\n"}');
+  assert.equal(y('a: 1\n---\nb: 2\n'), '[{"a":1},{"b":2}]');
+  assert.equal(y('a: &a [1, *a]'), '{"a":[1,"*a"]}', 'one that has itself in it ends');
+  assert.equal(y(''), 'null');
+  const bad = read('yaml', 'a: 1\nb: [1, 2\nc: 3\n');
+  assert.ok('wrong' in bad && bad.wrong.line >= 2 && bad.wrong.message, JSON.stringify(bad));
+  const laughs = `a0: &a0 [x,x,x,x,x,x,x,x,x,x]\n${Array.from({ length: 9 }, (_, i) => `a${i + 1}: &a${i + 1} [${Array(10).fill(`*a${i}`).join(',')}]`).join('\n')}`;
+  const t = performance.now();
+  assert.ok('wrong' in read('yaml', laughs) && performance.now() - t < 4000, 'a small file that means a billion things');
+  const toml = read('toml', 'title = "x"\nday = 2026-12-30\nbig = 9007199254740993\n[[item]]\nname = "Lamp"\n[[item]]\nname = "Chair"\n');
+  assert.ok('tree' in toml);
+  assert.equal(write(fromBare(toml.tree), false), '{"title":"x","day":"2026-12-30","big":9007199254740993,"item":[{"name":"Lamp"},{"name":"Chair"}]}');
+  const no = read('toml', 'a = 1\nb = \n');
+  assert.ok('wrong' in no && no.wrong.line === 2, JSON.stringify(no));
+});
+test('Markdown is clean, and maths needs no typefaces', () => {
+  const r = read('md', '# Hi <script>alert(1)</script>\n\n$x^2$ [a](javascript:alert(1)) <img src=x onerror=alert(1)>\n\n> [!NOTE]\n> Yes\n\n<iframe src="https://a.org"></iframe><style>*{display:none}</style><form action="https://a.org"><input name=a></form>');
+  assert.ok('html' in r);
+  assert.match(r.html, /<math[\s>]/);
+  assert.match(r.html, /callout-note/);
+  for (const x of ['<script', 'onerror', 'javascript:', '<iframe', '<style', '<form', 'katex-html']) assert.ok(!r.html.includes(x), x);
+});
+test('what a file or a page is', () => {
+  assert.deepEqual(['a.CSV', 'b.tab', 'c.yml', 'README.md', 'x.ipynb', 'x.toml', 'x.kml', 'x.txt', 'csv'].map(formatOf), ['csv', 'tsv', 'yaml', 'md', 'json', 'toml', 'xml', null, null]);
+  assert.deepEqual([['text/plain', '/a.csv'], ['text/plain', '/a'], ['text/csv', '/a'], ['application/yaml', '/a'], ['text/markdown', '/a'], ['text/x-markdown', '/a'], ['text/html', '/a.md'], ['application/xhtml+xml', '/a.xml'], ['text/plain', '/a.xml'], ['application/vnd.api+json', '/a']].map(([t, p]) => formatOfPage(t!, p!)), ['csv', null, 'csv', 'yaml', 'md', 'md', null, null, null, 'json']);
 });

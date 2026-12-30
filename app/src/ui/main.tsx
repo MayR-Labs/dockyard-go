@@ -114,6 +114,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'pdf') { close(); void act('pdf'); }
     else if (what === 'draw') { close(); void act('board'); }
     else if (what === 'docs') { close(); void act('docs'); }
+    else if (what === 'json') { close(); void act('data'); }
     else if (what === 'seo') { close(); void act('seo', inFront === 'catalogue' ? undefined : target?.id); }
     else if (what === 'fill') { close(); if (target && !inFront) void act('fill', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can fill a form in it' }); }
     else if (what === 'print') { close(); if (target && !inFront) void act('print', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can print its page' }); }
@@ -200,7 +201,7 @@ function Dockyard({ v }: { v: View }) {
           <button class="icon" aria-label="New workspace" title="New workspace" style={{ fontSize: '20px' }} onClick={() => setOver('new-workspace')}>+</button>
         </nav>
         {toast ? (
-          <>{toast.pdf && <button class="toast edit" onClick={() => { setToast(null); void act('pdf', toast.file); }}><b>Edit it</b></button>}<button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button></>
+          <>{toast.pdf && <button class="toast edit" onClick={() => { setToast(null); void act('pdf', toast.file); }}><b>Edit it</b></button>}{toast.data && <button class="toast edit" onClick={() => { setToast(null); void act('data', toast.file); }}><b>Look at it</b></button>}<button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button></>
         ) : (
           <button class={`search ${wide ? '' : 'small'}`} aria-label="Go to or do anything" onClick={() => setOver('palette')}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
@@ -263,7 +264,7 @@ function More({ dev, stuck, off, run, shoot, close, show, go }: { dev: boolean; 
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'],
-    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['json', 'Data viewer', 'Data viewer', () => run('json')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
   ] as [Art, string, string, () => void, KeyId?][]).filter(([t]) => !isTool(t) || !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>

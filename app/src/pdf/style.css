@@ -134,3 +134,5 @@ li.on .small { box-shadow: 0 0 0 3px var(--accentInk); }
 .board .says { bottom: 90px; }
 .paper_ { display: flex; align-items: center; gap: 4px; margin-right: 8px; } .paper_ .size { font-size: 13px; }
 @media (max-width: 1000px) { .paper_ .size { display: none; } }
+
+.viewroom { height: 100vh; display: flex; background: var(--surface); color: var(--ink); } .viewroom.dark { color-scheme: dark; } .viewroom.over::after { content: ''; position: fixed; inset: 8px; z-index: 9; border: 3px dashed var(--fill); border-radius: 18px; pointer-events: none; } .viewroom .says { bottom: 54px; }

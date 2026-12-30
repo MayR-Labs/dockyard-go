@@ -76,7 +76,7 @@ await step('it can be searched, from ⌘F too', async () => {
 await step('a list of things that are alike is a table', async () => {
   await page.key('Escape', 'Escape', 27);
   await button('Table');
-  await until(async () => (await nodes()).filter((n) => n.nodeName.toLowerCase() === 'th').map(words).join() === 'id,name,big,color,site,seen', 'the columns');
+  await until(async () => (await nodes()).filter((n) => n.nodeName.toLowerCase() === 'th').map(words).join() === ',id,name,big,color,site,seen', 'the columns');
   await page.shot('json-table');
 });
 await step('it is saved as it came', async () => {

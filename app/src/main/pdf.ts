@@ -24,6 +24,7 @@ const ROOMS = {
   print: { title: 'Print', width: 1080, height: 780 },
   draw: { title: 'Drawing board', width: 1180, height: 800 },
   docs: { title: 'Markdown', width: 1280, height: 860 },
+  data: { title: 'Data', width: 1160, height: 800 },
   seo: { title: 'SEO audit', width: 1240, height: 860 },
 } as const;
 export type Room = keyof typeof ROOMS;
@@ -167,13 +168,13 @@ export class Rooms {
     });
     ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs', 'seo'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
     ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown) => {
-      const o = of(e, 'docs', 'seo');
+      const o = of(e, 'docs', 'seo', 'data');
       if (!['html', 'md', 'csv'].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
       o.saved = null;
       return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
     });
-    ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { of(e, 'docs', 'seo'); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
-    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo'); if (/^(https?|mailto):/i.test(String(url))) void shell.openExternal(String(url)); });
+    ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { const o = of(e, 'docs', 'seo', 'data'); if (o.room === 'data') return clipboard.writeText(String(text)); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
+    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data'); if (/^(https?|mailto):/i.test(String(url))) void shell.openExternal(String(url)); });
     // ---------- the SEO audit ----------
     ipcMain.handle('seo:start', (e) => { const { look } = of(e, 'seo'); return { url: look?.url ?? '', app: look?.app ?? '' }; });
     ipcMain.handle('seo:get', (e, url: unknown, from: unknown, how: unknown) => { of(e, 'seo'); return get(String(url), String(from), how === 'head' || how === 'picture' ? how : 'page'); });
@@ -186,7 +187,8 @@ export class Rooms {
     });
     ipcMain.handle('seo:stop', (e) => { of(e, 'seo'); stopAll(); });
     ipcMain.handle('seo:keep', (e, title: unknown, text: unknown) => {
-      of(e, 'seo');
+      of(e, 'seo', 'data');
+      if (String(text).length > MOST.text) throw new Error('It is too long');
       const doc = readDoc({ id: newId(), title: String(title), text: String(text), at: Date.now(), style: {} });
       if (state().docs.length >= MOST.docs) throw new Error('There are too many documents');
       listed([...state().docs, doc]);
@@ -205,7 +207,7 @@ export class Rooms {
     const win = new BrowserWindow({
       width, height, minWidth: 640, minHeight: 480, title: `${title}, Dockyard`, autoHideMenuBar: true, backgroundColor: '#e9ebea',
       ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}),
-      webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' ? 'docs' : 'pdf' },
+      webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : 'pdf' },
     });
     const wc = win.webContents;
     const { id } = wc;
