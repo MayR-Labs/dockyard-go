@@ -1,0 +1,40 @@
+name: Install with Scoop
+
+# Installs the released version on Windows the way the README says, makes the
+# app, checks it and takes it away again. Run it by hand after a release.
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  scoop:
+    name: Scoop on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Install Scoop
+        run: |
+          # Scoop refuses an administrator, which this machine's user is, unless told
+          Invoke-Expression "& {$(Invoke-RestMethod get.scoop.sh)} -RunAsAdmin"
+          "$HOME\scoop\shims" >> $env:GITHUB_PATH
+
+      - name: Install Dockyard
+        run: |
+          scoop bucket add mayr-labs https://github.com/MayR-Labs/scoop-bucket
+          scoop install dockyard
+
+      - name: Make the app
+        run: dockyard --no-open
+
+      - name: Check it
+        run: dockyard doctor
+
+      - name: Take it away
+        run: |
+          dockyard remove
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          scoop uninstall dockyard
