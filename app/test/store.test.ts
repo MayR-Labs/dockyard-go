@@ -2,10 +2,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { Store } from '../src/main/store.ts';
 
-const dir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-'));
+const made: string[] = [];
+const dir = () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-'));
+  made.push(d);
+  return d;
+};
+after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 
 test('what is saved comes back', () => {
   const d = dir();

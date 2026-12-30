@@ -26,7 +26,10 @@ const [one, two] = await Promise.all([site('One'), site('Two')]);
 // ---------- Dockyard, and a line to its pages ----------
 let child, port;
 // Nothing stays behind, also when the test is stopped
-process.on('exit', () => child?.exitCode === null && child.kill('SIGKILL'));
+process.on('exit', () => {
+  if (child?.exitCode === null) child.kill('SIGKILL');
+  try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* the system clears it later */ }
+});
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 async function start() {
   child = spawn(program, [...rest, '--remote-debugging-port=0'], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400' }, stdio: ['ignore', 'inherit', 'pipe'] });
@@ -667,6 +670,5 @@ await step('logins and windows are there after a restart', async () => {
 await stop().catch((e) => { failed++; console.log(`FAIL  ${e.message}`); child.kill('SIGKILL'); });
 one.close();
 two.close();
-fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 console.log(failed ? `${failed} failed` : 'All good');
 process.exit(failed ? 1 : 0);
