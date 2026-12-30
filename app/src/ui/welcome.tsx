@@ -5,10 +5,12 @@ import { css, palette, readable } from '../shared/theme.ts';
 import type { View } from '../shared/view.ts';
 import { Drawing } from './art.tsx';
 import { act, Icon } from './parts.tsx';
+import { FirstPasswords } from './pass.tsx';
 import { changeMe, useMe } from './saved.ts';
 import { Connect } from './sync.tsx';
 
-const ALL = ['hello', 'name', 'look', 'places', 'tools', 'everywhere', 'ready'] as const;
+// The passwords come after the sync, because with it both have the same password
+const ALL = ['hello', 'name', 'look', 'places', 'tools', 'ads', 'everywhere', 'pass', 'ready'] as const;
 type Step = (typeof ALL)[number];
 
 const KIT: [Tool, string, string][] = [
@@ -47,9 +49,11 @@ function Reveal({ children, name }: { children: ComponentChildren[]; name: strin
 export function Welcome({ v }: { v: View }) {
   const me = useMe();
   const [step, setStep] = useState<Step>('hello');
-  /** Connecting a database, over the step it began from */
-  const [door, setDoor] = useState<'new' | 'old' | null>(null);
-  const STEPS = ALL.filter((s) => s !== 'everywhere' || s === step || v.sync.state === 'off');
+  /** Connecting a database, or the first password for the others, over the step it began from */
+  const [door, setDoor] = useState<'new' | 'old' | 'pass' | null>(null);
+  /** What there is still to ask. A tool that was put away isn't asked about */
+  const asks: Partial<Record<Step, boolean>> = { ads: !v.off.includes('ads'), everywhere: v.sync.state === 'off', pass: !v.off.includes('pass') && v.pass.state === 'none' };
+  const STEPS = ALL.filter((s) => s === step || (asks[s] ?? true));
   const [name, setName] = useState<string | null>(null);
   const [profile, setProfile] = useState(v.profile.name);
   const [place, setPlace] = useState(v.workspaces[0]!.name);
@@ -78,7 +82,7 @@ export function Welcome({ v }: { v: View }) {
       <Reveal name="Welcome">
         <img class="logo" src="icon.png" alt="" />
         <h1 tabIndex={-1}>Hello, and welcome to Dockyard</h1>
-        <p class="lead_">One calm window for all the web apps you use. Let’s make it yours. It takes about a minute.</p>
+        <p class="lead_">One calm window for all the web apps you use. Let’s make it yours. It takes a minute or two.</p>
         {go_('Let’s go')}
         <button class="quiet_ also_" onClick={() => setDoor('old')}>I already use Dockyard</button>
       </Reveal>
@@ -141,6 +145,24 @@ export function Welcome({ v }: { v: View }) {
         {go_('That’s my kit')}
       </Reveal>
     ),
+    ads: () => (
+      <Reveal name="Ads">
+        <Drawing of="ads" size={104} />
+        <h1 tabIndex={-1}>Would you like fewer ads?</h1>
+        <p class="lead_">Dockyard can stop ads and trackers in all your apps, and pages load faster without them. It decides on this computer, by open lists that it fetches. If a page needs its ads, you can let them through there.</p>
+        {go_('Yes, block them', () => { void act('ads', { on: true }); next(); })}
+        <button class="quiet_ also_" onClick={() => { void act('ads', { on: false }); next(); }}>No, leave them</button>
+      </Reveal>
+    ),
+    pass: () => (
+      <Reveal name="Your passwords">
+        <Drawing of="pass" size={104} />
+        <h1 tabIndex={-1}>Shall Dockyard keep your passwords?</h1>
+        <p class="lead_">Sign in once, and one click fills it in next time. You choose one password that locks all the others, and nobody else can open them, not even we.</p>
+        {go_('Set it up', () => setDoor('pass'))}
+        <button class="quiet_ also_" onClick={next}>Maybe later</button>
+      </Reveal>
+    ),
     everywhere: () => (
       <Reveal name="On your other computers">
         <h1 tabIndex={-1}>Take it with you</h1>
@@ -163,7 +185,7 @@ export function Welcome({ v }: { v: View }) {
     <div class={`first ${v.platform === 'darwin' ? 'mac' : 'other'}`} style={{ ...Object.fromEntries(Object.entries(c).map(([k, x]) => [`--${k}`, x])), '--off': off, '--paint1': c.frame }}>
       <div class="drag" />
       <div class="sun" /><div class="sun" />
-      {door ? <main key={door}><div class="panel paper_"><div class="in"><Connect v={v} from={door} away={() => setDoor(null)} done={(joined) => { if (!joined) { setDoor(null); go(1); } }} /></div></div></main> : <main key={step}>{shown[step]()}</main>}
+      {door ? <main key={door}><div class={`panel paper_ ${door === 'pass' ? 'pass_' : ''}`}><div class="in">{door === 'pass' ? <FirstPasswords v={v} close={() => setDoor(null)} done={() => { setDoor(null); go(1); }} /> : <Connect v={v} from={door} away={() => setDoor(null)} done={(joined) => { if (!joined) { setDoor(null); go(1); } }} />}</div></div></main> : <main key={step}>{shown[step]()}</main>}
       {!door && <footer>
         {at > 0 ? <button class="quiet_" onClick={() => go(-1)}>Back</button> : <span />}
         <div class="dots_" role="img" aria-label={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} class={i === at ? 'on' : ''} />)}</div>

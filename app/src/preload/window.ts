@@ -13,6 +13,7 @@ const bridge: Bridge = {
   onToast: on('toast'),
   onFind: on('find'),
   onRing: on('ring'),
+  onHeld: on('held'),
   pathOf: (file) => webUtils.getPathForFile(file),
 };
 contextBridge.exposeInMainWorld('dockyard', bridge);

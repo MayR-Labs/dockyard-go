@@ -9,6 +9,8 @@ const app = (n) => ({ id: `appapp0${n}`, name: `App ${n}`, label: '', url: `http
 begin({ version: 1, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', workspaces: [{ id: 'spaceone1', name: 'Main', open: null, apps: [1, 2, 3, 4].map(app) }, { id: 'spacetwo2', name: 'Talk', apps: [] }] }] });
 await start();
 use(await Line.to(isUi));
+// On a small screen a long menu has to move up, and isn't where the pointer is
+await ui.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
 await until(() => ui.run(`document.querySelectorAll('.list [data-sort]').length === 4`), 'the apps');
 await step('a right-click on an app or a workspace opens its menu right there', async () => {
   const right = (what) => ui.run(`(() => { const el = document.querySelector(${JSON.stringify(what)}); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 24, clientY: r.y + 12 })); return [r.x, r.y, r.right, r.bottom]; })()`);

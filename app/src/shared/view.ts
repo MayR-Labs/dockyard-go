@@ -1,6 +1,7 @@
 // What the window is told, and what it can ask for
 
 import type { Look, Mine, SavedApp, Tool } from './model.ts';
+import type { Held } from './held.ts';
 import type { Rules, Run } from './timer.ts';
 
 export interface AppView extends SavedApp {
@@ -134,6 +135,8 @@ export interface Bridge {
   onFind(run: (r: FindResult) => void): void;
   /** A round is over */
   onRing(run: (r: Pick<Rules, 'sound' | 'volume'>) => void): void;
+  /** The numbers to show while ⌘ is held down */
+  onHeld(run: (x: Held | null) => void): void;
   /** Where a file is that somebody chose */
   pathOf(file: File): string;
 }

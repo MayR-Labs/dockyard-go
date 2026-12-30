@@ -68,6 +68,9 @@ await step('what is wrong is said, part by part', async () => {
   await says('Speed', 'The largest part is there after', 'The server answers after', 'It loads', '1 mistake in the scripts of the page');
   await says('Phones and people', 'The page fits itself to the screen', 'Nothing sticks out on a phone');
   await says('Safety', 'on your own computer or network');
+  await says('Keywords', 'solar lamps', 'h2 to h6', 'type it above');
+  assert.match(await ui.run(`document.querySelector('.s-table tbody tr').innerText`), /^solar lamps\s+100/);
+  await ui.shot('seo-keywords');
   await says('Links', 'nofollow'.slice(0, 0), 'Every link has words');
   await part('Pictures');
   await says('Headings', 'Solar lamps', 'Too deep');
@@ -91,7 +94,7 @@ await step('the whole site is read, as robots.txt allows', async () => {
   await click('Read the site');
   await until(async () => (await text()).includes('pages were read'), 'the pages', 20_000);
   const t = await text();
-  for (const x of ['6 pages were read', '1 page doesn’t open', '2 pages share a title', '1 page that no other page links to', '1 page without a main heading', '1 page is sent on']) assert.ok(t.includes(x), `${x}\n${t}`);
+  for (const x of ['6 pages were read', '1 page doesn’t open', '2 pages share a title', '1 page that no other page links to', '1 page without a main heading', '1 page is sent on', 'Keywords of the site']) assert.ok(t.includes(x), `${x}\n${t}`);
   await ui.shot('seo-3');
 });
 await step('it is saved as a PDF, tables and Markdown, and opened to write on', async () => {
@@ -101,6 +104,7 @@ await step('it is saved as a PDF, tables and Markdown, and opened to write on', 
   const pdf = await save('PDF', `SEO ${host}.pdf`);
   assert.ok(pdf.subarray(0, 5).toString() === '%PDF-' && pdf.length > 40_000, `${pdf.length} ${names}`);
   if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'seo.pdf'), pdf);
+  assert.match((await save('Table of keywords', `SEO ${host} keywords.csv`)).toString(), /solar lamps/);
   assert.ok((await save('Table of the pages', `SEO ${host} pages.csv`)).toString().split('\r\n').length === 8);
   assert.match((await save('Markdown', `SEO ${host}.md`)).toString(), /^# SEO audit of Solar lamps[\s\S]+## Do this first[\s\S]+## The whole site/);
   await click('Save');

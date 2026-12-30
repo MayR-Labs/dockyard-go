@@ -72,7 +72,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
 - **✍️ A Markdown editor** with maths, tables, code and diagrams, on real pages. Save as a PDF, a web page or Markdown. Your documents go along with sync.
 - **🎨 A drawing board** for a quick sketch, saved as PNG or SVG.
-- **🔎 An SEO audit** of any page or a whole site: how well it is found, shared and read on a phone, how fast and safe it is, and what to mend first.
+- **🔎 An SEO audit** of any page or a whole site: how well it is found, shared and read on a phone, how fast and safe it is, its keywords and where they are, and what to mend first.
 - **🛡️ Ad blocking**, if you turn it on, with open lists and without a server: fewer ads and trackers in every app but those you except.
 - **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
@@ -139,8 +139,8 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | Key | What it does |
 | :-- | :-- |
 | `⌘K` | Go to or do anything. `⌘Enter` there opens an app in a split |
-| `⌘1` to `⌘9` | Go to a workspace |
-| `⌥⌘1` to `⌥⌘9` | Go to an app of this workspace. `Alt+1` to `Alt+9` on Windows and Linux |
+| `⌘1` to `⌘9` | Go to an app of this workspace. Hold `⌘` to see the numbers |
+| `⌥⌘1` to `⌥⌘9` | Go to a workspace. `Alt+1` to `Alt+9` on Windows and Linux. Hold them to see the numbers |
 | `⌥⌘0` | Home. `Alt+0` |
 | `⌘J` | The app you were in before |
 | `⌥⌘N`, `⌥⌘K`, `⌥⌘T`, `⌥⌘F` | Notes, tasks, the Pomodoro, focus mode. `Ctrl+Shift+J`, `K`, `T`, `F` |

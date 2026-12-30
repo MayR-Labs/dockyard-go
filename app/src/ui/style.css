@@ -36,6 +36,13 @@ header .who { display: flex; align-items: center; gap: 9px; height: 44px; paddin
 .tab:hover, .who:hover, .icon:hover { background: var(--active); }
 .tab.on { background: var(--surface); color: var(--ink); }
 .badge { min-width: 20px; padding: 0 6px; border-radius: 10px; background: #ffd91c; color: #1a1d1f; font-size: 12px; line-height: 20px; font-weight: 700; text-align: center; flex: none; }
+.nth { position: absolute; top: 2px; left: 2px; z-index: 1; width: 20px; height: 20px; border-radius: 7px; background: var(--ink); color: var(--surface); box-shadow: 0 0 0 2px var(--surface), 0 2px 6px rgba(4, 10, 16, .35); font: 700 12.5px/20px 'Hanken Grotesk', system-ui, sans-serif; text-align: center; pointer-events: none; animation: nth .14s ease-out both; }
+.app .nth { top: calc(50% - var(--icon) / 2 - 6px); left: 3px; }
+/* Beside the name and not over it, with room for that before the first one */
+.tab { position: relative; } .tabs { margin-left: -6px; padding-left: 6px; }
+.tab .nth { left: -6px; width: 18px; height: 18px; line-height: 18px; font-size: 12px; }
+@keyframes nth { from { opacity: 0; transform: scale(.7); } }
+@media (prefers-reduced-motion: reduce) { .nth { animation: none; } }
 .pins { display: flex; }
 .pins > span { display: flex; }
 .icon.on { background: var(--active); }
@@ -992,6 +999,7 @@ button.item > svg { flex: none; color: var(--ink2); }
 .status_ .row { margin-top: 14px; }
 .status_.bad { padding: 16px 18px; border-radius: 14px; border: 1.5px solid var(--danger); }
 .first .also_ { display: block; margin: 14px auto 0; }
+.first .step_ > .drawing { margin: 0 auto 18px; }
 
 /* The drawings of the tools, and the signs of what is a command */
 .drawing { display: block; flex: none; overflow: visible; }

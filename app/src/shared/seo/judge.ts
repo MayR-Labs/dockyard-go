@@ -1,6 +1,7 @@
 // What is good and what isn't, with a reason and a way to mend it. No page is touched here: it only weighs what was found
 import { decoded, onTheWeb, siteOf } from '../web.ts';
 import { allowed, type Facts, type Got, type Robots, same, urlOf, wordsOf } from './facts.ts';
+import { type Key, type Keyword, keywords, type Place, PLACES } from './keywords.ts';
 import type { Seen } from './measure.ts';
 import { checkSchema } from './schema.ts';
 
@@ -36,25 +37,6 @@ const secs = (ms: number) => (ms < 995 ? `${Math.round(ms)} ms` : `${(ms / 1000)
 const fold = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const inside = (text: string, phrase: string) => ` ${wordsOf(fold(text)).join(' ')} `.includes(` ${wordsOf(fold(phrase)).join(' ')} `);
 const EMPTY = /^(click here|here|read more|more|learn more|link|this|this page|see more|details|continue|go|view|download)$/i;
-const COMMON = new Set('the and for with that this from your you are was were will have has had not but can all our their they them his her its who what when where how why which into than then also more most other some any each about over under after before between out off own same such only very just too one two new get use may i a an of to in on is it as at be by or we us if so do no up my me he she am'.split(' '));
-
-/** The words that a page is about, going by how often it says them */
-export function topPhrases(p: Facts): { text: string; n: number; in: string[] }[] {
-  const all = wordsOf(p.text.toLowerCase()).slice(0, 30_000);
-  const count = new Map<string, number>();
-  for (let i = 0; i < all.length; i++) for (const n of [1, 2, 3]) {
-    const w = all.slice(i, i + n);
-    if (w.length < n || w.some((x) => /^\d+$/.test(x)) || COMMON.has(w[0]!) || COMMON.has(w.at(-1)!) || (n === 1 && w[0]!.length < 4)) continue;
-    const t = w.join(' ');
-    count.set(t, (count.get(t) ?? 0) + 1);
-  }
-  const top = [...count].filter(([t, n]) => n > 1 && (t.includes(' ') || n > 2)).sort((a, b) => b[1] * b[0].split(' ').length ** 1.3 - a[1] * a[0].split(' ').length ** 1.3);
-  // Not “new york” and “york” both
-  const out: [string, number][] = [];
-  for (const x of top) if (out.length < 12 && !out.some(([t, n]) => ` ${t} `.includes(` ${x[0]} `) && x[1] < n * 1.6)) out.push(x);
-  const h1 = p.headings.filter(([l]) => l === 1).map(([, t]) => t).join(' ');
-  return out.map(([text, n]) => ({ text, n, in: [inside(p.titles[0] ?? '', text) && 'title', inside(p.descriptions[0] ?? '', text) && 'description', inside(h1, text) && 'heading'].filter((x): x is string => Boolean(x)) }));
-}
 /** How easy English is to read, by Flesch: 60 is plain, below 30 is hard */
 export function ease(text: string): number {
   const words = wordsOf(text).filter((w) => /[a-z]/i.test(w)).slice(0, 5000);
@@ -62,6 +44,8 @@ export function ease(text: string): number {
   const beats = words.reduce((n, w) => n + Math.max(1, (w.toLowerCase().replace(/e$/, '').match(/[aeiouy]+/g) ?? []).length), 0);
   return words.length < 100 ? NaN : Math.round(Math.max(0, Math.min(100, 206.835 - 1.015 * (words.length / Math.min(lines, words.length)) - 84.6 * (beats / words.length))));
 }
+
+export const placesOf = (k: Keyword) => k.in.map((x) => PLACES[x][0].toLowerCase()).join(', ');
 
 export function judge(r: Report): Finding[] {
   const out: Finding[] = [];
@@ -149,6 +133,14 @@ export function judge(r: Report): Finding[] {
   add('words', 'lang', 3, !p.lang ? 'warn' : /^[a-z]{2,3}(-[a-z\d]+)*$/i.test(p.lang) ? 'good' : 'warn', p.lang ? `The language is set to ${p.lang}` : 'The page doesn’t say its language', p.lang ? '' : 'It helps with translation, and with how the page is read out.', p.lang ? '' : 'Add it to the start: <html lang="en">.');
   if (/lorem ipsum|dolor sit amet/i.test(p.text)) add('words', 'lorem', 5, 'bad', 'There is placeholder text', '“Lorem ipsum” is still on the page.', 'Write what belongs there.');
   if (/^en\b/i.test(p.lang)) { const e = ease(p.text); if (!Number.isNaN(e)) add('words', 'ease', 1, e < 30 ? 'warn' : 'good', e >= 60 ? 'It is easy to read' : e >= 30 ? 'It is fairly easy to read' : 'It is hard to read', `It has ${e} of 100 points by Flesch. Plain English is 60 or more.`, e < 30 ? 'Use shorter sentences and everyday words.' : ''); }
+  const keys = keywords(p, 10);
+  const [key] = keys;
+  if (key && p.words >= 50) {
+    const lack = (['title', 'heading', 'description'] as Place[]).filter((k) => !key.in.includes(k));
+    const well = key.in.includes('title') && lack.length < 2;
+    add('words', 'keywords', 4, well ? 'good' : 'warn', `Its strongest keyword is “${key.text}”`, well ? '' : `It isn’t in the ${lack.map((k) => PLACES[k][0].toLowerCase()).join(', nor in the ')}. Those say most about what the page is for.`, well ? '' : 'If that is what people should find it for, say it there. If it isn’t, say more about what is.', keys.map((k) => ({ text: k.text, more: `${many(k.n, 'time')}${k.in.length ? `, ${placesOf(k)}` : ''}` })));
+  }
+  if (p.keywords.length) add('words', 'tag', 0, 'info', `It has a keywords tag, with ${many(p.keywords.length, 'keyword')}`, 'Google doesn’t read that tag. What counts is what the page itself says.', '', p.keywords.map((k) => ({ text: k, more: inside(p.text, k) ? 'also in the text' : 'not in the text' })));
   if (r.phrase) {
     const where: [string, boolean][] = [['Title', inside(title, r.phrase)], ['Description', inside(description, r.phrase)], ['Main heading', h1.some(([, t]) => inside(t, r.phrase))], ['Another heading', p.headings.some(([l, t]) => l > 1 && inside(t, r.phrase))], ['First paragraph', inside(p.first, r.phrase)], ['Address', inside(path.replace(/[-_/]+/g, ' '), r.phrase)], ['What a picture shows', p.pictures.some((i) => i.alt && inside(i.alt, r.phrase))]];
     const n = where.filter(([, x]) => x).length;
@@ -301,7 +293,7 @@ export const RANK: Record<Level, number> = { bad: 0, warn: 1, info: 2, good: 3 }
 /** What to do first: what matters most, and is worst */
 export const urgent = (all: Finding[]) => all.filter((f) => f.level === 'bad' || f.level === 'warn').sort((a, b) => Number(b.stop ?? false) - Number(a.stop ?? false) || b.weight * (b.level === 'bad' ? 2 : 1) - a.weight * (a.level === 'bad' ? 2 : 1));
 
-export interface Row { url: string; status: number; to: string; title: string; description: string; h1: string; words: number; depth: number; into: number; noindex: boolean; canonical: string; ms: number; error: string; mapped: boolean; mute: number }
+export interface Row { url: string; status: number; to: string; title: string; description: string; h1: string; words: number; depth: number; into: number; noindex: boolean; canonical: string; ms: number; error: string; mapped: boolean; mute: number; keys: Key[] }
 /** The site as a whole */
 export function judgeSite(rows: Row[]): Finding[] {
   const out: Finding[] = [];
@@ -328,6 +320,9 @@ export function judgeSite(rows: Row[]): Finding[] {
   say('h1', 'words', 'warn', 4, headless, `${pages(headless.length)} without a main heading`, '', 'Add an <h1>.');
   const thin = open.filter((r) => r.words < 100);
   say('thin', 'words', 'warn', 3, thin, `${pages(thin.length)} with fewer than 100 words`, 'Unless JavaScript adds more, there is little to find.', 'Say more, or put them together.', (r) => many(r.words, 'word'));
+  // What is strongest on many pages is the name of the site, and nobody competes for that
+  const rivals = Object.values(Object.groupBy(open.filter((r) => r.keys[0]), (r) => r.keys[0]!.text)).filter((l) => l!.length > 1 && l!.length <= Math.max(2, open.length / 4)).flatMap((l) => l!);
+  say('rivals', 'words', 'info', 0, rivals, `${pages(rivals.length)} share their strongest keyword with another`, 'A search engine may not know which of them to show.', 'If they are about the same, put them together, or say in each what only that one has.', (r) => r.keys[0]!.text);
   const mapped = rows.some((r) => r.mapped);
   const alone = open.filter((r) => !r.into && r.depth !== 0);
   say('alone', 'links', 'warn', 4, alone, `${pages(alone.length)} that no other page links to`, 'They are only in the sitemap. What nobody links to seems unimportant.', 'Link to them from pages that fit.');

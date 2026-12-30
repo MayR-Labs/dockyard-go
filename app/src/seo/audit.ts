@@ -1,6 +1,7 @@
 // Gathers what the audit weighs. Pages come as text and are read with DOMParser, where nothing runs and nothing loads
 import type { Visit } from '../main/seo.ts';
 import { type Facts, type Got, allowed, readPage, readRobots, readSitemap, type Robots, same, urlOf } from '../shared/seo/facts.ts';
+import { keywords } from '../shared/seo/keywords.ts';
 import { type Report, type Row, unlisted } from '../shared/seo/judge.ts';
 
 export interface Api {
@@ -116,13 +117,13 @@ export async function crawl(api: Api, from: string, most: number, say: (n: numbe
       if (stopped()) return;
       let g = await api.get(url, from, 'page');
       if (BUSY.includes(g.status)) { await pause(1500); g = await api.get(url, from, 'page'); }
-      const row: Row = { url, status: g.chain[0]?.status ?? g.status, to: g.chain.length ? g.url : '', title: '', description: '', h1: '', words: 0, depth: depth.get(url)!, into: 0, noindex: false, canonical: '', ms: g.ms, error: g.error, mapped: mapped.has(url), mute: 0 };
+      const row: Row = { url, status: g.chain[0]?.status ?? g.status, to: g.chain.length ? g.url : '', title: '', description: '', h1: '', words: 0, depth: depth.get(url)!, into: 0, noindex: false, canonical: '', ms: g.ms, error: g.error, mapped: mapped.has(url), mute: 0, keys: [] };
       rows.set(url, row);
       let links: string[] = [];
       if (row.to) links = [tidy(g.url)];
       else if (isPage(g)) {
         const p = readPage(page(g.text), g.url, g.text.length);
-        Object.assign(row, { title: p.titles[0] ?? '', description: p.descriptions[0] ?? '', h1: p.headings.find(([l]) => l === 1)?.[1] ?? '', words: p.words, noindex: unlisted(p.robots, g.headers['x-robots-tag'] ?? ''), canonical: p.canonicals[0] ? urlOf(p.canonicals[0], g.url) : '', mute: p.pictures.filter((i) => i.alt === null).length });
+        Object.assign(row, { title: p.titles[0] ?? '', description: p.descriptions[0] ?? '', h1: p.headings.find(([l]) => l === 1)?.[1] ?? '', words: p.words, noindex: unlisted(p.robots, g.headers['x-robots-tag'] ?? ''), canonical: p.canonicals[0] ? urlOf(p.canonicals[0], g.url) : '', mute: p.pictures.filter((i) => i.alt === null).length, keys: keywords(p, 8).map(({ text, n }) => ({ text, n })) });
         links = [...new Set(p.links.filter((l) => l.inside).map((l) => tidy(l.url)))];
       }
       for (const l of links) {

@@ -74,6 +74,8 @@ const PATHS = {
 export function Icon({ name }: { name: keyof typeof PATHS }) {
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d={PATHS[name]} /></svg>;
 }
+/** The number that goes with ⌘ or ⌥⌘, over what it opens */
+export const Nth = ({ n }: { n: number }) => <span class="nth" aria-hidden="true">{n}</span>;
 export const Dots = () => <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><circle cx="4" cy="9" r="1.5" /><circle cx="9" cy="9" r="1.5" /><circle cx="14" cy="9" r="1.5" /></svg>;
 export const Moon = ({ size = 16 }: { size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 16 16" fill="currentColor"><path d="M13.5 9.8A6 6 0 0 1 6.2 2.5a6 6 0 1 0 7.3 7.3Z" /></svg>;
 

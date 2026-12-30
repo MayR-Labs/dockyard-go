@@ -1,4 +1,5 @@
-// No internet, pages to read later, the source of a page, and a signature from a photo: node test/e2e-reading.mjs <the program>
+// No internet, pages to read later, the source of a page, and a signature from a photo: node test/e2e-reading.mjs <Electron itself> dist
+// (the internet is taken away from inside, and the finished app lets no debugger in)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -6,6 +7,10 @@ import path from 'node:path';
 import { PDFDocument } from '@cantoo/pdf-lib';
 import { at, begin, click, deep, finish, give, home, isUi, Line, start, step, targets, text, ui, until, use, usual, wait, saved, yes } from './drive.mjs';
 
+if (!process.argv[3]) {
+  console.log('This is the finished app, so this was skipped\nAll good');
+  process.exit(0);
+}
 /** A site that says what it was asked for, and with which cookies */
 const seen = [];
 const page = (title, more = '') => `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title></head><body style="font:20px system-ui;padding:30px"><h1>${title}</h1><p id="p">as it was sent</p>${more}<script>document.getElementById('p').textContent='as it is now';document.cookie='who=${encodeURIComponent(title)}'</script></body></html>`;

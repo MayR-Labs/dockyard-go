@@ -1,7 +1,8 @@
 import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameId } from '../shared/games/index.ts';
-import type { KeyId } from '../shared/keys.ts';
+import type { Held } from '../shared/held.ts';
+import { type KeyId, keyText } from '../shared/keys.ts';
 import { isTool, type Mine, type Pin, PINS, type Tool, toolOf, TOOLS } from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Command, FindResult, Layout, Size, Toast, View } from '../shared/view.ts';
@@ -17,7 +18,7 @@ import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profile
 import { needsYou, SyncPanel } from './sync.tsx';
 import { AdsPanel } from './ads.tsx';
 import { PassPanel } from './pass.tsx';
-import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
+import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Nth, Panel, type Point, Tile } from './parts.tsx';
 import { put, useSort } from './sort.ts';
 
 const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
@@ -62,6 +63,7 @@ function Dockyard({ v }: { v: View }) {
   const [toast, setToast] = useState<Toast | null>(null);
   const [sizes, setSizes] = useState<Record<string, Size>>({});
   const [drag, setDrag] = useState(false);
+  const [held, setHeld] = useState<Held | null>(null);
   const width = useWidth();
   const w = v.workspaces.find((x) => x.id === v.open) ?? v.workspaces[0]!;
   const [asked, setScreen] = useState<Screen>(w.homeFirst ? 'home' : null);
@@ -173,6 +175,7 @@ function Dockyard({ v }: { v: View }) {
     window.dockyard.onCommand((x) => run.current(x));
     window.dockyard.onToast(setToast);
     window.dockyard.onFind(setFound);
+    window.dockyard.onHeld(setHeld);
     window.dockyard.onRing((r) => ring(r.sound, r.volume));
   }, []);
   useEffect(() => {
@@ -227,10 +230,10 @@ function Dockyard({ v }: { v: View }) {
             const on = x.id === w.id && !reading;
             const here = x.id === w.id;
             return (
-              <button key={x.id} class={`tab ${on ? 'on' : ''}`} aria-current={on} title={on ? 'Change this workspace' : i < 9 ? `${mod}${i + 1}` : ''} data-workspace={x.id} {...tabs.grab(x.id)} onKeyDown={(e) => slide(e, x.id)}
+              <button key={x.id} class={`tab ${on ? 'on' : ''}`} aria-current={on} title={on ? 'Change this workspace' : i < 9 ? keyText('workspaceN', v.platform === 'darwin').replace('1…9', String(i + 1)) : ''} data-workspace={x.id} {...tabs.grab(x.id)} onKeyDown={(e) => slide(e, x.id)}
                 onContextMenu={(e) => setOver({ tab: x.id, at: beside(e, 'under') })}
                 onClick={(e) => { close(); if (on && !screen) setOver({ workspace: x.id, at: beside(e, 'under') }); else { if (here) setScreen(null); else enter(); void act('openWorkspace', x.id); } }}>
-                <span>{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}
+                <span>{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}{held === 'workspaces' && i < 9 && <Nth n={i + 1} />}
               </button>
             );
           })}
@@ -258,7 +261,7 @@ function Dockyard({ v }: { v: View }) {
       </header>
 
       <div class={`body ${side ?? ''}`}>
-        {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={(inFront !== null && inFront !== 'offline') || Boolean(reading)} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} menu={(id, at) => setOver({ app: id, at })} layout={(at) => setOver({ layout: at })} dragging={setDrag} />}
+        {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={(inFront !== null && inFront !== 'offline') || Boolean(reading)} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} menu={(id, at) => setOver({ app: id, at })} held={held} layout={(at) => setOver({ layout: at })} dragging={setDrag} />}
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}

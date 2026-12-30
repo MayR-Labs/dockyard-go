@@ -8,17 +8,37 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- **Passwords.** After you sign in, Dockyard asks whether to keep the password, and next time one click on the key above the page fills it in, also when a site asks for the name first and the password after it. Nothing is filled by itself, and only on the exact site. Each one belongs to a login, so Gmail for work offers the one for work. It makes new ones, of characters or of five words, and says which are used twice or easy to guess. Bring yours from Chrome, Edge, Firefox, Safari, Bitwarden or 1Password, and take them out again at any time. They are locked with a key that only you have, and lock themselves after 15 minutes, when the computer sleeps, and when its screen is locked. With sync they go to your other computers, locked twice, and a backup can have them. [How it works](docs/passwords.md).
-- **Dockyard says when there is a new version**, under the three dots. It asks GitHub once a day, sends nothing about you, and can be turned off under About.
+- **Numbers while you hold the keys.** Hold `⌘` for a moment and the apps show their numbers, hold `⌥⌘` and the workspaces and Home do. On Windows and Linux these are `Ctrl` and `Alt`.
+- **Keywords in the SEO audit**, as a part of its own and in the overview. It lists what a page can be found for, how strong each keyword is, how often it is said, and whether it is in the title, the headings, the address, the description, the start and the pictures. It says when the strongest one is missing where it matters. For a whole site it lists the keywords of all pages, and pages that go for the same one. They are in the PDF, the Markdown and a table for a spreadsheet.
+- **The first steps ask about ads and passwords**: whether to block ads and trackers, and whether Dockyard should keep your passwords. Both can wait.
+
+### Changed
+
+- **`⌘1` to `⌘9` go to apps, and `⌥⌘1` to `⌥⌘9` to workspaces.** It was the other way round. On Windows and Linux: `Ctrl+1` to `Ctrl+9` for apps, `Alt+1` to `Alt+9` for workspaces.
+
+## [0.5.0] - 2026-12-30
+
+### Added
+
 - **Games when there is no internet.** If the apps in view can't be loaded without it, the games are there in their place. The apps come back by themselves, and a game that you are in the middle of isn't taken away.
 - **Read later**, with `⌥⌘L` or a right-click on any link. Each page is a task that opens in a tab of its own, not as an app. Mark it as read there, and the task is done and the tab closes. An address that you type into your tasks becomes one too. A site that you have as an app is opened with its login, and all others share a login of their own, which you can clear.
 - **View source**, with `⌥⌘U`: what the site sent, or the page as it is after its scripts changed it, in colours, tidied up, and searched with `⌘F`.
 - **Signatures from a photo.** Under Sign in the PDF editor, choose “Use a photo of it”, and the paper around the ink is taken away, also with a shadow over it. “Remove the paper” does the same for any picture of something written or drawn, with a slider for how much. It happens on your computer.
-- `SECURITY.md`, for whoever finds a hole.
 
 ### Changed
 
 - The buttons in the top bar have the drawings of the first start in place of line icons.
+
+## [0.4.0] - 2026-12-30
+
+### Added
+
+- **Passwords.** After you sign in, Dockyard asks whether to keep the password, and next time one click on the key above the page fills it in, also when a site asks for the name first and the password after it. Nothing is filled by itself, and only on the exact site. Each one belongs to a login, so Gmail for work offers the one for work. It makes new ones, of characters or of five words, and says which are used twice or easy to guess. Bring yours from Chrome, Edge, Firefox, Safari, Bitwarden or 1Password, and take them out again at any time. They are locked with a key that only you have, and lock themselves after 15 minutes, when the computer sleeps, and when its screen is locked. With sync they go to your other computers, locked twice, and a backup can have them. [How it works](docs/passwords.md).
+- **Dockyard says when there is a new version**, under the three dots. It asks GitHub once a day, sends nothing about you, and can be turned off under About.
+- `SECURITY.md`, for whoever finds a hole.
+
+### Changed
+
 - With kept passwords, changing the password of the sync and making a new recovery key need them to be unlocked, because both have the same password. “I lost a computer” doesn't wait for that, and the passwords get their new key when you unlock them.
 
 ### Fixed

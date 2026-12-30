@@ -1,9 +1,10 @@
 import path from 'node:path';
-import { BaseWindow, screen, shell, WebContentsView } from 'electron';
+import { BaseWindow, screen, shell, type WebContents, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
 import type { Behind, Command, FindResult, Layout, Toast } from '../shared/view.ts';
+import { Holding, type Held } from '../shared/held.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { Inside } from './inside.ts';
 import type { Page } from './page.ts';
@@ -26,6 +27,7 @@ export class ProfileWindow {
   #sent = '';
   #frame = '';
   lastFocus = Date.now();
+  readonly #holding = new Holding((x) => { if (this.#ready && !this.win.isDestroyed()) this.tell('held', x); }, process.platform === 'darwin');
   /** The app that had the focus before this one */
   before: string | null = null;
   /** One that was opened with its password, and may be brought back */
@@ -50,6 +52,7 @@ export class ProfileWindow {
       return { action: 'deny' };
     });
     wc.on('will-navigate', (e) => e.preventDefault());
+    this.listen(wc);
     void wc.loadFile(path.join(import.meta.dirname, 'index.html'));
     this.win.contentView.addChildView(this.ui);
     if (max) this.win.maximize();
@@ -69,11 +72,13 @@ export class ProfileWindow {
       this.#focusRight();
       to.sync.looked();
     });
+    this.win.on('blur', () => this.#holding.end());
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
     // Windows shuts down without asking the app to quit
     if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
     this.win.on('closed', () => {
+      this.#holding.end();
       to.closed(profile, this);
       if (!wc.isDestroyed()) wc.close(); // a view isn't closed with its window
     });
@@ -92,8 +97,12 @@ export class ProfileWindow {
     this.ui.setBounds({ x: 0, y: 0, width, height });
   }
 
+  /** The keyboard is in the window's own page or in that of an app, so the keys that are held are heard in each */
+  listen(wc: WebContents): void { wc.on('before-input-event', (_, x) => this.#holding.press(x)); }
+
   attach(page: Page): void {
     this.win.contentView.addChildView(page.view);
+    this.listen(page.contents);
     this.place();
   }
 
@@ -210,6 +219,7 @@ export class ProfileWindow {
   tell(channel: 'toast', x: Toast): void;
   tell(channel: 'find', x: FindResult): void;
   tell(channel: 'ring', x: Rules): void;
+  tell(channel: 'held', x: Held | null): void;
   tell(channel: string, x: unknown): void {
     if (this.#ready) this.ui.webContents.send(channel, x);
     else this.#queue.push([channel, x]);

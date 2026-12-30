@@ -5,7 +5,7 @@ export interface Link { url: string; raw: string; text: string; rel: string; ins
 export interface Picture { url: string; alt: string | null; width: boolean; height: boolean; lazy: boolean }
 export interface Ld { types: string[]; error: string; things: Record<string, unknown>[] }
 export interface Facts {
-  url: string; titles: string[]; descriptions: string[]; robots: string; canonicals: string[]; lang: string; charset: string; viewport: string; refresh: string;
+  url: string; titles: string[]; descriptions: string[]; /** Those of the tag that is called so */ keywords: string[]; robots: string; canonicals: string[]; lang: string; charset: string; viewport: string; refresh: string;
   headings: [number, string][]; words: number; text: string; first: string; links: Link[]; pictures: Picture[]; meta: Record<string, string>; hreflang: { lang: string; url: string }[]; ld: Ld[]; micro: string[]; icons: string[]; ids: string[];
   unnamed: { fields: string[]; buttons: string[] }; main: boolean; blocking: string[]; size: number; elements: number; frames: number;
 }
@@ -44,7 +44,7 @@ export function readPage(d: Document, at: string, size: number): Facts {
   const noscripts = all('noscript');
   const shown = (e: Element) => !noscripts.some((n) => n.contains(e));
   return {
-    url: at, titles: all('title').filter((t) => !t.closest('svg')).map((t) => clean(t.textContent)), descriptions: metas('description'), robots: [...metas('robots'), ...metas('googlebot')].join(', ').toLowerCase(),
+    url: at, titles: all('title').filter((t) => !t.closest('svg')).map((t) => clean(t.textContent)), descriptions: metas('description'), keywords: metas('keywords').flatMap((k) => k.split(/[,;]/)).map(clean).filter(Boolean).slice(0, 200), robots: [...metas('robots'), ...metas('googlebot')].join(', ').toLowerCase(),
     canonicals: all('link[rel~="canonical" i]').map((l) => l.getAttribute('href') ?? ''), lang: clean(d.documentElement.getAttribute('lang')), charset: clean(d.querySelector('meta[charset]')?.getAttribute('charset') ?? /charset=([\w-]+)/i.exec(d.querySelector('meta[http-equiv="content-type" i]')?.getAttribute('content') ?? '')?.[1]).toLowerCase(),
     viewport: metas('viewport').at(-1) ?? '', refresh: clean(d.querySelector('meta[http-equiv="refresh" i]')?.getAttribute('content')),
     headings: all('h1, h2, h3, h4, h5, h6').filter(shown).slice(0, 1000).map((h) => [Number(h.tagName[1]), label(h)]), words: wordsOf(text).length, text, first: clean(all('main p, article p, p').map((p) => clean(p.textContent)).find((t) => t.length > 40) ?? '').slice(0, 1000),

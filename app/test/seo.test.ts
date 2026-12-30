@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allowed, type Facts, type Got, readRobots, same } from '../src/shared/seo/facts.ts';
-import { ease, judge, judgeSite, type Report, type Row, score, topPhrases, unlisted, urgent } from '../src/shared/seo/judge.ts';
+import { ease, judge, judgeSite, type Report, type Row, score, unlisted, urgent } from '../src/shared/seo/judge.ts';
+import { keywords, siteKeywords } from '../src/shared/seo/keywords.ts';
 import { checkSchema } from '../src/shared/seo/schema.ts';
-import { asMarkdown, findingsCsv, pagesCsv } from '../src/seo/text.ts';
+import { asMarkdown, findingsCsv, keywordsCsv, pagesCsv } from '../src/seo/text.ts';
 
 const URL_ = 'https://shop.example.org/solar-lamps';
 const got = (x: Partial<Got> = {}): Got => ({ url: URL_, chain: [], status: 200, headers: { 'content-type': 'text/html', 'strict-transport-security': 'max-age=1', 'content-security-policy': "default-src 'self'; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', 'referrer-policy': 'origin' }, text: '', bytes: 1, ms: 100, error: '', ...x });
 const text = `Solar lamps for homes and schools. ${'Bright, safe and cheap to run. Charge them by day. Hang one where the children read. '.repeat(6)}Our solar lamps come with a guarantee. Solar lamps are safe for children.`;
-const facts = (x: Partial<Facts> = {}): Facts => ({ url: URL_, titles: ['Solar lamps for homes and schools, Ada’s Shop'], descriptions: ['Bright solar lamps that shine for twelve hours, with a guarantee of two years. We bring them to your door all over Nigeria.'], robots: '', canonicals: [URL_], lang: 'en', charset: 'utf-8', viewport: 'width=device-width, initial-scale=1', refresh: '', headings: [[1, 'Solar lamps'], [2, 'Prices']], words: 140, text, first: text.slice(0, 80), links: [{ url: 'https://shop.example.org/', raw: '/', text: 'Home', rel: '', inside: true }], pictures: [{ url: 'https://shop.example.org/lamp.webp', alt: 'A solar lamp', width: true, height: true, lazy: false }], meta: { 'og:title': 'x', 'og:description': 'x', 'og:image': 'https://shop.example.org/card.png', 'og:url': URL_, 'twitter:card': 'summary_large_image' }, hreflang: [], ld: [], micro: [], icons: [], ids: [], unnamed: { fields: [], buttons: [] }, main: true, blocking: [], size: 1000, elements: 100, frames: 0, ...x });
+const facts = (x: Partial<Facts> = {}): Facts => ({ url: URL_, titles: ['Solar lamps for homes and schools, Ada’s Shop'], descriptions: ['Bright solar lamps that shine for twelve hours, with a guarantee of two years. We bring them to your door all over Nigeria.'], keywords: [], robots: '', canonicals: [URL_], lang: 'en', charset: 'utf-8', viewport: 'width=device-width, initial-scale=1', refresh: '', headings: [[1, 'Solar lamps'], [2, 'Prices']], words: 140, text, first: text.slice(0, 80), links: [{ url: 'https://shop.example.org/', raw: '/', text: 'Home', rel: '', inside: true }], pictures: [{ url: 'https://shop.example.org/lamp.webp', alt: 'A solar lamp', width: true, height: true, lazy: false }], meta: { 'og:title': 'x', 'og:description': 'x', 'og:image': 'https://shop.example.org/card.png', 'og:url': URL_, 'twitter:card': 'summary_large_image' }, hreflang: [], ld: [], micro: [], icons: [], ids: [], unnamed: { fields: [], buttons: [] }, main: true, blocking: [], size: 1000, elements: 100, frames: 0, ...x });
 const report = (x: Partial<Report> = {}): Report => { const page = x.page ?? facts(); return { at: 0, asked: URL_, phrase: '', signed: false, raw: got(), rawPage: page, page, seen: null, files: [], errors: [], visit: '', robots: got({ text: 'x' }), rules: readRobots(`User-agent: *\nAllow: /\nSitemap: https://shop.example.org/sitemap.xml`), maps: [{ url: 'https://shop.example.org/sitemap.xml', ok: true, kind: 'pages', urls: [URL_], why: '' }], lost: got({ status: 404 }), twin: got({ url: URL_, status: 200 }), llms: false, checked: { 'https://shop.example.org/': { status: 200, to: '', error: '' } }, canonical: null, card: { ok: true, width: 1200, height: 630, bytes: 1000, data: '' }, icon: { ok: true, data: '' }, wide: { title: 400, description: 800 }, ...x }; };
 const level = (r: Report, part: string, id: string) => judge(r).find((f) => f.part === part && f.id === id)?.level;
 
@@ -56,14 +57,36 @@ test('structured data', () => {
   assert.deepEqual(ld({ '@type': ['constructor', 'Event'], name: 'Fair' }).missing, ['Event “Fair”: startDate, location']);
   assert.deepEqual(ld({ '@type': 'Organization', '@id': '#us' }).better, []);
 });
-test('words that a page says most, and how hard it is to read', () => {
-  assert.ok(topPhrases(facts()).some((x) => x.text === 'solar lamps' && x.n === 3 && x.in.join() === 'title,description,heading'));
-  assert.ok(topPhrases(facts()).every((x) => !/^(the|and|for) | (the|and|for)$/.test(x.text)));
+test('keywords are listed, with the places that they are in', () => {
+  const all = keywords(facts());
+  assert.deepEqual([all[0]!.text, all[0]!.n, all[0]!.weight, all[0]!.in.join()], ['solar lamps', 3, 100, 'title,heading,address,description,start']);
+  assert.ok(all.every((x) => !/^(the|and|for) | (the|and|for)$/.test(x.text)));
+  assert.ok(!all.some((x) => x.text === 'solar' || x.text === 'lamps'), 'not the parts of one that is there');
+  assert.ok(!all.some((x) => x.text === 'run charge'), 'not over the end of a sentence');
+  const plain = (x: Partial<Facts>) => keywords(facts({ titles: [''], headings: [], descriptions: [], pictures: [], url: 'https://a.org/', ...x })).map((k) => k.text);
+  assert.ok(plain({ text: 'SEO tools. Good SEO. An SEO audit. ' }).includes('seo'), 'short ones too');
+  assert.deepEqual(plain({ text: 'les lampes et les lampes et les lampes', lang: 'fr' }), ['lampes']);
+  assert.ok(plain({ titles: ['Water pumps'], text: 'Nothing about it here.' }).includes('water pumps'), 'what only the title names');
+  assert.deepEqual(keywords(facts({ titles: [], headings: [], text: '', words: 0 })), []);
+  assert.equal(level(report(), 'words', 'keywords'), 'good');
+  assert.equal(level(report({ page: facts({ titles: ['Welcome'], headings: [[1, 'Hello']] }) }), 'words', 'keywords'), 'warn');
+  assert.equal(level(report({ page: facts({ keywords: ['lamps', 'pumps'] }) }), 'words', 'tag'), 'info');
+  assert.match(keywordsCsv(all), /"?solar lamps"?,"?3"?/);
+  assert.match(asMarkdown(report(), judge(report()), null, []), /## Keywords[\s\S]*\| solar lamps \| 3 \|/);
+});
+test('the keywords of a site, and pages that go for the same one', () => {
+  const k = (text: string, n = 3) => ({ text, n });
+  const rows = [row('/a', { keys: [k('solar lamps'), k('ada')] }), row('/b', { keys: [k('solar lamps', 9)] }), row('/c', { keys: [k('pumps')] }), ...['/d', '/e', '/f', '/g', '/h'].map((x) => row(x, { keys: [k(x)] }))];
+  assert.deepEqual(siteKeywords(rows)[0], { text: 'solar lamps', pages: 2, n: 12, best: 'https://a.org/b' });
+  assert.deepEqual(judgeSite(rows).map((f) => [f.id, f.items.length]), [['rivals', 2]]);
+  assert.deepEqual(judgeSite(rows.map((r) => ({ ...r, keys: [k('ada')] }))), [], 'the name of the site');
+});
+test('how hard it is to read', () => {
   assert.ok(ease('The cat sat on the mat. It was warm. The dog ran to the gate. '.repeat(12)) > 80);
   assert.ok(ease('Organisational interoperability necessitates comprehensive institutional collaboration notwithstanding administrative complications. '.repeat(14)) < 20);
   assert.ok(Number.isNaN(ease('Too short.')));
 });
-const row = (path: string, x: Partial<Row> = {}): Row => ({ url: `https://a.org${path}`, status: 200, to: '', title: path, description: path, h1: path, words: 300, depth: 1, into: 1, noindex: false, canonical: '', ms: 100, error: '', mapped: true, mute: 0, ...x });
+const row = (path: string, x: Partial<Row> = {}): Row => ({ url: `https://a.org${path}`, status: 200, to: '', title: path, description: path, h1: path, words: 300, depth: 1, into: 1, noindex: false, canonical: '', ms: 100, error: '', mapped: true, mute: 0, keys: [], ...x });
 test('a whole site is compared', () => {
   const rows = [row('/', { depth: 0, into: 0 }), row('/a', { title: 'Same' }), row('/b', { title: 'Same' }), row('/c', { title: 'Same', canonical: 'https://a.org/b' }), row('/gone', { status: 404 }), row('/old', { status: 301, to: 'https://a.org/a' }), row('/lone', { into: 0, depth: 99 }), row('/x', { mapped: false, noindex: true })];
   const by = Object.fromEntries(judgeSite(rows).map((f) => [f.id, f.items.map((i) => i.url!.slice(13))]));

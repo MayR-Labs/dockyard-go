@@ -38,6 +38,13 @@ const Stuck = ({ newer, close }: { newer: boolean; close: () => void }) => (
   </>
 );
 
+/** The same beginning in the first steps, which have no panel of their own around it */
+export function FirstPasswords({ v, close, done }: { v: View; close: () => void; done: () => void }) {
+  const [code, setCode] = useState<string | null>(null);
+  useLayoutEffect(atTop, [code]);
+  return code ? <Recovery code={code} of="your passwords" must done={done} /> : <Begin v={v} close={close} done={setCode} />;
+}
+
 function Begin({ v, close, done }: { v: View; close: () => void; done: (code: string) => void }) {
   const [on, setOn] = useState(false);
   const [word, setWord] = useState('');

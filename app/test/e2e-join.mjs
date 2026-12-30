@@ -141,12 +141,15 @@ await step('somebody new is offered it after the tools, and it can wait', async 
   await lap.click('I like it');
   await lap.click('Sounds good');
   await lap.click('That’s my kit');
+  await lap.click('No, leave them');
   await says(lap, 'Take it with you');
   await seen(lap, 'join-5');
   await lap.click('Set up sync');
   await says(lap, 'Your data. Your database. Your key.');
   await seen(lap, 'join-6');
   await lap.click('Not now');
+  await lap.click('Maybe later');
+  await says(lap, 'Shall Dockyard keep your passwords?');
   await lap.click('Maybe later');
   await says(lap, 'It’s all yours');
   await lap.click('Choose my apps');

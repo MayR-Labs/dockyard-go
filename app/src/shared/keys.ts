@@ -6,8 +6,9 @@ const alt = (mac: string, other: string): Key => ({ mac: `Cmd+Alt+${mac}`, other
 
 export const KEYS = {
   palette: ['Go', 'Go to or do anything', 'CmdOrCtrl+K'],
-  workspaceN: ['Go', 'Workspace 1 to 9', 'CmdOrCtrl+1…9'],
-  appN: ['Go', 'App 1 to 9 of this workspace', alt('1…9', 'Alt+1…9')],
+  // shared/held.ts shows their numbers while the keys are held down
+  appN: ['Go', 'App 1 to 9 of this workspace', 'CmdOrCtrl+1…9'],
+  workspaceN: ['Go', 'Workspace 1 to 9', alt('1…9', 'Alt+1…9')],
   home: ['Go', 'Home', alt('0', 'Alt+0')],
   games: ['Go', 'Games', alt('G', 'Ctrl+Shift+G')],
   calc: ['Go', 'Calculator', alt('C', 'Ctrl+Shift+U')],
