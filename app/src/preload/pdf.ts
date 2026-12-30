@@ -3,4 +3,5 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 const ask = (what: string) => (...all: unknown[]) => ipcRenderer.invoke(what, ...all);
 contextBridge.exposeInMainWorld('pdf', { ready: ask('pdf:ready'), name: ask('pdf:name'), dirty: ask('pdf:dirty'), save: ask('pdf:save'), show: ask('pdf:show'), close: ask('room:close') });
+contextBridge.exposeInMainWorld('board', { load: ask('board:load'), keep: ask('board:keep'), save: ask('board:save'), copy: ask('board:copy') });
 contextBridge.exposeInMainWorld('paper', { look: ask('print:look'), make: ask('print:make'), save: ask('print:save'), edit: ask('print:edit'), send: ask('print:paper') });

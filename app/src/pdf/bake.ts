@@ -1,5 +1,5 @@
-import { appendBezierCurve, beginText, concatTransformationMatrix, degrees, drawObject, endText, LineCapStyle, LineJoinStyle, moveTo, PDFDocument, type PDFFont, PDFName, PDFStream, type PDFOperator, popGraphicsState, pushGraphicsState, setFillingColor, setFontAndSize, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingColor, setTextMatrix, showText, StandardFonts, rgb, stroke } from '@cantoo/pdf-lib';
-import { BASE, curve, type Item, LINE, type TextItem, type Turn } from './model.ts';
+import { appendBezierCurve, beginText, closePath, concatTransformationMatrix, degrees, drawObject, endText, fill, fillAndStroke, LineCapStyle, LineJoinStyle, lineTo, moveTo, PDFDocument, type PDFFont, PDFName, PDFStream, type PDFOperator, popGraphicsState, pushGraphicsState, setFillingColor, setDashPattern, setFontAndSize, setGraphicsState, setLineCap, setLineJoin, setLineWidth, setStrokingColor, setTextMatrix, showText, type StandardFonts, rgb, stroke } from '@cantoo/pdf-lib';
+import { curve, dashes, faceOf, type Item, LINE, outline, rules, type TextItem, type Turn } from './model.ts';
 
 /** From the page as PDF has it to the page as it is seen, in the way of PDF.js */
 export type Matrix = [number, number, number, number, number, number];
@@ -35,7 +35,15 @@ export async function unlock(data: Uint8Array, password: string): Promise<Uint8A
 export async function bake(data: Uint8Array, pages: Baked[], pictured: Pictured): Promise<Uint8Array> {
   if (pages.every((p) => !p.items.length && !p.turn)) return data;
   const doc = await PDFDocument.load(data, { updateMetadata: false });
-  let font: PDFFont | null = null;
+  const fonts = new Map<string, PDFFont>();
+  /** Null where the typeface isn't one that every program has */
+  const fontFor = async (t: TextItem): Promise<PDFFont | null> => {
+    const name = faceOf(t).pdf?.[(t.bold ? 1 : 0) + (t.italic ? 2 : 0)];
+    if (!name) return null;
+    const known = fonts.get(name) ?? (await doc.embedFont(name as StandardFonts));
+    fonts.set(name, known);
+    return known;
+  };
   const images = new Map<string, Awaited<ReturnType<typeof doc.embedPng>>>();
   const image = async (src: string) => {
     const known = images.get(src);
@@ -55,17 +63,29 @@ export async function bake(data: Uint8Array, pages: Baked[], pictured: Pictured)
       for (const it of p.items) {
         if (it.kind === 'image') await picture(it.src, it.x, it.y, it.w, it.h, it.turn);
         else if (it.kind === 'text') {
-          font ??= await doc.embedFont(StandardFonts.Helvetica);
+          const font = await fontFor(it);
           const lines = it.text.split('\n');
-          if (!lines.every((l) => has(font!, l))) {
+          if (!font || !lines.every((l) => has(font, l))) {
             const { src, w, h } = await pictured(it);
             await picture(src, it.x, it.y, w, h, it.turn);
             continue;
           }
           const name = page.node.newFontDictionary('DockyardFont', font.ref);
+          const { base } = faceOf(it);
           ops.push(pushGraphicsState(), placed(it.x, it.y, it.turn), beginText(), setFillingColor(colour(it.color)), setFontAndSize(name, it.size));
-          lines.forEach((l, n) => ops.push(setTextMatrix(1, 0, 0, -1, 0, (n * LINE + BASE) * it.size), showText(font!.encodeText(l))));
-          ops.push(endText(), popGraphicsState());
+          lines.forEach((l, n) => ops.push(setTextMatrix(1, 0, 0, -1, 0, (n * LINE + base) * it.size), showText(font.encodeText(l))));
+          ops.push(endText());
+          for (const { y, h } of rules(it)) lines.forEach((l, n) => {
+            const [w, top] = [font.widthOfTextAtSize(l, it.size), (n * LINE + y) * it.size];
+            if (w) ops.push(moveTo(0, top), lineTo(w, top), lineTo(w, top + h * it.size), lineTo(0, top + h * it.size), closePath(), fill());
+          });
+          ops.push(popGraphicsState());
+        } else if (it.kind === 'shape') {
+          ops.push(pushGraphicsState(), setLineWidth(it.width), setLineCap(it.dash ? LineCapStyle.Butt : LineCapStyle.Round), setLineJoin(LineJoinStyle.Round), setStrokingColor(colour(it.color)));
+          if (it.fill) ops.push(setFillingColor(colour(it.fill)));
+          if (it.dash) ops.push(setDashPattern(dashes(it.width), 0));
+          for (const s of outline(it)) ops.push(s[0] === 'M' ? moveTo(...s[1]) : s[0] === 'L' ? lineTo(...s[1]) : s[0] === 'C' ? appendBezierCurve(...s[1], ...s[2], ...s[3]) : closePath());
+          ops.push(it.fill ? fillAndStroke() : stroke(), popGraphicsState());
         } else {
           ops.push(pushGraphicsState(), setLineWidth(it.width), setLineCap(LineCapStyle.Round), setLineJoin(LineJoinStyle.Round), setStrokingColor(colour(it.color)));
           if (it.marker) ops.push(setGraphicsState(page.node.newExtGState('DockyardMarker', doc.context.register(doc.context.obj({ Type: 'ExtGState', BM: 'Multiply' })))));

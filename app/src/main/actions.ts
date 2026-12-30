@@ -238,6 +238,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     },
 
+    board: () => to.rooms.open('draw'),
     /** On paper, or as a PDF. It opens with a picture of how it will be */
     print(id: string) {
       const x = page(id);

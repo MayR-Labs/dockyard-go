@@ -15,6 +15,7 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [MySQL2](https://github.com/sidorares/node-mysql2) | MIT | The same for MySQL, MariaDB and TiDB |
 | [MongoDB driver](https://github.com/mongodb/node-mongodb-native) | Apache 2.0 | The same for MongoDB. The licences of all three are in `app/dist/db` |
 | [Nunito](https://github.com/googlefonts/nunito) | SIL Open Font License 1.1 | The soft typeface of the clock and the greetings. The licence is in `app/dist/round-LICENSE.txt` |
+| [Caveat](https://github.com/googlefonts/caveat) | SIL Open Font License 1.1 | The handwriting of the drawing board and the PDF editor. The licence is in `app/dist/hand-LICENSE.txt` |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 | The weather on Home, for a place that you choose. Dockyard asks for it over the internet, and only then |
 | [Exchange Rate API](https://www.exchangerate-api.com) | Free with its name shown | The exchange rates of the calculator. Dockyard asks for all of them at once, at most once a day, and only when you open Currency |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |

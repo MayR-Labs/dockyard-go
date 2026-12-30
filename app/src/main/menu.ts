@@ -75,6 +75,7 @@ export function setMenu(to: Dockyard): void {
       line,
       { ...k('print', '…'), click: () => { const win = BrowserWindow.getFocusedWindow(); if (win && to.rooms.is(win)) win.webContents.send('room:print'); else say('print')(); } },
       { label: 'Edit a PDF…', click: say('pdf') },
+      { label: 'Drawing board', click: say('draw') },
       { label: 'QR code…', click: say('qr') },
       line,
       { ...k('closeWindow'), click: () => (BrowserWindow.getFocusedWindow() ?? to.front()?.win)?.close() },

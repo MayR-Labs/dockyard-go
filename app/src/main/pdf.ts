@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, session, shell, type WebContents } from 'electron';
+import { app as electron, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, nativeTheme, protocol, session, shell, type WebContents } from 'electron';
 import * as m from '../shared/model.ts';
 import { PAPERS, readPrint, readPrinters, toPaper, toPdf } from '../shared/print.ts';
 import { palette } from '../shared/theme.ts';
@@ -19,6 +19,7 @@ export const announcePdf = (): void => protocol.registerSchemesAsPrivileged([{ s
 const ROOMS = {
   pdf: { title: 'PDF', width: 1160, height: 840 },
   print: { title: 'Print', width: 1080, height: 780 },
+  draw: { title: 'Drawing board', width: 1180, height: 800 },
 } as const;
 export type Room = keyof typeof ROOMS;
 interface Open { win: BrowserWindow; room: Room; file: string | null; /** What it opens in place of a file */ data: { name: string; data: Uint8Array } | null; saved: string | null; dirty: boolean; /** The page that goes on paper, and what it is called */ paper: { from: WebContents; name: string } | null; made: Uint8Array | null }
@@ -37,7 +38,7 @@ export class Rooms {
     const dir = path.join(import.meta.dirname, 'pdf');
     s.protocol.handle(SCHEME, async (q) => {
       const name = decodeURIComponent(new URL(q.url).pathname).slice(1);
-      const file = path.resolve(/^(font|round)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
+      const file = path.resolve(/^(font|round|hand)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
       if (!file.startsWith(import.meta.dirname + path.sep)) return new Response(null, { status: 404 });
       const body = await fs.promises.readFile(file).catch(() => null);
       return body ? new Response(new Uint8Array(body), { headers: { 'content-type': KINDS[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': RULES } }) : new Response(null, { status: 404 });
@@ -111,10 +112,30 @@ export class Rooms {
       const { silent, deviceName, ...rest } = toPaper(readPrint(raw), String(printer ?? ''));
       page(o).print({ ...rest, silent: deviceName ? silent : false, ...(deviceName ? { deviceName } : {}) }, (ok, why) => (ok || /cancel/i.test(why) ? done(ok ? 'sent' : 'left') : no(new Error(why))));
     }));
+    // ---------- the drawing board ----------
+    const drawing = path.join(this.#to.store.dir, 'board.json');
+    ipcMain.handle('board:load', async (e) => { of(e, 'draw'); try { return JSON.parse(await fs.promises.readFile(drawing, 'utf8')); } catch { return null; } });
+    ipcMain.handle('board:keep', async (e, scene: unknown) => {
+      of(e, 'draw');
+      const text = JSON.stringify(scene);
+      if (!scene || typeof scene !== 'object' || text.length > 60_000_000) throw new Error('Not a drawing');
+      await fs.promises.writeFile(`${drawing}.part`, text, { mode: 0o600 });
+      await fs.promises.rename(`${drawing}.part`, drawing);
+    });
+    ipcMain.handle('board:save', (e, kind: unknown, data: unknown) => {
+      const o = of(e, 'draw');
+      const bytes = kind === 'svg' && typeof data === 'string' && data.startsWith('<svg') ? Buffer.from(data) : kind === 'png' && data instanceof Uint8Array && data[0] === 0x89 && data[1] === 0x50 ? data : null;
+      if (!bytes || bytes.length > BIGGEST) throw new Error('Not a picture');
+      o.saved = null;
+      return keep(o, `Drawing.${kind}`, bytes);
+    });
+    ipcMain.handle('board:copy', (e, png: unknown) => { of(e, 'draw'); if (!(png instanceof Uint8Array)) throw new Error('Not a picture'); return clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]); });
     ipcMain.handle('room:close', (e) => of(e).win.close());
   }
 
   open(room: Room = 'pdf', what: { file?: string; data?: Open['data']; paper?: Open['paper'] } = {}): void {
+    // There is one board, and two windows of it would write over each other
+    if (room === 'draw') for (const x of this.#open.values()) if (x.room === 'draw') { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
     // One is enough for what is printed
     if (room === 'print') for (const x of this.#open.values()) if (x.room === 'print') x.win.close();
     const { title, width, height } = ROOMS[room];

@@ -65,9 +65,10 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
-- **📄 PDFs**: write on them, draw, highlight, add pictures and your signature, and arrange their pages. Dockyard saves a copy.
+- **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, and arrange their pages. Dockyard saves a copy.
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
+- **🎨 A drawing board** for a quick sketch, saved as PNG or SVG.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
 - **🧾 JSON and XML** as a tree and as tables, with a search and the path of each value.
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).

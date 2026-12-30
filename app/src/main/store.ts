@@ -13,7 +13,11 @@ export class Store {
   readonly #file: string;
   #timer: NodeJS.Timeout | null = null;
 
+  /** The folder of everything that is kept */
+  readonly dir: string;
+
   constructor(dir: string) {
+    this.dir = dir;
     this.#file = path.join(dir, 'dockyard.json');
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.state = this.#read();
