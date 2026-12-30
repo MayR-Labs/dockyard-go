@@ -39,6 +39,7 @@ export class Dockyard {
   constructor(store: Store, dir: string) {
     this.store = store;
     this.dir = dir;
+    store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
     this.photos = new Photos(dir);
     this.timer = new Timer(this, 60_000 / MINUTE);
     this.icons = new Icons(dir, () => this.changed());

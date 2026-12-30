@@ -16,6 +16,9 @@ svg { display: block; flex: none; }
 .grow { flex: 1; min-width: 0; }
 
 .window { position: relative; height: 100%; display: flex; flex-direction: column; overflow: hidden; color: var(--on); font: 14px/1.4 'Hanken Grotesk', system-ui, sans-serif; }
+/* What the browser draws by itself: scroll bars, and the list of a select */
+.window.dark { color-scheme: dark; }
+.window.other { scrollbar-color: var(--line2) transparent; }
 
 /* The frame is painted in parts, because the pages show through where it isn't */
 header { position: relative; display: flex; align-items: center; gap: 10px; height: 56px; flex: none; padding: 0 12px; background: var(--paint) fixed; -webkit-app-region: drag; }

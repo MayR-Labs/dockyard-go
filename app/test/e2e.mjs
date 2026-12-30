@@ -57,7 +57,7 @@ class Line {
     await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
     return new Line(ws);
   }
-  send(method, params = {}) { const id = ++this.n; if (this.ws.readyState > 1) return Promise.resolve({ error: { message: 'The page is gone' } }); return new Promise((r) => { this.open.set(id, r); this.ws.send(JSON.stringify({ id, method, params })); }); }
+  send(method, params = {}) { const id = ++this.n; if (this.ws.readyState > 1) return Promise.resolve({ error: { message: 'The page is gone' } }); return new Promise((r) => { const late = setTimeout(() => r({ error: { message: `No answer to ${method}` } }), 25_000); this.open.set(id, (m) => { clearTimeout(late); r(m); }); this.ws.send(JSON.stringify({ id, method, params })); }); }
   async run(code) {
     const { result, error } = await this.send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
     if (error || result.exceptionDetails) throw new Error(error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
