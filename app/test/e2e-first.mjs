@@ -12,12 +12,14 @@ const room = () => ui.run(`(() => { const m = document.querySelector('.first mai
 const fits = async (name) => {
   const [y, x, ...size] = await room();
   assert.ok(y <= 1 && x <= 1, `it fits in ${size}: ${[x, y]} too many`);
-  await ui.send('Emulation.setDeviceMetricsOverride', { width: 922, height: 648, deviceScaleFactor: 1, mobile: false });
-  await wait(300);
-  const small = await room();
+  for (const [width, height] of [[1280, 800], [1024, 768], [922, 648]]) {
+    await ui.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await wait(300);
+    const now = await room();
+    assert.ok(now[0] <= 1 && now[1] <= 1, `it fits in a small window: ${now} too many`);
+  }
   await ui.shot(`${name}-small`);
   await ui.send('Emulation.clearDeviceMetricsOverride');
-  assert.ok(small[0] <= 1 && small[1] <= 1, `it fits in a small window: ${small} too many`);
 };
 await step('somebody new is asked for a name, colours, places and tools, and each is there at once', async () => {
   await says('Hello, and welcome to Dockyard');

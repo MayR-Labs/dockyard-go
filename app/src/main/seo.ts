@@ -70,7 +70,7 @@ export async function visit(url: string, partition: string | null): Promise<Visi
   if (!/^https?:/i.test(url)) throw new Error('Not a page');
   const s = partition ? session.fromPartition(partition) : visitor();
   if (!partition) await Promise.all([s.clearStorageData(), s.clearCache()]); // it was never here before
-  const win: Win = new BrowserWindow({ show: false, width: 390, height: 844, webPreferences: { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true, backgroundThrottling: false, spellcheck: false } });
+  const win: Win = new BrowserWindow({ show: false, width: 390, height: 844, webPreferences: { session: s, sandbox: true, contextIsolation: true, nodeIntegration: false, disableDialogs: true, backgroundThrottling: false, spellcheck: false, offscreen: process.platform === 'linux' } }); // Linux draws nothing of a window that isn't shown, and then nothing can be timed
   const wc = win.webContents;
   const { id } = wc;
   hushed.add(id);

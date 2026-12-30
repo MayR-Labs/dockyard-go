@@ -29,6 +29,7 @@ All notable changes to this project are documented here. The format follows
 - **The buttons in the bar at the top work again.** In 0.2.0 a click on them did nothing.
 - Dockyard quits when an empty PDF window is open, without asking about changes that nobody made.
 - The first steps fit in a small window.
+- In a narrow PDF window, the word that a copy was saved no longer lies over the buttons for text.
 - The drawing board keeps what you drew in the second before you close it.
 - Sync with MySQL 8.4 as it comes: with the certificate that it makes for itself, and on your own computer without one.
 

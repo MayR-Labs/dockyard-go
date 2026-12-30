@@ -21,7 +21,7 @@ process.on('exit', () => {
 });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 /** A window that lies under another one isn't drawn, and several tests may run at once */
-const DRAWN = ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion'];
+const DRAWN = ['--force-prefers-no-reduced-motion', /* the computers of GitHub have no animations */ '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion'];
 export async function start(more = {}, first = []) {
   child = spawn(program, [...first, ...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
   port = await new Promise((done, no) => {
@@ -49,7 +49,7 @@ export async function deep(code) {
 export async function stop() {
   const gone = new Promise((r) => child.once('exit', r));
   // Windows has no such signal: it would end the app in the middle of its work
-  if (process.platform === 'win32') void ui.send('Runtime.evaluate', { expression: `dockyard.act('quit')` });
+  if (process.platform === 'win32') { const main = await Line.to(isUi); void main.send('Runtime.evaluate', { expression: `dockyard.act('quit')` }); }
   else child.kill('SIGTERM');
   await Promise.race([gone, wait(8000).then(() => { throw new Error('Dockyard did not quit'); })]);
 }
@@ -165,7 +165,9 @@ export async function step(name, f) {
     return true;
   } catch (e) {
     failed++;
-    console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 4).join('\n      ')}`);
+    console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 12).join('\n      ')}`);
+    // On another computer this is all that one sees of it
+    if (process.env.CI) console.log(`      The window says: ${String(await text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 1500)}`);
     await ui?.shot(`fail-${path.basename(process.argv[1], '.mjs')}-${failed}`);
     return false;
   }

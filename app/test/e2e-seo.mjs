@@ -42,7 +42,8 @@ const part = async (name) => { await ui.run(`([...document.querySelectorAll('nav
 
 const first = await step('the page in front is looked at, as a visitor on a phone', async () => {
   await until(async () => (await targets()).some((t) => t.url === url), 'the app');
-  await wait(300);
+  // The app in front has all that it asks for, also its icon
+  for (let n = -1; n !== asked.length || !asked.some((q) => q.url === '/icon.png'); await wait(500)) n = asked.length;
   asked.length = 0;
   await click('More');
   await click('SEO audit');

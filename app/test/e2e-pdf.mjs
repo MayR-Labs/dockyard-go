@@ -51,6 +51,7 @@ await step('it opens from ⌘K, in a window that is shut in', async () => {
   await click('Edit a PDF');
   use(await Line.to(isPdf));
   await ui.ready();
+  await ui.send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 700, deviceScaleFactor: 1, mobile: false }); // as on a small laptop
   await ui.shot('pdf-1');
   assert.equal(await ui.run(`typeof window.dockyard + typeof window.require`), 'undefinedundefined');
   assert.equal(await ui.run(`fetch('https://example.com/').then(() => 'out', () => 'shut')`), 'shut');
@@ -70,6 +71,7 @@ await step('text, a line, a marker and a signature go on a page, and can be undo
   await until(() => ui.run(`document.querySelector('[data-sheet] text')?.textContent === 'Agreed by Ada'`), 'the text');
   const drawn = () => ui.run(`document.querySelectorAll('[data-sheet] [data-item] path').length`);
   await click('Draw');
+  await ui.run(`document.querySelector('[data-sheet]').scrollIntoView({ block: 'start' })`);
   await stroke(await on(0, 0.2, 0.5), await on(0, 0.6, 0.6));
   await until(async () => (await drawn()) === 1, 'the line');
   await click('Undo');

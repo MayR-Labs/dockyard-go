@@ -76,6 +76,7 @@ await step('⌘K finds an app, and Escape closes it', async () => {
 });
 await step('a page that notifies is written down, and do not disturb is kept', async () => {
   const other = await Line.to(at(two.url));
+  await until(() => other.run(`Boolean(document.querySelector('#n'))`), 'its button');
   await other.run(`document.querySelector('#n').click()`);
   await click('Notifications');
   await until(async () => (await text()).includes('Hello from Two'), 'the notification');

@@ -39,7 +39,8 @@ export class Ads {
   #work: Promise<void> | null = null;
   /** The lists that are here are being read. What the first pages ask for waits for that, or they would show ads until somebody reloads them */
   #opening: Promise<unknown> | null = null;
-  readonly #here = new Map<string, number>();
+  /** When something was stopped, for each app, since its page is there */
+  readonly #here = new Map<string, number[]>();
   readonly #sessions = new Map<string, Session>();
   #soon: ReturnType<typeof setTimeout> | null = null;
 
@@ -50,7 +51,7 @@ export class Ads {
   }
 
   get #on() { const s = this.#to.state; return s.ads.on && !s.off.includes('ads'); }
-  view(): AdsView { const { on, trackers, except } = this.#to.state.ads; return { on, trackers, except, state: this.#on ? this.#state : 'off', at: this.#at, here: Object.fromEntries(this.#here) }; }
+  view(): AdsView { const { on, trackers, except } = this.#to.state.ads; return { on, trackers, except, state: this.#on ? this.#state : 'off', at: this.#at, here: Object.fromEntries([...this.#here].map(([id, all]) => [id, all.length])) }; }
 
   /** After the setting changed, and when Dockyard starts */
   apply(): void {
@@ -116,7 +117,7 @@ export class Ads {
           const top = d.webContents?.getURL() || from;
           if (app !== null && from && !isOwnSite(URL.parse(top)?.hostname ?? '')) {
             stop = this.#engine.stops(d.url, /^https?:/.test(from) ? from : top, d.resourceType);
-            if (stop && app) { this.#here.set(app, (this.#here.get(app) ?? 0) + 1); this.#tell(); }
+            if (stop && app) { this.#here.set(app, [...(this.#here.get(app) ?? []), Date.now()]); this.#tell(); }
           }
         }
       } catch (e) { console.error(e); } // a page is never held up by a mistake here
@@ -140,7 +141,9 @@ export class Ads {
     let later: ReturnType<typeof setTimeout>[] = [];
     // Pages go on putting things in after they are there
     const again = () => { later.forEach(clearTimeout); later = [0, 1500, 5000].map((t) => setTimeout(() => void look(), t)); };
-    wc.on('did-navigate', async () => { this.#here.delete(id); await this.#opening; const u = url(); if (u) hide(this.#engine!.hides(u, null)); });
+    // What a new page asks for first may be here before the word that it is there
+    const anew = () => { const all = (this.#here.get(id) ?? []).filter((t) => t > Date.now() - 100); if (all.length) this.#here.set(id, all); else this.#here.delete(id); };
+    wc.on('did-navigate', async () => { anew(); await this.#opening; const u = url(); if (u) hide(this.#engine!.hides(u, null)); });
     wc.on('dom-ready', () => void look());
     wc.on('did-stop-loading', again);
     wc.on('did-navigate-in-page', again);
