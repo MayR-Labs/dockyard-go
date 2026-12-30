@@ -3,6 +3,7 @@
 // disturb" is respected. It reads nothing of the page.
 import { contextBridge, ipcRenderer } from 'electron';
 import './viewer.ts';
+import './fill.ts';
 
 interface Wish { title: string; body: string; tag: string; silent: boolean }
 

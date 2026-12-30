@@ -69,6 +69,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
 - **🎨 A drawing board** for a quick sketch, saved as PNG or SVG.
+- **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
 - **🧾 JSON and XML** as a tree and as tables, with a search and the path of each value.
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).

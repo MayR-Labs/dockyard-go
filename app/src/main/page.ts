@@ -6,6 +6,7 @@ import type { Size } from '../shared/view.ts';
 import { countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
 import { unboxed } from '../shared/data.ts';
 import type { Dockyard } from './dockyard.ts';
+import { fillMenu, placeOf } from './fill.ts';
 
 /** The page of one app, while it is awake */
 export class Page {
@@ -61,7 +62,7 @@ export class Page {
     wc.on('page-favicon-updated', (_, icons) => void to.icons.keep(saved.id, wc.session, icons));
     wc.on('focus', () => to.focused(this.id));
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
-    wc.on('context-menu', (_, p) => contextMenu(to, wc, p));
+    wc.on('context-menu', (_, p) => void contextMenu(to, wc, p));
     guard(to, wc, () => this.#saved?.url ?? saved.url);
     void wc.loadURL(address).catch(() => {}); // did-fail-load tells
   }
@@ -131,12 +132,14 @@ function guard(to: Dockyard, wc: WebContents, home: () => string): void {
     return { action: 'deny' };
   });
   wc.on('did-create-window', (child) => {
-    child.webContents.on('context-menu', (_, p) => contextMenu(to, child.webContents, p));
+    child.webContents.on('context-menu', (_, p) => void contextMenu(to, child.webContents, p));
     guard(to, child.webContents, home);
   });
 }
 
-function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMenuParams): void {
+async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMenuParams): Promise<void> {
+  const at = to.state.off.includes('fill') || !/^https?:/.test(p.pageURL) ? null : await placeOf(wc, p.frame);
+  if (wc.isDestroyed()) return;
   const items: MenuItemConstructorOptions[] = [];
   for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => wc.replaceMisspelling(word) });
   if (p.misspelledWord) items.push({ label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
@@ -145,6 +148,7 @@ function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMenuParam
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
   else if (p.selectionText.trim()) items.push({ role: 'copy' });
   else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) });
+  if (at) items.push(...fillMenu(to, wc, p.frame, at));
   if (to.state.dev) items.push({ type: 'separator' }, { label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) });
   Menu.buildFromTemplate(items).popup();
 }

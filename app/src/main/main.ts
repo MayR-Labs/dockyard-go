@@ -4,6 +4,7 @@ import { app, clipboard, dialog, ipcMain, nativeTheme, session, shell } from 'el
 import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
 import { Dockyard, emptyTrash } from './dockyard.ts';
+import { fill, mayOffer } from './fill.ts';
 import { setMenu } from './menu.ts';
 import { announcePdf } from './pdf.ts';
 import { freeName } from './page.ts';
@@ -94,6 +95,10 @@ function start(): void {
     const file = freeName(app.getPath('downloads'), `${cleanName(String(name), 'Data', 100)}.${kind}`);
     fs.writeFile(file, text, (bad) => dockyard.toast(p.contents, bad ? { text: 'It couldn’t be saved', detail: 'Is the disk full?' } : { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file }));
   }));
+
+  // The button beside a field, on a site of one's own
+  ipcMain.handle('page:own', (e) => e.senderFrame === e.sender.mainFrame && mayOffer(dockyard, e.sender.getURL()));
+  ipcMain.on('page:fill', (e, whole: unknown) => { if (e.senderFrame === e.sender.mainFrame && mayOffer(dockyard, e.sender.getURL())) void fill(dockyard, e.sender, null, whole === true); });
 
   setMenu(dockyard);
   for (const id of [...store.state.windows]) dockyard.openProfile(id);

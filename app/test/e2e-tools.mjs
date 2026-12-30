@@ -4,13 +4,13 @@ import { begin, click, finish, isUi, Line, press, saved, site, start, step, targ
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 const s = usual(one, two);
-const ALL = ['home', 'timer', 'tasks', 'jots', 'typing', 'games', 'notifications', 'shot', 'print', 'qr', 'calc', 'draw', 'pdf', 'focus', 'catalogue', 'layout', 'theme'];
+const ALL = ['home', 'timer', 'tasks', 'jots', 'typing', 'games', 'notifications', 'shot', 'print', 'qr', 'calc', 'draw', 'fill', 'pdf', 'focus', 'catalogue', 'layout', 'theme'];
 s.profiles[0].look.pins = ALL;
 begin(s);
 await start();
 use(await Line.to(isUi));
 await ui.ready();
-await ui.send('Emulation.setDeviceMetricsOverride', { width: 1500, height: 860, deviceScaleFactor: 1, mobile: false });
+await ui.send('Emulation.setDeviceMetricsOverride', { width: 1800, height: 860, deviceScaleFactor: 1, mobile: false });
 await until(() => ui.run(`document.querySelectorAll('.list [data-sort]').length === 3 && document.querySelectorAll('.pins [data-sort]').length === ${ALL.length}`), 'the apps, and everything in the bar');
 const there = (what) => until(() => ui.run(`Boolean(document.querySelector(${JSON.stringify(what)}))`), what);
 const gone = (what) => until(() => ui.run(`!document.querySelector(${JSON.stringify(what)})`), `an end of ${what}`);
@@ -36,6 +36,8 @@ await step('every button of the bar opens what it says', async () => {
   await gone('.pill');
   await click('Print');
   await until(async () => (await targets()).some((t) => t.url.endsWith('/print.html')), 'the window to print');
+  await click('Fake fill a form');
+  await until(async () => (await text()).includes('No form to fill here'), 'word that there is none');
   await click('Drawing board');
   await until(async () => (await targets()).some((t) => t.url.endsWith('/draw.html')), 'the board');
   await click('Edit a PDF');
@@ -44,7 +46,7 @@ await step('every button of the bar opens what it says', async () => {
 await step('and one that is dragged moves, and opens nothing', async () => {
   const to = await ui.run(`(() => { const r = document.querySelector('.pins [data-sort="games"]').getBoundingClientRect(); return [r.right - 4, r.y + r.height / 2]; })()`);
   await ui.drag('.pins [data-sort="tasks"]', to);
-  await saved((x) => x.profiles[0].look.pins.join() === 'home,timer,jots,typing,games,tasks,notifications,shot,print,qr,calc,draw,pdf,focus,catalogue,layout,theme', 'the new order');
+  await saved((x) => x.profiles[0].look.pins.join() === 'home,timer,jots,typing,games,tasks,notifications,shot,print,qr,calc,draw,fill,pdf,focus,catalogue,layout,theme', 'the new order');
   assert.equal(await ui.run(`document.querySelectorAll('.panel, .float').length`), 0);
   await press('Tasks');
   await there('.panel .tasks');

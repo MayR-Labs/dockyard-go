@@ -33,6 +33,7 @@ export const PARTS: readonly (readonly [name: string, licence: string, url: stri
   ['MongoDB driver', 'Apache 2.0', 'https://github.com/mongodb/node-mongodb-native'],
   ['Nunito', 'SIL Open Font License 1.1', 'https://github.com/googlefonts/nunito'],
   ['Caveat', 'SIL Open Font License 1.1', 'https://github.com/googlefonts/caveat'],
+  ['Faker', 'MIT', 'https://github.com/faker-js/faker'],
   ['Open-Meteo', 'CC BY 4.0', 'https://open-meteo.com'],
   ['Exchange Rate API', 'Free with its name shown', 'https://www.exchangerate-api.com'],
   ['Twelve photos by twelve photographers', 'CC0', 'https://commons.wikimedia.org/wiki/Category:Unsplash'],

@@ -38,10 +38,13 @@ export async function start(more = {}, first = []) {
 }
 /** Says yes to the questions of the system from now on. It needs a Dockyard that was started with `--inspect=0` */
 export async function yes() {
+  await deep(`electron.dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false }), true`);
+}
+/** Runs something in the main process. It needs `--inspect=0` too */
+export async function deep(code) {
   const ws = new WebSocket(await until(async () => inside, 'the way inside'));
   await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
-  await new Line(ws).run(`process.getBuiltinModule('module').createRequire(process.execPath)('electron').dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false }), true`);
-  ws.close();
+  try { return await new Line(ws).run(`((electron) => (${code}))(process.getBuiltinModule('module').createRequire(process.execPath)('electron'))`); } finally { ws.close(); }
 }
 export async function stop() {
   const gone = new Promise((r) => child.once('exit', r));

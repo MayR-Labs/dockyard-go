@@ -20,6 +20,7 @@ const KIT: [Tool, string, string][] = [
   ['qr', 'QR codes', 'Of any page, with its logo'],
   ['draw', 'Drawing board', 'Sketch it, and save it as a picture'],
   ['calc', 'Calculator', 'Sums, bits, loans, units and currencies'],
+  ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
   ['json', 'JSON and XML', 'A tree and tables, not a wall of text'],
   ['typing', 'Typing Test', 'See how fast your fingers are'],
   ['games', 'Games', 'Ten small ones, for a short break'],

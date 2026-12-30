@@ -37,6 +37,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd('Add an app', doors.catalogue, 'add'), cmd('New workspace', () => doors.show('workspace'), 'workspace'),
     ...(current ? [
       cmd('Back', () => void act('back', current.id), 'back'), cmd('Reload', () => void act('reload', current.id), 'reload'), cmd('Split view', doors.split, 'split'), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id), 'moon'), cmd(`Settings of ${full(current)}`, () => doors.show('settings'), 'settings'),
+      ...has('fill', cmd('Fake fill the form', () => doors.run('fill'), { art: 'fill' })),
       cmd('Print, or save as a PDF', () => doors.run('print'), { art: 'print' }),
       ...has('shot', cmd('Take a screenshot', doors.shot, { art: 'shot' })),
       ...(v.dev ? [cmd('Inspect', () => void act('inspect', current.id), 'code', 'Developer'), cmd('Full reload', () => void act('reload', current.id, true), 'reload', 'Developer'), cmd('Clear site data', () => void act('clearSite', current.id), 'clear', 'Developer')] : []),

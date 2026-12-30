@@ -14,6 +14,7 @@ import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
+import { fill } from './fill.ts';
 import { freeName } from './page.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
@@ -239,6 +240,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
 
     board: () => to.rooms.open('draw'),
+    /** The form that was clicked last, or the only one there is */
+    fill(id: string) { const x = page(id); if (x) void fill(to, x.contents, x.contents.focusedFrame, true); },
     /** On paper, or as a PDF. It opens with a picture of how it will be */
     print(id: string) {
       const x = page(id);
