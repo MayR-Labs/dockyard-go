@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, type Session, session, shell, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
 import type { SavedApp } from '../shared/model.ts';
+import type { Size } from '../shared/view.ts';
 import { countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
 import type { Dockyard } from './dockyard.ts';
 
@@ -40,7 +41,7 @@ export class Page {
       if (hint) to.toast(wc, hint);
       changed();
     };
-    wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); moved(); });
+    wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
     wc.on('did-navigate-in-page', moved);
     wc.on('did-fail-load', (_, code, why, _url, main) => {
       if (!main || code === -3) return; // -3 is a page that was left before it came
@@ -63,6 +64,19 @@ export class Page {
 
   get #saved() { return this.#to.find(this.id)?.app; }
   get contents(): WebContents { return this.view.webContents; }
+
+  #size = '';
+  get sized(): boolean { return this.#size !== ''; }
+  /** Makes the page believe that its screen has another size, and draws it smaller by `scale` */
+  resize(size: Size | undefined, scale: number): void {
+    const now = size ? `${size.w} ${size.h} ${scale.toFixed(4)}` : '';
+    if (now === this.#size) return;
+    this.#size = now;
+    const wc = this.contents;
+    if (!size) return wc.disableDeviceEmulation();
+    const is = { width: size.w, height: size.h };
+    wc.enableDeviceEmulation({ screenPosition: 'desktop', screenSize: is, viewSize: is, viewPosition: { x: 0, y: 0 }, deviceScaleFactor: 0, scale });
+  }
 
   setBadge(n: number, own = false): void {
     if (own) this.#ownBadge = true;
@@ -118,7 +132,7 @@ function guard(to: Dockyard, wc: WebContents, home: () => string): void {
   });
 }
 
-function contextMenu(_: Dockyard, wc: WebContents, p: Electron.ContextMenuParams): void {
+function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMenuParams): void {
   const items: MenuItemConstructorOptions[] = [];
   for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => wc.replaceMisspelling(word) });
   if (p.misspelledWord) items.push({ label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
@@ -127,6 +141,7 @@ function contextMenu(_: Dockyard, wc: WebContents, p: Electron.ContextMenuParams
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
   else if (p.selectionText.trim()) items.push({ role: 'copy' });
   else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) });
+  if (to.state.dev) items.push({ type: 'separator' }, { label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) });
   Menu.buildFromTemplate(items).popup();
 }
 

@@ -40,7 +40,7 @@ func dressWindows(exe, number string) error {
 	for key, text := range map[string]string{
 		version.ProductName: Name, version.FileDescription: Name, version.CompanyName: "MLabs Technologies Ltd",
 		version.InternalName: Name, version.OriginalFilename: Name + ".exe", version.ProductVersion: number, version.FileVersion: number,
-		version.LegalCopyright: "Copyright (c) 2026 MayR Labs. Electron and Chromium have their own, see LICENSES.chromium.html",
+		version.LegalCopyright: "Copyright (c) 2026 MLabs Technologies Ltd. Electron and Chromium have their own, see LICENSES.chromium.html",
 	} {
 		if err := about.Set(aboutLang, key, text); err != nil {
 			return err

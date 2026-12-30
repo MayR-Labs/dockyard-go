@@ -1,0 +1,33 @@
+// Who makes Dockyard, and what it is made with
+
+export const MLABS = {
+  name: 'MLabs Technologies Ltd',
+  rc: 'RC9939212',
+  url: 'https://mlabs.ng',
+  email: 'hello@mlabs.ng',
+  about: 'MLabs is a Nigerian technology group. We design, build and run software, and when people come to depend on a product, we give it a team, a brand and a company of its own.',
+} as const;
+
+export const YEAR = 2026;
+export const COPYRIGHT = `Copyright © ${YEAR} ${MLABS.name}`;
+
+export const LINKS = {
+  site: 'https://dockyard.mlabs.ng',
+  code: 'https://github.com/MayR-Labs/dockyard-go',
+  issues: 'https://github.com/MayR-Labs/dockyard-go/issues',
+  licence: 'https://github.com/MayR-Labs/dockyard-go/blob/main/LICENSE',
+  parts: 'https://github.com/MayR-Labs/dockyard-go/blob/main/docs/third-party.md',
+} as const;
+
+/** What others made that is inside. docs/third-party.md has the same list, and a test compares them. */
+export const PARTS: readonly (readonly [name: string, licence: string, url: string])[] = [
+  ['Electron', 'MIT', 'https://www.electronjs.org'],
+  ['Chromium', 'BSD and others', 'https://www.chromium.org'],
+  ['Preact', 'MIT', 'https://preactjs.com'],
+  ['Hanken Grotesk', 'SIL Open Font License 1.1', 'https://github.com/marcologous/hanken-grotesk'],
+  ['Twelve photos by twelve photographers', 'CC0', 'https://commons.wikimedia.org/wiki/Category:Unsplash'],
+  ['ENABLE word list', 'Public domain', 'https://github.com/dolph/dictionary'],
+  ['Cobra', 'Apache 2.0', 'https://github.com/spf13/cobra'],
+  ['winres', '0BSD', 'https://github.com/tc-hib/winres'],
+  ['Go', 'BSD', 'https://go.dev'],
+];

@@ -33,3 +33,27 @@ test('the file of a newer Dockyard is left alone', () => {
   assert.throws(() => new Store(d), /newer/);
   assert.equal(fs.readFileSync(path.join(d, 'dockyard.json'), 'utf8'), '{"version": 9}');
 });
+
+test('a file that another program holds is saved a little later, and Dockyard goes on', async () => {
+  const d = dir();
+  const a = new Store(d);
+  const real = fs.renameSync;
+  let no = 3;
+  const held = () => { throw Object.assign(new Error('held'), { code: 'EPERM' }); };
+  fs.renameSync = ((...x: Parameters<typeof real>) => (no-- > 0 ? held() : real(...x))) as typeof real;
+  try {
+    a.state.profiles[0]!.name = 'Studio';
+    a.flush();
+    assert.equal(new Store(d).state.profiles[0]!.name, 'Studio');
+    // And one that is held for long doesn't end it
+    let told = 0;
+    a.trouble = () => told++;
+    no = 1000;
+    a.save();
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.equal(told, 1);
+  } finally {
+    fs.renameSync = real;
+    a.flush();
+  }
+});

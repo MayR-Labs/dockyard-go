@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { type Edge, ICON, iconSize, type Look, ROOM, WIDTH, widthFor } from '../shared/model.ts';
+import type { AppView, View, WorkspaceView } from '../shared/view.ts';
+import { act, full, keysFor, Moon, type Point, Tile } from './parts.tsx';
+
+/** Follows the pointer from where it went down, until it is let go or Escape puts everything back */
+function follow(e: PointerEvent, move: (at: Point) => void, end: (kept: boolean) => void): () => void {
+  const el = e.currentTarget as HTMLElement;
+  el.setPointerCapture(e.pointerId);
+  const moved = (x: PointerEvent) => move({ x: x.clientX, y: x.clientY });
+  const stop = (kept: boolean) => {
+    el.removeEventListener('pointermove', moved);
+    el.removeEventListener('pointerup', up);
+    el.removeEventListener('pointercancel', cancel);
+    el.removeEventListener('lostpointercapture', cancel);
+    window.removeEventListener('keydown', key, true);
+    end(kept);
+  };
+  const up = () => stop(true);
+  const cancel = () => stop(false);
+  const key = (x: KeyboardEvent) => {
+    if (x.key !== 'Escape') return;
+    x.stopPropagation();
+    cancel();
+  };
+  el.addEventListener('pointermove', moved);
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', cancel);
+  el.addEventListener('lostpointercapture', cancel); // after `up`, or when something else took the pointer
+  window.addEventListener('keydown', key, true);
+  return cancel;
+}
+
+/** The side of the window that a point is closest to, for its size */
+function nearest({ x, y }: Point): Edge {
+  const [w, h] = [window.innerWidth, window.innerHeight];
+  const far: [Edge, number][] = [['left', x / w], ['right', 1 - x / w], ['top', y / h], ['bottom', 1 - y / h]];
+  return far.sort((a, b) => a[1] - b[1])[0]![0];
+}
+
+interface Props {
+  v: View;
+  w: WorkspaceView;
+  /** The catalogue is in front, so no app is */
+  catalogue: boolean;
+  /** Something is in place of the pages, so none of them is on */
+  covered: boolean;
+  home: boolean;
+  goHome: () => void;
+  narrow: boolean;
+  open: (id: string) => void;
+  beside: (id: string) => void;
+  add: () => void;
+  settings: (id: string) => void;
+  layout: (at?: Point) => void;
+  mayDrop: (e: DragEvent) => void;
+  drop: (e: DragEvent, index?: number) => void;
+  /** While something is dragged, the window has to be over the pages */
+  dragging: (on: boolean) => void;
+}
+
+export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, beside, add, settings, layout, mayDrop, drop, dragging }: Props) {
+  const look = v.profile.look;
+  const [to, setTo] = useState<Edge | null>(null);
+  const [px, setPx] = useState<number | null>(null);
+  const cancel = useRef<(() => void) | null>(null);
+  const wasMoved = useRef(false);
+  const list = useRef<HTMLDivElement>(null);
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => () => cancel.current?.(), []);
+  useEffect(() => list.current?.querySelector('.app.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [w.open, w.second, w.side, look.list, look.names, look.icon]);
+
+  const flat = look.list === 'top' || look.list === 'bottom';
+  /** What a list that is dragged to this size becomes */
+  const sized = (n: number): Partial<Look> => (flat ? { icon: iconSize(n - (look.list === 'top' ? ROOM.top : ROOM.bottom)) } : widthFor(n, look.names));
+  const live = px === null ? look : { ...look, ...sized(px) };
+  const names = live.names && (flat || !narrow);
+  const tile = live.icon;
+  const awake = w.apps.filter((a) => a.awake).length;
+
+  const move = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    const from = { x: e.clientX, y: e.clientY };
+    let side: Edge | null = null;
+    wasMoved.current = false;
+    cancel.current = follow(e, (at) => {
+      if (!wasMoved.current && Math.hypot(at.x - from.x, at.y - from.y) < 6) return;
+      if (!wasMoved.current) dragging(true);
+      wasMoved.current = true;
+      side = nearest(at);
+      setTo(side);
+    }, (kept) => {
+      cancel.current = null;
+      setTo(null);
+      if (wasMoved.current) dragging(false);
+      if (kept && side && side !== look.list) void act('look', { list: side });
+    });
+  };
+  const resize = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    let last: number | null = null;
+    const { top } = nav.current!.getBoundingClientRect();
+    dragging(true);
+    cancel.current = follow(e, ({ x, y }) => {
+      last = { left: x, right: window.innerWidth - x, top: y - top, bottom: window.innerHeight - y }[look.list];
+      setPx(last);
+    }, (kept) => {
+      cancel.current = null;
+      dragging(false);
+      if (kept && last !== null) void act('look', sized(last)).then(() => setPx(null));
+      else setPx(null);
+    });
+  };
+  const nudge = (e: KeyboardEvent) => {
+    const by = (flat ? { ArrowUp: -1, ArrowDown: 1 } : { ArrowLeft: -1, ArrowRight: 1 } as Record<string, number>)[e.key as 'ArrowUp'];
+    if (!by) return;
+    e.preventDefault();
+    const wider = look.list === 'left' || look.list === 'top' ? by > 0 : by < 0;
+    if (flat) return void act('look', { icon: look.icon + (wider ? 4 : -4) });
+    if (!look.names) return void (wider && act('look', { names: true, width: WIDTH.min }));
+    void act('look', look.width <= WIDTH.min && !wider ? { names: false } : { width: look.width + (wider ? 20 : -20) });
+  };
+  // ⌘ and the wheel, or a pinch, which comes as Ctrl and the wheel. It adds up here, because many come before the first is drawn
+  const scaled = useRef<{ icon: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const wheel = (e: WheelEvent) => {
+    if (!e.ctrlKey && !e.metaKey) {
+      if (flat && !e.deltaX) list.current!.scrollLeft += e.deltaY;
+      return;
+    }
+    e.preventDefault();
+    if (scaled.current) clearTimeout(scaled.current.timer);
+    const step = Math.max(-4, Math.min(4, -e.deltaY * 0.2));
+    const icon = Math.max(ICON.min, Math.min(ICON.max, (scaled.current?.icon ?? look.icon) + step));
+    scaled.current = { icon, timer: setTimeout(() => { scaled.current = null; }, 400) };
+    if (iconSize(icon) !== look.icon) void act('look', { icon: iconSize(icon) });
+  };
+  const reorder = (e: KeyboardEvent, i: number, id: string) => {
+    const by = e.altKey ? ({ [flat ? 'ArrowLeft' : 'ArrowUp']: -1, [flat ? 'ArrowRight' : 'ArrowDown']: 1 }[e.key] ?? 0) : 0;
+    if (!by || i + by < 0 || i + by >= w.apps.length) return;
+    e.preventDefault();
+    void act('moveApp', id, w.id, i + by);
+  };
+  const empty = (e: Event) => !(e.target as HTMLElement).closest('.app, .idle');
+
+  return (
+    <nav ref={nav} class={`apps ${look.list} ${flat ? 'flat' : ''} ${names ? '' : 'bare'}`} aria-label="Apps" style={{ '--icon': `${tile}px`, '--text': `${Math.max(13, Math.min(18, 14 + (tile - ICON.usual) / 10))}px`, ...(flat || !names ? {} : { width: `${live.width}px` }) }} onWheel={wheel}
+      onContextMenu={(e) => { if (empty(e)) layout({ x: e.clientX, y: e.clientY }); }}>
+      <div ref={list} class="list" onDragOver={mayDrop} onDrop={(e) => drop(e)} onPointerDown={(e) => { if (empty(e)) move(e); }}>
+        <button class={`app goes-home ${home ? 'on' : ''}`} aria-label="Home" aria-current={home} title={`Home ${keysFor('home')}`} onClick={goHome}><span class="house" aria-hidden="true" style={{ width: `${tile}px`, height: `${tile}px` }}><svg width="70%" height="70%" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4" /></svg></span>{names && <span class="name">Home</span>}</button>
+        {w.apps.map((a: AppView, i) => {
+          if (v.focusing && a.away) return null;
+          const on = !covered && (a.id === w.open || a.id === w.second);
+          const tip = `${full(a)}${a.awake ? '' : ', asleep'}${a.badge ? `, ${a.badge} new` : ''}`;
+          return (
+            <button key={a.id} class={`app ${on ? 'on' : ''}`} aria-label={tip} aria-current={on} title={names ? '' : tip} draggable onDragStart={(e) => e.dataTransfer?.setData('dockyard/app', a.id)} onDragOver={mayDrop} onDrop={(e) => { e.stopPropagation(); drop(e, i); }} onKeyDown={(e) => reorder(e, i, a.id)}
+              onClick={(e) => (e.metaKey || e.ctrlKey ? beside(a.id) : open(a.id))} onContextMenu={() => settings(a.id)}>
+              <Tile app={a} size={tile} />
+              {names && <span class="grow"><span class="name cut">{a.name}</span>{a.label && <span class="sub cut">{a.label}</span>}</span>}
+              {names && !a.awake && <Moon />}
+              {a.badge > 0 && <span class="badge">{a.badge > 999 ? '999+' : a.badge}</span>}
+            </button>
+          );
+        })}
+        <button class={`app ${catalogue ? 'on' : ''}`} aria-label="Add an app" title={names ? '' : 'Add an app'} onClick={add}><span class="plus" aria-hidden="true" style={{ width: `${tile}px`, height: `${tile}px`, borderRadius: `${Math.round(tile / 4)}px`, fontSize: `${Math.round(tile * 0.56)}px` }}>+</span>{names && <span class="name">Add an app</span>}</button>
+      </div>
+      <div class="foot">
+        {names && look.count && w.apps.length > 0 && !(flat && narrow) && <><div class="count">{awake} awake, {w.apps.length - awake} asleep</div><button class="idle" onClick={() => void act('sleepIdle')}>Sleep apps not in view</button></>}
+        <button class="grip" aria-label="Layout of the app list" title="Drag to move the list, click for its layout" onPointerDown={move} onClick={(e) => { if (wasMoved.current) wasMoved.current = false; else layout(e.detail ? { x: e.clientX, y: e.clientY } : undefined); }}>
+          <svg aria-hidden="true" width="18" height="10" viewBox="0 0 18 10" fill="currentColor">{[3, 9, 15].flatMap((x) => [2, 8].map((y) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.6" />))}</svg>
+        </button>
+      </div>
+      {(flat || !narrow) && <button class="resize" role="separator" aria-orientation={flat ? 'horizontal' : 'vertical'} aria-valuenow={flat || !names ? tile : live.width} aria-valuemin={ICON.min} aria-valuemax={flat || !names ? ICON.max : WIDTH.max} aria-label="Resize the app list. Use the arrow keys" title="Drag to resize, double-click for only icons" onPointerDown={resize} onKeyDown={nudge} onDblClick={() => void act('look', { names: !look.names })} />}
+      {to && <div class="zones" aria-hidden="true">{(['left', 'right', 'top', 'bottom'] as const).map((e) => <span key={e} class={`zone ${e} ${e === to ? 'on' : ''}`} />)}</div>}
+    </nav>
+  );
+}

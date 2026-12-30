@@ -1,6 +1,7 @@
 // What the window is told, and what it can ask for
 
-import type { ColorId, Look, SavedApp } from './model.ts';
+import type { Look, Mine, SavedApp } from './model.ts';
+import type { Rules, Run } from './timer.ts';
 
 export interface AppView extends SavedApp {
   icon: string | null;
@@ -23,9 +24,11 @@ export interface WorkspaceView {
   side: 0 | 1;
   ratio: number;
   badge: number;
+  /** Home comes first when this workspace opens */
+  homeFirst: boolean;
 }
 
-export interface ProfileLine { id: string; name: string; color: ColorId; workspaces: string[]; isOpen: boolean; badge: number }
+export interface ProfileLine { id: string; name: string; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number }
 
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
@@ -35,20 +38,36 @@ export interface View {
   fullScreen: boolean;
   dark: boolean;
   dnd: boolean;
+  /** Notifications wait, and some apps are out of sight */
+  focusing: boolean;
+  timer: Run | null;
   profile: { id: string; name: string; look: Look };
   workspaces: WorkspaceView[];
   open: string;
   profiles: ProfileLine[];
   notes: Note[];
+  mine: Mine[];
+  /** Developer mode */
+  dev: boolean;
 }
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
 /** Where the pages go, and whether the window's own things are over them */
-export interface Layout { over: boolean; panes: { id: string; rect: Rect }[] }
+export interface Layout { over: boolean; panes: { id: string; rect: Rect; /** The size the page is made to believe it has. It is drawn smaller if that doesn't fit */ size?: Size }[] }
+export interface Size { w: number; h: number }
+
+/** A small picture of a page that is in sight, for the glass over it */
+export interface Behind { rect: Rect; src: string }
+
+/** A picture of a page, and a part of it from 0 to 1 */
+export interface Shot { src: string; width: number; height: number; /** The page was longer than a picture can be */ cut: boolean }
+/** What is in a backup, before it is brought back */
+export interface BackupIs { made: number; profiles: { name: string; workspaces: number; apps: number }[]; photos: number; logins: boolean }
+export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup';
 
 export interface Toast { text: string; detail?: string; file?: string }
 
@@ -60,4 +79,6 @@ export interface Bridge {
   onCommand(run: (c: Command) => void): void;
   onToast(run: (t: Toast) => void): void;
   onFind(run: (r: FindResult) => void): void;
+  /** A round is over */
+  onRing(run: (r: Pick<Rules, 'sound' | 'volume'>) => void): void;
 }

@@ -1,6 +1,13 @@
 // What Dockyard remembers, and the rules for changing it. Nothing in here knows
 // about Electron, so all of it can be tested by itself.
 
+import { readGames } from './games/index.ts';
+import { type Home, type Jot, type Me, newHome, newMe, readHome, readJots, readMe } from './home.ts';
+import { type Days, readDays, readRules, type Rules, USUAL_RULES } from './timer.ts';
+import { art, bool, cleanName, color, id, isColor, list, newId, num, oneOf, rec, str, within } from './read.ts';
+
+export { cleanName, newId };
+
 export type Notify = 'on' | 'badge' | 'off';
 export type Mode = 'light' | 'dark' | 'system';
 
@@ -20,7 +27,14 @@ export interface SavedApp {
   notify: Notify;
   sound: boolean;
   zoom: number;
+  /** Out of sight in focus mode */
+  away: boolean;
+  /** The icon that the person chose, in place of the usual one */
+  art: string | null;
 }
+
+/** An app that the person added to the catalogue, for themself */
+export interface Mine { id: string; name: string; url: string; category: string; color: string; art: string | null }
 
 export interface Workspace {
   id: string;
@@ -32,16 +46,45 @@ export interface Workspace {
   side: 0 | 1;
   /** How much of the width the first pane has, in percent */
   ratio: number;
+  home: Home;
+  jots: Jot[];
 }
+
+export type Edge = 'left' | 'right' | 'top' | 'bottom';
+
+/** What can be in the bar at the top. The person chooses which, and in which order. */
+export const PINS = { home: 'Home', timer: 'Pomodoro', tasks: 'Tasks', jots: 'Notes', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
+export type Pin = keyof typeof PINS;
+export const USUAL_PINS: readonly Pin[] = ['timer', 'tasks', 'jots', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
 export interface Look {
   mode: Mode;
   color: ColorId;
+  /** Two colours over the frame, in place of the one */
+  blend: Blend | null;
   tint: boolean;
+  /** The side of the window where the apps are listed */
+  list: Edge;
+  /** The list is put away. It comes back to the same side */
+  hidden: boolean;
   names: boolean;
+  /** How large the icons are, in pixels. The names go along */
+  icon: number;
+  /** Of the list with names, on the left or the right */
+  width: number;
+  /** The bar above a page. A split always has them, to tell its sides apart */
+  bar: boolean;
+  /** How many apps are awake, at the end of the list */
+  count: boolean;
+  /** In the bar at the top, from the left */
+  pins: Pin[];
 }
 
-export interface Bounds { x: number; y: number; width: number; height: number }
+/** From one colour to another, at an angle in degrees as in CSS: 90 goes to the right */
+export interface Blend { from: string; to: string; angle: number }
+
+/** Where a window is. With `max` it fills the screen, and the rest is what it goes back to */
+export interface Bounds { x: number; y: number; width: number; height: number; max?: boolean }
 
 export interface Profile {
   id: string;
@@ -58,6 +101,16 @@ export interface Saved {
   /** The profiles whose windows were open, to open them again */
   windows: string[];
   dnd: boolean;
+  /** What Home is like in every workspace */
+  me: Me;
+  pomodoro: Rules;
+  /** Minutes of focus on every day */
+  days: Days;
+  /** What each game keeps: results, and the board as it was left */
+  games: Record<string, unknown>;
+  mine: Mine[];
+  /** Developer mode */
+  dev: boolean;
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -77,18 +130,38 @@ export const COLORS = {
 export type ColorId = keyof typeof COLORS;
 export const COLOR_IDS = Object.keys(COLORS) as ColorId[];
 
+export const BLENDS = [
+  ['Lagos dusk', '#5b2a86', '#c2410c', 105],
+  ['Deep water', '#0b3c5d', '#0f766e', 105],
+  ['Palm oil', '#8a1c1c', '#b45309', 105],
+  ['Mangrove', '#14532d', '#0f6670', 105],
+  ['Night shift', '#111827', '#4338ca', 105],
+  ['Orchid', '#6b21a8', '#be185d', 105],
+  ['Harmattan', '#7a5a10', '#9c3b2e', 105],
+  ['Slate', '#1f2937', '#475569', 105],
+  ['First light', '#ffd9a8', '#ffb3c1', 105],
+  ['Mint', '#c5f2d8', '#a9def9', 105],
+  ['Lemon ice', '#fff3b0', '#b8f2e6', 105],
+  ['Lilac', '#e4d4ff', '#ffd1e3', 105],
+] as const satisfies readonly (readonly [string, string, string, number])[];
+
 export const RATIO = { min: 25, max: 75 };
+export const EDGES: readonly Edge[] = ['left', 'right', 'top', 'bottom'];
+export const ICON = { min: 18, usual: 32, max: 72 };
+/** What the list needs around an icon */
+export const ROOM = { side: 40, top: 28, bottom: 36 };
+/** Of the list. Narrower than `names`, it has only icons */
+export const WIDTH = { names: 140, min: 170, usual: 244, max: 420 };
 
 /** Chat, email and calendars can't tell you anything while they sleep, so they don't */
 export const STAYS_AWAKE = new Set(['Email', 'Messaging', 'Calendar']);
 
-export function newId(): string {
-  return crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-}
+/** How the window is laid out until someone changes it */
+export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, bar: true, count: true } as const satisfies Partial<Look>;
 
-export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, tint: true, names: true });
+export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL, pins: [...USUAL_PINS] });
 
-export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50 });
+export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50, home: newHome(), jots: [] });
 
 export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
   const first = newWorkspace('Main');
@@ -97,7 +170,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -122,12 +195,6 @@ export function findApp(s: Saved, id: string): { profile: Profile; workspace: Wo
 export const shown = (w: Workspace): string[] => [w.open, w.second].filter((id): id is string => id !== null);
 
 export const loginUsers = (s: Saved, login: string) => s.profiles.flatMap(appsOf).filter((a) => a.login === login);
-
-// ---------- names ----------
-
-export function cleanName(text: string, fallback: string, max = 40): string {
-  return text.replace(/\s+/g, ' ').trim().slice(0, max).trim() || fallback;
-}
 
 // ---------- changing things ----------
 
@@ -154,6 +221,15 @@ export function splitWith(w: Workspace, id: string): void {
   w.side = 1;
 }
 
+export const iconSize = (px: number) => Math.round(Math.max(ICON.min, Math.min(ICON.max, px)));
+
+/** What dragging the edge of a list on the left or the right to a width means */
+export function widthFor(px: number, names: boolean): Partial<Look> {
+  if (px >= WIDTH.names) return { names: true, width: Math.round(Math.min(WIDTH.max, Math.max(WIDTH.min, px))) };
+  // A list that was wide becomes one of icons. One that had only icons already gets larger or smaller ones
+  return names ? { names: false } : { icon: iconSize(px - ROOM.side) };
+}
+
 export function closeSide(w: Workspace, side: 0 | 1): void {
   if (w.second === null) return;
   if (side === 0) w.open = w.second;
@@ -165,7 +241,7 @@ export function setRatio(w: Workspace, ratio: number): void {
   if (Number.isFinite(ratio)) w.ratio = Math.round(Math.max(RATIO.min, Math.min(RATIO.max, ratio)) * 10) / 10;
 }
 
-export interface NewApp { name: string; label?: string; url: string; color: string; category?: string; login?: string }
+export interface NewApp { name: string; label?: string; url: string; color: string; category?: string; login?: string; art?: string | null }
 
 export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
   const shared = from.login ? appsOf(p).find((a) => a.login === from.login) : undefined;
@@ -180,6 +256,8 @@ export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
     notify: 'on',
     sound: true,
     zoom: 0,
+    away: false,
+    art: art(from.art),
   };
   w.apps.push(app);
   return app;
@@ -250,15 +328,18 @@ export function freeColor(s: Saved): ColorId {
 
 // ---------- reading a file ----------
 
-const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
-const str = (v: unknown, or: string) => (typeof v === 'string' ? v : or);
-const bool = (v: unknown, or: boolean) => (typeof v === 'boolean' ? v : or);
-const num = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
-const oneOf = <T>(v: unknown, all: readonly T[], or: T): T => (all.includes(v as T) ? (v as T) : or);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const color = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '#26323a');
-/** It becomes the name of a folder, so it can't be just anything */
-const id = (v: unknown) => (typeof v === 'string' && /^[a-z0-9]{6,32}$/.test(v) ? v : newId());
+/** Takes what is good of a change, or of a file, and keeps the rest as it was */
+export function readLook(raw: unknown, was: Look): Look {
+  const l = rec(raw);
+  const b = rec(l.blend);
+  return {
+    mode: oneOf(l.mode, ['light', 'dark', 'system'], was.mode), color: oneOf(l.color, COLOR_IDS, was.color),
+    blend: l.blend === null ? null : isColor(b.from) && isColor(b.to) ? { from: b.from, to: b.to, angle: Math.round(within(b.angle, 0, 360, 105)) } : was.blend, tint: bool(l.tint, was.tint),
+    list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
+    width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count),
+    pins: Array.isArray(l.pins) ? [...new Set(l.pins)].filter((x): x is Pin => typeof x === 'string' && Object.hasOwn(PINS, x)) : was.pins,
+  };
+}
 
 /** Makes a whole state of what was in the file, whoever changed it. It throws if it is from a newer Dockyard. */
 export function readState(raw: unknown): Saved {
@@ -266,18 +347,17 @@ export function readState(raw: unknown): Saved {
   if (num(from.version, 1) > 1) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
   const profiles = list(from.profiles).map((x): Profile => {
     const p = rec(x);
-    const look = rec(p.look);
     const workspaces = list(p.workspaces).map((y): Workspace => {
       const w = rec(y);
       const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
         id: id(a.id), name: cleanName(str(a.name, ''), 'App'), label: cleanName(str(a.label, ''), ''), url: a.url as string,
         color: color(a.color), login: id(a.login), sleep: oneOf(a.sleep, SLEEPS, 15), notify: oneOf(a.notify, ['on', 'badge', 'off'], 'on'),
-        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))),
+        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false), art: art(a.art),
       }));
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
       const second = has(w.second) === open ? null : has(w.second);
-      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50 };
+      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
       setRatio(made, num(w.ratio, 50));
       return made;
     });
@@ -286,9 +366,9 @@ export function readState(raw: unknown): Saved {
     const sizes = [b.x, b.y, b.width, b.height].map((v) => num(v, Number.NaN));
     return {
       id: id(p.id), name: cleanName(str(p.name, ''), 'Profile'), workspaces,
-      look: { mode: oneOf(look.mode, ['light', 'dark', 'system'], 'system'), color: oneOf(look.color, COLOR_IDS, 'harbour'), tint: bool(look.tint, true), names: bool(look.names, true) },
+      look: readLook(p.look, defaultLook()),
       open: workspaces.some((w) => w.id === p.open) ? (p.open as string) : workspaces[0]!.id,
-      ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]! } } : {}),
+      ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]!, ...(b.max === true ? { max: true } : {}) } } : {}),
     };
   });
   if (profiles.length === 0) return firstState();
@@ -296,8 +376,11 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), allowed, trash };
 }
+
+export const MAX_MINE = 200;
+export const readMine = (raw: unknown): Mine[] => list(raw).map(rec).filter((a) => isWebAddress(a.url)).slice(0, MAX_MINE).map((a) => ({ id: id(a.id), name: cleanName(str(a.name, ''), 'App'), url: a.url as string, category: cleanName(str(a.category, ''), 'Productivity'), color: color(a.color), art: art(a.art) }));
 
 export function isWebAddress(v: unknown): boolean {
   if (typeof v !== 'string') return false;
