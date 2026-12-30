@@ -1,4 +1,5 @@
-// Two Dockyards and one database: DOCKYARD_TEST_DB="postgresql://…" node test/e2e-sync.mjs <the program>
+// Two Dockyards and one database: DOCKYARD_TEST_DB="postgresql://…" node test/e2e-sync.mjs <Electron itself> dist
+// (not the Dockyard that was made with it: that one lets no debugger in, and a question of the system has to be answered here)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';

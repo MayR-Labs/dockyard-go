@@ -7,7 +7,7 @@
     "build": "node build.mjs",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.ts",
-    "start": "node build.mjs && electron ."
+    "start": "node build.mjs && electron dist"
   },
   "dependencies": {
     "preact": "11.3.0"

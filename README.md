@@ -166,8 +166,9 @@ git clone https://github.com/MayR-Labs/dockyard-go && cd dockyard-go
 go run ./cmd/dockyard              # makes the app from what is in this folder
 
 cd app && npm ci                   # the window: TypeScript and Preact, inside Electron
+DOCKYARD_HOME=~/dockyard-test npm start   # opens it beside your own, with other data
 npm run check && npm test          # types, and the tests of the rules
-npm run build                      # into app/dist, which is committed
+npm run build                      # into app/dist, which is committed: `go install` can't build it
 for t in test/e2e*.mjs; do node $t "$(go run ../cmd/dockyard where)"; done   # uses the real app
 ```
 
