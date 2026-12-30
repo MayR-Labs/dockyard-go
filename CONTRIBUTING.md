@@ -43,7 +43,7 @@ Before a pull request:
 
 ```bash
 cd app && npm run check && npm test && npm run build
-node test/e2e.mjs "$(go run ../cmd/dockyard where)"
+for t in test/e2e*.mjs; do node $t "$(go run ../cmd/dockyard where)"; done
 cd .. && go vet ./... && go test ./...
 ```
 

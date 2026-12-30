@@ -12,8 +12,9 @@ import { type Dev, Panes } from './panes.tsx';
 import { addTask } from './saved.ts';
 import { ring } from './sounds.ts';
 import { BarPanel, Pins } from './bar.tsx';
-import { AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspacePanel } from './panels.tsx';
-import { act, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
+import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
+import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
+import { put, useSort } from './sort.ts';
 
 const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
 const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
@@ -31,7 +32,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'share' | 'shared' | 'backup' | 'change-home' | { settings: string } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'games' | 'timer' | 'shot' | 'shared' | 'backup' | 'change-home' | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -107,7 +108,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'bar') setOver(bar ? null : { bar: undefined });
     else if (what === 'catalogue' || what === 'about') { close(); setScreen(what); }
     else if (what === 'shot') { if (over === 'shot') close(); else { close(); shoot(); } }
-    else if (what === 'share') { if (w.apps.length) setOver('share'); else setToast({ text: 'There is nothing to share yet', detail: 'Add an app to this workspace first' }); }
+    else if (what === 'share') { if (w.apps.length) setOver({ share: w.id }); else setToast({ text: 'There is nothing to share yet', detail: 'Add an app to this workspace first' }); }
     else if (what === 'find') { close(); if (target && !inFront) setFinding(target.id); }
     else if (what === 'split') { close(); if (!inFront) split(); }
     else if (what === 'settings') { if (target) setOver({ settings: target.id }); }
@@ -149,13 +150,18 @@ function Dockyard({ v }: { v: View }) {
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
-
-  const drop = (e: DragEvent, index?: number, to = w.id) => {
+  const menuOf = over && typeof over === 'object' && 'app' in over ? find(over.app) : undefined;
+  const sharing = over && typeof over === 'object' && 'share' in over ? v.workspaces.find((x) => x.id === over.share) : undefined;
+  const tab = over && typeof over === 'object' && 'tab' in over ? v.workspaces.find((x) => x.id === over.tab) : undefined;
+  const goTo = (id: string) => { enter(); void act('openWorkspace', id); };
+  const order = v.workspaces.map((x) => x.id);
+  const tabs = useSort<HTMLElement>({ flat: true, items: order, dragging: setDrag, drop: (id, before) => act('placeWorkspace', id, put(order, id, before).indexOf(id)) });
+  const slide = (e: KeyboardEvent, id: string) => {
+    const by = e.altKey ? ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0) : 0;
+    if (!by) return;
     e.preventDefault();
-    const id = e.dataTransfer?.getData('dockyard/app');
-    if (id) void act('moveApp', id, to, index);
+    void act('moveWorkspace', id, by);
   };
-  const mayDrop = (e: DragEvent) => { if (e.dataTransfer?.types.includes('dockyard/app')) e.preventDefault(); };
 
   return (
     <div class={`window ${v.platform === 'darwin' ? 'mac' : 'other'} ${v.fullScreen ? 'full' : ''} ${v.dark ? 'dark' : ''}`} style={vars(c)}>
@@ -165,12 +171,13 @@ function Dockyard({ v }: { v: View }) {
           {wide && <span class="cut">{v.profile.name}</span>}
           <Icon name="chevron" />
         </button>
-        <nav class="tabs" aria-label="Workspaces">
+        <nav ref={tabs.box} class="tabs" aria-label="Workspaces">
           {v.workspaces.map((x, i) => {
             const on = x.id === w.id;
             return (
-              <button key={x.id} class={`tab ${on ? 'on' : ''}`} aria-current={on} title={on ? 'Change this workspace' : i < 9 ? `${mod}${i + 1}` : ''} onDragOver={mayDrop} onDrop={(e) => drop(e, undefined, x.id)}
-                onClick={() => { close(); if (on && !screen) setOver({ workspace: x.id }); else { if (on) setScreen(null); else enter(); void act('openWorkspace', x.id); } }}>
+              <button key={x.id} class={`tab ${on ? 'on' : ''}`} aria-current={on} title={on ? 'Change this workspace' : i < 9 ? `${mod}${i + 1}` : ''} data-workspace={x.id} {...tabs.grab(x.id)} onKeyDown={(e) => slide(e, x.id)}
+                onContextMenu={(e) => setOver({ tab: x.id, at: beside(e, 'under') })}
+                onClick={(e) => { close(); if (on && !screen) setOver({ workspace: x.id, at: beside(e, 'under') }); else { if (on) setScreen(null); else enter(); void act('openWorkspace', x.id); } }}>
                 <span>{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}
               </button>
             );
@@ -192,7 +199,7 @@ function Dockyard({ v }: { v: View }) {
       </header>
 
       <div class={`body ${side ?? ''}`}>
-        {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={inFront !== null} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} settings={(id) => setOver({ settings: id })} layout={(at) => setOver({ layout: at })} mayDrop={mayDrop} drop={drop} dragging={setDrag} />}
+        {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={inFront !== null} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} menu={(id, at) => setOver({ app: id, at })} layout={(at) => setOver({ layout: at })} dragging={setDrag} />}
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
@@ -213,7 +220,7 @@ function Dockyard({ v }: { v: View }) {
       {bar && <BarPanel v={v} at={bar.bar} close={close} />}
       {over === 'timer' && <TimerPanel v={v} close={close} />}
       {over === 'shot' && target && <Shot key={target.id} a={target} close={close} say={setToast} />}
-      {over === 'share' && <Share w={w} close={close} say={setToast} />}
+      {sharing && <Share w={sharing} close={close} say={setToast} />}
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
       {over === 'backup' && <Backup close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel w={w} close={close} />}
@@ -222,8 +229,10 @@ function Dockyard({ v }: { v: View }) {
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
-      {settings && <AppSettings v={v} a={settings} close={close} />}
-      {over && typeof over === 'object' && 'workspace' in over && <WorkspacePanel v={v} w={v.workspaces.find((x) => x.id === over.workspace) ?? w} close={close} share={() => run.current('share')} />}
+      {settings && <AppSettings v={v} a={settings} at={(over as { at?: Point }).at} close={close} />}
+      {menuOf && <AppMenu key={menuOf.id} v={v} a={menuOf} at={(over as { at: Point }).at} close={close} open={() => openApp(menuOf.id)} beside={() => { setScreen(null); void act('split', menuOf.id); }} settings={() => setOver({ settings: menuOf.id, at: (over as { at: Point }).at })} />}
+      {tab && <WorkspaceMenu key={tab.id} v={v} w={tab} at={(over as { at: Point }).at} close={close} open={() => goTo(tab.id)} home={() => { goTo(tab.id); setScreen('home'); }} rename={() => setOver({ workspace: tab.id, at: (over as { at: Point }).at })} share={() => setOver({ share: tab.id })} make={() => setOver('new-workspace')} />}
+      {over && typeof over === 'object' && 'workspace' in over && <WorkspacePanel v={v} w={v.workspaces.find((x) => x.id === over.workspace) ?? w} at={over.at} close={close} share={() => setOver({ share: over.workspace })} />}
       {over && typeof over === 'object' && 'make' in over && <Make from={over.make} place={w.name} close={close} add={(e) => setOver({ adding: e })} />}
       {over && typeof over === 'object' && 'adding' in over && <Adding v={v} w={w} e={over.adding} close={close} make={(x) => setOver({ make: x })} added={() => setScreen(null)} />}
     </div>

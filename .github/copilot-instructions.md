@@ -22,7 +22,7 @@ dockyard-go/
 │   ├── src/main/         # the main process: pages, windows, sleep, notifications, permissions, photos, shots.ts, backup.ts
 │   ├── src/preload/      # window.ts for our own page, page.ts for the sites
 │   ├── src/ui/           # the window (Preact); home, games and most panels are loaded when they are opened. `Glass` in parts.tsx is what panels are made of: over a page it blurs a small picture of it (`behind`), because CSS can't reach another view
-│   ├── test/             # node --test, and e2e.mjs with the real app
+│   ├── test/             # node --test, and e2e*.mjs with the real app, each with a Dockyard of its own (drive.mjs works its window)
 │   └── dist/             # built and committed, so `go install` needs no Node
 └── scripts/              # icon.sh (needs a Mac), electron.sh (another version)
 ```

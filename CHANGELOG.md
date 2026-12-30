@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A menu for every app and workspace**, on a right-click, right where the pointer is. It also works on a workspace that isn't open.
+- **Workspaces are dragged into the order you like**, and `⌥←` and `⌥→` move the one that has the keyboard.
+
+### Changed
+
+- **Dragging is smooth**: what you drag follows the pointer, the others move aside, and it glides into its place. For apps, workspaces, tasks and the tools of the top bar.
+- Settings of an app open beside it, not at the other end of the window.
+
+### Fixed
+
+- A panel listens to `Esc` from the moment it opens.
+
 ## [0.1.1] - 2026-12-30
 
 The app is the same as in 0.1.0.

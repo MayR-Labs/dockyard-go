@@ -122,11 +122,14 @@ jobs:
           node --version
           mkdir -p "$SHOTS"
           program="$("$RUNNER_TEMP/dockyard.exe" where)"
-          if [ "$RUNNER_OS" = Linux ]; then
-            xvfb-run -a node app/test/e2e.mjs "$program"
-          else
-            node app/test/e2e.mjs "$program"
-          fi
+          for t in app/test/e2e*.mjs; do
+            echo "== $t"
+            if [ "$RUNNER_OS" = Linux ]; then
+              xvfb-run -a node "$t" "$program"
+            else
+              node "$t" "$program"
+            fi
+          done
 
       - name: Keep the pictures
         if: always()

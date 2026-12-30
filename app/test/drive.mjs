@@ -1,0 +1,148 @@
+// Starts Dockyard for real, in a folder of its own, and works its window as a person does.
+// Each test file that uses it has its own Dockyard, so they can run at the same time.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const [program, ...rest] = process.argv.slice(2);
+if (!program) throw new Error('Which program?');
+const shots = process.env.SHOTS;
+export const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-e2e-'));
+export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------- Dockyard, and a line to its pages ----------
+let child, port;
+// Nothing stays behind, also when the test is stopped
+process.on('exit', () => {
+  if (child?.exitCode === null) child.kill('SIGKILL');
+  try { fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* the system clears it later */ }
+});
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
+/** A window that lies under another one isn't drawn, and several tests may run at once */
+const DRAWN = ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion'];
+export async function start(more = {}) {
+  child = spawn(program, [...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
+  port = await new Promise((done, no) => {
+    let all = '';
+    child.stderr.on('data', (b) => {
+      all += b;
+      const at = /ws:\/\/[^:]+:(\d+)\//.exec(all);
+      if (at) done(at[1]);
+    });
+    child.once('exit', (c) => no(new Error(`Dockyard ended with ${c}\n${all}`)));
+    setTimeout(() => no(new Error(`Dockyard did not start\n${all}`)), 30_000).unref();
+  });
+}
+export async function stop() {
+  const gone = new Promise((r) => child.once('exit', r));
+  // Windows has no such signal: it would end the app in the middle of its work
+  if (process.platform === 'win32') void ui.send('Runtime.evaluate', { expression: `dockyard.act('quit')` });
+  else child.kill('SIGTERM');
+  await Promise.race([gone, wait(8000).then(() => { throw new Error('Dockyard did not quit'); })]);
+}
+export const targets = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
+export class Line {
+  constructor(ws) { this.ws = ws; this.n = 0; this.open = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); this.open.get(m.id)?.(m); }; ws.onclose = () => { for (const f of this.open.values()) f({ error: { message: 'The page is gone' } }); }; }
+  static async to(find) {
+    const t = await until(async () => (await targets()).find(find), 'a page');
+    const ws = new WebSocket(t.webSocketDebuggerUrl);
+    await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
+    return new Line(ws);
+  }
+  send(method, params = {}) { const id = ++this.n; if (this.ws.readyState > 1) return Promise.resolve({ error: { message: 'The page is gone' } }); return new Promise((r) => { const late = setTimeout(() => r({ error: { message: `No answer to ${method}` } }), 25_000); this.open.set(id, (m) => { clearTimeout(late); r(m); }); this.ws.send(JSON.stringify({ id, method, params })); }); }
+  async run(code) {
+    const { result, error } = await this.send('Runtime.evaluate', { expression: code, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (error || result.exceptionDetails) throw new Error(error?.message ?? result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+    return result.result.value;
+  }
+  /** The page is there, and not the empty one before it */
+  ready() { return until(() => this.run(`location.protocol !== 'about:' && document.readyState === 'complete' && Boolean(document.querySelector('h1, header'))`), 'the page'); }
+  async key(key, code, vk, modifiers = 0, text) { for (const type of ['keyDown', 'keyUp']) await this.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode: vk, modifiers, ...(text && type === 'keyDown' ? { text } : {}) }); }
+  type(text) { return this.send('Input.insertText', { text }); }
+  async mouse(type, x, y, more = {}) { await this.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...more }); }
+  /** Whoever sits at this computer may move the mouse over the window in the middle of it. Then it is done again. */
+  async drag(what, to, during) {
+    for (let left = 5; ; left--) {
+      const [x, y] = await this.run(`(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+      const path = [[x, y], ...[0.3, 0.7, 1].map((k) => [x + (to[0] - x) * k, y + (to[1] - y) * k])];
+      await this.run(`(window.strange = 0, window.ours = ${JSON.stringify(path)}, window.watching ??= (addEventListener('pointermove', (e) => { if (!ours.some(([x, y]) => Math.abs(x - e.clientX) < 2 && Math.abs(y - e.clientY) < 2)) strange++; }, true), true))`);
+      await this.mouse('mousePressed', x, y);
+      for (const p of path.slice(1)) await this.mouse('mouseMoved', ...p);
+      const wrong = await Promise.resolve(during?.()).catch((e) => e);
+      await this.mouse('mouseReleased', ...to);
+      const strange = await this.run('strange');
+      if (!strange && wrong) throw wrong;
+      if (!strange || !left) return;
+      await wait(700);
+    }
+  }
+  async shot(name) { const { result } = shots ? await this.send('Page.captureScreenshot') : {}; if (result) fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from(result.data, 'base64')); }
+}
+export async function until(f, what, ms = 10_000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    const v = await f().catch(() => null);
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`It never came: ${what}`);
+    await wait(60);
+  }
+}
+export const isUi = (t) => t.url.endsWith('/index.html');
+export const at = (u) => (t) => t.url.startsWith(u);
+
+/** The window that is worked. A test sets it with `use` */
+export let ui;
+export const use = (l) => { ui = l; };
+export const press = (name) => ui.run(`(() => { const all = [...document.querySelectorAll('button')]; const b = all.find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim().startsWith(${JSON.stringify(name)})); if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | ')); b.click(); })()`);
+/** What a click opens may be loaded first, so a button has a moment to appear */
+export const click = async (name) => {
+  for (let left = 20; ; left--) {
+    try { return await press(name); } catch (e) { if (!left || !/No button/.test(e.message)) throw e; }
+    await wait(100);
+  }
+};
+export const text = () => ui.run('document.body.innerText');
+/** Chooses a file, as a person does in the window of the system */
+export const give = async (field, name, file) => {
+  await until(() => ui.run(`Boolean(document.querySelector(${JSON.stringify(field)}))`), 'the field for a file');
+  await ui.run(`(() => { const all = new DataTransfer(); all.items.add(new File([Uint8Array.from(atob(${JSON.stringify(fs.readFileSync(file).toString('base64'))}), (c) => c.charCodeAt(0))], ${JSON.stringify(name)})); const x = document.querySelector(${JSON.stringify(field)}); x.files = all.files; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+};
+export const state = () => JSON.parse(fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8'));
+export const saved = (f, what) => until(async () => f(state()), what);
+export const apps = (s) => s.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps));
+export const add = async (url, label, login) => {
+  await click('Add an app');
+  await until(() => ui.run(`Boolean(document.querySelector('#cat-q'))`), 'the catalogue');
+  await until(() => ui.run(`(document.querySelector('#cat-q').focus(), document.activeElement?.id === 'cat-q')`), 'its field');
+  await ui.type(url);
+  await until(async () => (await text()).includes('Any web address') || ui.run(`Boolean([...document.querySelectorAll('.found button')][0])`), 'the address');
+  await ui.key('Enter', 'Enter', 13);
+  await until(() => ui.run(`document.activeElement?.id === 'acct'`), 'the question about the login');
+  await ui.type(label);
+  if (login) await click(login);
+  await wait(50);
+  await click('Add to');
+};
+
+let failed = 0;
+export async function step(name, f) {
+  const t = Date.now();
+  try {
+    await f();
+    console.log(`ok    ${name} (${Date.now() - t} ms)`);
+  } catch (e) {
+    failed++;
+    console.log(`FAIL  ${name}\n      ${e.stack.split('\n').slice(0, 4).join('\n      ')}`);
+    await ui?.shot(`fail-${path.basename(process.argv[1], '.mjs')}-${failed}`);
+  }
+}
+
+/** Ends Dockyard and the test */
+export async function finish() {
+  await stop().catch((e) => { failed++; console.log(`FAIL  ${e.message}`); child.kill('SIGKILL'); });
+  console.log(failed ? `${failed} failed` : 'All good');
+  process.exit(failed ? 1 : 0);
+}
+/** A file that was there from before, so that nobody is asked who they are */
+export const begin = (what) => fs.writeFileSync(path.join(home, 'dockyard.json'), JSON.stringify(what));

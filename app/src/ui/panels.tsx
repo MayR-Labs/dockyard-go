@@ -3,7 +3,7 @@ import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { KEYS, type KeyId } from '../shared/keys.ts';
-import { act, ago, ArtField, Choice, full, Icon, Keys, keysFor, NameField, Panel, type Point, Tile } from './parts.tsx';
+import { act, ago, ArtField, Choice, full, Icon, type Item, Keys, keysFor, Menu, NameField, Panel, type Point, Tile } from './parts.tsx';
 
 type Close = { close: () => void };
 
@@ -47,10 +47,10 @@ export function Profiles({ v, close }: { v: View } & Close) {
   );
 }
 
-export function WorkspacePanel({ v, w, share, close }: { v: View; w: WorkspaceView; share: () => void } & Close) {
+export function WorkspacePanel({ v, w, at, share, close }: { v: View; w: WorkspaceView; at?: Point | undefined; share: () => void } & Close) {
   const i = v.workspaces.findIndex((x) => x.id === w.id);
   return (
-    <Panel name="Workspace" place="left" close={close}>
+    <Panel name="Workspace" place="left" at={at} close={close}>
       <h2>Workspace</h2>
       <label for="ws-name">Name</label>
       <NameField id="ws-name" value={w.name} save={(n) => void act('renameWorkspace', w.id, n)} />
@@ -195,12 +195,12 @@ export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined 
   );
 }
 
-export function AppSettings({ v, a, close }: { v: View; a: AppView } & Close) {
+export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; at?: Point | undefined } & Close) {
   const at = v.workspaces.find((w) => w.apps.some((x) => x.id === a.id))!;
   const set = (x: Partial<SavedApp>) => void act('changeApp', a.id, x);
   const others = v.workspaces.flatMap((w) => w.apps).filter((x) => x.login === a.login && x.id !== a.id);
   return (
-    <Panel name="App settings" place="right" close={close}>
+    <Panel name="App settings" place="right" at={point} close={close}>
       <h2 class="cut">{full(a)}</h2>
       <p class="lead">{others.length ? `Shares its login with ${others.map(full).join('; ')}` : 'Has a login of its own'}</p>
       <Choice title="Sleep when out of view for" value={a.sleep} options={[['5 min', 5], ['15 min', 15], ['1 hour', 60], ['Never', 0]]} pick={(sleep) => set({ sleep })} hint={a.sleep === 0 ? 'It stays awake, so it can notify you at any time.' : 'A sleeping app can’t notify you. Choose Never for chat and email.'} />
@@ -223,6 +223,42 @@ export function AppSettings({ v, a, close }: { v: View; a: AppView } & Close) {
       </div>
     </Panel>
   );
+}
+
+/** What a right-click on an app offers */
+export function AppMenu({ v, a, at, close, open, beside, settings }: { v: View; a: AppView; at: Point; open: () => void; beside: () => void; settings: () => void } & Close) {
+  const w = v.workspaces.find((x) => x.apps.some((y) => y.id === a.id))!;
+  const shown = a.id === w.open || a.id === w.second;
+  const [moving, move] = useState(false);
+  const others = v.workspaces.filter((x) => x.id !== w.id);
+  const items: Item[] = moving ? [
+    { name: 'Back', run: () => move(false), keep: true }, null,
+    ...others.map((x): Item => ({ name: x.name, run: () => void act('moveApp', a.id, x.id) })),
+  ] : [
+    { name: 'Open', run: open }, { name: 'Open beside', run: beside, off: shown || w.apps.length < 2 }, { name: 'Open in browser', run: () => void act('outside', a.id) }, { name: 'Copy address', run: () => void act('copyAddress', a.id) },
+    null,
+    { name: 'Reload', run: () => void act('reload', a.id), off: !a.awake }, { name: a.awake ? 'Sleep now' : 'Wake', run: () => void act(a.awake ? 'sleep' : 'wake', a.id) }, { name: a.sound ? 'Mute' : 'Turn the sound on', run: () => void act('changeApp', a.id, { sound: !a.sound }) },
+    null,
+    { name: 'Move to another workspace', run: () => move(true), off: !others.length, note: '›', keep: true }, { name: 'Settings', run: settings, note: '…' },
+    null,
+    { name: 'Sign out', run: () => void act('signOut', a.id), stop: true }, { name: 'Remove', run: () => void act('removeApp', a.id), stop: true },
+  ];
+  return <Menu key={String(moving)} name={`Menu of ${full(a)}`} title={<><Tile app={a} size={26} /><b class="cut">{moving ? 'Move to' : full(a)}</b></>} at={at} items={items} close={close} />;
+}
+
+/** What a right-click on a workspace offers, also on one that isn't open */
+export function WorkspaceMenu({ v, w, at, close, open, home, rename, share, make }: { v: View; w: WorkspaceView; at: Point; open: () => void; home: () => void; rename: () => void; share: () => void; make: () => void } & Close) {
+  const i = v.workspaces.findIndex((x) => x.id === w.id);
+  const items: Item[] = [
+    { name: 'Open', run: open, off: w.id === v.open }, { name: 'Open its Home', run: home },
+    null,
+    { name: 'Rename', run: rename, note: '…' }, { name: 'Move left', run: () => void act('moveWorkspace', w.id, -1), off: i === 0 }, { name: 'Move right', run: () => void act('moveWorkspace', w.id, 1), off: i === v.workspaces.length - 1 }, { name: 'Share', run: share, off: !w.apps.length, note: '…' },
+    null,
+    { name: 'New workspace', run: make, key: 'workspace' },
+    null,
+    { name: 'Delete', run: () => void act('removeWorkspace', w.id), stop: true, off: v.workspaces.length === 1 },
+  ];
+  return <Menu name={`Menu of ${w.name}`} title={<b class="cut">{w.name}</b>} at={at} items={items} close={close} />;
 }
 
 export function Shortcuts({ close }: Close) {

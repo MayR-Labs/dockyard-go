@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Edge, ICON, iconSize, type Look, ROOM, WIDTH, widthFor } from '../shared/model.ts';
 import type { AppView, View, WorkspaceView } from '../shared/view.ts';
-import { act, full, keysFor, Moon, type Point, Tile } from './parts.tsx';
+import { act, beside as besideOf, full, keysFor, Moon, type Point, Tile } from './parts.tsx';
+import { put, useSort } from './sort.ts';
 
 /** Follows the pointer from where it went down, until it is let go or Escape puts everything back */
 function follow(e: PointerEvent, move: (at: Point) => void, end: (kept: boolean) => void): () => void {
@@ -51,25 +52,29 @@ interface Props {
   open: (id: string) => void;
   beside: (id: string) => void;
   add: () => void;
-  settings: (id: string) => void;
+  /** What can be done with an app, at a point */
+  menu: (id: string, at: Point) => void;
   layout: (at?: Point) => void;
-  mayDrop: (e: DragEvent) => void;
-  drop: (e: DragEvent, index?: number) => void;
   /** While something is dragged, the window has to be over the pages */
   dragging: (on: boolean) => void;
 }
 
-export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, beside, add, settings, layout, mayDrop, drop, dragging }: Props) {
+export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, beside, add, menu, layout, dragging }: Props) {
   const look = v.profile.look;
   const [to, setTo] = useState<Edge | null>(null);
   const [px, setPx] = useState<number | null>(null);
   const cancel = useRef<(() => void) | null>(null);
   const wasMoved = useRef(false);
-  const list = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
   useEffect(() => () => cancel.current?.(), []);
   useEffect(() => list.current?.querySelector('.app.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [w.open, w.second, w.side, look.list, look.names, look.icon]);
 
+  const seen = w.apps.filter((a) => !(v.focusing && a.away));
+  const { box: list, grab } = useSort<HTMLDivElement>({
+    flat: look.list === 'top' || look.list === 'bottom', items: seen.map((a) => a.id), dragging,
+    drop: (id, before) => act('moveApp', id, w.id, put(w.apps.map((a) => a.id), id, before).indexOf(id)),
+    onto: { at: '[data-workspace]', of: (el) => (el.dataset.workspace === w.id ? null : el.dataset.workspace ?? null), drop: (id, to) => act('moveApp', id, to) },
+  });
   const flat = look.list === 'top' || look.list === 'bottom';
   /** What a list that is dragged to this size becomes */
   const sized = (n: number): Partial<Look> => (flat ? { icon: iconSize(n - (look.list === 'top' ? ROOM.top : ROOM.bottom)) } : widthFor(n, look.names));
@@ -145,15 +150,15 @@ export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, 
   return (
     <nav ref={nav} class={`apps ${look.list} ${flat ? 'flat' : ''} ${names ? '' : 'bare'}`} aria-label="Apps" style={{ '--icon': `${tile}px`, '--text': `${Math.max(13, Math.min(18, 14 + (tile - ICON.usual) / 10))}px`, ...(flat || !names ? {} : { width: `${live.width}px` }) }} onWheel={wheel}
       onContextMenu={(e) => { if (empty(e)) layout({ x: e.clientX, y: e.clientY }); }}>
-      <div ref={list} class="list" onDragOver={mayDrop} onDrop={(e) => drop(e)} onPointerDown={(e) => { if (empty(e)) move(e); }}>
+      <div ref={list} class="list" onPointerDown={(e) => { if (empty(e)) move(e); }}>
         <button class={`app goes-home ${home ? 'on' : ''}`} aria-label="Home" aria-current={home} title={`Home ${keysFor('home')}`} onClick={goHome}><span class="house" aria-hidden="true" style={{ width: `${tile}px`, height: `${tile}px` }}><svg width="70%" height="70%" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4" /></svg></span>{names && <span class="name">Home</span>}</button>
         {w.apps.map((a: AppView, i) => {
           if (v.focusing && a.away) return null;
           const on = !covered && (a.id === w.open || a.id === w.second);
           const tip = `${full(a)}${a.awake ? '' : ', asleep'}${a.badge ? `, ${a.badge} new` : ''}`;
           return (
-            <button key={a.id} class={`app ${on ? 'on' : ''}`} aria-label={tip} aria-current={on} title={names ? '' : tip} draggable onDragStart={(e) => e.dataTransfer?.setData('dockyard/app', a.id)} onDragOver={mayDrop} onDrop={(e) => { e.stopPropagation(); drop(e, i); }} onKeyDown={(e) => reorder(e, i, a.id)}
-              onClick={(e) => (e.metaKey || e.ctrlKey ? beside(a.id) : open(a.id))} onContextMenu={() => settings(a.id)}>
+            <button key={a.id} class={`app ${on ? 'on' : ''}`} aria-label={tip} aria-current={on} title={names ? '' : tip} {...grab(a.id)} onKeyDown={(e) => reorder(e, i, a.id)}
+              onClick={(e) => (e.metaKey || e.ctrlKey ? beside(a.id) : open(a.id))} onContextMenu={(e) => menu(a.id, besideOf(e, look.list))}>
               <Tile app={a} size={tile} />
               {names && <span class="grow"><span class="name cut">{a.name}</span>{a.label && <span class="sub cut">{a.label}</span>}</span>}
               {names && !a.awake && <Moon />}

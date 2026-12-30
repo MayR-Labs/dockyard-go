@@ -160,7 +160,7 @@ go run ./cmd/dockyard              # makes the app from what is in this folder
 cd app && npm ci                   # the window: TypeScript and Preact, inside Electron
 npm run check && npm test          # types, and the tests of the rules
 npm run build                      # into app/dist, which is committed
-node test/e2e.mjs "$(go run ../cmd/dockyard where)"   # uses the real app
+for t in test/e2e*.mjs; do node $t "$(go run ../cmd/dockyard where)"; done   # uses the real app
 ```
 
 `DOCKYARD_HOME` gives the app another folder for its data, so you can try things without touching your own. `scripts/electron.sh 45.9.0` moves to another Electron.

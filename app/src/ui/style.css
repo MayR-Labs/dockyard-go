@@ -88,6 +88,21 @@ header .who { display: flex; align-items: center; gap: 9px; height: 44px; paddin
 .flat .grip { width: 26px; height: 40px; }
 .flat .grip svg { transform: rotate(90deg); }
 
+/* Something that is dragged to another place: the copy that follows the pointer, and what it left */
+.lifted { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; will-change: transform; }
+.lifted > * { width: 100% !important; height: 100%; margin: 0; max-width: none; border-radius: 11px; background: var(--active); backdrop-filter: blur(18px); list-style: none; scale: 1.05; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 14px 34px rgba(0, 0, 0, .34); transition: scale .2s cubic-bezier(.2, .8, .2, 1), box-shadow .2s, opacity .2s; }
+@starting-style { .lifted > * { scale: 1; box-shadow: 0 0 0 0 transparent; } }
+.lifted.landing > * { scale: 1; box-shadow: 0 0 0 0 transparent; }
+.lifted.going > * { scale: .72; opacity: .85; }
+.lifted .tab.on { background: var(--surface); }
+.lifted > span { display: flex; }
+.left-behind { opacity: 0 !important; }
+.takes-it { background: var(--active); box-shadow: 0 0 0 2px var(--on); }
+.is-sorting, .is-sorting * { cursor: grabbing !important; }
+.app img, .tab, .pins img { -webkit-user-drag: none; }
+.tab, .app { transition: background .15s, box-shadow .15s; }
+@media (prefers-reduced-motion: reduce) { .lifted > * { transition: none; } }
+
 /* Where the list can go, while it is dragged */
 .zones { position: fixed; inset: 0; z-index: 5; pointer-events: none; }
 .zone { position: absolute; border: 2px dashed #fff; border-radius: 12px; background: rgba(8, 14, 18, .45); }
@@ -253,6 +268,14 @@ hr { margin: 6px 14px; border: 0; border-top: 1px solid var(--line); }
 .menu .hit { min-height: 44px; font-weight: 600; }
 .menu .hit:hover, .menu .hit:focus-visible { background: var(--soft); }
 .menu .where { font-weight: 400; color: var(--ink2); }
+.panel.here { width: 256px; top: 58px; left: 12px; --pad: 6px; animation: opens .16s cubic-bezier(.2, .8, .2, 1); }
+.here .hit { min-height: 36px; padding: 4px 12px; border-radius: 9px; }
+.here .hit:disabled { background: none; }
+.here .stops { color: var(--danger); }
+.here hr { margin: 5px 10px; border: 0; height: 1px; background: var(--line); }
+.whose { display: flex; align-items: center; gap: 10px; padding: 8px 12px 9px; font-size: 14px; }
+@keyframes opens { from { opacity: 0; scale: .94; } }
+@media (prefers-reduced-motion: reduce) { .panel.here { animation: none; } }
 .panel.sheet { top: 80px; left: 50%; transform: translateX(-50%); width: min(860px, calc(100% - 32px)); max-height: calc(100% - 110px); --pad: 26px 28px 30px; }
 .sheet h2 { font-size: 24px; }
 .keylist { columns: 2 340px; column-gap: 40px; }
@@ -427,7 +450,7 @@ textarea.field { display: block; padding: 11px 14px; line-height: 1.5; resize: v
 
 /* The bar at the top, arranged */
 .pinlist { list-style: none; margin: 14px -8px 0; padding: 0; }
-.pinlist li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px 0 20px; border-radius: 10px; cursor: grab; }
+:is(.pinlist, .lifted) > li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 4px 0 20px; border-radius: 10px; cursor: grab; }
 .pinlist li:hover { background: var(--soft); }
 .pinlist b { font-weight: 600; }
 .pinlist .take { margin-left: -10px; }

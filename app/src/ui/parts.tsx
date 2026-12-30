@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { iconOf } from '../shared/icons.ts';
 import { keyCaps, type KeyId, keyText } from '../shared/keys.ts';
 import { iconFrom } from './picture.ts';
+import type { Edge } from '../shared/model.ts';
 import type { AppView, Behind, Bridge } from '../shared/view.ts';
 
 declare global {
@@ -189,10 +190,19 @@ export function Panel({ name, place, at, close, dim, children }: { name: string;
   useLayoutEffect(() => {
     if (!at) return;
     const el = box.current!;
-    const fit = (v: number, size: number, room: number) => `${Math.max(12, Math.min(v, room - size - 12))}px`;
-    Object.assign(el.style, { right: 'auto', left: fit(at.x, el.offsetWidth, window.innerWidth), top: fit(at.y, el.offsetHeight, window.innerHeight) });
+    const fit = (v: number, size: number, room: number) => Math.max(12, Math.min(v, room - size - 12));
+    // From the right half of the window it opens to the left, as long as there is room
+    const left = at.x > window.innerWidth / 2 && at.x + el.offsetWidth + 12 > window.innerWidth ? at.x - el.offsetWidth : at.x;
+    const place = () => Object.assign(el.style, { right: 'auto', transform: 'none', left: `${fit(left, el.offsetWidth, window.innerWidth)}px`, top: `${fit(at.y, el.offsetHeight, window.innerHeight)}px` });
+    place();
+    el.style.transformOrigin = `${at.x - el.offsetLeft}px ${at.y - el.offsetTop}px`;
+    // What is in it may get longer, and stays in the window
+    const o = new ResizeObserver(place);
+    o.observe(el);
+    return () => o.disconnect();
   }, [at]);
-  useEffect(() => {
+  // At once, so that not even a quick Escape is lost
+  useLayoutEffect(() => {
     const el = box.current!;
     (el.querySelector<HTMLElement>('[data-first]') ?? el).focus();
   }, []);
@@ -217,6 +227,39 @@ export function Panel({ name, place, at, close, dim, children }: { name: string;
       <button class={`scrim ${dim ? 'dim' : 'low'}`} aria-label="Close" tabIndex={-1} onClick={close} />
       <section ref={box} role="dialog" aria-modal="true" aria-label={name} tabIndex={-1} class={`panel ${place}`} onKeyDown={key}><Glass /><div class="in">{children}</div></section>
     </>
+  );
+}
+
+/** Where something opens that belongs to a thing: right beside it, on the side where there is room */
+export function beside(e: MouseEvent, edge: Edge | 'under'): Point {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  // With names, a thing is wide, and the pointer is closer than its end
+  const x = e.clientX || r.left + 20;
+  if (edge === 'under') return { x: r.left, y: r.bottom + 6 };
+  if (edge === 'top') return { x: Math.max(r.left, x - 40), y: r.bottom + 4 };
+  if (edge === 'bottom') return { x: Math.max(r.left, x - 40), y: r.top - 4 };
+  return { x: edge === 'left' ? Math.min(r.right + 6, x + 60) : Math.max(r.left - 6, x - 60), y: r.top };
+}
+
+export type Item = null | { name: string; run: () => void; key?: KeyId; note?: string; stop?: boolean; off?: boolean; keep?: boolean };
+/** What can be done with a thing, where the pointer is. `null` is a line between two groups */
+export function Menu({ name, title, at, items, close }: { name: string; title?: ComponentChildren; at: Point; items: Item[]; close: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const key = (e: KeyboardEvent) => {
+    const all = [...box.current!.querySelectorAll<HTMLElement>('.hit:not(:disabled)')];
+    const i = all.indexOf(document.activeElement as HTMLElement);
+    const to = ({ ArrowDown: i + 1, ArrowUp: i < 0 ? -1 : i - 1, Home: 0, End: -1 } as Record<string, number>)[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    all.at(to % all.length)?.focus();
+  };
+  return (
+    <Panel name={name} place="menu here" at={at} close={close}>
+      <div ref={box} role="menu" aria-label={name} onKeyDown={key} onContextMenu={(e) => e.preventDefault()}>
+        {title && <div class="whose">{title}</div>}
+        {items.map((i, n) => (i ? <button key={i.name} role="menuitem" class={`hit ${i.stop ? 'stops' : ''}`} disabled={i.off} onClick={() => { if (!i.keep) close(); i.run(); }}><span class="grow cut">{i.name}</span>{(i.key || i.note) && <span class="where">{i.key ? keysFor(i.key) : i.note}</span>}</button> : <hr key={n} />))}
+      </div>
+    </Panel>
   );
 }
 

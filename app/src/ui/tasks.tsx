@@ -3,6 +3,7 @@ import { LIMIT, type Task } from '../shared/home.ts';
 import type { WorkspaceView } from '../shared/view.ts';
 import { Icon, Panel } from './parts.tsx';
 import { addTask, changeHome, useHome } from './saved.ts';
+import { put, useSort } from './sort.ts';
 
 function Line({ t, change, move, next }: { t: Task; change: (x: Partial<Task> | null) => void; move: (by: number) => void; next: () => void }) {
   return (
@@ -22,7 +23,6 @@ function Line({ t, change, move, next }: { t: Task; change: (x: Partial<Task> | 
 /** The tasks of a workspace, on Home and from the bar */
 export function Tasks({ id, tasks, name = 'Tasks' }: { id: string; tasks: Task[]; name?: string }) {
   const field = useRef<HTMLInputElement>(null);
-  const drag = useRef<string | null>(null);
   const [text, setText] = useState('');
   const save = (all: Task[]) => void changeHome(id, { tasks: [...all.filter((t) => !t.done), ...all.filter((t) => t.done)] });
   const change = (t: Task) => (x: Partial<Task> | null) => save(tasks.flatMap((y) => (y.id === t.id ? (x ? [{ ...y, ...x }] : []) : [y])));
@@ -31,17 +31,14 @@ export function Tasks({ id, tasks, name = 'Tasks' }: { id: string; tasks: Task[]
     if (t) save(tasks.filter((x) => x !== t).toSpliced(Math.max(0, to), 0, t));
   };
   const left = tasks.filter((t) => !t.done).length;
+  const { box, grab } = useSort<HTMLUListElement>({ flat: false, items: tasks.map((t) => t.id), drop: (id, before) => place(id, put(tasks.map((t) => t.id), id, before).indexOf(id)) });
   return (
     <section class="tasks" aria-label="Tasks">
       <header><h2 class="cut">{name}</h2><span>{tasks.length ? (left ? `${left} to do` : 'All done') : 'Nothing to do'}</span></header>
-      <ul onDragOver={(e) => drag.current && e.preventDefault()} onDrop={(e) => {
-        const at = (e.target as HTMLElement).closest<HTMLElement>('[data-task]')?.dataset.task;
-        if (drag.current && at && at !== drag.current) place(drag.current, tasks.findIndex((t) => t.id === at));
-        drag.current = null;
-      }}>
+      <ul ref={box}>
         {tasks.map((t, i) => (
-          <li key={t.id} class="line">
-            <span class="hold" draggable aria-hidden="true" title="Drag to move it" onDragStart={(e) => { drag.current = t.id; e.dataTransfer?.setData('text/plain', t.text); }} />
+          <li key={t.id} class="line" data-sort={t.id}>
+            <span class="hold" aria-hidden="true" title="Drag to move it" onPointerDown={grab(t.id).onPointerDown} />
             <Line t={t} change={change(t)} move={(by) => place(t.id, i + by)} next={() => field.current?.focus()} />
           </li>
         ))}

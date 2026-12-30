@@ -1,9 +1,9 @@
 import type { ComponentChildren } from 'preact';
-import { useRef } from 'preact/hooks';
 import type { KeyId } from '../shared/keys.ts';
 import { type Edge, type Pin, PINS, USUAL_PINS } from '../shared/model.ts';
 import type { View } from '../shared/view.ts';
 import { act, Icon, keysFor, Panel, type Point } from './parts.tsx';
+import { put as putBefore, useSort } from './sort.ts';
 import { Pill } from './timer.tsx';
 
 const LIST: Record<Edge | 'none', string> = { left: 'M7.5 3.5v13', right: 'M12.5 3.5v13', top: 'M2.5 8h15', bottom: 'M2.5 12h15', none: '' };
@@ -28,7 +28,6 @@ export const PinIcon = ({ pin, side = 'left', off = false }: { pin: Pin; side?: 
   </svg>
 );
 const KEY: Partial<Record<Pin, KeyId>> = { home: 'home', timer: 'timer', tasks: 'tasks', jots: 'jots', typing: 'typing', games: 'games', notifications: 'notifications', shot: 'shot', focus: 'focus', catalogue: 'catalogue', layout: 'layout', theme: 'theme' };
-const DRAG = 'dockyard/pin';
 const put = (pins: Pin[]) => void act('look', { pins });
 const moved = (pins: Pin[], p: Pin, to: number) => pins.filter((x) => x !== p).toSpliced(Math.max(0, to), 0, p);
 
@@ -47,13 +46,13 @@ export function Pins({ v, room, on, run, change }: { v: View; /** How many fit *
       </button>
     );
   };
+  const { box, grab } = useSort<HTMLDivElement>({ flat: true, items: shown, drop: (p, before) => put([...(putBefore(shown, p, before) as Pin[]), ...pins.slice(room)]) });
   return (
-    <div class="pins" onContextMenu={(e) => { e.stopPropagation(); change({ x: e.clientX, y: 58 }); }}>
+    <div ref={box} class="pins" onContextMenu={(e) => { e.stopPropagation(); change({ x: e.clientX, y: 58 }); }}>
       {/* The time of a round is there while one runs, also for those who have put its button away */}
       {!shown.includes('timer') && (v.timer || v.focusing) && <Pill v={v} open={() => run('timer')} />}
-      {shown.map((p, i) => (
-        <span key={p} draggable onDragStart={(e) => e.dataTransfer?.setData(DRAG, p)} onDragOver={(e) => { if (e.dataTransfer?.types.includes(DRAG)) e.preventDefault(); }}
-          onDrop={(e) => { const from = e.dataTransfer?.getData(DRAG) as Pin; if (pins.includes(from)) { e.preventDefault(); put(moved(pins, from, i)); } }}>
+      {shown.map((p) => (
+        <span key={p} {...grab(p)}>
           {p === 'timer' ? <Pill v={v} open={() => run('timer')} /> : line(p)}
         </span>
       ))}
@@ -64,7 +63,7 @@ export function Pins({ v, room, on, run, change }: { v: View; /** How many fit *
 /** Chooses what is in the bar */
 export function BarPanel({ v, at, close }: { v: View; at?: Point | undefined; close: () => void }) {
   const { pins } = v.profile.look;
-  const drag = useRef<Pin | null>(null);
+  const { box, grab } = useSort<HTMLUListElement>({ flat: false, items: pins, drop: (p, before) => put(putBefore(pins, p, before) as Pin[]) });
   const rest = (Object.keys(PINS) as Pin[]).filter((p) => !pins.includes(p));
   const same = pins.join() === USUAL_PINS.join();
   const step = (p: Pin, by: number) => {
@@ -75,13 +74,9 @@ export function BarPanel({ v, at, close }: { v: View; at?: Point | undefined; cl
     <Panel name="Top bar" place="right" at={at} close={close}>
       <h2>Top bar</h2>
       <p class="lead">Drag them into the order you like. What you take out is still under the three dots.</p>
-      <ul class="pinlist" onDragOver={(e) => drag.current && e.preventDefault()} onDrop={(e) => {
-        const to = (e.target as HTMLElement).closest<HTMLElement>('[data-pin]')?.dataset.pin as Pin | undefined;
-        if (drag.current && to && to !== drag.current) put(moved(pins, drag.current, pins.indexOf(to)));
-        drag.current = null;
-      }}>
+      <ul ref={box} class="pinlist">
         {pins.map((p, i) => (
-          <li key={p} data-pin={p} draggable onDragStart={(e) => { drag.current = p; e.dataTransfer?.setData('text/plain', PINS[p]); }}>
+          <li key={p} data-sort={p} onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) grab(p).onPointerDown(e); }}>
             <span class="hold" aria-hidden="true" /><PinIcon pin={p} /><b class="grow">{PINS[p]}</b>
             <button class="take" aria-label={`Move ${PINS[p]} to the left`} disabled={!i} onClick={() => step(p, -1)}><Icon name="up" /></button>
             <button class="take" aria-label={`Move ${PINS[p]} to the right`} disabled={i === pins.length - 1} onClick={() => step(p, 1)}><Icon name="down" /></button>

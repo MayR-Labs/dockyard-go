@@ -254,6 +254,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       m.moveWorkspace(p(), id, Math.sign(by));
       to.changed(true);
     },
+    placeWorkspace(id: string, index: number) {
+      if (Number.isInteger(index)) m.placeWorkspace(p(), id, index);
+      to.changed(true);
+    },
     async removeWorkspace(id: string) {
       const x = p().workspaces.find((y) => y.id === id);
       if (!x || p().workspaces.length === 1) return false;

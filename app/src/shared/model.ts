@@ -293,9 +293,10 @@ export function moveApp(p: Profile, id: string, to: string, index?: number): voi
   target.open ??= id;
 }
 
-export function moveWorkspace(p: Profile, id: string, by: number): void {
+export function moveWorkspace(p: Profile, id: string, by: number): void { placeWorkspace(p, id, p.workspaces.findIndex((w) => w.id === id) + by); }
+
+export function placeWorkspace(p: Profile, id: string, to: number): void {
   const i = p.workspaces.findIndex((w) => w.id === id);
-  const to = i + by;
   if (i < 0 || to < 0 || to >= p.workspaces.length) return;
   p.workspaces.splice(to, 0, ...p.workspaces.splice(i, 1));
 }
