@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { clipboard, ipcMain, Menu, type MenuItemConstructorOptions, powerMonitor, type WebContents, type WebFrameMain } from 'electron';
 import { type Listed, offered, type Secret, siteName, siteOf } from '../../shared/secrets.ts';
-import { type SignPlace, type Signed, type SignWish, signWork } from '../../shared/sign.ts';
+import type { SignPlace, Signed, SignWish } from '../../shared/sign.ts';
 import type { PassAsk, PassView } from '../../shared/view.ts';
 import type { Dockyard } from '../dockyard.ts';
 import { popupsOf } from '../page.ts';
@@ -23,7 +23,7 @@ const WAITS = 2 * MINUTE;
 const COPIED = Number(process.env.DOCKYARD_TEST_COPIED) || 30_000;
 
 /** Somebody signed in, and is asked whether to keep that */
-interface Ask { app: string; site: string; login: string; user: string; password: string; shown: boolean; until: number; /** Dockyard made it */ made: boolean }
+interface Ask { app: string; site: string; login: string; user: string; password: string; shown: boolean; until: number; /** Dockyard made it, and has kept it under this name already */ made: string | null }
 
 export class Keeper {
   readonly vault: Vault;
@@ -39,7 +39,7 @@ export class Keeper {
   #n = 0;
   readonly #answers = new Map<number, { frame: WebFrameMain; done: (x: unknown) => void }>();
   /** What is in a file, until somebody says yes to it. It is never written anywhere */
-  #file: Brought | null = null;
+  #file: (Brought & { path: string; text: string }) | null = null;
 
   constructor(to: Dockyard, dir: string) {
     this.#to = to;
@@ -55,7 +55,10 @@ export class Keeper {
 
   /** The same, for what is drawn. Its time may be over just now */
   #all(): Listed[] { try { return this.#open ? this.list() : []; } catch { return []; } }
-  #shut(): void { this.#list = null; this.#sites.clear(); this.#file = null; this.#steps.clear(); }
+  #shut(): void {
+    this.#list = null; this.#sites.clear(); this.#file = null; this.#steps.clear();
+    for (const [app, a] of this.#asks) if (a.made) this.#asks.delete(app); // it is kept, and only its name was asked for
+  }
 
   list(): Listed[] {
     if (!this.#list) {
@@ -69,7 +72,7 @@ export class Keeper {
   view(): PassView {
     const v = this.vault;
     const sync = this.#to.sync;
-    return { state: v.state, count: v.count, minutes: v.minutes, left: v.left, nevers: v.nevers, synced: sync.on, stale: sync.on && v.state !== 'none' && v.sync > 0 && sync.epoch > v.sync, asks: [...this.#asks.values()].filter((a) => a.shown).map(({ app, site, user, made }): PassAsk => ({ app, site: siteName(site), user, made, change: this.#all().some((x) => x.site === site && x.user === user) })) };
+    return { state: v.state, count: v.count, minutes: v.minutes, left: v.left, nevers: v.nevers, lost: v.lost, synced: sync.on, own: sync.on && v.own, stale: sync.on && v.state !== 'none' && v.sync > 0 && sync.epoch > v.sync, asks: [...this.#asks.values()].filter((a) => a.shown).map(({ app, site, user, made }): PassAsk => ({ app, site: siteName(site), user, made: made !== null, change: this.#all().some((x) => x.site === site && x.user === user && x.id !== made) })) };
   }
   /** For the bar above a page: how many there are for it, or null if it has nothing to do with passwords */
   keysOf(app: string): number | null {
@@ -99,7 +102,8 @@ export class Keeper {
     const code = newRecovery();
     if (sync.on) {
       await sync.is(password);
-      await sync.recoveryTo(code);
+      if (this.vault.state !== 'none') throw new VaultError('other', 'There are passwords on another computer of yours, and they have just come here. Unlock them with the same password.');
+      await sync.recoveryTo(code, null);
     }
     await this.vault.make(password, code, sync.epoch);
     return { recovery: code };
@@ -111,14 +115,24 @@ export class Keeper {
 
   /** Without a sync. With one, its password is changed there, and this one along with it */
   async password(password: string): Promise<true> { await this.vault.password(password); return true; }
-  recovery(): { recovery: string } { const code = newRecovery(); this.vault.recovery(code); return { recovery: code }; }
-  /** The sync has a new key, and this didn't get one, because the Dockyard that did it was too old or this was locked */
+  async recovery(): Promise<{ recovery: string }> { const code = newRecovery(); await this.vault.recovery(code); return { recovery: code }; }
+  /** The sync has a new key, and this didn't get one, because this was locked then or the Dockyard that did it was too old */
   async renew(password: string): Promise<{ recovery: string }> {
     const { sync } = this.#to;
     if (!this.#open) throw new VaultError('locked', 'Unlock your passwords first.');
     const code = newRecovery();
-    if (sync.on) { await sync.is(password); await sync.recoveryTo(code); }
-    await this.vault.renew(password, code, sync.epoch);
+    if (sync.on) { await sync.is(password); await sync.recoveryTo(code, () => this.vault.readyNew(password, code, sync.epoch)); }
+    else await this.vault.renew(password, code, 0);
+    return { recovery: code };
+  }
+  /** What came from another computer opens with nothing that somebody knows, and what was here before still does */
+  async back(password: string): Promise<{ recovery: string }> {
+    const { sync } = this.#to;
+    const code = newRecovery();
+    const ready = () => this.vault.readyBack(password, code, sync.epoch);
+    // After “I lost a computer” the one from before is rightly no good any more. The sync knows which one is
+    if (sync.on) { await sync.is(password); await sync.recoveryTo(code, ready); }
+    else (await ready())();
     return { recovery: code };
   }
 
@@ -138,16 +152,16 @@ export class Keeper {
 
   // ---------- filling ----------
 
-  /** The page of an app, and its frames of the very same site. Those of others get nothing, and aren't asked either */
-  #frames(wc: WebContents): { site: string; frames: WebFrameMain[] } | null {
+  /** The page of an app. A frame in it gets nothing, not even one of the same site: only in the page itself does this run apart from its scripts */
+  #page(wc: WebContents): { site: string; frame: WebFrameMain } | null {
     const top = wc.isDestroyed() ? null : wc.mainFrame;
     const site = top && siteOf(top.url);
     if (!top || !site || top.origin !== site) return null; // an address can be shown while another page is there, or a sandbox
-    return { site, frames: [top, ...top.framesInSubtree.filter((f) => f !== top && !f.detached && f.origin === site)].slice(0, 12) };
+    return { site, frame: top };
   }
   /** It goes to this one document. If another one takes its place, it is lost on the way and nobody has it */
   #say(wc: WebContents, frame: WebFrameMain, wish: SignWish): Promise<unknown> {
-    if (frame !== wc.mainFrame) return Promise.race([frame.executeJavaScript(`(${signWork.toString()})(${JSON.stringify(wish)})`), new Promise((r) => setTimeout(r, 1500, null))]).catch(() => null);
+    if (frame !== wc.mainFrame) return Promise.resolve(null);
     const n = ++this.#n;
     return new Promise((done) => {
       const end = (x: unknown) => { clearTimeout(late); this.#answers.delete(n); done(x); };
@@ -157,17 +171,11 @@ export class Keeper {
     });
   }
   async #look(wc: WebContents): Promise<{ site: string; frame: WebFrameMain; is: SignPlace } | null> {
-    const at = this.#frames(wc);
-    if (!at) return null;
-    let names: { site: string; frame: WebFrameMain; is: SignPlace } | null = null;
-    for (const frame of at.frames) {
-      const x = (await this.#say(wc, frame, { do: 'look' })) as Partial<SignPlace> | null;
-      if (typeof x?.key !== 'string') continue;
-      const is: SignPlace = { key: x.key, user: x.user === true, password: x.password === true, fresh: x.fresh === true, most: Number.isInteger(x.most) ? Number(x.most) : 0 };
-      if (is.password || is.fresh) return { site: at.site, frame, is };
-      if (is.user) names ??= { site: at.site, frame, is };
-    }
-    return names;
+    const at = this.#page(wc);
+    const x = at && ((await this.#say(wc, at.frame, { do: 'look' })) as Partial<SignPlace> | null);
+    if (typeof x?.key !== 'string') return null;
+    const is: SignPlace = { key: x.key, user: x.user === true, password: x.password === true, fresh: x.fresh === true, most: Number.isInteger(x.most) ? Number(x.most) : 0 };
+    return is.password || is.fresh || is.user ? { ...at!, is } : null;
   }
   /** Only now, right before, is the address looked at that counts. Chromium says it, not the page */
   async #put(wc: WebContents, at: { site: string; frame: WebFrameMain; is: SignPlace }, what: { user?: string; password?: string; fresh?: string }): Promise<{ user: boolean; password: boolean }> {
@@ -208,10 +216,12 @@ export class Keeper {
     const at = await this.#look(wc);
     if (!at?.is.fresh) return this.#to.toast(wc, { text: 'There is no field for a new password here' });
     const password = this.made(kind, 20, at.is.most);
-    const did = await this.#put(wc, at, { fresh: password });
-    if (!did.password) return this.#to.toast(wc, { text: 'It couldn’t be filled in here' });
     const typed = (await this.#say(wc, at.frame, { do: 'grab' })) as Partial<Signed> | null;
-    this.#asks.set(app, { app, site: at.site, login, user: typeof typed?.user === 'string' ? typed.user : '', password, shown: true, until: Date.now() + WAITS, made: true });
+    const user = (typeof typed?.user === 'string' ? typed.user : '').slice(0, 300);
+    const made = this.vault.add({ site: at.site, login, user, password });
+    const did = await this.#put(wc, at, { fresh: password });
+    if (!did.password) { this.vault.remove(made); return this.#to.toast(wc, { text: 'It couldn’t be filled in here' }); }
+    this.#asks.set(app, { app, site: at.site, login, user, password, shown: true, until: Date.now() + WAITS, made });
     this.#later(app);
     this.#to.changed();
   }
@@ -235,7 +245,7 @@ export class Keeper {
   async menu(wc: WebContents, app: string, login: string): Promise<MenuItemConstructorOptions[]> {
     if (!this.keeps) return [];
     if (!this.#open) return [{ label: 'Unlock passwords', click: () => this.#to.windowOf(app)?.tell('command', 'pass') }];
-    const at = this.#frames(wc);
+    const at = this.#page(wc);
     const mine = offered(this.list(), at?.site ?? null, login);
     const place = await this.#look(wc);
     const safe = (f: Promise<void>) => void f.catch((e: unknown) => this.#to.toast(wc, { text: e instanceof Error ? e.message : 'That didn’t work' }));
@@ -285,8 +295,13 @@ export class Keeper {
       const named = this.#names.get(w.app);
       const user = text(x?.user, 300) || (named && named.site === w.site && Date.now() - named.at < 5 * MINUTE ? named.user : '');
       const there = this.#asks.get(w.app);
-      if (there?.shown && there.password === password && there.site === w.site) { if (user && !there.user) { there.user = user; this.#to.changed(); } return; }
-      const ask: Ask = { ...w, user, password, shown: false, until: Date.now() + WAITS, made: false };
+      if (there?.shown && there.password === password && there.site === w.site) {
+        there.until = Date.now() + WAITS;
+        this.#later(w.app);
+        if (user && !there.user) { there.user = user; if (there.made && this.#open) this.#named(there.made, user); this.#to.changed(); }
+        return;
+      }
+      const ask: Ask = { ...w, user, password, shown: false, until: Date.now() + WAITS, made: null };
       this.#asks.set(w.app, ask);
       this.#later(w.app);
       void this.#watch(e.sender, ask);
@@ -299,8 +314,8 @@ export class Keeper {
       if (this.#asks.get(ask.app) !== ask) return;
       if (wc.isDestroyed()) break; // a window for signing in closes when it is done
       if (wc.isLoadingMainFrame()) { gone = 0; continue; }
-      const at = this.#frames(wc);
-      const x = at ? ((await this.#say(wc, at.frames[0]!, { do: 'look' })) as Partial<SignPlace> | null) : null;
+      const at = this.#page(wc);
+      const x = at ? ((await this.#say(wc, at.frame, { do: 'look' })) as Partial<SignPlace> | null) : null;
       if (at && !x) { gone = 0; continue; } // it is on its way to another page
       gone = x?.password || x?.fresh ? 0 : gone + 1;
     }
@@ -311,6 +326,7 @@ export class Keeper {
     this.#later(ask.app);
     this.#to.changed();
   }
+  #named(id: string, user: string): void { try { this.vault.change(id, { user }); } catch { /* it was deleted meanwhile */ } }
   #known(ask: Ask): boolean { return this.#all().some((x) => x.site === ask.site && (x.user === ask.user || !ask.user) && this.vault.get(x.id).password === ask.password); }
   #later(app: string): void {
     const ask = this.#asks.get(app);
@@ -324,16 +340,18 @@ export class Keeper {
     if (!ask) return 'done';
     if (yes !== 'save') {
       if (yes === 'never') this.vault.never(ask.site, true);
+      if (ask.made && this.#open) this.vault.remove(ask.made);
       this.#drop(app);
       return 'done';
     }
     if (!this.#open) { ask.until = Date.now() + WAITS; this.#later(app); return 'locked'; }
     if (typeof user === 'string') ask.user = user.trim().slice(0, 300);
-    if (this.#known(ask)) { this.#drop(app); return 'known'; }
-    const same = offered(this.list(), ask.site, ask.login).filter((x) => x.user === ask.user);
+    if (!ask.made && this.#known(ask)) { this.#drop(app); return 'known'; }
+    const same = offered(this.list(), ask.site, ask.login).filter((x) => x.user === ask.user && x.id !== ask.made);
     // Of two with the same name, the one of this login is meant
     const old = same.find((x) => x.login === ask.login) ?? (same.length === 1 ? same[0] : undefined);
-    if (old) this.vault.change(old.id, { password: ask.password });
+    if (old) { this.vault.change(old.id, { password: ask.password }); if (ask.made) this.vault.remove(ask.made); }
+    else if (ask.made) this.#named(ask.made, ask.user);
     else this.vault.add({ site: ask.site, login: ask.login, user: ask.user, password: ask.password });
     this.#drop(app);
     return 'done';
@@ -341,22 +359,22 @@ export class Keeper {
 
   // ---------- from other places, and to them ----------
 
-  read(text: string): { from: string; found: number; there: number; left: string[]; codes: number } | null {
+  read(text: string, file: string): { from: string; found: number; there: number; left: string[]; codes: number } | null {
     const b = bring(text);
     if (!b) return null;
     this.vault.touch();
-    this.#file = b;
+    this.#file = { ...b, path: file, text };
     return { from: b.from, found: b.found.length, there: this.vault.count, left: b.left.slice(0, 50), codes: b.codes };
   }
   /** `login`: an app of the same site is the best guess for where it belongs */
-  bringIn(): number {
+  bringIn(): { n: number; path: string; text: string } {
     const b = this.#file;
-    if (!b) return 0;
+    if (!b) return { n: 0, path: '', text: '' };
     const logins = new Map<string, Set<string>>();
     for (const a of this.#to.state.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps))) { const s = siteOf(a.url); if (s) logins.set(s, (logins.get(s) ?? new Set()).add(a.login)); }
     const n = this.vault.addAll(b.found.map((x) => { const l = logins.get(x.site); return { ...x, login: l?.size === 1 ? [...l][0]! : '' }; }));
     this.#file = null;
-    return n;
+    return { n, path: b.path, text: b.text };
   }
   async takeOut(password: string, file: string): Promise<string> {
     if (!this.#open) throw new VaultError('locked', 'Unlock your passwords first.');
@@ -366,24 +384,23 @@ export class Keeper {
     return file;
   }
 
-  async wipe(password: string): Promise<true> {
-    if (!(await this.vault.is(password))) throw new VaultError('wrong', 'That isn’t the password.');
+  /** Whoever forgot the password can still begin anew. That gives nobody anything: the file could be deleted as well */
+  wipe(): void {
     this.#to.sync.noSecrets();
     this.vault.wipe();
     this.#to.sync.saved();
-    return true;
   }
 
   /** The last chance to be clean */
-  end(): void { this.vault.lock(); this.#asks.clear(); this.#names.clear(); if (copied) clean(); }
+  end(): Promise<void> | null { this.vault.lock(); this.#asks.clear(); this.#names.clear(); return copied ? clean() : null; }
 }
 
 let copied = '';
-const clean = () => { const was = copied; copied = ''; void Promise.resolve(clipboard.readText()).then((now) => { if (was && now === was) clipboard.clear(); }); };
+const clean = async (): Promise<void> => { const was = copied; copied = ''; if (was && (await clipboard.readText()) === was) await clipboard.clear(); };
 let timer: NodeJS.Timeout | null = null;
 function copyFor(text: string, ms: number): void {
   clipboard.writeText(text);
   if (timer) clearTimeout(timer);
   copied = ms ? text : '';
-  if (ms) timer = setTimeout(clean, ms);
+  if (ms) timer = setTimeout(() => void clean().catch(() => {}), ms);
 }

@@ -12,15 +12,21 @@ export interface Signed { user: string; password: string; fresh: boolean }
 
 export function signWork(wish: SignWish): unknown {
   type In = HTMLInputElement;
-  const own = globalThis as { dockyardSign?: { key: string; user: In | null; now: In | null; fresh: In[] }; dockyardAt?: WeakRef<Element> };
+  /** `dockyardWas`: fields that were for a password at some time. `dockyardTyped`: those that somebody wrote in, and not only the page */
+  const own = globalThis as { dockyardSign?: { key: string; user: In | null; now: In | null; fresh: In[] }; dockyardAt?: WeakRef<Element>; dockyardWas?: WeakSet<Element>; dockyardTyped?: WeakSet<Element> };
+  const was = (own.dockyardWas ??= new WeakSet());
+  const typed = (own.dockyardTyped ??= new WeakSet());
   const inputs = (e: ParentNode, out: In[] = []): In[] => { for (const x of e.querySelectorAll('*')) { if (x instanceof HTMLInputElement) out.push(x); if (x.shadowRoot) inputs(x.shadowRoot, out); } return out; };
   // What nobody sees gets nothing, whatever it says that it is
-  const seen = (e: In) => { const r = e.getBoundingClientRect(); return !e.disabled && !e.readOnly && r.width > 8 && r.height > 8 && r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left < Math.max(innerWidth, document.documentElement.scrollWidth) && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }); };
+  const seen = (e: In) => { const r = e.getBoundingClientRect(); return !e.disabled && !e.readOnly && r.width > 8 && r.height > 8 && r.right + scrollX > 0 && r.bottom + scrollY > 0 && r.left < Math.max(innerWidth, document.documentElement.scrollWidth) && e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !cut(e, r); };
+  // Something around it may leave nothing of it to see
+  const cut = (e: In, r: DOMRect) => { for (let p = e.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) if (/hidden|clip/.test(getComputedStyle(p).overflow)) { const q = p.getBoundingClientRect(); if (Math.min(r.right, q.right) - Math.max(r.left, q.left) < 8 || Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) < 8) return true; } return false; };
   const all = inputs(document);
+  for (const e of all) if (e.type === 'password') was.add(e);
   const words = (e: In) => `${e.name} ${e.id} ${e.placeholder} ${e.ariaLabel ?? ''} ${[...(e.labels ?? [])].map((l) => l.textContent).join(' ')}`.toLowerCase().slice(0, 400);
   const auto = (e: In) => (e.getAttribute('autocomplete') ?? '').toLowerCase();
   // “Show the password” makes a text of it, and it is still one
-  const secret = (e: In) => e.type === 'password' || /(current|new)-password/.test(auto(e));
+  const secret = (e: In) => was.has(e) || /(current|new)-password/.test(auto(e));
   const secrets = all.filter((e) => secret(e) && seen(e));
   const at = own.dockyardAt?.deref();
   const main = secrets.find((e) => e === at) ?? secrets.find((e) => at instanceof HTMLInputElement && e.form && e.form === at.form) ?? secrets.find((e) => auto(e).includes('current-password')) ?? secrets[0] ?? null;
@@ -52,7 +58,7 @@ export function signWork(wish: SignWish): unknown {
     return { key: own.dockyardSign.key, user: Boolean(user), password: Boolean(now), fresh: fresh.length > 0, most: most.length ? Math.min(...most) : 0 } satisfies SignPlace;
   }
   if (wish.do === 'grab') {
-    const password = (fresh.find((e) => e.value) ?? now)?.value ?? '';
+    const password = [...fresh, now].find((e) => e?.value && typed.has(e))?.value ?? '';
     // Google keeps the name of the first step in a field that isn't seen
     const name = user?.value || (main && all.find((e) => e !== main && !secret(e) && e.value && (auto(e).includes('username') || /^(email|username|identifier|hiddenemail)$/i.test(e.name || e.id)))?.value) || '';
     return { user: name.trim().slice(0, 300), password: password.slice(0, 1000), fresh: fresh.some((e) => e.value) } satisfies Signed;
@@ -73,7 +79,7 @@ export function signWork(wish: SignWish): unknown {
     return true;
   };
   const did = { user: put(found.user, wish.user), password: put(found.now, wish.password) };
-  if (wish.fresh) for (const e of found.fresh) did.password = put(e, wish.fresh) || did.password;
+  if (wish.fresh) for (const e of found.fresh) if (put(e, wish.fresh)) { did.password = true; typed.add(e); }
   const last = did.password ? (found.now ?? found.fresh.at(-1)) : found.user;
   last?.focus({ preventScroll: true }); // Enter signs in, if they want to
   return did;

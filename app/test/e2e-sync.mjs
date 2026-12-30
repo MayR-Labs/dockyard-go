@@ -143,7 +143,7 @@ await step('a new password doesn’t disturb the others, and a new key asks them
   await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), await act(desk, 'passLock'), /changed it on another computer/.test((await act(desk, 'passUnlock', word)).error)), 'the new password here too');
   await good(act(desk, 'passUnlock', 'another good one'));
   await act(lap, 'passLock');
-  assert.match((await act(lap, 'syncRenew', 'a third good one', '')).error, /Unlock your passwords first/);
+  assert.match((await act(lap, 'syncPassword', 'a third good one', '')).error, /Unlock your passwords first/);
   await good(act(lap, 'passUnlock', 'another good one'));
   await act(desk, 'renameWorkspace', first(desk).id, 'Noon');
   await wait(200);
@@ -159,6 +159,19 @@ await step('a new password doesn’t disturb the others, and a new key asks them
   await until(async () => (await act(desk, 'syncNow'), await act(desk, 'passLock'), (await act(desk, 'passUnlock', 'a third good one')) === true), 'the passwords with the new one');
   assert.equal((await pass(desk)).eve, 'lap-secret-3');
   assert.equal((await act(desk, 'passState')).stale, false);
+});
+await step('a lost computer can’t wait for a password: with locked passwords there is a new key too, and they follow', async () => {
+  await act(lap, 'passLock');
+  await good(act(lap, 'syncRenew', 'a fourth good one', ''));
+  assert.equal((await act(lap, 'passState')).stale, true);
+  await good(act(lap, 'passUnlock', 'a third good one'));
+  assert.match((await act(lap, 'passRenew', 'a third good one')).error, /isn’t the password of your sync/);
+  const { recovery } = await good(act(lap, 'passRenew', 'a fourth good one'));
+  assert.equal((await act(lap, 'passState')).stale, false);
+  await until(async () => (await act(desk, 'syncNow'), (await act(desk, 'syncState')).state === 'password'), 'it asks again');
+  await good(act(desk, 'syncUnlock', recovery));
+  await until(async () => (await act(desk, 'syncNow'), await act(desk, 'passLock'), (await act(desk, 'passUnlock', recovery)) === true), 'one recovery key for both');
+  assert.equal((await pass(desk)).eve, 'lap-secret-3');
 });
 const { readAddress } = await import('../src/main/sync/address.ts');
 const shelf = async () => {
@@ -177,7 +190,7 @@ await step('one that is disconnected and comes back brings what was done on it, 
   await wait(200);
   await act(desk, 'syncNow');
   await good(act(lap, 'syncLook', url));
-  await good(act(lap, 'syncEnter', 'a third good one'));
+  await good(act(lap, 'syncEnter', 'a fourth good one'));
   await act(lap, 'syncJoin', 'join', 'Laptop', false);
   await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), JSON.stringify(first(desk).jots) === JSON.stringify(first(lap).jots) && ['while away', 'meanwhile here'].every((x) => first(desk).jots.some((j) => j.text === x))), 'both texts at both');
   assert.equal(first(lap).home.tasks.length, 1);
@@ -229,7 +242,7 @@ await step('a new key can’t be taken back for an old one', async () => {
   assert.equal(await s.renew({ ...v, seq: now.seq + 5 }, now, rows, all), true);
   await until(async () => (await act(desk, 'syncNow'), (await act(desk, 'syncState')).state === 'older'), 'that it is an older one');
   assert.match((await act(desk, 'syncAgain')).error, /before its key was a new one/);
-  assert.match((await act(desk, 'syncUnlock', 'a third good one')).error, /before its key was a new one/);
+  assert.match((await act(desk, 'syncUnlock', 'a fourth good one')).error, /before its key was a new one/);
   // As it was, for the steps after this
   await s.destroy();
   await s.create({ ...now, seq: 0, trail: '' });

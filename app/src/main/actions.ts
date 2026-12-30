@@ -49,6 +49,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
   const sure = async (message: string, detail: string, yes: string) =>
     (await dialog.showMessageBox(w.win, { type: 'warning', message, detail, buttons: [yes, 'Cancel'], defaultId: 1, cancelId: 1 })).response === 0;
   const count = (n: number) => (n === 1 ? '1 app' : `${n} apps`);
+  const wipePasswords = async () => {
+    const n = to.keeper.vault.count;
+    if (!(await sure(`Delete ${n === 1 ? 'the one password' : `all ${n} passwords`}?`, `They can’t be brought back.${to.sync.on ? ' They are deleted on your other computers too.' : ''} Your accounts on those sites aren’t touched.`, 'Delete all passwords'))) return false;
+    to.keeper.wipe();
+    return true;
+  };
 
   return {
     ready: () => w.ready(),
@@ -557,13 +563,26 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     passKey: (id: string) => to.keeper.key(own(id).app.id),
     passFill: (id: string, one: string) => to.keeper.answer(async () => { const p = page(id); if (p && !p.gone) await to.keeper.fill(p.contents, String(one)); return true; }),
     passAnswer: (id: string, yes: string, user?: string) => to.keeper.answer(() => to.keeper.answered(own(id).app.id, yes === 'save' ? 'save' : yes === 'never' ? 'never' : 'no', user)),
-    passRead: (text: string) => to.keeper.answer(() => { const x = to.keeper.read(String(text).slice(0, 20_000_000)); if (!x) throw new Error('There are no passwords in that file. It has to be a CSV file from a browser or a password manager.'); return x; }),
-    passBring: () => to.keeper.answer(() => to.keeper.bringIn()),
+    passRead: (text: string, file = '') => to.keeper.answer(() => { const x = to.keeper.read(String(text).slice(0, 20_000_000), String(file)); if (!x) throw new Error('There are no passwords in that file. It has to be a CSV file from a browser or a password manager.'); return x; }),
+    /** The file has all of them in the open, so it should go. Only that very file, and only after a yes */
+    passBring: () => to.keeper.answer(async () => {
+      const { n, path: file, text } = to.keeper.bringIn();
+      const same = async () => path.isAbsolute(file) && (await fs.promises.readFile(file, 'utf8').catch(() => null))?.replace(/^\uFEFF/, '') === text.replace(/^\uFEFF/, '');
+      const gone = (await same()) && (await sure('Delete the file that they came from?', `Everybody who gets it can read all the passwords in it. It is deleted at once, and doesn’t go to the bin.\n\n${file}`, 'Delete the file')) && (await same()) && (await fs.promises.rm(file).then(() => true, () => false));
+      return { n, gone };
+    }),
     passTake: (password: string) => to.keeper.answer(() => to.keeper.takeOut(String(password), freeName(electron.getPath('downloads'), 'Dockyard passwords.csv'))),
     passWipe: (password: string) => to.keeper.answer(async () => {
       if (!(await to.keeper.vault.is(String(password)))) throw new Error('That isn’t the password.');
-      if (!(await sure(`Delete all ${to.keeper.vault.count} passwords?`, `They can’t be brought back.${to.sync.on ? ' They are deleted on your other computers too.' : ''} Your accounts aren’t touched.`, 'Delete all passwords'))) return false;
-      return to.keeper.wipe(String(password));
+      return wipePasswords();
+    }),
+    /** Somebody forgot the password and has no recovery key. There is nothing else that they could do */
+    passForget: () => to.keeper.answer(wipePasswords),
+    passBack: (password: string) => to.keeper.answer(() => to.keeper.back(String(password))),
+    passLost: async (back: boolean) => to.keeper.answer(async () => {
+      if (back) to.keeper.vault.bringBack();
+      else if (await sure(`Delete ${to.keeper.vault.lost} passwords here too?`, 'They were deleted on another computer. After this they can’t be brought back.', 'Delete them')) to.keeper.vault.letGo();
+      return true;
     }),
     /** The names of the logins, to say which one a password belongs to */
     passLogins: () => [...new Map(s().profiles.flatMap(m.appsOf).map((a) => [a.login, { login: a.login, name: a.label ? `${a.name}, ${a.label}` : a.name, url: a.url }])).values()],

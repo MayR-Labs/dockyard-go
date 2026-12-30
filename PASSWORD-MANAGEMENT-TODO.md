@@ -1,6 +1,13 @@
-# Password management: what to build for 0.3
+# Password management, for 0.4
 
-Nothing of this is built yet. It is the plan, with the rules that were agreed on 30 December 2026. Sync, which it stands on, is in 0.2: see [docs/sync.md](docs/sync.md).
+**It is built, and not released.** This was the plan, with the rules that were agreed on 30 December 2026. How it turned out is in [docs/passwords.md](docs/passwords.md). What is left before it goes out is under [Before it is released](#before-it-is-released).
+
+What is different from the plan:
+
+- **Frames** get nothing at all, not even those of the same site. Our code would run there where the page can reach it.
+- **Rule 6 on Linux:** the system doesn't tell when the screen is locked, so there only sleep, the time and the end of Dockyard count.
+- **A new password** made by Dockyard is kept at once, and asked about afterwards.
+- `match.ts` became [`shared/secrets.ts`](app/src/shared/secrets.ts), what finds the fields is [`shared/sign.ts`](app/src/shared/sign.ts), and `keeper.ts` stands between the vault and the pages.
 
 ## In short
 
@@ -66,7 +73,7 @@ No new table. Entries go in `dockyard_records` as the kind `secret`, so merging,
 
 The passwords key, locked, goes along as a record `secretkey`.
 
-**Old and new side by side:** a computer that still has 0.2 leaves kinds that it doesn't know alone, and carries them. A test in `app/test/sync.test.ts` makes sure of it (*what a newer Dockyard has there, and this one doesn't know, stays as it was*). So `FORMAT` doesn't have to go up. But **I lost a computer**, done on a computer with 0.2, makes no new passwords key. 0.3 has to notice that and say so.
+**Old and new side by side:** a computer that still has 0.2 leaves kinds that it doesn't know alone, and carries them. A test in `app/test/sync.test.ts` makes sure of it (*what a newer Dockyard has there, and this one doesn't know, stays as it was*). So `FORMAT` doesn't have to go up. But **I lost a computer**, done on a computer with 0.2, makes no new passwords key. The Dockyard that has passwords notices that and says so.
 
 ### One entry
 
@@ -122,9 +129,9 @@ If the same entry is changed on two computers at once, both are kept and the per
 | :-- | :-- | :-- |
 | A | `vault.ts`, the file, locking by itself, tests | A stolen file, a wrong password and a damaged file are in the tests |
 | B | The list, make, copy, take out | It can be used without filling |
-| C | Fill: finding fields, exact site, one click, two steps | The twenty most used apps of the catalogue work |
+| C | Fill: finding fields, exact site, one click, two steps | The twenty most used apps of the catalogue work. *Of 28 well-known sign-in pages, 25 show a field that Dockyard finds. None was tried with a real account* |
 | D | Save after a sign-in | The question comes once, and *Never* is kept |
-| E | Sync, with 0.2 and 0.3 side by side | Three computers, one of them old, in the same tests as now |
+| E | Sync, with an old and a new one side by side | Three computers, one of them old, in the same tests as now |
 | F | Bring in, backup | Files of all six are in the tests |
 | G | The words, the docs, and somebody from outside | See below |
 
@@ -137,15 +144,19 @@ If the same entry is changed on two computers at once, both are kept and the per
 
 ## Before it is released
 
-- [ ] Somebody who does this for a living looks at `src/main/passwords` and `src/main/sync`, and what they found is fixed.
-- [ ] `SECURITY.md`, with an address for people who find a hole, and how fast we answer.
-- [ ] An update for a hole reaches people quickly. Today `dockyard update` has to be run by hand. Dockyard should at least say in the window that there is a new version.
-- [ ] The words are true again. *Dockyard never sees your passwords* is in the README, `docs/logins.md`, and on the site in the questions and on the page about privacy. New: *Dockyard keeps your passwords only if you ask it to, locked with a key that only you have.*
-- [ ] `docs/passwords.md` says how it is locked, as `docs/sync.md` does.
+- [ ] Somebody who does this for a living looks at `src/main/passwords` and `src/main/sync`, and what they found is fixed. *An AI that hadn't written the code went through it on 30 December 2026. It found 19 things, all about losing passwords, being locked out or a page asking for attention, and none that gave a password to another site. They are fixed, with tests. That doesn't replace a person.*
+- [ ] Somebody signs in with real accounts to the twenty most used apps, on a Mac, Windows and Linux: keep, fill, and make a new one.
+- [x] `SECURITY.md`, with an address for people who find a hole, and how fast we answer. *The times in it are a promise: three working days for an answer, ten for a plan. Please confirm them.*
+- [x] An update for a hole reaches people quickly. The window says when there is a new version. `dockyard update` still has to be run by hand.
+- [ ] The words are true again. The README and `docs/logins.md` are done. *Dockyard never sees your passwords* is still on the site, in the questions and on the page about privacy, because it is true for 0.3. It changes together with the release. New: *Dockyard keeps your passwords only if you ask it to, locked with a key that only you have.*
+- [x] `docs/passwords.md` says how it is locked, as `docs/sync.md` does.
+
+## Decided
+
+1. Codes for the second step aren't in it. Both steps would lie in one place.
+2. An entry is offered in every app of that site, those of the same login first.
+3. It locks after 15 minutes, and the person can choose from 5 minutes to 4 hours.
 
 ## Still to decide
 
-1. Codes for the second step: in the same place as the passwords, or not at all? *Suggestion: not in 0.3.*
-2. Is an entry offered only in the app with the same login, or in every app of that site? *Suggestion: the same login first, the others below it.*
-3. After how long does it lock? *Suggestion: 15 minutes, and the person can choose from 5 minutes to 4 hours.*
-4. Who looks at it from outside, and what may it cost?
+Who looks at it from outside, and what may it cost?

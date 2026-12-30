@@ -82,10 +82,10 @@ export class Store {
   }
 }
 
-/** There is never half a file. Only this user of the computer can read it */
-export function writeSafely(file: string, text: string): void {
+/** There is never half a file. Only this user of the computer can read it. `sure`: it is on the disk itself before this ends, also if the power fails */
+export function writeSafely(file: string, text: string, sure = false): void {
   const next = `${file}.next`;
-  fs.writeFileSync(next, text, { mode: 0o600 });
+  fs.writeFileSync(next, text, { mode: 0o600, flush: sure });
   for (let left = 12; ; left--) {
     try {
       return fs.renameSync(next, file);

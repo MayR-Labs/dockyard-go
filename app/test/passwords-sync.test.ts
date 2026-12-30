@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { allGone, fromRecords, toChanges } from '../src/main/passwords/carry.ts';
-import { Vault, VaultError } from '../src/main/passwords/vault.ts';
+import { type Lock, Vault, VaultError } from '../src/main/passwords/vault.ts';
 import { newRecovery } from '../src/main/sync/crypto.ts';
 import type { Rec } from '../src/shared/sync/records.ts';
 import { newKept, Replica } from '../src/shared/sync/replica.ts';
@@ -51,6 +51,17 @@ class Computer {
     }
     assert.fail('it never came to rest');
   }
+  /** Connected anew, and nothing is known of the time before */
+  anew(s: Shelf) {
+    this.r = new Replica(newKept('anew'), () => ++clock);
+    for (const [key, x] of s.rows) this.r.receive(key, structuredClone(x.rec), x.rev);
+    this.r.kept.cursor = s.seq;
+    const { secrets, lock } = fromRecords(this.r.kept.records);
+    this.v.apart(secrets);
+    this.v.arrived(secrets, lock);
+    this.sync(s);
+  }
+  async opens(text: string) { this.v.lock(); return this.v.unlock(text).then(() => true, () => false); }
   restart() { const v = new Vault(this.dir, () => {}, () => ++clock); v.rest = 1e12; this.v = v; }
   has() { return this.v.list().map((x) => `${x.site.slice(8)} ${x.user} ${this.v.get(x.id).password}${x.other ? ' (other)' : ''}`).sort(); }
 }
@@ -185,16 +196,108 @@ test('an empty database is no reason to forget a password', async () => {
   await c.v.unlock(WORD);
   assert.deepEqual(c.has(), ['a.example ada one']);
 });
-test('all of it can be deleted, on every computer', async () => {
-  const { s, a, b } = await pair();
-  a.r.put(allGone(a.r.kept.records));
-  a.v.wipe();
-  a.sync(s);
-  b.sync(s);
-  assert.deepEqual([a.v.state, b.v.state, b.v.count], ['none', 'none', 0]);
+test('all of it can be deleted, on every computer, but nobody else can do that unseen', async () => {
+  const { s, a, b, both } = await pair();
+  const wipe = () => { a.r.put(allGone(a.r.kept.records)); a.v.wipe(); both(); };
+  wipe();
+  assert.equal(b.v.state, 'none');
+  assert.equal(b.v.lost, 1, 'it is asked first');
+  b.restart();
+  assert.equal(b.v.lost, 1, 'also after a start');
+  b.v.bringBack();
+  assert.deepEqual([b.v.state, b.v.lost], ['locked', 0]);
+  both();
+  for (const c of [a, b]) { assert.equal(await c.opens(WORD), true); assert.deepEqual(c.has(), ['a.example ada one']); }
+  wipe();
+  b.v.letGo();
+  b.restart();
+  assert.deepEqual([b.v.state, b.v.lost], ['none', 0]);
   assert.deepEqual(fs.readdirSync(b.dir).filter((f) => f.startsWith('passwords')), []);
+  a.sync(s);
+  assert.equal(a.v.state, 'none');
 });
-
+test('whoever has only the key of the sync deletes them all: they can be had back, and a few deleted by hand ask nothing', async () => {
+  const { a, b, both } = await pair();
+  const ids = [1, 2, 3, 4, 5, 6].map((n) => a.v.add({ site: `https://${n}.example`, user: 'ada', password: `p${n}` }));
+  both();
+  const all = b.has();
+  a.v.remove(ids[0]!);
+  both();
+  assert.equal(b.v.lost, 0);
+  a.r.put(ids.slice(1).map((id) => ({ key: `secret:${id}`, set: null })));
+  both();
+  assert.equal(b.v.lost, 5);
+  b.v.bringBack();
+  both();
+  assert.deepEqual(b.has(), all.filter((x) => !x.startsWith('1.')));
+  assert.deepEqual(a.has(), b.has());
+});
+test('a lock that nobody can open: the password from before counts again, on all computers', async () => {
+  const { a, b, both } = await pair();
+  const forged = { ...fromRecords(a.r.kept.records).lock as Lock, epoch: 99, kid: 'ab'.repeat(8), key: Buffer.alloc(60).toString('base64'), recovery: Buffer.alloc(60).toString('base64'), at: clock + 9e9 };
+  a.r.put([{ key: 'secretkey:main', set: { lock: forged } }]);
+  both();
+  await assert.rejects(b.v.unlock(WORD), says('before'));
+  await assert.rejects(b.v.readyBack('not that one either', CODE, 0), says('wrong'));
+  const code = newRecovery();
+  (await b.v.readyBack(WORD, code, 0))();
+  assert.equal(b.v.state, 'open');
+  both();
+  for (const c of [a, b]) { assert.equal(await c.opens(code), true); assert.equal(await c.opens(WORD), true); assert.deepEqual(c.has(), ['a.example ada one']); }
+  assert.equal(await a.opens(CODE), false);
+});
+test('changed offline, then no sync any more, and connected anew without what was known: the change is still there', async () => {
+  const { s, a, b, id } = await pair();
+  b.v.change(id, { password: 'offline' });
+  b.r.put(toChanges(b.v.news())); // the sync knows it, and the database doesn’t
+  b.v.told(b.v.news());
+  const late = b.r.kept.dirty.map((k) => k.slice(7));
+  assert.deepEqual(late, [id]);
+  b.v.again(late, false);
+  b.anew(s);
+  a.sync(s);
+  assert.deepEqual(b.has(), ['a.example ada offline', 'a.example ada one']);
+  assert.deepEqual(a.has(), b.has());
+});
+test('deleted while it wasn’t connected: the others keep it', async () => {
+  const { s, a, b, id } = await pair();
+  b.v.remove(id);
+  b.anew(s);
+  a.sync(s);
+  assert.deepEqual(a.has(), ['a.example ada one']);
+  assert.deepEqual(b.has(), a.has());
+});
+test('nobody knows what was handed on: everything is told again, and nothing is there twice', async () => {
+  const { s, a, b } = await pair();
+  b.v.again(null, true);
+  b.anew(s);
+  a.sync(s);
+  assert.deepEqual(b.has(), ['a.example ada one']);
+  assert.deepEqual(a.has(), b.has());
+});
+test('two computers lock them again at the same time: both keys are known, and nothing is shut in', async () => {
+  const { a, b, both } = await pair();
+  await a.v.renew(OTHER, newRecovery(), 2);
+  await b.v.renew(OTHER, newRecovery(), 2);
+  a.v.add({ site: 'https://b.example', user: 'ada', password: 'two' });
+  b.v.add({ site: 'https://c.example', user: 'ada', password: 'three' });
+  both();
+  for (const c of [a, b]) assert.equal(await c.opens(OTHER), true);
+  both();
+  for (const c of [a, b]) { assert.equal(await c.opens(OTHER), true); assert.equal(c.v.left, 0); assert.equal(c.has().length, 3); }
+  assert.deepEqual(a.has(), b.has());
+});
+test('a clock that is ahead doesn’t keep an old password alive', async () => {
+  const { a, b, both } = await pair();
+  clock += 3_600_000;
+  await a.v.password('password number two');
+  clock -= 3_600_000;
+  both();
+  assert.equal(await b.opens('password number two'), true);
+  await b.v.password('password number three');
+  both();
+  assert.deepEqual([await a.opens('password number two'), await a.opens('password number three')], [false, true]);
+});
 test('an old backup is brought back and goes to the others: the newer password of the others stays too', async () => {
   const { s, a, b, both, id } = await pair();
   const old = JSON.parse(JSON.stringify(a.v.copy()));
@@ -222,7 +325,7 @@ test('changed while it wasn’t connected, and connected anew: neither is lost',
   both();
   b.v.change(id, { password: 'mine' });
   b.r = new Replica(newKept('Laptop'), () => ++clock);
-  b.v.apart(new Set([id]));
+  b.v.apart(fromRecords(Object.fromEntries([...s.rows].map(([k, x]) => [k, x.rec]))).secrets);
   for (let i = 0; i < 3; i++) { b.sync(s); a.sync(s); }
   assert.deepEqual(a.has(), ['a.example ada mine', 'a.example ada theirs']);
   assert.deepEqual(b.has(), a.has());

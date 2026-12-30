@@ -10,7 +10,7 @@ ipcRenderer.on('page:sign', (_, n: number, wish: SignWish) => {
 });
 
 const FIELD = 'input[type=password], input[type=email], input[autocomplete*=username], input[autocomplete*=password], input[type=text], input:not([type])';
-let on = false; // nobody listens as long as Dockyard keeps no passwords
+let on = false; // nothing is told as long as Dockyard keeps no passwords
 let asked = 0;
 let told = '';
 
@@ -24,6 +24,15 @@ window.addEventListener('focusin', (e) => {
     if (!on) return;
     try { const is = signWork({ do: 'look' }) as { user: boolean; password: boolean; fresh: boolean }; if (is.password || is.fresh) ipcRenderer.send('page:door'); } catch { /* as above */ }
   }, () => {});
+}, true);
+
+// A page can write into its own fields and say that they were sent. Only what somebody typed or pasted counts
+const own = globalThis as { dockyardWas?: WeakSet<Element>; dockyardTyped?: WeakSet<Element> };
+window.addEventListener('input', (e) => {
+  const x = from(e);
+  if (!e.isTrusted || !(x instanceof HTMLInputElement)) return;
+  (own.dockyardTyped ??= new WeakSet()).add(x);
+  if (x.type === 'password') (own.dockyardWas ??= new WeakSet()).add(x); // “Show” makes a field for text of it
 }, true);
 
 /** What is in the fields right now, before the page empties them */
@@ -42,4 +51,9 @@ const take = (): void => {
 window.addEventListener('submit', () => { if (navigator.userActivation.isActive) take(); }, true);
 window.addEventListener('keydown', (e) => { if (e.isTrusted && e.key === 'Enter' && from(e) instanceof HTMLInputElement) take(); }, true);
 // Many have no form at all, only a button
-window.addEventListener('click', (e) => { if (e.isTrusted && from(e)?.closest('button, [role=button], input[type=submit], input[type=image], a')) take(); }, true);
+window.addEventListener('click', (e) => {
+  const x = e.isTrusted ? from(e)?.closest<HTMLElement>('button, [role=button], input[type=submit], input[type=image], a') : null;
+  if (!x || (x instanceof HTMLAnchorElement && /^https?:/.test(x.href) && x.href.split('#')[0] !== location.href.split('#')[0])) return; // to another page
+  if (/forgot|reset|show|hide|reveal|toggle|trouble|help/i.test(`${x.textContent} ${x.ariaLabel ?? ''} ${x.title} ${x.id} ${x.className}`.slice(0, 300))) return;
+  take();
+}, true);

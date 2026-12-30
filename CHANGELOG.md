@@ -14,7 +14,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- With kept passwords, changing the password of the sync, making a new recovery key and “I lost a computer” need them to be unlocked, because both have the same password.
+- With kept passwords, changing the password of the sync and making a new recovery key need them to be unlocked, because both have the same password. “I lost a computer” doesn't wait for that, and the passwords get their new key when you unlock them.
 
 ## [0.3.0] - 2026-12-30
 

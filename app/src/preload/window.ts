@@ -1,5 +1,5 @@
 // The only way from Dockyard's own page to the rest of it
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { Bridge } from '../shared/view.ts';
 
 const on = (channel: string) => (run: (x: never) => void) => {
@@ -13,5 +13,6 @@ const bridge: Bridge = {
   onToast: on('toast'),
   onFind: on('find'),
   onRing: on('ring'),
+  pathOf: (file) => webUtils.getPathForFile(file),
 };
 contextBridge.exposeInMainWorld('dockyard', bridge);

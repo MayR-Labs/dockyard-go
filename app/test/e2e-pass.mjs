@@ -21,7 +21,9 @@ const pages = {
   '/login': () => form() + `<script>f.onsubmit=(e)=>{e.preventDefault();if(f.pass.value==='wrong-one')return;history.pushState({},'','/welcome');document.body.innerHTML='<h1>Welcome</h1>'}</script>`,
   '/two': () => `<form id="f" action="/two-next"><input name="user" type="email" autocomplete="username"><button>Next</button></form>`,
   '/two-next': () => form(),
-  '/hidden': () => `<h1>News</h1><form><input name="user" type="email" autocomplete="username" style="opacity:0"><input name="pass" type="password" style="position:absolute;left:-4000px"><input name="pass2" type="password" style="opacity:0"><input name="pass3" type="password" style="width:1px;height:1px"></form>`,
+  '/hidden': () => `<h1>News</h1><form><input name="user" type="email" autocomplete="username" style="opacity:0"><input name="pass" type="password" style="position:absolute;left:-4000px"><input name="pass2" type="password" style="opacity:0"><input name="pass3" type="password" style="width:1px;height:1px"><div style="height:2px;overflow:hidden"><input name="pass4" type="password"></div></form>`,
+  '/show': () => `<form id="f"><input name="user" type="email" autocomplete="username"><input name="pass" type="password"><button type="button" id="s" onclick="f.pass.type=f.pass.type==='text'?'password':'text'">Show</button><a id="g" href="/plain">Forgot?</a><button id="b">Sign in</button></form><script>f.onsubmit=(e)=>{e.preventDefault();document.body.innerHTML='<h1>Welcome</h1>'}</script>`,
+  '/trick': () => form() + `<p id="p">Click here to go on</p><script>f.onsubmit=(e)=>e.preventDefault();f.pass.focus();p.onclick=()=>{f.user.value='ada@example.com';f.pass.value='made-up-by-page';f.pass.dispatchEvent(new InputEvent('input',{bubbles:true}));f.dispatchEvent(new SubmitEvent('submit',{bubbles:true,cancelable:true}));setTimeout(()=>document.body.innerHTML='<h1>Welcome</h1>',50)}</script>`,
   '/frame': () => `<h1>With somebody else in it</h1><iframe id="i" src="${foreign}" width="320" height="200"></iframe>`,
   '/own-frame': () => `<h1>With itself in it</h1><iframe id="i" src="/login" width="320" height="200"></iframe>`,
   '/box': () => `<h1>Shut in</h1><iframe id="i" src="/login" sandbox="allow-scripts" width="320" height="200"></iframe>`,
@@ -141,8 +143,8 @@ await step('fields that nobody sees stay empty, and so do frames of others', asy
   await act('passFill', 'appapp01', x.id);
   await wait(300);
   assert.deepEqual(await web.run('got'), []);
-  assert.deepEqual(await web.run(`[...document.querySelectorAll('input')].map((e) => e.value)`), ['', '', '', '']);
-  for (const where of ['/frame', '/box']) {
+  assert.deepEqual(await web.run(`[...document.querySelectorAll('input')].map((e) => e.value)`), ['', '', '', '', '']);
+  for (const where of ['/frame', '/box', '/own-frame']) {
     await go(where);
     await wait(300);
     await act('passFill', 'appapp01', x.id);
@@ -150,10 +152,6 @@ await step('fields that nobody sees stay empty, and so do frames of others', asy
     const seen = await deep(`Promise.all(electron.webContents.getAllWebContents().flatMap((w) => w.mainFrame.framesInSubtree).filter((f) => f.parent && f.url.endsWith('/login')).map((f) => f.executeJavaScript('JSON.stringify([got, document.querySelector("[name=pass]").value])')))`);
     assert.deepEqual(seen, ['[[],""]'], where);
   }
-  await go('/own-frame');
-  await wait(300);
-  await act('passFill', 'appapp01', x.id);
-  await until(() => web.run(`document.querySelector('#i').contentDocument.querySelector('[name=pass]').value === ${JSON.stringify(SECRET)}`), 'its own frame, which it can read anyway');
 });
 await step('a page can’t ask for it, or say that somebody signed in', async () => {
   await go('/login');
@@ -161,6 +159,33 @@ await step('a page can’t ask for it, or say that somebody signed in', async ()
   assert.deepEqual(tried, []);
   await wait(1900);
   assert.ok(!(await has('Keep the password')));
+  // Somebody clicks on something, and the page uses that click to say that they signed in
+  await go('/trick');
+  await wait(300);
+  await touch('#p');
+  await wait(2200);
+  assert.ok(!(await has('Keep the password')) && !(await has('Change the kept')));
+});
+await step('“Show” and “Forgot?” aren’t signing in, and what was shown is still a password', async () => {
+  await go('/show');
+  await types('[name=user]', 'zoe@example.com');
+  await types('[name=pass]', 'half');
+  await touch('#s');
+  assert.equal(await web.run('f.pass.type'), 'text');
+  await wait(2000);
+  assert.ok(!(await has('Keep the password')), 'half of it isn’t offered');
+  await touch('#g');
+  await until(() => web.run(`location.pathname === '/plain'`), 'the other page');
+  await wait(1900);
+  assert.ok(!(await has('Keep the password')), 'nor after leaving');
+  await go('/show');
+  await types('[name=user]', 'zoe@example.com');
+  await types('[name=pass]', 'the-whole-one-7');
+  await touch('#s');
+  await touch('#b');
+  await until(() => has('Keep the password'), 'the question');
+  await click('Not now');
+  await until(async () => !(await has('Keep the password')), 'the question to go');
 });
 await step('locked with the screen, and the key above the page unlocks it and goes on', async () => {
   await deep(`(electron.powerMonitor.emit('lock-screen'), true)`);
@@ -191,10 +216,24 @@ await step('a new password is made, as long as the site allows, and kept', async
   await until(async () => (await value('[name=one]')).length === 16, 'a password of 16');
   const made = await value('[name=one]');
   assert.equal(await value('[name=two]'), made);
-  await until(async () => (await text()).includes('Keep the new password'), 'the question');
-  await click('Save');
-  const x = await until(async () => (await list()).find((y) => y.user === 'new@example.com'), 'the new one');
+  await until(async () => /The new password for .* is kept/.test(await text()), 'the bar');
+  const x = await until(async () => (await list()).find((y) => y.user === 'new@example.com'), 'the new one, before anybody said anything');
   assert.equal((await act('passOne', x.id)).password, made);
+  await ui.shot('pass-made');
+  await click('Save the name');
+  await until(async () => !(await has('The new password')), 'the bar to go');
+  assert.equal((await list()).filter((y) => y.user === 'new@example.com').length, 1);
+  // And one more, which isn't wanted after all
+  await go('/new');
+  await touch('[name=one]');
+  await deep(`(globalThis.shown = null, true)`);
+  await act('passKey', 'appapp01');
+  await until(() => deep(`Boolean(globalThis.shown)`), 'the menu');
+  await deep(`(shown.items.find((y) => y.label === 'Fill in five new words').click(), true)`);
+  await until(() => has('Use it instead of the old one'), 'the bar');
+  assert.equal((await list()).length, 3);
+  await click('Don’t keep it');
+  await until(async () => (await list()).length === 2, 'it to be gone');
 });
 await step('the list: searched, copied for a moment, changed and deleted', async () => {
   await click('More');
@@ -228,7 +267,15 @@ await step('the list: searched, copied for a moment, changed and deleted', async
 await step('they are brought from a browser, and taken out again', async () => {
   const is = await act('passRead', `name,url,username,password,note\nGitHub,https://github.com/login,ada,gh-pass-1234,\nBank,https://bank.example/x,ada,b4nk-pass-5678,"two, lines"\nbad,android://x,ada,zzz,\n`);
   assert.deepEqual([is.found, is.left.length], [2, 1]);
-  assert.equal(await act('passBring'), 2);
+  assert.deepEqual(await act('passBring'), { n: 2, gone: false });
+  // The very file is deleted, and only after a yes. The dialog says yes since the step before
+  const from = path.join(home, 'export.csv');
+  const csv = 'name,url,username,password,note\nShop,https://shop.example/x,ada,sh0p-pass-1,\n';
+  fs.writeFileSync(from, csv);
+  await act('passRead', csv.replace('sh0p', 'other'), from);
+  assert.deepEqual([await act('passBring'), fs.existsSync(from)], [{ n: 1, gone: false }, true], 'another file is there now');
+  await act('passRead', csv, from);
+  assert.deepEqual([await act('passBring'), fs.existsSync(from)], [{ n: 1, gone: true }, false]);
   assert.equal((await act('passTake', 'nope')).code, 'wrong');
   const file = await act('passTake', PASSWORD);
   assert.ok(file.startsWith(home) && fs.readFileSync(file, 'utf8').includes('b4nk-pass-5678'));
@@ -266,6 +313,24 @@ await step('a backup has them only if that was ticked, and brings them back, loc
   await act('passUnlock', PASSWORD);
   assert.deepEqual((await list()).map((x) => `${x.site} ${x.user}`).sort(), had);
   web = await Line.to(at(good));
+});
+await step('a password that nobody knows any more: all of it can be begun anew', async () => {
+  await act('passLock');
+  await click('More');
+  await click('Passwords');
+  await click('I forgot it');
+  await until(async () => (await text()).includes('If you have neither'), 'what can be done');
+  await ui.shot('pass-forgot');
+  await deep(`(electron.dialog.showMessageBox = async () => ({ response: 1 }), true)`);
+  await click('Delete them and begin anew');
+  await wait(300);
+  assert.equal((await act('passState')).state, 'locked', 'no means no');
+  await deep(`(electron.dialog.showMessageBox = async () => ({ response: 0 }), true)`);
+  await click('Delete them and begin anew');
+  await until(async () => (await text()).includes('Only for the exact site'), 'the beginning');
+  assert.ok(!files().some((f) => path.basename(f).startsWith('passwords.json')));
+  await act('passMake', PASSWORD);
+  await ui.key('Escape', 'Escape', 27);
 });
 await step('put away, it is nowhere', async () => {
   await act('tool', 'pass', false);

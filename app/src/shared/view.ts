@@ -61,8 +61,11 @@ export interface View {
   /** A newer Dockyard, if there is one */
   news: { on: boolean; version: string | null };
 }
-/** Passwords. `stale` means that the sync got a new key and these didn't, `left` that some are under a password from before */
-export interface PassView { state: 'none' | 'locked' | 'open' | 'newer' | 'broken'; count: number; minutes: number; left: number; nevers: number; synced: boolean; stale: boolean; asks: PassAsk[] }
+/**
+ * Passwords. `stale` means that the sync got a new key and these didn't, `own` that they have another recovery key than it,
+ * `left` that some are under a password from before, and `lost` that many were deleted elsewhere at once
+ */
+export interface PassView { state: 'none' | 'locked' | 'open' | 'newer' | 'broken'; count: number; minutes: number; left: number; nevers: number; lost: number; synced: boolean; stale: boolean; own: boolean; asks: PassAsk[] }
 /** Whether to keep what somebody signed in with. The password itself isn't told */
 export interface PassAsk { app: string; site: string; user: string; /** Dockyard made it */ made: boolean; /** There is one for that name */ change: boolean }
 /** `old` means that new lists couldn't be had, and those from before are used */
@@ -122,4 +125,6 @@ export interface Bridge {
   onFind(run: (r: FindResult) => void): void;
   /** A round is over */
   onRing(run: (r: Pick<Rules, 'sound' | 'volume'>) => void): void;
+  /** Where a file is that somebody chose */
+  pathOf(file: File): string;
 }

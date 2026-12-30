@@ -33,7 +33,7 @@ interface Secret {
   last: number;
 }
 /** Somebody at the door: they gave an address, and what is behind it was looked at */
-interface Door { url: string; address: Address; trust: Trust | null; vault: Vault | null; key: Buffer | null; replica: Replica | null; /** What was typed, for the passwords that are there too */ text: string }
+interface Door { url: string; address: Address; trust: Trust | null; vault: Vault | null; key: Buffer | null; replica: Replica | null; /** What was typed, for the passwords that are there too */ text: string; /** That was the recovery key */ recovery: boolean }
 
 const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
 const [SOON, REST, OFTEN] = [Math.max(40, MINUTE / 15), MINUTE, 15 * MINUTE];
@@ -93,7 +93,7 @@ export class Sync {
       if (!this.#secret) { this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); return; }
       this.#replica = null;
     }
-    if (!this.#replica) { this.#secret = null; return this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); }
+    if (!this.#replica) { this.#secret = null; this.#to.keeper.vault.again(null, true); return this.#to.later(() => this.#say('The sync has to be connected again', 'Its file on this computer couldn’t be read')); }
     if (store.state.mark < this.#replica.kept.mark) {
       store.state = this.#replica.recovered(store.state);
       this.#keep();
@@ -382,7 +382,7 @@ export class Sync {
     const address = readAddress(url);
     const before = this.#door;
     let trust = before?.address.host === address.host && before.trust && before.trust.print === trusted ? before.trust : null;
-    this.#door = { url, address, trust, vault: null, key: null, replica: null, text: '' };
+    this.#door = { url, address, trust, vault: null, key: null, replica: null, text: '', recovery: false };
     let shelf: Shelf;
     try {
       shelf = await connect(address, trust);
@@ -420,14 +420,16 @@ export class Sync {
     const w = await wrap(key, password, vault, 1);
     const v: Vault = { format: FORMAT, vault, epoch: 1, seq: 0, ...w, recovery: wrapRecovery(key, recovery, vault, 1), hint: this.#hint(hint), trail: '' };
     const shelf = await connect(d.address, d.trust);
+    let done: (() => void) | null = null;
     try {
       if (await shelf.look()) throw new Trouble('other', 'Somebody was first: there is a Dockyard in that database now.');
+      if (passwords) done = await this.#to.keeper.vault.ready({ password, code: recovery, sync: 1 });
       await shelf.create(v);
     } finally {
       await shelf.close().catch(() => {});
     }
     this.#begin(d, v, key, new Replica(newKept(cleanName(computer, usualName()))));
-    if (passwords) await this.#same(password, recovery);
+    this.#counts(done);
     this.#to.keeper.vault.tellAll();
     this.#replica!.collect(this.#to.state);
     this.#keep();
@@ -435,13 +437,8 @@ export class Sync {
     void this.run();
     return { recovery };
   }
-
-  /** The passwords have the same password, and the same recovery key */
-  async #same(password: string | null, recovery: string | null): Promise<void> {
-    const { vault } = this.#to.keeper;
-    if (password) await vault.password(password, this.epoch);
-    if (recovery) vault.recovery(recovery);
-  }
+  /** The database has it, so the passwords have it too. If the disk is full just now, it was written down before, and opens them all the same */
+  #counts(done: (() => void) | null): void { try { done?.(); } catch { /* as said */ } }
 
   async #opened(v: Vault, text: string): Promise<Buffer> {
     if (v.recovery && readRecovery(text)) { try { return unwrapRecovery(v.recovery, text, v.vault, v.epoch); } catch { /* a password may look like one */ } }
@@ -463,6 +460,7 @@ export class Sync {
       d.vault = v;
       d.key = await this.#opened(v, text);
       d.text = text;
+      d.recovery = Boolean(v.recovery && readRecovery(text)) && !(await unwrap(v, text, v.vault, v.epoch).then((k) => { k.fill(0); return true; }, () => false));
       const r = new Replica(newKept(usualName()));
       this.#take(r, new Box(d.key, v.vault, v.epoch), await shelf.since(0));
       [r.kept.cursor, r.kept.tag] = [v.seq, signAt(v, v.seq) ?? ''];
@@ -482,8 +480,10 @@ export class Sync {
     const { vault } = this.#to.keeper;
     if (vault.state !== 'open' && vault.state !== 'locked') return;
     const { lock } = fromRecords(d.replica.kept.records);
-    if (lock && lock !== 'gone') { if (vault.differs(lock)) { this.#openToo(); await vault.adopt(lock, d.text); } }
-    else { this.#openToo(); if (!readRecovery(d.text)) await vault.password(d.text, d.vault.epoch); }
+    if (lock && lock !== 'gone') { if (vault.differs(lock)) { this.#openToo(); await vault.adopt(lock, d.text); } return; }
+    this.#openToo();
+    if (d.recovery) throw new Trouble('other', 'Go back and type the password this time, not the recovery key. Your passwords here get the same one.');
+    (await vault.ready({ password: d.text, sync: d.vault.epoch, own: true }))();
   }
 
   /** And then becomes one with it: `join` keeps what is here too, `replace` doesn't */
@@ -495,7 +495,7 @@ export class Sync {
     // A state that is older than that, such as a backup, says nothing about what was changed since
     const known = before && before.mark <= this.#to.state.mark ? new Replica(before) : null;
     const { vault } = this.#to.keeper;
-    if (known) { const n = vault.news(); known.put(toChanges(n)); vault.told(n); } else vault.apart(new Set(Object.keys(fromRecords(d.replica.kept.records).secrets)));
+    if (known) { const n = vault.news(); known.put(toChanges(n)); vault.told(n); } else vault.apart(fromRecords(d.replica.kept.records).secrets);
     known?.rejoined(this.#to.state, d.replica.kept);
     this.#begin(d, d.vault, d.key, known ?? d.replica);
     const r = this.#replica!;
@@ -575,14 +575,21 @@ export class Sync {
     return x;
   }
 
-  /** Whether that is the password of the sync. The passwords get the same one */
-  async is(password: string): Promise<void> {
+  /** What locks the key is about to be another one. Somebody may have changed it on another computer just now, so everything is read first */
+  async #fresh<T>(f: (shelf: Shelf, v: Vault, key: Buffer) => Promise<T>): Promise<T> {
     const s = this.#secret!;
-    await this.#alone(() => this.#through(async (shelf) => {
-      const v = await this.#ours(shelf);
-      await unwrap(v, password, v.vault, v.epoch).then((k) => k.fill(0), (e: unknown) => { throw e instanceof WrongKey ? new WrongKey('That isn’t the password of your sync. Your passwords have the same one.') : e; });
-      if (s.epoch !== v.epoch) throw new Trouble('other', BEFORE);
+    if (!s.key) throw new Trouble('other', 'Type the password of your sync first, under Sync.');
+    return this.#alone(() => this.#through(async (shelf) => {
+      await this.#exchange(shelf);
+      return f(shelf, await this.#ours(shelf), Buffer.from(s.key!, 'base64'));
     }));
+  }
+
+  /** Whether that is the password of the sync. The passwords get the same one */
+  is(password: string): Promise<void> {
+    return this.#fresh(async (_, v) => {
+      await unwrap(v, password, v.vault, v.epoch).then((k) => k.fill(0), (e: unknown) => { throw e instanceof WrongKey ? new WrongKey('That isn’t the password of your sync. Your passwords have the same one.') : e; });
+    });
   }
 
   /** Only what locks the key is new. So every computer stays connected */
@@ -590,12 +597,13 @@ export class Sync {
     this.#good(password, this.#hint(hint));
     const passwords = this.#openToo();
     const s = this.#secret!;
-    await this.#alone(() => this.#through(async (shelf) => {
-      const v = await this.#ours(shelf);
-      await shelf.rewrap(v.epoch, { ...(await wrap(Buffer.from(s.key!, 'base64'), password, v.vault, v.epoch, KDF)), recovery: v.recovery, hint: this.#hint(hint) });
+    await this.#fresh(async (shelf, v, key) => {
+      const w = await wrap(key, password, v.vault, v.epoch, KDF);
+      const done = passwords ? await this.#to.keeper.vault.ready({ password, sync: v.epoch }) : null;
+      await shelf.rewrap(v.epoch, { ...w, recovery: v.recovery, hint: this.#hint(hint) });
+      this.#counts(done);
       s.hint = this.#hint(hint);
-    }));
-    if (passwords) await this.#same(password, null);
+    });
     this.#writeSecret();
     this.#to.changed();
     void this.run(false);
@@ -604,49 +612,56 @@ export class Sync {
   async recovery(): Promise<{ recovery: string }> {
     const passwords = this.#openToo();
     const recovery = newRecovery();
-    await this.recoveryTo(recovery);
-    if (passwords) await this.#same(null, recovery);
-    void this.run(false);
+    await this.recoveryTo(recovery, passwords ? () => this.#to.keeper.vault.ready({ code: recovery }) : null);
     return { recovery };
   }
-  async recoveryTo(recovery: string): Promise<void> {
+  /** `ready` prepares the same for the passwords, right before the database hears of it */
+  async recoveryTo(recovery: string, ready: (() => Promise<() => void>) | null): Promise<void> {
     const s = this.#secret!;
-    await this.#alone(() => this.#through(async (shelf) => {
-      const v = await this.#ours(shelf);
-      await shelf.rewrap(v.epoch, { ...v, recovery: wrapRecovery(Buffer.from(s.key!, 'base64'), recovery, v.vault, v.epoch) });
-    }));
+    await this.#fresh(async (shelf, v, key) => {
+      const done = ready ? await ready() : null;
+      await shelf.rewrap(v.epoch, { ...v, recovery: wrapRecovery(key, recovery, v.vault, v.epoch) });
+      this.#counts(done);
+    });
     s.recovery = true;
     this.#writeSecret();
     this.#to.changed();
+    void this.run(false); // the lock of the passwords was changed while this was busy, and still has to go
   }
 
-  /** For a computer that was lost: everything again under a new key. The others have to type the new password */
+  /**
+   * For a computer that was lost: everything again under a new key. The others have to type the new password. It must not
+   * wait for anything, so passwords that are locked keep their old key for now, and say so when they are open
+   */
   async renew(password: string, hint: string): Promise<{ recovery: string }> {
     this.#good(password, this.#hint(hint));
-    const passwords = this.#openToo();
+    const { vault } = this.#to.keeper;
     const [s, r] = [this.#secret!, this.#replica!];
+    if (!s.key) throw new Trouble('other', 'Type the password of your sync first.');
     const [key, recovery] = [newKey(), newRecovery()];
     await this.#alone(() => this.#through(async (shelf) => {
       for (let left = 5; left; left--) {
         await this.#exchange(shelf);
         const v = await this.#ours(shelf);
-        if (await this.#read(shelf, this.#box(), v)) continue;
         const epoch = v.epoch + 1;
+        const w = await wrap(key, password, v.vault, epoch);
+        const done = vault.state === 'open' ? await vault.readyNew(password, recovery, epoch).catch(() => null) : null;
+        if (await this.#read(shelf, this.#box(), v)) continue;
         const box = new Box(key, v.vault, epoch);
         const all = Object.entries(r.kept.records).map(([k, x]) => ({ key: k, rec: x, rev: r.kept.revs[k] ?? 0 }));
         const { device, computer } = r.kept;
-        const next: Vault = { ...v, epoch, seq: v.seq + 1, ...(await wrap(key, password, v.vault, epoch)), recovery: wrapRecovery(key, recovery, v.vault, epoch), hint: this.#hint(hint), trail: trailed(v.trail) };
+        const next: Vault = { ...v, epoch, seq: v.seq + 1, ...w, recovery: wrapRecovery(key, recovery, v.vault, epoch), hint: this.#hint(hint), trail: trailed(v.trail) };
         if (!(await shelf.renew(next, v, all.map((x) => sealed(box, x.key, x.rec, x.rev + 1)), [{ id: device, body: box.seal(`device:${device}`, 0, { name: computer, system: process.platform }) }]))) continue;
         Object.assign(s, { key: key.toString('base64'), epoch, hint: next.hint, recovery: true } satisfies Partial<Secret>);
         this.#writeSecret();
         r.sent(all);
         [r.kept.cursor, r.kept.tag] = [next.seq, signAt(next, next.seq) ?? ''];
         this.#keep();
+        this.#counts(done);
         return;
       }
       throw new Trouble('offline', 'Other computers are writing at the moment. Try it again in a minute.');
     }));
-    if (passwords) await this.#to.keeper.vault.renew(password, recovery, this.epoch);
     void this.run();
     return { recovery };
   }
@@ -659,12 +674,17 @@ export class Sync {
     void this.run(false);
   }
 
-  /** All passwords go, here and on every other computer */
+  /** All passwords go, here and on every other computer. Without a sync, what is left of the one from before forgets them */
   noSecrets(): void {
     const r = this.#replica;
-    if (!r) return;
-    r.put(allGone(r.kept.records));
-    this.#keep();
+    if (r) { r.put(allGone(r.kept.records)); this.#keep(); return; }
+    try {
+      const all = rec(JSON.parse(fs.readFileSync(this.#was, 'utf8')));
+      const not = (key: unknown) => !String(key).startsWith('secret');
+      for (const k of ['records', 'revs', 'texts', 'base']) all[k] = Object.fromEntries(Object.entries(rec(all[k])).filter(([key]) => not(key)));
+      all.dirty = (Array.isArray(all.dirty) ? all.dirty : []).filter(not);
+      writeSafely(this.#was, JSON.stringify(all));
+    } catch { /* there is none */ }
   }
 
   /** How this computer is part of it */
@@ -695,6 +715,9 @@ export class Sync {
     const [s, r] = [this.#secret, this.#replica];
     if (s && r && !wipe) {
       r.collect(this.#to.state);
+      // The database never heard of these. If it is another one next time, or the state is an older one, they still have to be told
+      const late = r.kept.dirty.filter((k) => k.startsWith('secret'));
+      this.#to.keeper.vault.again(late.flatMap((k) => (k.startsWith('secret:') ? [k.slice(7)] : [])), late.some((k) => !k.startsWith('secret:')));
       writeSafely(this.#was, JSON.stringify({ ...r.kept, vault: s.vault }));
     }
     this.forget();

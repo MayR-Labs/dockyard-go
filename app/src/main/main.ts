@@ -131,11 +131,12 @@ function start(): void {
   let ended = false;
   app.on('will-quit', (e) => {
     store.flush();
-    dockyard.keeper.end();
-    if (ended || !dockyard.sync.on) return;
-    // What was changed in the last seconds goes to the other computers too. That takes a moment, and never long
+    const clean = dockyard.keeper.end();
+    if (ended || (!clean && !dockyard.sync.on)) return;
+    // A copied password leaves the clipboard, and what was changed in the last seconds goes to the other computers. That takes a moment, and never long
     e.preventDefault();
-    void dockyard.sync.last().catch(() => {}).finally(() => { ended = true; store.flush(); app.quit(); });
+    const short = Promise.race([clean, new Promise((r) => setTimeout(r, 1000))]);
+    void Promise.allSettled([short, dockyard.sync.on ? dockyard.sync.last() : null]).finally(() => { ended = true; store.flush(); app.quit(); });
   });
   // A computer that shuts down may not wait for the rest
   process.on('SIGTERM', () => app.quit());

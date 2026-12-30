@@ -192,7 +192,7 @@ test('a new key locks everything again, and the one from before opens nothing of
   const now = JSON.parse(fs.readFileSync(fileOf(dir), 'utf8'));
   assert.equal(now.locks.length, 1);
   assert.equal(now.locks[0].epoch, 2);
-  assert.ok(Object.values(now.entries as Record<string, { by: string }>).every((x) => x.by === `${now.locks[0].vault}.2`));
+  assert.ok(Object.values(now.entries as Record<string, { by: string }>).every((x) => x.by === `${now.locks[0].vault}.2.${now.locks[0].kid}`));
   // Whoever has the old file and the old password, and gets the new entries
   const d2 = folder();
   fs.writeFileSync(fileOf(d2), JSON.stringify({ ...stolen, entries: now.entries }));
@@ -285,4 +285,78 @@ test('another file isn’t one of passwords, and what is taken out can be brough
   assert.equal(bring('{"a":1}'), null);
   const all = [{ site: 'https://github.com', user: 'ada', password: ' =1+1,"x"\n', note: 'two\nlines' }, { site: 'http://10.0.0.1:8080', user: '', password: '’ünï', note: '' }];
   assert.deepEqual(bring(takeOut(all))!.found, all);
+});
+
+test('it ends, or locks itself, while the sync gets a new password: one of the two always opens it', async () => {
+  const dir = folder();
+  const v = new Vault(dir);
+  await v.make(WORD, CODE);
+  v.add(git);
+  const code = newRecovery();
+  const done = await v.ready({ password: 'another long password', code });
+  // Dockyard ended before anybody knew whether the database has it
+  for (const text of [WORD, CODE, 'another long password', code]) {
+    const copy = folder();
+    fs.copyFileSync(path.join(dir, 'passwords.json'), path.join(copy, 'passwords.json'));
+    const w = new Vault(copy);
+    await w.unlock(text);
+    assert.equal(w.list().length, 1);
+    if (text !== code) continue;
+    w.lock();
+    await assert.rejects(w.unlock(WORD), (e: unknown) => e instanceof VaultError && e.code === 'wrong', 'the new one counts now');
+  }
+  v.lock();
+  done();
+  await assert.rejects(v.unlock(WORD));
+  await v.unlock('another long password');
+  // And another key, locked meanwhile
+  const next = await v.readyNew('a third long password', CODE, 2);
+  v.lock();
+  next();
+  assert.equal(v.state, 'locked');
+  await v.unlock('a third long password');
+  assert.equal(v.get(v.list()[0]!.id).password, git.password);
+});
+test('a password from before doesn’t open the spare file either', async () => {
+  const dir = folder();
+  const v = new Vault(dir);
+  await v.make(WORD, CODE);
+  v.add(git);
+  new Vault(dir);
+  await v.password('another long password');
+  await v.recovery(newRecovery());
+  const copy = folder();
+  fs.copyFileSync(path.join(dir, 'passwords.json.bak'), path.join(copy, 'passwords.json'));
+  for (const text of [WORD, CODE]) await assert.rejects(new Vault(copy).unlock(text));
+});
+test('a backup takes the place of nothing, also with another password, and a damaged file doesn’t bring an old password over a new one', async () => {
+  const [a, b] = [new Vault(folder()), new Vault(folder())];
+  await a.make(WORD, CODE);
+  a.add(git);
+  await b.make('another long password', newRecovery());
+  b.add({ ...git, user: 'here' });
+  b.never('https://bank.example', true);
+  assert.equal(b.restore(JSON.parse(JSON.stringify(a.copy()))), true);
+  assert.deepEqual([b.state, b.count, b.left], ['open', 2, 1]);
+  assert.equal(b.isNever('https://bank.example'), true);
+  assert.equal(await b.unlockOld(WORD), true);
+  assert.deepEqual([b.left, b.list().length], [0, 2]);
+  assert.equal(b.restore(JSON.parse(JSON.stringify(b.copy()))), true);
+  assert.equal(b.count, 2, 'what is here already isn’t there twice');
+
+  const dir = folder();
+  const v = new Vault(dir);
+  await v.make(WORD, CODE);
+  const id = v.add(git);
+  new Vault(dir); // its spare has it as something new
+  fs.writeFileSync(path.join(dir, 'passwords.json'), '{');
+  const w = new Vault(dir);
+  assert.deepEqual([Object.keys(w.news().secrets).filter((x) => x !== id && w.news().secrets[x]).length, w.news().secrets[id], w.news().lock], [1, undefined, null]);
+});
+test('no time is left as soon as it is over, without waiting for a timer', async () => {
+  let now = 1_800_000_000_000;
+  const v = new Vault(folder(), () => {}, () => now);
+  await v.make(WORD, CODE);
+  now += 16 * 60_000;
+  assert.equal(v.state, 'locked');
 });

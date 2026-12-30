@@ -116,7 +116,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
           <div class="row"><button class="calm" disabled={busy} onClick={() => go({ at: 'old' })}>Another address</button></div>
         </>
       )}
-      {s.at === 'keep' && <Recovery code={s.code} done={() => done(false)} />}
+      {s.at === 'keep' && <Recovery code={s.code} must={v.pass.state !== 'none'} done={() => done(false)} />}
       {s.at === 'enter' && (
         <form onSubmit={async (e) => { e.preventDefault(); if (!word || busy) return; const there = await ask<SyncThere>('syncEnter', word); if (there) { setComputer(there.computer); go({ at: 'join', there }); } }}>
           <h2 tabIndex={-1}>{s.found ? 'There is a Dockyard in it already' : 'Found it'}</h2>
@@ -128,7 +128,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
         </form>
       )}
       {s.at === 'join' && (
-        <form onSubmit={(e) => { e.preventDefault(); void act('syncJoin', s.there.here ? how : 'replace', computer, own).catch(() => {}); done(true); }}>
+        <form onSubmit={async (e) => { e.preventDefault(); if (!busy && await ask('syncJoin', s.there.here ? how : 'replace', computer, own)) done(true); }}>
           <h2 tabIndex={-1}>It’s all there</h2>
           <p class="lead">{s.there.profiles.join(', ')}, with {many(s.there.apps, 'app')}{s.there.notes > 0 && ` and ${many(s.there.notes, 'note')}`}.</p>
           {naming}
@@ -141,7 +141,8 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
             </fieldset>
           )}
           <label class="item"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.currentTarget.checked)} /><span class="grow"><b>This computer has its own layout</b><small>Good for a small screen. The colours are the same everywhere.</small></span></label>
-          <div class="row end"><button type="button" class="calm" onClick={() => go({ at: 'old' })}>Back</button><button class="main" data-first>Bring it here</button></div>
+          {bad && <Alert>{bad}</Alert>}
+          <div class="row end"><button type="button" class="calm" onClick={() => go({ at: 'old' })}>Back</button><button class="main" data-first disabled={busy}>{busy ? 'One moment…' : 'Bring it here'}</button></div>
         </form>
       )}
     </div>
@@ -163,13 +164,13 @@ export function SyncPanel({ v, close, say }: { v: View; close: () => void; say: 
   const shut = () => { if (!isKeeping()) close(); };
   return (
     <Panel name="Sync" place="middle tall sync" close={shut} dim>
-      {setup ? <Connect v={v} from="new" away={close} done={() => setSetup(false)} /> : v.sync.state === 'off' ? <Off again={() => setSetup(true)} /> : <Connected s={v.sync} close={close} say={say} />}
+      {setup ? <Connect v={v} from="new" away={close} done={() => setSetup(false)} /> : v.sync.state === 'off' ? <Off again={() => setSetup(true)} /> : <Connected s={v.sync} safe={v.pass.state !== 'none'} close={close} say={say} />}
     </Panel>
   );
 }
 const Off = ({ again }: { again: () => void }) => <><h2 tabIndex={-1} data-first>Sync is off</h2><p class="lead">Everything is still on this computer.</p><div class="row end"><button class="main" onClick={again}>Set it up</button></div></>;
 
-function Connected({ s, close, say }: { s: SyncView; close: () => void; say: (t: Toast) => void }) {
+function Connected({ s, safe, close, say }: { s: SyncView; /** There are passwords, which nobody could open again without that key */ safe: boolean; close: () => void; say: (t: Toast) => void }) {
   const [sub, setSub] = useState<Sub>(null);
   const [devices, setDevices] = useState<SyncDevice[]>([]);
   const [word, setWord] = useState('');
@@ -181,7 +182,7 @@ function Connected({ s, close, say }: { s: SyncView; close: () => void; say: (t:
   const locked = s.state === 'password' || s.state === 'removed';
   const over = s.state === 'older' || s.state === 'gone';
 
-  if (sub && typeof sub === 'object') return <Recovery code={sub.code} done={() => to(null)} />;
+  if (sub && typeof sub === 'object') return <Recovery code={sub.code} must={safe} done={() => to(null)} />;
   if (sub === 'add') return (
     <>
       {head('Add a computer', 'Everything you have here will be there too.')}

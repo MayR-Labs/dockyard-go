@@ -23,7 +23,7 @@ export function PassPanel({ v, a, close, say, sync, then }: { v: View; a: AppVie
     <Panel name="Passwords" place="middle tall pass_" close={shut} dim>
       {code ? <Recovery code={code} of="your passwords" must done={() => { setCode(null); then?.(); }} />
         : state === 'none' ? <Begin v={v} close={close} done={setCode} />
-        : state === 'locked' ? <Unlock v={v} close={close} done={() => then?.()} />
+        : state === 'locked' ? <Unlock v={v} close={close} done={() => then?.()} renewed={setCode} />
         : state === 'open' ? (then ? null : <Open v={v} a={a} close={close} say={say} sync={sync} />)
         : <Stuck newer={state === 'newer'} close={close} />}
     </Panel>
@@ -45,6 +45,7 @@ function Begin({ v, close, done }: { v: View; close: () => void; done: (code: st
   const make = async (password: string) => { const x = await ask<{ recovery: string }>('passMake', password); if (x) done(x.recovery); };
   if (!on) return (
     <>
+      <Lost n={v.pass.lost} />
       <h2 tabIndex={-1} data-first>Keep your passwords here</h2>
       <p class="lead">Sign in once, and Dockyard asks whether to keep the password. Next time, one click on the key above the page fills it in.</p>
       <ul class="facts_">
@@ -75,16 +76,33 @@ function Begin({ v, close, done }: { v: View; close: () => void; done: (code: st
   );
 }
 
-function Unlock({ v, close, done }: { v: View; close: () => void; done: () => void }) {
+/** So many went at once that it may not have been meant */
+const Lost = ({ n }: { n: number }) => n > 0 ? <div class="warn_"><b>{many(n, 'password')} {n === 1 ? 'was' : 'were'} deleted on another computer</b><p>Was that you? If not, bring {n === 1 ? 'it' : 'them'} back, and lock your sync with a new key, under Sync, I lost a computer.</p><div class="row"><button class="calm soft_" onClick={() => void act('passLost', true)}>Bring {n === 1 ? 'it' : 'them'} back</button><button class="calm soft_" onClick={() => void act('passLost', false)}>Delete here too</button></div></div> : null;
+
+function Unlock({ v, close, done, renewed }: { v: View; close: () => void; done: () => void; renewed: (code: string) => void }) {
   const [word, setWord] = useState('');
-  const { busy, bad, ask } = useAsk();
+  const [lost, setLost] = useState(false);
+  const { busy, bad, setBad, code, ask } = useAsk();
+  useLayoutEffect(atTop, [lost]);
+  const back = async () => { const x = await ask<{ recovery: string }>('passBack', word); if (x) renewed(x.recovery); };
+  if (lost) return (
+    <>
+      <button class="calm backto_" data-first onClick={() => { setBad(''); setLost(false); }}><Icon name="back" />Back</button>
+      <h2>If you forgot it</h2>
+      <p class="lead">Type your recovery key where the password goes. Without the password and without that key nobody can open them, and that includes us.</p>
+      <p class="hint">If you have neither, you can delete them{v.pass.synced ? ', here and on your other computers,' : ''} and begin anew. Then use “Forgot your password?” on each site.</p>
+      {bad && <Alert>{bad}</Alert>}
+      <div class="row end"><button class="stop" disabled={busy} onClick={() => void ask('passForget')}>Delete them and begin anew</button></div>
+    </>
+  );
   return (
     <form onSubmit={async (e) => { e.preventDefault(); if (word && !busy && await ask('passUnlock', word)) done(); }}>
       <h2 tabIndex={-1}>Your passwords are locked</h2>
-      <p class="lead">{v.pass.synced ? 'It is the same password as that of your sync.' : 'Type the password that you chose for them.'} Your recovery key works too.</p>
+      <p class="lead">{v.pass.stale ? 'Your sync has a new password since you lost a computer. These still have the one from before.' : v.pass.synced ? 'It is the same password as that of your sync.' : 'Type the password that you chose for them.'} Your recovery key works too.</p>
       <Secret id="s-word" label="Password" first value={word} set={setWord} />
       {bad && <Alert>{bad}</Alert>}
-      <div class="row end"><button type="button" class="calm" onClick={close}>Cancel</button><button class="main" disabled={!word || busy}>{busy ? 'Unlocking…' : 'Unlock'}</button></div>
+      {code === 'before' && <div class="warn_"><b>You didn’t change it?</b><p>Then this one can count again. Your passwords get a new key, and you get a new recovery key.</p><div class="row"><button type="button" class="calm soft_" disabled={busy} onClick={() => void back()}>Use this password again</button></div></div>}
+      <div class="row end"><button type="button" class="calm" onClick={() => setLost(true)}>I forgot it</button><button type="button" class="calm" onClick={close}>Cancel</button><button class="main" disabled={!word || busy}>{busy ? 'Unlocking…' : 'Unlock'}</button></div>
     </form>
   );
 }
@@ -131,7 +149,7 @@ function Open({ v, a, close, say, sync }: { v: View; a: AppView | undefined; clo
       <div class="row end"><button class="main" disabled={busy} onClick={async () => { const x = await ask<{ recovery: string }>('passRecovery'); if (x) to({ code: x.recovery }); }}>{busy ? 'One moment…' : 'Make a new key'}</button></div>
     </>
   );
-  if (sub === 'bring') return <Bring head={head} done={(x) => { load(); to(null); say({ text: `${many(x, 'password')} added`, detail: 'Now delete the file that they came from' }); }} />;
+  if (sub === 'bring') return <Bring head={head} done={(x) => { load(); to(null); say({ text: `${many(x.n, 'password')} added`, detail: x.gone ? 'The file is deleted' : 'Now delete the file that they came from' }); }} />;
   if (sub === 'take') return <Take head={head} done={(file) => { to(null); say({ text: 'The file is in your Downloads', detail: 'Click to show it. Delete it when you are done', file }); }} />;
   if (sub === 'wipe') return <Sure key="wipe" head={head('Delete all passwords', 'They are gone then, and can’t be brought back. Your accounts on those sites aren’t touched.')} word="Delete all passwords" stop does={(p) => act('passWipe', p)} done={() => { close(); say({ text: 'All passwords are deleted' }); }} />;
   if (sub === 'renew') return <Sure key="renew" head={head('Lock them again', 'Your sync got a new key. Type its password, and your passwords are locked with a new one too.', null)} word="Lock them again" does={(p) => act('passRenew', p)} done={(x) => to({ code: (x as { recovery: string }).recovery })} />;
@@ -141,7 +159,7 @@ function Open({ v, a, close, say, sync }: { v: View; a: AppView | undefined; clo
     return (
       <>
         {head('Options', 'How they are locked, and how they come and go.', null)}
-        <Choice title="Lock them after" value={v.pass.minutes} options={[['5 minutes', 5], ['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]]} hint="Without using them. They are also locked when the computer sleeps, its screen is locked, or Dockyard closes." pick={(x) => void act('passMinutes', x)} />
+        <Choice title="Lock them after" value={v.pass.minutes} options={[['5 minutes', 5], ['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]]} hint="Without using them. They are also locked when the computer sleeps or Dockyard closes, and on a Mac and on Windows when the screen is locked." pick={(x) => void act('passMinutes', x)} />
         <div class="items" style={{ marginTop: '16px' }}>
           {row('Change the password', v.pass.synced ? 'It is the one of your sync, and is changed there' : 'The one that opens them all', () => (v.pass.synced ? sync() : to('password')))}
           {row('New recovery key', v.pass.synced ? 'It is the one of your sync, and is made there' : 'If you lost it, or somebody saw it', () => (v.pass.synced ? sync() : to('recovery')))}
@@ -161,6 +179,8 @@ function Open({ v, a, close, say, sync }: { v: View; a: AppView | undefined; clo
     <>
       <div class="row between"><h2 tabIndex={-1}>Passwords</h2><div class="row"><button class="calm" onClick={() => { void act('passLock'); close(); }}>Lock</button><button class="calm" onClick={() => to('more')}>Options</button><button class="main" onClick={() => to('add')}>Add one</button></div></div>
       {v.pass.stale && <div class="warn_"><b>Lock them again</b><p>Your sync has a new key since you lost a computer. These still have the old one.</p><div class="row"><button class="calm soft_" onClick={() => to('renew')}>Lock them again</button></div></div>}
+      <Lost n={v.pass.lost} />
+      {v.pass.own && !v.pass.stale && <div class="warn_"><b>They have a recovery key of their own</b><p>The one of your sync doesn’t open them. Make a new one there, and it opens both.</p><div class="row"><button class="calm soft_" onClick={sync}>Go to Sync</button></div></div>}
       {v.pass.left > 0 && <div class="warn_"><b>{many(v.pass.left, 'password')} from before</b><p>{v.pass.left === 1 ? 'It needs' : 'They need'} the password that you had then.</p><div class="row"><button class="calm soft_" onClick={() => to('left')}>Open {v.pass.left === 1 ? 'it' : 'them'}</button></div></div>}
       {all && !all.length ? (
         <div class="nothing_"><p class="lead">There are none yet. Sign in to an app, and Dockyard asks whether to keep the password. Or bring them from your browser.</p><div class="row"><button class="calm soft_" data-first onClick={() => to('bring')}>Bring passwords from elsewhere</button></div></div>
@@ -247,7 +267,7 @@ function Edit({ old, logins, first, back, done }: { old: Kept | null; logins: Lo
 }
 
 type Head = (title: string, words: string) => preact.JSX.Element;
-function Bring({ head, done }: { head: Head; done: (n: number) => void }) {
+function Bring({ head, done }: { head: Head; done: (x: { n: number; gone: boolean }) => void }) {
   const [is, setIs] = useState<{ from: string; found: number; there: number; left: string[]; codes: number } | null>(null);
   const { busy, bad, setBad, ask } = useAsk();
   return (
@@ -260,9 +280,9 @@ function Bring({ head, done }: { head: Head; done: (n: number) => void }) {
           {is.left.length > 0 && <details class="left_"><summary>{many(is.left.length, 'line')} can’t be used</summary><ul>{is.left.map((x, i) => <li key={i}>{x}</li>)}</ul></details>}
         </>
       )}
-      <p class="hint">Everybody who gets that file can read all of them. Dockyard only reads it, so delete it yourself afterwards, and empty the bin.</p>
+      <p class="hint">Everybody who gets that file can read all of them. Dockyard offers to delete it afterwards.</p>
       {bad && <Alert>{bad}</Alert>}
-      <div class="row end"><FileButton id="k-file" accept=".csv,text/csv" main={!is} take={(f) => { setBad(''); if (f.size > 20_000_000) return setBad('That file is too large to be a list of passwords.'); void f.text().then((t) => ask<typeof is>('passRead', t)).then((x) => x && setIs(x)); }}>{is ? 'Another file' : 'Choose the file'}</FileButton>{is && <button class="main" disabled={busy || !is.found} onClick={async () => { const n = await ask<number>('passBring'); if (n !== null) done(n); }}>{busy ? 'One moment…' : 'Add them'}</button>}</div>
+      <div class="row end"><FileButton id="k-file" accept=".csv,text/csv" main={!is} take={(f) => { setBad(''); if (f.size > 20_000_000) return setBad('That file is too large to be a list of passwords.'); void f.text().then((t) => ask<typeof is>('passRead', t, window.dockyard.pathOf(f))).then((x) => x && setIs(x)); }}>{is ? 'Another file' : 'Choose the file'}</FileButton>{is && <button class="main" disabled={busy || !is.found} onClick={async () => { const x = await ask<{ n: number; gone: boolean }>('passBring'); if (x) done(x); }}>{busy ? 'One moment…' : 'Add them'}</button>}</div>
     </>
   );
 }
@@ -300,12 +320,12 @@ export function AskBar({ ask, locked, unlock }: { ask: PassAsk; locked: boolean;
   const say = (yes: string) => act('passAnswer', ask.app, yes, user);
   const save = () => { if (locked) unlock(user); else void say('save'); };
   return (
-    <form class="askbar" aria-label={`Keep the password for ${ask.site}?`} onSubmit={(e) => { e.preventDefault(); save(); }}>
+    <form class="askbar" aria-label={ask.made ? `The new password for ${ask.site}` : `Keep the password for ${ask.site}?`} onSubmit={(e) => { e.preventDefault(); save(); }}>
       <Icon name="key" />
-      <b class="cut" role="status">{ask.made ? 'Keep the new password' : ask.change ? 'Change the kept password' : 'Keep this password'} for {ask.site}?</b>
+      <b class="cut" role="status">{ask.made ? `The new password for ${ask.site} is kept` : `${ask.change ? 'Change the kept password' : 'Keep this password'} for ${ask.site}?`}</b>
       <input class="field" aria-label="Name or email" placeholder="Name or email" autocomplete="off" spellcheck={false} value={user} onInput={(e) => setUser(e.currentTarget.value)} />
-      <button class="main">{locked ? 'Unlock to save' : ask.change ? 'Change it' : 'Save'}</button>
-      <button type="button" class="calm" onClick={() => void say('no')}>Not now</button>
+      <button class="main">{locked ? 'Unlock to save' : ask.made ? (ask.change ? 'Use it instead of the old one' : 'Save the name') : ask.change ? 'Change it' : 'Save'}</button>
+      <button type="button" class="calm" onClick={() => void say('no')}>{ask.made ? 'Don’t keep it' : 'Not now'}</button>
       {!ask.made && <button type="button" class="calm" onClick={() => void say('never')}>Never here</button>}
     </form>
   );
