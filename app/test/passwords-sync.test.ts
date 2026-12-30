@@ -145,7 +145,8 @@ test('all of it can be deleted, on every computer, but nobody else can do that u
   b.v.letGo();
   b.restart();
   assert.deepEqual([b.v.state, b.v.lost], ['none', 0]);
-  assert.deepEqual(fs.readdirSync(b.dir).filter((f) => f.startsWith('passwords')), []);
+  assert.deepEqual(fs.readdirSync(b.dir).filter((f) => f.startsWith('passwords')), ['passwords-deleted.json']);
+  assert.match(fs.readFileSync(`${b.dir}/passwords-deleted.json`, 'utf8'), /^\["[0-9a-f]{24}"\]\n$/, 'only a number by chance, so that these never come back');
   a.sync(s);
   assert.equal(a.v.state, 'none');
 });

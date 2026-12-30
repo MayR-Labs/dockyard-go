@@ -53,7 +53,7 @@ Passkeys, codes for the second step, cards and sharing with others aren't in it.
 | | |
 | :-- | :-- |
 | You forgot the password | Type the recovery key in its place. Then choose a new password under **Options**, or under **Sync** if you use it |
-| You have neither | They can't be opened. **I forgot it**, where the password is asked for, deletes them and lets you begin anew. Then use **Forgot your password?** on each site |
+| You have neither | They can't be opened. **I forgot it**, where the password is asked for, deletes them and lets you begin anew. Then use **Forgot your password?** on each site. Only a random number stays, in `passwords-deleted.json`: the new ones say that they took the place of that, so that nobody can bring the old ones back through your database |
 | Some were deleted on another computer | For 30 days, **Options** on this one can bring them back. If many went at once, Dockyard asks. After 30 days they are gone here too |
 | **They aren't locked like your sync** | One of the two got another password or recovery key, such as while this computer wasn't connected. Type the password of your sync once, and both are the same again |
 | You lost a computer | Use **I lost a computer** under [Sync](sync.md). Then change the passwords that matter most, because the copy on that computer can still be guessed at |
