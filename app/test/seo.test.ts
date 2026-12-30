@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { allowed, type Facts, type Got, readRobots, same } from '../src/shared/seo/facts.ts';
-import { ease, judge, judgeSite, type Report, type Row, score, topPhrases, urgent } from '../src/shared/seo/judge.ts';
+import { ease, judge, judgeSite, type Report, type Row, score, topPhrases, unlisted, urgent } from '../src/shared/seo/judge.ts';
 import { checkSchema } from '../src/shared/seo/schema.ts';
 import { asMarkdown, findingsCsv, pagesCsv } from '../src/seo/text.ts';
 
@@ -77,4 +77,8 @@ test('tables and Markdown can’t be turned into something else', () => {
   assert.ok(md.startsWith('# SEO audit of A \\[b\\](javascript:1) \\<img\\>') && !/[^\\]<(?!https?:)/.test(md), /[^\\]<(?!https?:).{0,60}/.exec(md)?.[0]);
   assert.ok(findingsCsv(judge(r)).split('\r\n').length > 20);
   assert.ok(same('https://a.org', 'https://a.org/') && !same('https://a.org/a', 'https://a.org/a/') && !same('x', 'x'));
+});
+test('old signs in an address, and wishes that are for others', () => {
+  assert.ok(judge(report({ asked: 'https://a.org/caf%E9', page: facts({ url: 'https://a.org/caf%E9', links: [{ ...facts().links[0]!, raw: '#caf%E9', url: 'https://a.org/caf%E9#caf%E9' }] }) })).length > 20);
+  assert.deepEqual([['noindex'], ['none'], ['', 'googlebot: noindex'], ['max-image-preview:none'], ['all', 'otherbot: noindex, nofollow'], ['', 'unavailable_after: 25 Jun 2027 15:00:00 GMT, noindex']].map((x) => unlisted(...x)), [true, true, true, false, false, true]);
 });

@@ -19,10 +19,13 @@ export function factorial(n: number): number {
 }
 const choose = (n: number, k: number, order: boolean) => {
   if (![n, k].every((x) => Number.isInteger(x) && x >= 0) || k > n) throw new Wrong('Use whole numbers, the larger one first');
+  if (!order) k = Math.min(k, n - k);
   let r = 1;
-  for (let i = 0; i < k; i++) r = order ? r * (n - i) : (r * (n - i)) / (i + 1);
+  for (let i = 0; i < k && r < Infinity; i++) r = order ? r * (n - i) : (r * (n - i)) / (i + 1);
   return Math.round(r);
 };
+/** The point goes some places to the right, without the mistakes of a product */
+const moved = (x: number, by: number) => { const [n, e = '0'] = String(x).split('e'); return Number(`${n}e${Number(e) + by}`); };
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : Math.abs(a));
 
 /** What a function does, how many numbers it takes, and whether it takes or gives an angle */
@@ -30,7 +33,7 @@ const DOES: Record<string, [(...n: number[]) => number, number, ('in' | 'out')?]
   sin: [Math.sin, 1, 'in'], cos: [Math.cos, 1, 'in'], tan: [Math.tan, 1, 'in'], asin: [Math.asin, 1, 'out'], acos: [Math.acos, 1, 'out'], atan: [Math.atan, 1, 'out'],
   sinh: [Math.sinh, 1], cosh: [Math.cosh, 1], tanh: [Math.tanh, 1], asinh: [Math.asinh, 1], acosh: [Math.acosh, 1], atanh: [Math.atanh, 1],
   ln: [Math.log, 1], log: [(x, b) => (b === undefined ? Math.log10(x) : Math.log(x) / Math.log(b)), -1], log2: [Math.log2, 1], exp: [Math.exp, 1], sqrt: [Math.sqrt, 1], cbrt: [Math.cbrt, 1], root: [(x, n) => (x < 0 && Math.abs(n!) % 2 === 1 ? -((-x) ** (1 / n!)) : x ** (1 / n!)), 2],
-  abs: [Math.abs, 1], floor: [Math.floor, 1], ceil: [Math.ceil, 1], round: [(x, d = 0) => Number(`${Math.round(Number(`${x}e${d}`))}e${-d}`), -1], sign: [Math.sign, 1], fact: [factorial, 1], gamma: [(x) => gamma(x), 1],
+  abs: [Math.abs, 1], floor: [Math.floor, 1], ceil: [Math.ceil, 1], round: [(x, d = 0) => moved(Math.round(moved(x, d)), -d), -1], sign: [Math.sign, 1], fact: [factorial, 1], gamma: [(x) => gamma(x), 1],
   ncr: [(n, k) => choose(n!, k!, false), 2], npr: [(n, k) => choose(n!, k!, true), 2], mod: [(a, b) => a! - b! * Math.floor(a! / b!), 2], gcd: [gcd, 2], lcm: [(a, b) => Math.abs(a! * b!) / (gcd(a!, b!) || 1), 2],
   min: [Math.min, 0], max: [Math.max, 0], sum: [(...n) => n.reduce((a, b) => a + b, 0), 0], avg: [(...n) => n.reduce((a, b) => a + b, 0) / n.length, 0], hypot: [Math.hypot, 0],
 };
@@ -145,6 +148,7 @@ export function work(text: string, ask: Ask): number {
         const up = all[i]?.is === 'up' ? (all[i++] as { n: number }).n : null;
         const n: number[] = [];
         if (op('(')) { i++; n.push(sum().n); while (op(',')) { i++; n.push(sum().n); } if (i < all.length) need(')'); } else n.push(power().n);
+        if (turn === 'in' && ask.degrees) n[0]! %= 360; // whole turns change nothing, and small numbers are truer
         if (takes > 0 && n.length !== takes) throw new Wrong(`${t.name} needs ${takes === 1 ? 'one number' : `${takes} numbers, with a comma between them`}`);
         let v = run(...(turn === 'in' ? n.map((x) => x * angle) : n));
         if (turn === 'in') { if (t.name === 'tan' && Math.abs(Math.cos(n[0]! * angle)) < 1e-15) throw new Wrong('There is no tangent of that'); if (Math.abs(v) < 1e-15) v = 0; }

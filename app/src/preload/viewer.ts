@@ -1,6 +1,7 @@
 // A page that is only JSON or XML is shown as a tree instead of one long text. It runs in the page's place,
 // out of the page's reach, and asks the internet for nothing.
 import { ipcRenderer } from 'electron';
+import { decoded } from '../shared/web.ts';
 import { Bad, each, found, isJson, moment, type Node, onlyText, openNear, pathOf, readJson, readXml, type Row, rows, short, table, write } from '../shared/data.ts';
 
 const LINE = 24;
@@ -42,6 +43,8 @@ async function view(): Promise<void> {
     if ([...document.childNodes].some((x) => x.nodeName === 'xml-stylesheet')) return;
     const from = document.getElementById('webkit-xml-viewer-source-xml') ?? document;
     if (from.querySelector('parsererror')) return;
+    // A page or a picture that is only sent as XML. The browser shows it as what it is
+    if (from === document && /\/(xhtml|svg)$/.test(document.documentElement?.namespaceURI ?? '')) return;
     roots = readXml(from as never);
     raw = [...from.childNodes].map((x) => new XMLSerializer().serializeToString(x)).join('\n');
   }
@@ -87,7 +90,7 @@ function show(told: Told, raw: string, roots: Node[], bad: Bad | null): void {
     h('b', { class: 'kind' }, json ? 'JSON' : 'XML'), h('span', { class: 'from', title: location.href }, `${values.toLocaleString()} ${json ? 'values' : 'parts'}, ${sizeOf(new Blob([raw]).size)}`), say, h('span', { class: 'grow' }),
     h('div', { class: 'find' }, search, count, button('↑', 'The one before, ⇧↵', () => jump(-1), { 'aria-label': 'The one before' }), button('↓', 'The next one, ↵', () => jump(1), { 'aria-label': 'The next one' })),
     views, ...(bad ? [] : [button('Open all', 'Open everything', () => all(true)), button('Close all', 'Close everything', () => all(false))]),
-    button('Copy', 'Copy all of it, in neat lines', () => copy(neat(), json ? 'The JSON' : 'The XML')), button('Save', 'Save it in your Downloads', () => ipcRenderer.send('page:keep', (decodeURIComponent(location.pathname.split('/').at(-1) || location.hostname)).replace(/\.\w+$/, ''), json ? 'json' : 'xml', raw)));
+    button('Copy', 'Copy all of it, in neat lines', () => copy(neat(), json ? 'The JSON' : 'The XML')), button('Save', 'Save it in your Downloads', () => ipcRenderer.send('page:keep', (decoded(location.pathname.split('/').at(-1) || location.hostname)).replace(/\.\w+$/, ''), json ? 'json' : 'xml', raw)));
   const box = h('div', { class: `viewer ${told.dark ? 'dark' : ''}` }, header, body, foot);
   for (const [k, v] of Object.entries(told.colors)) box.style.setProperty(`--${k}`, v);
   root.append(box);
@@ -253,7 +256,7 @@ function show(told: Told, raw: string, roots: Node[], bad: Bad | null): void {
   window.addEventListener('beforeprint', () => { paper.textContent = neat(); box.append(paper); });
   window.addEventListener('afterprint', () => paper.remove());
 
-  const page = h('html', { lang: 'en' }, h('head', {}, h('title', {}, `${decodeURIComponent(location.pathname.split('/').at(-1) || '')} ${location.hostname}`.trim())), h('body', { style: 'margin:0' }, host));
+  const page = h('html', { lang: 'en' }, h('head', {}, h('title', {}, `${decoded(location.pathname.split('/').at(-1) || '')} ${location.hostname}`.trim())), h('body', { style: 'margin:0' }, host));
   document.replaceChild(page, document.documentElement);
   for (const x of [...document.childNodes]) if (x !== page && x.nodeType !== 10) x.remove();
   draw();

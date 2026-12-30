@@ -1,6 +1,7 @@
 // What one computer knows of a Dockyard that is shared. It knows nothing about databases or keys, so
 // everything that can go wrong between computers can be tried out in a test.
 
+import { type DocStyle, picturesIn } from '../docs.ts';
 import { newId, num, rec, str } from '../read.ts';
 import type { Saved } from '../model.ts';
 import { type Days, readDays } from '../timer.ts';
@@ -116,12 +117,30 @@ export class Replica {
   /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
   apply(state: Saved): Saved {
     const k = this.kept;
+    this.#pictures(state);
     const next = compose(k.records, state, this.#how);
     k.others = othersDays(k.records, k.device);
     k.base = flatten(next, this.#words(), this.#how);
     // What had to be made up here, such as a workspace for a profile without any, is news for the others
     for (const key of Object.keys(k.base)) if (!alive(k.records[key]) && !key.startsWith('days:')) delete k.base[key];
     return next;
+  }
+  /** A document may have come back, or two of it stayed, while its picture was deleted elsewhere. If it is still here, it comes back too */
+  #pictures(state: Saved): void {
+    const { records } = this.kept;
+    const here = new Map(state.pics.map((p) => [p.id, p]));
+    for (const [key, r] of Object.entries(records)) {
+      if (!key.startsWith('doc:') || !alive(r)) continue;
+      for (const id of picturesIn({ text: str(r.f.text?.[0], ''), style: { logo: str(r.f.logo?.[0] ?? rec(r.f.style?.[0]).logo, '') } as Partial<DocStyle> })) {
+        const [name, p] = [`pic:${id}`, here.get(id)];
+        const gone = records[name]?.gone;
+        if (!p || !gone || alive(records[name])) continue;
+        const t = this.#clock.next();
+        records[name] = { f: { src: [p.src, t], at: [p.at, t] }, gone };
+        this.#mark(name);
+      }
+    }
+    this.#written();
   }
   /** The order that the records have, so that it isn't made anew */
   #words(): Flat { return Object.fromEntries(Object.entries(this.kept.records).flatMap(([key, r]) => (r.f.order ? [[key, { order: r.f.order[0] }]] : []))); }

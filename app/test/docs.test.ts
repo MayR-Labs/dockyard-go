@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inspect, splitFront, tidy, toHtml } from '../src/docs/md.ts';
 import { TEMPLATES } from '../src/docs/templates.ts';
-import { type Doc, docName, fileBase, MOST, picturesIn, readDocs, readPics, readStyle, slim, USUAL_STYLE, used, written } from '../src/shared/docs.ts';
+import { type Doc, docName, fileBase, picturesIn, readDocs, readPics, readStyle, slim, USUAL_STYLE, used, written } from '../src/shared/docs.ts';
 import { firstState, readState } from '../src/shared/model.ts';
 import { newKept, Replica } from '../src/shared/sync/replica.ts';
 
@@ -19,7 +19,7 @@ test('a look is read with care, and only what is unusual is kept', () => {
 test('documents and pictures from a file', () => {
   assert.equal(readDocs([doc('docdoc01', 'a'), doc('docdoc01', 'b'), null, { id: '../x', text: 5 }]).length, 3);
   assert.equal(readPics([pic, { ...pic, id: 'picture02', src: 'data:image/svg+xml;base64,AAAA' }, { ...pic, id: 'x' }, pic]).length, 1);
-  assert.equal(readPics(Array.from({ length: 40 }, (_, i) => ({ ...pic, id: `picture${i + 10}`, src: `data:image/png;base64,${'A'.repeat(500_000)}` }))).length, Math.floor(MOST.pics / 500_022));
+  assert.equal(readPics(Array.from({ length: 40 }, (_, i) => ({ ...pic, id: `picture${i + 10}`, src: `data:image/png;base64,${'A'.repeat(500_000)}` }))).length, 40, 'none is left out, also when two computers together have more than one may add');
   const s = readState(JSON.parse(JSON.stringify({ ...firstState(), docs: [doc('docdoc01', '![](image:picture01)')], pics: [pic] })));
   assert.deepEqual([s.docs[0]!.text, s.pics], ['![](image:picture01)', [pic]]);
 });
@@ -30,12 +30,14 @@ test('names', () => {
   assert.equal(docName(doc('a', '# x', { title: 'Mine' })), 'Mine');
   assert.equal(fileBase('Q3 report: draft/final.md'), 'Q3 report draft final');
 });
-test('pictures that no document has are let go after a day', () => {
+test('pictures that no document has are let go after a month', () => {
   const [d, day] = [doc('docdoc01', 'x', { style: { logo: 'image:picture01' } }), 86_400_000];
   assert.deepEqual(picturesIn(d), ['picture01']);
-  assert.equal(used([d], [pic], day * 9).length, 1);
-  assert.equal(used([], [pic], day / 2).length, 1);
-  assert.equal(used([], [pic], day * 9).length, 0);
+  assert.deepEqual(used([d], [pic], { picture01: 1 }, day * 99), { pics: [pic], loose: {} }, 'in a document it stays, however old');
+  const cut = used([], [pic], {}, day * 99);
+  assert.deepEqual(cut, { pics: [pic], loose: { picture01: day * 99 } }, 'the month begins when it is cut, not when it was made');
+  assert.equal(used([], cut.pics, cut.loose, day * 128).pics.length, 1);
+  assert.equal(used([], cut.pics, cut.loose, day * 130).pics.length, 0);
 });
 test('when two wrote on the same document, both texts stay', () => {
   const was = doc('docdoc01', 'one');
@@ -43,6 +45,36 @@ test('when two wrote on the same document, both texts stay', () => {
   assert.deepEqual(written([doc('docdoc01', 'there')], doc('docdoc01', 'here'), was).map((d) => [d.text, d.title]), [['here', ''], ['there', 'there (other version)']]);
   assert.deepEqual(written([doc('docdoc01', 'there')], doc('docdoc01', 'one', { title: 'New' }), was).map((d) => [d.text, d.title]), [['there', 'New']]);
   assert.deepEqual(written([], doc('docdoc01', 'two'), was).map((d) => d.text), ['two'], 'deleted there, written on here');
+});
+test('two change other things of one document, and nothing is dropped', () => {
+  const was = doc('docdoc01', 'one', { style: { size: 12, justify: true } });
+  const there = { ...was, title: 'Theirs', style: { size: 14, justify: true } };
+  const [d] = written([there], { ...was, text: 'two', style: { size: 12 } }, was);
+  assert.deepEqual([d!.title, d!.text, d!.style], ['Theirs', 'two', { size: 14 }]);
+  let all: ReturnType<typeof doc>[] = [];
+  for (let i = 0; i < 600; i++) all = written(all, doc(`docdoc${i}`, 'x'), null);
+  assert.equal(all.length, 600, 'the oldest ones don’t make room by themselves');
+  assert.equal(readDocs(all).length, 600);
+});
+test('a document that comes back brings its picture back', () => {
+  let t = 1_800_000_000_000;
+  const now = () => ++t;
+  const [a, b] = [new Replica(newKept('Desk'), now), new Replica(newKept('Laptop'), now)];
+  const give = (from: Replica, to: Replica) => { const all = structuredClone(from.outgoing()); for (const x of all) to.receive(x.key, x.rec, Math.max(x.rev, to.kept.revs[x.key] ?? 0) + 1); from.sent(from.outgoing()); };
+  let sa = { ...firstState(), docs: [doc('docdoc01', 'one ![](image:picture01)')], pics: [pic] };
+  a.collect(sa);
+  give(a, b);
+  let sb = b.apply(firstState());
+  sa = { ...sa, docs: [], pics: [] };
+  a.collect(sa);
+  sb = { ...sb, docs: [{ ...sb.docs[0]!, text: 'one ![](image:picture01) and more' }] };
+  b.collect(sb);
+  give(a, b);
+  sb = b.apply(sb);
+  assert.deepEqual([sb.docs.length, sb.pics], [1, [pic]]);
+  give(b, a);
+  sa = a.apply(sa);
+  assert.deepEqual([sa.docs, sa.pics], [sb.docs, [pic]], 'also where it was deleted');
 });
 test('documents go along to another computer, and an older Dockyard loses none', () => {
   let t = 1_800_000_000_000;

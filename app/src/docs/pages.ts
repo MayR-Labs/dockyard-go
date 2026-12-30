@@ -20,7 +20,9 @@ export function scoped(css: string): string {
   const sheet = new CSSStyleSheet();
   try { sheet.replaceSync(css); } catch { return ''; }
   return [...sheet.cssRules].filter((r) => r instanceof CSSStyleRule).map((r) => {
-    const all = [...r.style].map((name) => { const value = r.style.getPropertyValue(name); return /url\(|image-set\(|</i.test(value) ? '' : `${name}:${value}${r.style.getPropertyPriority(name) ? '!important' : ''};`; }).join('');
+    const { cssText } = r.style;
+    // As it is written, because the parts of a short form with a variable in it are empty
+    const all = !/url\(|image-set\(|<|\\/i.test(cssText) ? cssText : [...r.style].map((name) => { const value = r.style.getPropertyValue(name); return !value || /url\(|image-set\(|</i.test(value) || (name.startsWith('--') && value.includes('\\')) ? '' : `${name}:${value}${r.style.getPropertyPriority(name) ? '!important' : ''};`; }).join('');
     return `.md-doc{${r.selectorText}{${all}}}`;
   }).join('\n');
 }

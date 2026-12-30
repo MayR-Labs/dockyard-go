@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents } from 'electron';
-import { type Doc, fileBase, MOST, readDoc, readPics, used, written } from '../shared/docs.ts';
+import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
 import * as m from '../shared/model.ts';
 import { PAPERS, readPrint, readPrinters, toPaper, toPdf } from '../shared/print.ts';
 import { newId } from '../shared/read.ts';
@@ -140,17 +140,21 @@ export class Rooms {
     ipcMain.handle('board:copy', (e, png: unknown) => { of(e, 'draw'); if (!(png instanceof Uint8Array)) throw new Error('Not a picture'); return clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]); });
     // ---------- documents in Markdown ----------
     const state = () => this.#to.state;
-    const listed = (docs: Doc[]) => { state().docs = docs; state().pics = used(docs, state().pics, Date.now()); this.#to.store.save(); return docs; };
+    const listed = (docs: Doc[]) => { state().docs = docs; Object.assign(state(), used(docs, state().pics, state().loose, Date.now())); this.#to.store.save(); return docs; };
+    const full = (pics: Pic[]) => pics.reduce((n, p) => n + p.src.length, 0) > MOST.pics;
     ipcMain.handle('docs:load', (e) => { of(e, 'docs'); return { docs: state().docs, pics: state().pics, mode: (state().kit.docs as { mode?: string } | undefined)?.mode }; });
     ipcMain.handle('docs:mode', (e, mode: unknown) => { of(e, 'docs'); state().kit.docs = { mode: String(mode).slice(0, 10) }; this.#to.store.save(); });
-    ipcMain.handle('docs:save', (e, doc: unknown, was: unknown) => { of(e, 'docs'); return listed(written(state().docs, readDoc(doc), was ? readDoc(was) : null)); });
+    ipcMain.handle('docs:save', (e, doc: unknown, was: unknown) => { of(e, 'docs'); const next = readDoc(doc); if (!was && state().docs.length >= MOST.docs) throw new Error('There are too many documents'); return listed(written(state().docs, next, was ? readDoc(was) : null)); });
     ipcMain.handle('docs:remove', (e, id: unknown) => { of(e, 'docs'); return listed(state().docs.filter((d) => d.id !== id)); });
     ipcMain.handle('docs:picture', (e, raw: unknown) => {
       of(e, 'docs');
       const [pic] = readPics([{ ...(raw as object), at: Date.now() }]);
-      const pics = used(state().docs, state().pics, Date.now());
-      if (!pic || pics.reduce((n, p) => n + p.src.length, pic.src.length) > MOST.pics) return false;
-      state().pics = [...pics, pic];
+      if (!pic) return false;
+      let pics = [...state().pics, pic];
+      // Those that no document has make room first, but not one that was cut a moment ago
+      if (full(pics)) pics = [...used(state().docs, state().pics, state().loose, Date.now(), 3_600_000).pics, pic];
+      if (full(pics)) return false;
+      state().pics = pics;
       this.#to.store.save();
       return true;
     });
@@ -223,7 +227,11 @@ export class Rooms {
         if (left) return;
         left = 'asked';
         const saved = wc.executeJavaScript('window.leave?.()').catch((x: unknown) => console.error(x));
-        void Promise.race([saved, new Promise((done) => setTimeout(done, 2000))]).then(() => { left = 'saved'; if (!win.isDestroyed()) win.close(); if (this.#to.quitting) electron.quit(); });
+        void Promise.race([saved, new Promise((done) => setTimeout(done, 2000))]).then((kept) => {
+          if (kept === false && !win.isDestroyed() && dialog.showMessageBoxSync(win, { type: 'question', message: 'Close it without the last changes?', detail: 'They couldn’t be saved. Is the disk full?', buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 }) !== 0) { left = null; this.#to.quitting = false; return; }
+          left = 'saved'; if (!win.isDestroyed()) win.close();
+          if (this.#to.quitting) electron.quit();
+        });
         return;
       }
       if (!o.dirty) return;

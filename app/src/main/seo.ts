@@ -2,7 +2,7 @@ import { type BrowserWindow as Win, BrowserWindow, net, session } from 'electron
 import type { Got } from '../shared/seo/facts.ts';
 import { measureWork, type Seen } from '../shared/seo/measure.ts';
 import { hushed } from './page.ts';
-import { onTheWeb } from '../shared/web.ts';
+import { atHome } from '../shared/web.ts';
 
 export interface File { url: string; type: string; status: number; bytes: number; headers: Record<string, string>; protocol: string; failed: string }
 export interface Visit { seen: Seen; files: File[]; errors: string[]; status: number }
@@ -20,7 +20,7 @@ function visitor() {
   return s;
 }
 /** A page on the web may not have Dockyard ask things of the network at home */
-const may = (url: string, from: string) => /^https?:/i.test(url) && (onTheWeb(url) || !onTheWeb(from));
+const may = (url: string, from: string) => /^https?:/i.test(url) && (!atHome(url) || atHome(from));
 
 const running = new Set<() => void>();
 export function stopAll(): void { for (const f of running) f(); running.clear(); }

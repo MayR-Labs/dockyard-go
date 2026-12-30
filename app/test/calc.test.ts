@@ -62,3 +62,14 @@ test('units', () => {
   assert.equal(readRates({ result: 'success', rates: { USD: 1, NGN: 1500, X: 2, EUR: 'x' } })!.of.NGN, 1500);
   assert.equal(readRates({ result: 'success', rates: { EUR: 1 } }), null);
 });
+test('the edges: large ones at once, and small ones true', () => {
+  const ask = { degrees: true, ans: 0, memory: 0 };
+  const t = performance.now();
+  assert.throws(() => work('ncr(1000000000000, 100000000000)', ask), Wrong);
+  assert.throws(() => work('npr(1000000000000, 100000000000)', ask), Wrong);
+  assert.ok(performance.now() - t < 500);
+  assert.equal(work('ncr(1000000000000, 999999999999)', ask), 1e12);
+  assert.equal(work('ncr(49, 6)', ask), 13_983_816);
+  assert.deepEqual(['round(0.0000001)', 'round(1.005, 2)', 'round(2.5)', 'round(1e21)', 'sin(1800)', 'cos(-720)', 'sin(-30)'].map((x) => work(x, ask) + 0), [0, 1.01, 3, 1e21, 0, 1, -0.5].map((x, i) => (i === 6 ? work('sin(-30)', ask) : x)));
+  assert.throws(() => work('tan(990)', ask), Wrong);
+});

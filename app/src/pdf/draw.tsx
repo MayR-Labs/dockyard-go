@@ -98,9 +98,9 @@ function Board() {
   };
   useEffect(() => { void Promise.all([room.ready(), board.load()]).then(([r, s]) => { const all = readScene(s); setReady(r); setScene(all); loaded.current = true; if (all.items.length) requestAnimationFrame(() => fit(all.items)); }); }, []);
   // It is kept by itself, and is there again the next time
-  const keep = () => { clearTimeout(later.current); later.current = undefined; return board.keep(now.current); };
+  const keep = (): Promise<boolean> => { clearTimeout(later.current); later.current = undefined; return board.keep(now.current).then(() => true, (e: unknown) => { console.error(e); later.current = setTimeout(keep, 20_000); say({ text: 'The drawing couldn’t be saved. Is the disk full, or are there very many pictures in it?' }); return false; }); };
   useEffect(() => { if (!loaded.current) return; clearTimeout(later.current); later.current = setTimeout(keep, 600); }, [scene]);
-  useEffect(() => { const f = () => { if (later.current) keep(); }; Object.assign(window, { leave: () => (later.current ? keep() : undefined) }); window.addEventListener('blur', f); return () => { window.removeEventListener('blur', f); }; }, []);
+  useEffect(() => { const f = () => { if (later.current) void keep(); }; Object.assign(window, { leave: () => (later.current ? keep() : undefined) }); window.addEventListener('blur', f); return () => { window.removeEventListener('blur', f); }; }, []);
   useEffect(() => { if (!says || says.file) return; const t = setTimeout(() => say(null), 6000); return () => clearTimeout(t); }, [says]);
 
   const set = (next: Partial<Scene>, quiet = false) => {
@@ -219,7 +219,9 @@ function Board() {
     const w = Math.min((r.width * 0.5) / at.k, c.width / at.k);
     const h = (w * c.height) / c.width;
     const m = where({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 });
-    const i: Item = { id: newId(), kind: 'image', x: m[0] - w / 2, y: m[1] - h / 2, w, h, src: f.type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.88) : c.toDataURL('image/png'), turn: 0 };
+    const src = f.type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.88) : c.toDataURL('image/png');
+    if (now.current.items.reduce((n, x) => n + (x.kind === 'image' ? x.src.length : 0), src.length) > 50_000_000) return say({ text: 'There is no room for more pictures on this board. Take one away first.' });
+    const i: Item = { id: newId(), kind: 'image', x: m[0] - w / 2, y: m[1] - h / 2, w, h, src, turn: 0 };
     set({ items: [...now.current.items, i] });
     setTool('pick');
     pick([i.id]);

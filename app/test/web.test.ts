@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressFrom, countIn, nameFrom, onTheWeb, opensOutside, signInHint, sameSite, siteOf } from '../src/shared/web.ts';
+import { addressFrom, atHome, countIn, decoded, nameFrom, onTheWeb, opensOutside, signInHint, sameSite, siteOf } from '../src/shared/web.ts';
 
 test('the site of an address', () => {
   assert.equal(siteOf('https://mail.google.com/mail/u/0'), 'google.com');
@@ -49,4 +49,9 @@ test('Google’s sign-in gets a hint where it stops, and nothing else does', () 
 test('only what anybody can open can be suggested', () => {
   for (const u of ['https://linear.app/', 'http://a.co.uk/x', 'https://xn--bcher-kva.example.de/']) assert.ok(onTheWeb(u), u);
   for (const u of ['http://localhost:3000/', 'http://127.0.0.1/', 'http://[::1]/', 'https://wiki.internal/', 'http://nas.local/', 'https://intranet/', 'https://box.tail1.ts.net/', 'file:///x', 'x']) assert.equal(onTheWeb(u), false, u);
+});
+test('what is in somebody’s own network', () => {
+  for (const u of ['http://localhost/', 'http://127.0.0.1/', 'http://10.1.2.3/', 'http://192.168.1.1/', 'http://172.20.0.1/', 'http://169.254.169.254/', 'http://100.100.1.1/', 'http://[::1]/', 'http://[fd00::1]/', 'http://[::ffff:10.0.0.1]/', 'http://2130706433/', 'http://nas.local/', 'http://router/']) assert.equal(atHome(u), true, u);
+  for (const u of ['https://a.org/', 'http://8.8.8.8/', 'http://172.32.0.1/', 'http://[2606:4700::1111]/']) assert.equal(atHome(u), false, u);
+  assert.deepEqual(['caf%C3%A9', 'caf%E9', '100%'].map(decoded), ['café', 'caf%E9', '100%']);
 });

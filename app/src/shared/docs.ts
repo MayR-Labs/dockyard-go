@@ -78,19 +78,29 @@ export const isPicture = (v: unknown): v is string => typeof v === 'string' && v
 
 export const readDoc = (raw: unknown): Doc => { const d = rec(raw); return { id: id(d.id), title: str(d.title, '').replace(/\s+/g, ' ').trim().slice(0, MOST.title), text: str(d.text, '').slice(0, MOST.text), at: num(d.at, 0), style: slim(readStyle(d.style)) }; };
 const once = <T extends { id: string }>(all: T[]): T[] => [...new Map(all.map((x) => [x.id, x])).values()];
-export const readDocs = (raw: unknown): Doc[] => once(list(raw).slice(0, MOST.docs).map(readDoc));
-export function readPics(raw: unknown): Pic[] {
-  let left = MOST.pics;
-  return once(list(raw).map(rec).flatMap((p): Pic[] => (isId(p.id) && isPicture(p.src) && (left -= p.src.length) >= 0 ? [{ id: p.id, src: p.src, at: num(p.at, 0) }] : [])));
-}
+// There can be more than one may add: two computers that become one bring all of theirs. Nothing is left out because of that
+export const readDocs = (raw: unknown): Doc[] => once(list(raw).map(readDoc));
+export const readPics = (raw: unknown): Pic[] => once(list(raw).map(rec).flatMap((p): Pic[] => (isId(p.id) && isPicture(p.src) ? [{ id: p.id, src: p.src, at: num(p.at, 0) }] : [])));
 
 const REF = /image:([a-z0-9]{6,32})/g;
 export const picturesIn = (d: Pick<Doc, 'text' | 'style'>): string[] => [...`${d.text}\n${d.style.logo ?? ''}`.matchAll(REF)].map((m) => m[1]!);
-/** Without the pictures that no document has any more. One that was just put in may not be in a text that is saved */
-export function used(docs: Doc[], pics: Pic[], now: number): Pic[] {
+/**
+ * Without the pictures that no document has had for a month. `loose` says since when each has been without one: it may
+ * have been cut to be put somewhere else, or its document comes back
+ */
+export function used(docs: Doc[], pics: Pic[], loose: Record<string, number>, now: number, month = 30 * 86_400_000): { pics: Pic[]; loose: Record<string, number> } {
   const all = new Set(docs.flatMap(picturesIn));
-  const left = pics.filter((p) => all.has(p.id) || now - p.at < 86_400_000);
-  return left.length === pics.length ? pics : left;
+  const since = Object.fromEntries(pics.filter((p) => !all.has(p.id)).map((p) => [p.id, Math.min(loose[p.id] ?? now, now)]));
+  const left = pics.filter((p) => all.has(p.id) || now - since[p.id]! < month);
+  return { pics: left.length === pics.length ? pics : left, loose: Object.fromEntries(Object.entries(since).filter(([, at]) => now - at < month)) };
+}
+
+/** What was changed here since `was` goes over what is there. The text is only taken from there if it wasn't changed here */
+export function merged(mine: Doc, was: Doc, there: Doc): Doc {
+  const pick = <T>(a: T, b: T, c: T): T => (a === b ? c : a);
+  const names = new Set([mine, was, there].flatMap((d) => Object.keys(d.style))) as Set<keyof DocStyle>;
+  const style = Object.fromEntries([...names].map((k) => [k, pick<unknown>(mine.style[k], was.style[k], there.style[k])]).filter(([, v]) => v !== undefined)) as Partial<DocStyle>;
+  return { ...mine, title: pick(mine.title, was.title, there.title), text: pick(mine.text, was.text, there.text), style };
 }
 
 /**
@@ -99,10 +109,11 @@ export function used(docs: Doc[], pics: Pic[], now: number): Pic[] {
  */
 export function written(all: Doc[], next: Doc, was: Doc | null): Doc[] {
   const now = all.find((d) => d.id === next.id);
-  if (!now) return [...all, next].slice(-MOST.docs);
-  if (!was || now.text === was.text || now.text === next.text) return all.map((d) => (d === now ? next : d));
-  if (next.text === was.text) return all.map((d) => (d === now ? { ...next, text: now.text } : d));
-  return [...all.map((d) => (d === now ? next : d)), { ...now, id: newId(), title: `${docName(now).slice(0, 80)} (other version)` }];
+  if (!now) return [...all, next];
+  if (!was) return all.map((d) => (d === now ? next : d));
+  const one = merged(next, was, now);
+  if (now.text === was.text || now.text === next.text || next.text === was.text) return all.map((d) => (d === now ? one : d));
+  return [...all.map((d) => (d === now ? one : d)), { ...now, id: newId(), title: `${docName(now).slice(0, 80)} (other version)` }];
 }
 
 /** What it is called: its own name, or its first heading or line */

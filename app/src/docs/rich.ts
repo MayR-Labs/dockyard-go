@@ -200,6 +200,7 @@ export async function openRich(parent: HTMLElement, w: Wants): Promise<Editor> {
     put: (text) => { typed = true; editor.action(insertText(text)); },
     goTo: (index) => { parent.querySelectorAll(".ProseMirror :is(h1,h2,h3,h4,h5,h6)")[index]?.scrollIntoView({ block: "start" }); },
     flush,
-    close: () => { flush(); alive = false; void crepe.destroy(); },
+    // Whoever closes it has asked for what was typed before: here the document may already be another one
+    close: () => { alive = false; void crepe.destroy(); },
   };
 }

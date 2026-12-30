@@ -1,5 +1,5 @@
 // What is good and what isn't, with a reason and a way to mend it. No page is touched here: it only weighs what was found
-import { onTheWeb, siteOf } from '../web.ts';
+import { decoded, onTheWeb, siteOf } from '../web.ts';
 import { allowed, type Facts, type Got, type Robots, same, urlOf, wordsOf } from './facts.ts';
 import type { Seen } from './measure.ts';
 import { checkSchema } from './schema.ts';
@@ -7,6 +7,18 @@ import { checkSchema } from './schema.ts';
 export const PARTS = { found: 'Being found', words: 'Words', links: 'Links', pictures: 'Pictures', share: 'Sharing', data: 'Structured data', speed: 'Speed', phone: 'Phones and people', safe: 'Safety' } as const;
 export type Part = keyof typeof PARTS;
 export type Level = 'good' | 'warn' | 'bad' | 'info';
+/** What a robots tag or header asks of search engines. In the header a name may stand before it, and then it is for that one alone */
+export function wishes(text: string): string[] {
+  let whose = '';
+  return text.toLowerCase().split(',').flatMap((x) => {
+    const m = /^\s*([\w.-]+)\s*:\s*(.*)$/.exec(x);
+    if (m && !/^(max-|unavailable_after)/.test(m[1]!)) { whose = m[1]!; x = m[2]!; }
+    return whose && !/^(googlebot|bingbot)$/.test(whose) ? [] : [x.trim()];
+  });
+}
+const isNo = (x: string) => x === 'noindex' || x === 'none';
+export const unlisted = (...texts: string[]): boolean => texts.flatMap(wishes).some(isNo);
+
 export interface Item { text: string; more?: string; url?: string }
 export interface Finding { id: string; part: Part; level: Level; weight: number; title: string; why: string; fix: string; items: Item[]; /** Nobody finds the page until this is mended */ stop?: boolean }
 export interface FileSeen { url: string; type: string; status: number; bytes: number; headers: Record<string, string>; protocol: string; failed: string }
@@ -69,9 +81,9 @@ export function judge(r: Report): Finding[] {
   if (login) add('found', 'login', 6, 'warn', 'A visitor is sent to another page than you', 'You are signed in, and search engines never are. They see what is behind this link.', 'Check it once more as a visitor.', [{ text: raw.url, url: raw.url }]);
   if (raw.chain.length > 1) add('found', 'chain', 4, 'warn', `It takes ${raw.chain.length} jumps to reach the page`, 'Every jump costs time, and search engines give up after a few.', 'Link to the last address, and send each old one straight there.', [...raw.chain.map((c) => ({ text: c.url, more: String(c.status) })), raw.url]);
   else if (raw.chain.length === 1 && [302, 303, 307].includes(raw.chain[0]!.status)) add('found', 'chain', 2, 'warn', `The page is sent on with ${raw.chain[0]!.status}, which means “for now”`, 'Search engines may keep the old address.', 'If it moved for good, use 301 or 308.', [raw.chain[0]!.url, raw.url]);
-  const tag = `${p.robots}, ${(head['x-robots-tag'] ?? '').toLowerCase()}`;
-  const no = /\b(noindex|none)\b/.test(tag);
-  if (no) add('found', 'noindex', 10, 'bad', 'The page asks not to be found', `${/\b(noindex|none)\b/.test(p.robots) ? 'Its robots meta tag' : 'The X-Robots-Tag header of the server'} says noindex, so search engines leave it out.`, 'Take noindex away, if people should find this page. Often it is left over from a test site.', [], true);
+  const tag = [...wishes(p.robots), ...wishes(head['x-robots-tag'] ?? '')].join(', ');
+  const no = unlisted(tag);
+  if (no) add('found', 'noindex', 10, 'bad', 'The page asks not to be found', `${unlisted(p.robots) ? 'Its robots meta tag' : 'The X-Robots-Tag header of the server'} says noindex, so search engines leave it out.`, 'Take noindex away, if people should find this page. Often it is left over from a test site.', [], true);
   else add('found', 'noindex', 8, 'good', 'Search engines may list the page');
   if (!no && /\bnofollow\b/.test(tag)) add('found', 'nofollow', 3, 'warn', 'Search engines are asked not to follow any link here', 'The pages behind them get nothing from this one.', 'Take nofollow out of the robots meta tag, or out of X-Robots-Tag.');
   if (/\bnosnippet\b|max-snippet:\s*0\b/.test(tag)) add('found', 'nosnippet', 2, 'warn', 'No text of the page may be shown in results', 'A result without words is clicked less. Answers by AI leave the page out too.', 'Take nosnippet away.');
@@ -116,7 +128,7 @@ export function judge(r: Report): Finding[] {
     add('found', 'hreflang', 3, wrong.length || !self ? 'warn' : 'good', wrong.length ? 'Some languages are written in a way that isn’t understood' : self ? `The page names its ${many(p.hreflang.length, 'language')}` : 'The page leaves itself out of its list of languages', wrong.length || !self ? 'Search engines then ignore the list.' : '', wrong.length ? 'Use codes such as en, pt-BR or x-default, and whole addresses. Great Britain is en-GB.' : self ? '' : 'Every page has to name itself, and all the others.', (wrong.length ? wrong : p.hreflang).map((h) => ({ text: h.lang, more: h.url })));
   }
   if (p.refresh) add('found', 'refresh', 3, 'warn', 'The page moves on by itself', 'A meta refresh confuses people and search engines.', 'Send people on with a 301 from the server.', [p.refresh]);
-  const path = decodeURIComponent(u.pathname.replace(/%(?![\da-f]{2})/gi, '%25'));
+  const path = decoded(u.pathname);
   const untidy = [url.length > 115 && `${url.length} letters long`, /[A-Z]/.test(path) && 'capital letters', path.includes('_') && 'underscores, where a hyphen parts words', [...u.searchParams].length > 2 && `${[...u.searchParams].length} parameters`, /\/\//.test(path) && 'two slashes in a row', /\s/.test(path) && 'spaces'].filter((x): x is string => Boolean(x));
   add('found', 'address', 1, untidy.length ? 'warn' : 'good', untidy.length ? 'The address could be simpler' : 'The address is short and clear', untidy.length ? 'People read it in the result, and copy it.' : '', untidy.length ? 'Use a few small words with hyphens. Send the old address on to the new one.' : '', untidy);
   if (r.llms) add('found', 'llms', 0, 'info', 'There is an llms.txt', 'A short guide to the site for AI. No large search engine has said that it uses one.');
@@ -160,7 +172,7 @@ export function judge(r: Report): Finding[] {
   if (p.links.length) add('links', 'named', 4, mute.length ? 'warn' : 'good', mute.length ? `${many(mute.length, 'link')} without words` : 'Every link has words', mute.length ? 'Nobody who listens to the page knows where they lead, and neither do search engines.' : '', mute.length ? 'Write words in them, or describe the picture in them with alt.' : '', mute.map((l) => ({ text: l.raw, url: l.url })));
   const vague = p.links.filter((l) => EMPTY.test(l.text));
   if (vague.length) add('links', 'vague', 2, 'warn', `${many(vague.length, 'link')} only ${vague.length === 1 ? 'says' : 'say'} “${vague[0]!.text}”`, 'The words of a link tell what is behind it.', 'Say where it leads: “Prices for schools” in place of “Read more”.', vague.map(show));
-  const holes = p.links.filter((l) => /^#./.test(l.raw) && !/^#(top|:~:.*)$/i.test(l.raw) && !p.ids.includes(l.raw.slice(1)) && !p.ids.includes(decodeURIComponent(l.raw.slice(1).replace(/%(?![\da-f]{2})/gi, '%25'))) && !/^#[!/]/.test(l.raw));
+  const holes = p.links.filter((l) => /^#./.test(l.raw) && !/^#(top|:~:.*)$/i.test(l.raw) && !p.ids.includes(l.raw.slice(1)) && !p.ids.includes(decoded(l.raw.slice(1))) && !/^#[!/]/.test(l.raw));
   if (holes.length) add('links', 'holes', 2, 'warn', `${many(holes.length, 'link')} to a place on this page that isn’t there`, '', 'Give the place that name with id="…".', holes.map((l) => ({ text: l.text || l.raw, more: l.raw })));
   const dead = p.links.filter((l) => /^javascript:/i.test(l.raw) || l.raw === '#');
   if (dead.length) add('links', 'script', 2, 'warn', `${many(dead.length, 'link')} ${dead.length === 1 ? 'is' : 'are'} really a button`, 'Search engines can’t follow them, and nobody can open them in a new tab.', 'Use <button> for what does something, and a real address for what leads somewhere.', dead.map((l) => ({ text: l.text || l.raw, more: l.raw.slice(0, 80) })));

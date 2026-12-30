@@ -1,6 +1,6 @@
 import { type ComponentChildren, render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { type Doc, docName, type DocStyle, fileBase, MOST, type Pic, readStyle, slim } from '../shared/docs.ts';
+import { type Doc, docName, type DocStyle, fileBase, merged, MOST, type Pic, readStyle, slim } from '../shared/docs.ts';
 import { newId } from '../shared/read.ts';
 import type { Command, Editor } from './commands.ts';
 import { LookPanel } from './look.tsx';
@@ -83,6 +83,7 @@ function App() {
   const work = useRef<Promise<unknown>>(Promise.resolve());
   const latest = useRef(all);
   latest.current = all;
+  const put = (docs: Doc[]) => { latest.current = docs; setAll(docs); };
 
   const show = (d: Doc | null) => { now.current = was.current = d; setDoc(d); setTurn((n) => n + 1); };
   const store = () => {
@@ -92,11 +93,20 @@ function App() {
     if (!d || (d === was.current)) return work.current;
     const before = was.current;
     was.current = d;
-    work.current = work.current.then(() => kept.save(d, before)).then((docs) => { latest.current = docs; setAll(docs); if (!later.current) setSaving(false); }).catch((e: unknown) => { console.error(e); if (was.current === d) was.current = before; say({ text: 'It couldn’t be saved. Dockyard tries again when you write on.' }); });
+    work.current = work.current.then(() => kept.save(d, before)).then((docs) => {
+      put(docs);
+      const there = docs.find((x) => x.id === d.id);
+      // Another computer changed something of it as well
+      if (there && was.current === d && JSON.stringify([there.title, there.text, there.style]) !== JSON.stringify([d.title, d.text, d.style])) {
+        if (there.text === d.text) { was.current = there; now.current = now.current === d ? there : merged(now.current!, d, there); setDoc(now.current); }
+        else { editor.current?.flush(); if (now.current === d) show(there); }
+      }
+      if (!later.current) setSaving(false);
+    }).catch((e: unknown) => { console.error(e); if (was.current === d) was.current = before; say({ text: 'It couldn’t be saved. Dockyard tries again when you write on.' }); });
     return work.current;
   };
   const change = (x: Partial<Doc>) => {
-    if (!now.current) return;
+    if (!now.current || (Object.keys(x).length === 1 && x.text === now.current.text)) return;
     if (x.text !== undefined && x.text.length > MOST.text) { say({ text: 'This document is as long as one can be. Go on in a new one.' }); x = { ...x, text: x.text.slice(0, MOST.text) }; }
     now.current = { ...now.current, ...x, at: Date.now() };
     setDoc(now.current);
@@ -108,16 +118,17 @@ function App() {
   const make = async (text = '', title = '', style: Partial<DocStyle> = {}) => {
     editor.current?.flush();
     await store();
-    if (all.length >= MOST.docs) return say({ text: `${MOST.docs} documents are the most there can be. Delete some first.` });
+    if (latest.current.length >= MOST.docs) { say({ text: `${MOST.docs} documents are the most there can be. Delete some first.` }); return false; }
     const d: Doc = { id: newId(), title, text, at: Date.now(), style: slim(readStyle(style)) };
-    setAll(await kept.save(d, null));
+    try { put(await kept.save(d, null)); } catch (e) { console.error(e); say({ text: 'It couldn’t be saved. Is the disk full?' }); return false; }
     show(d);
+    return true;
   };
   const remove = async (d: Doc) => {
     if (d.id === now.current?.id) { editor.current?.flush(); await store(); }
-    const gone = all.find((x) => x.id === d.id) ?? d;
+    const gone = latest.current.find((x) => x.id === d.id) ?? d;
     const docs = await kept.remove(d.id);
-    setAll(docs);
+    put(docs);
     if (d.id === now.current?.id) show(docs.toSorted((a, b) => b.at - a.at)[0] ?? null);
     say({ text: `“${docName(d)}” is deleted.`, back: gone });
   };
@@ -141,7 +152,11 @@ function App() {
   };
   const take = async (list: FileList | File[] | null | undefined) => {
     for (const f of [...(list ?? [])]) {
-      if (isText(f)) { if (f.size > MOST.text * 3) say({ text: `${f.name} is too large to open here.` }); else await make((await f.text()).replaceAll('\r\n', '\n'), f.name.replace(/\.[^.]+$/, '').slice(0, MOST.title)); }
+      if (isText(f)) {
+        const text = f.size > MOST.text * 4 ? '' : (await f.text()).replaceAll('\r\n', '\n');
+        if (f.size > MOST.text * 4 || text.length > MOST.text) say({ text: `${f.name} is too large to open here.` });
+        else if (!(await make(text, f.name.replace(/\.[^.]+$/, '').slice(0, MOST.title)))) return;
+      }
       else say({ text: 'It opens Markdown and text files.' });
     }
   };
@@ -156,16 +171,23 @@ function App() {
       show(k.docs.toSorted((a, b) => b.at - a.at)[0] ?? null);
     });
     const act = { print: () => void paper(), changed: async () => {
+      await work.current;
       const k = await kept.load();
       knowPictures(k.pics);
-      setAll(k.docs);
+      put(k.docs);
+      editor.current?.flush(); // what was typed in the last moment counts too
       // Another computer has written on it. What isn't saved yet here is merged when it is
       const mine = now.current;
       const there = mine && k.docs.find((d) => d.id === mine.id);
       if (mine && mine === was.current && !later.current) { if (!there) show(k.docs.toSorted((a, b) => b.at - a.at)[0] ?? null); else if (there.text !== mine.text) show(there); else if (JSON.stringify(there) !== JSON.stringify(mine)) { now.current = was.current = there; setDoc(there); } }
     } };
     kept.on((what) => act[what as keyof typeof act]?.());
-    const leave = () => { editor.current?.flush(); return store(); };
+    const leave = async () => {
+      editor.current?.flush();
+      for (let i = 0; i < 3 && now.current !== was.current; i++) await store();
+      await work.current;
+      return now.current === was.current;
+    };
     Object.assign(window, { leave }); // the window asks for it before it closes
     window.addEventListener('blur', leave);
     return () => { window.removeEventListener('blur', leave); };
@@ -261,7 +283,7 @@ function App() {
         {look && doc && <LookPanel style={style} change={(s) => change({ style: slim({ ...readStyle(now.current?.style), ...s }) })} picture={picture} close={() => setLook(false)} />}
       </div>
       {seen && <footer>{seen.words === 1 ? '1 word' : `${seen.words.toLocaleString()} words`}<span>{saving ? 'Saving…' : 'Saved'}</span></footer>}
-      {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={() => void room.show()}>Show it</button>}{says.back && <button class="calm" onClick={async () => { const d = says.back!; say(null); await store(); setAll(await kept.save(d, null)); show(d); }}>Bring it back</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}>{ICON.close}</button></div>}
+      {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={() => void room.show()}>Show it</button>}{says.back && <button class="calm" onClick={async () => { const d = says.back!; say(null); await store(); put(await kept.save(d, null)); show(d); }}>Bring it back</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}>{ICON.close}</button></div>}
     </div>
   );
 }

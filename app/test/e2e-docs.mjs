@@ -103,6 +103,7 @@ await step('it is saved as a PDF, a page for the web and Markdown', async () => 
 await step('one that is deleted comes back, and all are there the next time', async () => {
   await click('Delete Yield');
   await doc((d) => d.length === 1);
+  assert.equal(state().pics.length, 1, 'its picture waits for it');
   await click('Bring it back');
   await doc((d) => d.length === 2 && d.some((x) => x.text.includes('Written in the source')));
   await click('Pages');
@@ -127,6 +128,30 @@ await step('what was typed right before the window closes is there', async () =>
     use(await Line.to(at('dockyard-pdf:')));
     await until(() => ui.run(`Boolean(document.querySelector('.modes_'))`), 'the window');
   }
+});
+await step('another computer writes on it too, also while somebody types', async () => {
+  await click('Write');
+  await until(() => ui.run(`Boolean(document.querySelector('.ProseMirror'))`), 'the editor');
+  await wait(400);
+  const [d] = await doc((x) => x.length === 2);
+  await main.run(`dockyard.act('seo')`);
+  const other = await Line.to(at('dockyard-pdf://app/seo.html'));
+  // What the sync does: the document is another one, and the window hears of it
+  const comes = async (x) => { await ui.run(`docs.save(${JSON.stringify({ ...d, at: Date.now(), ...x })}, null).then(() => true)`); };
+  await comes({ title: 'From the laptop' });
+  await ui.run(`(document.querySelector('.ProseMirror').focus(), true)`);
+  await ui.type('From the desk. ');
+  await doc((all) => all.length === 2 && all.some((x) => x.title === 'From the laptop' && x.text.includes('From the desk.')));
+  await until(() => ui.run(`document.querySelector('input[aria-label="Name of the document"], .title_ input, input.title_')?.value === 'From the laptop' || document.body.textContent.includes('From the laptop')`), 'the other name');
+  await comes({ title: 'From the laptop', text: 'All of it is new' });
+  let typing = true;
+  const typed = (async () => { for (let i = 0; i < 12; i++) { await ui.type(`w${i} `); await wait(60); } typing = false; })();
+  await wait(350);
+  assert.ok(typing);
+  await other.run(`seo.keep('Note', 'A note').then(() => true)`);
+  await typed;
+  const all = await doc((x) => x.some((y) => y.text === 'All of it is new') && x.some((y) => y.text.includes('w3 ')));
+  assert.ok(all.length >= 4, `${all.length}`);
 });
 assert.equal(await errors().catch(() => ''), '');
 await step('and when Dockyard quits', async () => {

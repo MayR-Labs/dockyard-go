@@ -82,3 +82,15 @@ export function signInHint(address: string): { text: string; detail: string } | 
   if (/\/rejected(\/|$)/.test(u.pathname)) return { text: 'Google refused this sign-in', detail: 'Reload and try again, or use this app in your browser' };
   return null;
 }
+
+/** %C3%A9 as é. Some addresses have signs from before UTF-8, and those stay as they are */
+export const decoded = (s: string): string => { try { return decodeURIComponent(s.replace(/%(?![\da-f]{2})/gi, '%25')); } catch { return s; } };
+
+/** An address in somebody's own network: this computer, one at home or at work */
+export function atHome(address: string): boolean {
+  const host = URL.parse(address)?.hostname.replace(/\.$/, '') ?? '';
+  const ip = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(host);
+  if (ip) { const [a, b] = [Number(ip[1]), Number(ip[2])]; return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168); }
+  if (host.startsWith('[')) return !/^\[[23]/.test(host); // what isn't given out to the internet, also an IPv4 written as IPv6
+  return !onTheWeb(address);
+}
