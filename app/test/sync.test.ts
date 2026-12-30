@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addApp, defaultLook, firstState, moveApp, newProfile, newWorkspace, placeWorkspace, readState, removeApp, removeProfile, removeWorkspace, type Saved } from '../src/shared/model.ts';
 import { between, words } from '../src/shared/sync/order.ts';
-import { Clock, followed, type Rec, worthKeeping } from '../src/shared/sync/records.ts';
+import { bothTexts, Clock, followed, type Rec, worthKeeping } from '../src/shared/sync/records.ts';
 import { type Kept, newKept, readKept, Replica } from '../src/shared/sync/replica.ts';
 import { Box, newKey, newRecovery, readRecovery, tells, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from '../src/main/sync/crypto.ts';
 
@@ -230,6 +230,75 @@ test('a Dockyard that had something joins, and nothing of either is lost', () =>
   assert.equal(a.state.days['2026-12-01'], 5);
 });
 
+/** Reads all that is in the database, as somebody does who knocks at the door */
+const door = (s: Shelf) => { const c = new Computer(firstState(), 'Laptop'); c.pull(s); return c.r.kept; };
+test('a computer that was disconnected for a while and comes back brings what was done on it', () => {
+  const { s, a, b, first, both } = pair();
+  a.state.days = { '2026-12-30': 25 };
+  b.state.days = { '2026-12-30': 25 };
+  both();
+  const before = JSON.stringify(b.r.kept);
+  first(b).jots[0]!.text = 'one, laptop';
+  first(b).home.tasks[0]!.text = 'Buy more rope';
+  const [gone] = first(b).apps.splice(0, 1);
+  addApp(b.state.profiles[0]!, first(b), { name: 'Maps', url: 'https://maps.example/', color: '#112233' });
+  b.state.days['2026-12-30']! += 5;
+  first(a).jots[0]!.text = 'one, desk';
+  first(a).name = 'Renamed';
+  a.state.days['2026-12-30']! += 10;
+  a.sync(s);
+  const known = new Replica(readKept(JSON.parse(before)));
+  known.rejoined(b.state, door(s));
+  b.r = known;
+  b.state = known.apply(b.state);
+  both();
+  assert.deepEqual(first(a).jots.map((j) => j.text).sort(), ['one, desk', 'one, laptop']);
+  assert.equal(first(a).home.tasks[0]!.text, 'Buy more rope');
+  assert.equal(first(b).name, 'Renamed');
+  assert.ok(first(b).apps.some((x) => x.id === gone!.id) && first(a).apps.some((x) => x.name === 'Maps'), 'nothing is deleted because of that');
+  assert.deepEqual([a.state.days, b.state.days], [{ '2026-12-30': 65 }, { '2026-12-30': 65 }], 'and no minute counts twice');
+});
+test('the other text of a note is in sight at once, also where one’s own counts', () => {
+  const { s, a, b, first } = pair();
+  first(a).jots[0]!.text = 'one, desk';
+  a.sync(s);
+  first(b).jots[0]!.text = 'one, laptop';
+  b.r.collect(b.state);
+  assert.ok(s.since(b.r.kept.cursor).map((x) => b.r.receive(x.key, x.rec, x.rev)).some(Boolean), 'there is something to show');
+});
+test('without knowing what was there before, no text is lost, and no minute counts twice', () => {
+  const { s, a, b, first, both } = pair();
+  a.state.days = { '2026-12-30': 25 };
+  both();
+  first(b).jots[0]!.text = 'one, laptop';
+  first(b).home.tasks[0]!.text = 'Buy more rope';
+  b.r = new Replica(door(s));
+  b.state = b.r.joined(b.state, true);
+  both();
+  assert.deepEqual(first(a).jots.map((j) => j.text).sort(), ['one', 'one, laptop']);
+  assert.deepEqual(first(a).home.tasks.map((x) => x.text).sort(), ['Buy more rope', 'Buy rope']);
+  assert.deepEqual(a.state.days, { '2026-12-30': 25 });
+});
+test('after the database was put back, what it lost comes from the computers', () => {
+  const { s, a, b, first, both } = pair();
+  const old = structuredClone([...s.rows]);
+  first(a).name = 'Later';
+  first(b).jots.push({ id: 'notenote2', title: 'New', text: 'two', at: 2 });
+  both();
+  s.rows = new Map(old);
+  first(a).jots[0]!.text = 'three';
+  for (const c of [a, b]) {
+    c.r.collect(c.state);
+    c.r.whole();
+    c.pull(s);
+    c.r.missing();
+    c.sync(s);
+  }
+  both();
+  assert.deepEqual([first(b).name, first(b).jots.map((j) => j.text).sort()], ['Later', ['three', 'two']]);
+  assert.equal(s.rows.size, Object.keys(a.r.kept.records).length);
+});
+
 test('an old file that was put back deletes nothing', () => {
   const { a, b, first, both, s } = pair();
   const old = structuredClone(a.state);
@@ -330,6 +399,11 @@ test('a window that has an old list doesn’t undo what came in', () => {
   assert.deepEqual(followed(seen, [x('a', 'A!'), x('c')], [x('a'), x('new'), x('b', 'other'), x('c', 'see')]), [x('a', 'A!'), x('new'), x('c', 'see')]);
   assert.deepEqual(followed(seen, [x('a'), x('b', 'mine'), x('c')], [x('a')]), [x('a'), x('b', 'mine')], 'deleted elsewhere, but written on here');
   assert.deepEqual(followed(undefined, seen, []), seen);
+  const jot = (text: string) => ({ id: 'notenote1', title: 'Plan', text, at: 1 });
+  const two = followed([jot('one')], [jot('one, here')], [jot('one, there')], bothTexts);
+  assert.deepEqual(two.map((j) => [j.title, j.text]), [['Plan', 'one, here'], ['Plan (other version)', 'one, there']]);
+  assert.notEqual(two[0]!.id, two[1]!.id);
+  assert.deepEqual(followed([jot('one')], [{ ...jot('one'), title: 'Better' }], [jot('one, there')], bothTexts).length, 1, 'only the title is another one here');
 });
 
 test('only the password, or the recovery key, opens the key', async () => {

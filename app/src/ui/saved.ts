@@ -39,10 +39,10 @@ export interface HomeOf { home: Home; me: Me }
 const homeKey = (id: string) => `home ${id}`;
 export const useHome = (id: string) => useSaved<HomeOf>(homeKey(id), () => act('homeOf', id));
 
-export function changeHome(id: string, change: Partial<Home>): Promise<unknown> {
+export function changeHome(id: string, change: Partial<Home>, was?: Task[]): Promise<unknown> {
   const now = cells.get(homeKey(id)) as HomeOf | undefined;
   if (now) put(homeKey(id), { ...now, home: { ...now.home, ...change } });
-  return act('saveHome', id, change);
+  return act('saveHome', id, change, change.tasks && (was ?? now?.home.tasks));
 }
 export const useMe = () => useSaved<Me>('me', () => act('me'));
 export function changeMe(change: Partial<Me>): Promise<unknown> {
@@ -56,13 +56,14 @@ export async function addTask(id: string, text: string): Promise<void> {
   const { home } = (await act('homeOf', id)) as HomeOf;
   const made: Task = { id: newId(), text: text.trim(), done: false };
   const at = home.tasks.findIndex((t) => t.done); // the finished ones are at the end
-  await changeHome(id, { tasks: at < 0 ? [...home.tasks, made] : home.tasks.toSpliced(at, 0, made) });
+  await changeHome(id, { tasks: at < 0 ? [...home.tasks, made] : home.tasks.toSpliced(at, 0, made) }, home.tasks);
 }
 
 // ---------- notes ----------
 const jotKey = (id: string) => `jots ${id}`;
 export const useJots = (id: string) => useSaved<Jot[]>(jotKey(id), () => act('jotsOf', id));
 export function changeJots(id: string, all: Jot[]): void {
+  const was = cells.get(jotKey(id));
   put(jotKey(id), all);
-  void act('saveJots', id, all);
+  void act('saveJots', id, all, was);
 }

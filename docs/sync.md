@@ -47,7 +47,7 @@ Everything is locked on your computer before it leaves.
 
 ### What the database can see
 
-Whoever runs the database can't read your things. They can see: your hint, how many records there are and about how large, when they change, how many computers there are and when each was last there, and the address you connect from. They could also delete everything, or put back an older state. Dockyard notices an older state and stops, and every computer still has its own copy.
+Whoever runs the database can't read your things. They can see: your hint, how many records there are and about how large, when they change, how many computers there are and when each was last there, and the address you connect from. They could also delete everything, or put back an older state. Dockyard notices an older state and stops, and every computer still has its own copy. **Put it together** then takes the newest of each thing, and gives the database back what it lost.
 
 ### What a password can't do
 
@@ -63,7 +63,8 @@ Whoever runs the database can't read your things. They can see: your hint, how m
 | You have neither | A computer that is still connected can choose a new password. If there is none, it can't be opened, by anyone |
 | You lost a computer | **I lost a computer** shows two steps: a new password for the database, and a new key for everything. What is on that computer is still there, so sign out of your sites elsewhere too |
 | The database moved | **Another address** |
-| You want to leave | **Stop syncing**. Everything stays on this computer. You can also delete it from the database, for all computers |
+| Somebody put the database back to an older time | Dockyard stops and says so. Click **Put it together** on each computer |
+| You want to leave | **Stop syncing**. Everything stays on this computer. If you connect it again later and keep both, what you changed in the meantime goes along. You can also delete it from the database, for all computers |
 | You bring back a backup | Sync is turned off on this computer, so that old things don't replace new ones elsewhere. Connect it again afterwards |
 
 A backup is still a good idea: what you delete on one computer is deleted on all of them.

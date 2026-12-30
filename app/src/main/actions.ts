@@ -3,7 +3,7 @@ import path from 'node:path';
 import { app as electron, clipboard, dialog, Menu, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
-import { type Jot, readHome, readJots, readMe, type Task } from '../shared/home.ts';
+import { readHome, readJots, readMe } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
 import { isArt } from '../shared/read.ts';
 import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
@@ -11,7 +11,7 @@ import type { Layout, Part } from '../shared/view.ts';
 import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
-import { followed } from '../shared/sync/records.ts';
+import { bothTexts, followed } from '../shared/sync/records.ts';
 import { freeName } from './page.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
@@ -359,18 +359,13 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- Home and notes ----------
     // The window asks for these when it shows them, and keeps them itself while it does
     homeOf(id: string) {
-      const { home } = place(id);
-      w.seen.set(`tasks ${id}`, home.tasks);
-      return { home, me: s().me };
+      return { home: place(id).home, me: s().me };
     },
-    saveHome(id: string, change: unknown) {
+    /** `was` are the tasks that the window had before. Others may have come from another computer since */
+    saveHome(id: string, change: unknown, was?: unknown) {
       const x = place(id);
       const next = readHome(change, x.home);
-      if (next.tasks !== x.home.tasks) {
-        const mine = next.tasks;
-        next.tasks = followed(w.seen.get(`tasks ${id}`) as Task[] | undefined, mine, x.home.tasks);
-        w.seen.set(`tasks ${id}`, mine);
-      }
+      if (next.tasks !== x.home.tasks && Array.isArray(was)) next.tasks = followed(readHome({ tasks: was }, x.home).tasks, next.tasks, x.home.tasks);
       x.home = next;
       to.changed(true);
     },
@@ -390,16 +385,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     myPhotos: () => to.photos.small(),
     addPhoto: (data: string) => to.photos.add(data),
     removePhoto: (name: string) => to.photos.remove(String(name)),
-    jotsOf(id: string) {
-      const { jots } = place(id);
-      w.seen.set(`jots ${id}`, jots);
-      return jots;
-    },
-    saveJots(id: string, all: unknown) {
+    jotsOf: (id: string) => place(id).jots,
+    /** `was` is what the window had before, as with the tasks */
+    saveJots(id: string, all: unknown, was?: unknown) {
       const x = place(id);
-      const mine = readJots(all);
-      x.jots = followed(w.seen.get(`jots ${id}`) as Jot[] | undefined, mine, x.jots);
-      w.seen.set(`jots ${id}`, mine);
+      x.jots = followed(Array.isArray(was) ? readJots(was) : undefined, readJots(all), x.jots, bothTexts);
       to.store.save();
     },
 
@@ -440,6 +430,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     syncRecovery: () => to.sync.answer(() => to.sync.recovery()),
     syncRenew: (password: string, hint: string) => to.sync.answer(() => to.sync.renew(String(password), String(hint))),
     syncUnlock: (text: string) => to.sync.answer(async () => { await to.sync.unlock(String(text)); return true; }),
+    syncAgain: () => to.sync.answer(async () => { await to.sync.again(); return true; }),
     syncMove: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.move(String(url), trusted && String(trusted))),
     syncChange: (x: { computer?: string; ownLayout?: boolean; ask?: boolean }) => to.sync.change(x ?? {}),
     syncLeave: (wipe: boolean) => to.sync.answer(async () => {

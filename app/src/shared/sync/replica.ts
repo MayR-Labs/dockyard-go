@@ -22,17 +22,19 @@ export interface Kept {
   others: Days;
   /** How far the changes of the database have been read */
   cursor: number;
+  /** What the database was at that number. After somebody put it back to an older time it is something else */
+  tag: string;
   last: Stamp;
   /** The state that this belongs to has the same number, or a higher one */
   mark: number;
 }
 
-export const newKept = (computer: string): Kept => ({ device: newId(), computer, ownLayout: false, records: {}, revs: {}, texts: {}, dirty: [], base: {}, others: {}, cursor: 0, last: '', mark: 0 });
+export const newKept = (computer: string): Kept => ({ device: newId(), computer, ownLayout: false, records: {}, revs: {}, texts: {}, dirty: [], base: {}, others: {}, cursor: 0, tag: '', last: '', mark: 0 });
 export function readKept(raw: unknown): Kept {
   const k = rec(raw);
   const usual = newKept(str(k.computer, 'This computer'));
   const records = Object.fromEntries(Object.entries(rec(k.records)).flatMap(([key, r]) => { const x = readRec(r); return x ? [[key, x]] : []; }));
-  return { ...usual, device: str(k.device, usual.device), ownLayout: k.ownLayout === true, records, revs: rec(k.revs) as Kept['revs'], texts: rec(k.texts) as Kept['texts'], dirty: Array.isArray(k.dirty) ? k.dirty.filter((x) => typeof x === 'string' && x in records) : [], base: rec(k.base) as Flat, others: readDays(k.others), cursor: num(k.cursor, 0), last: str(k.last, ''), mark: num(k.mark, 0) };
+  return { ...usual, device: str(k.device, usual.device), ownLayout: k.ownLayout === true, records, revs: rec(k.revs) as Kept['revs'], texts: rec(k.texts) as Kept['texts'], dirty: Array.isArray(k.dirty) ? k.dirty.filter((x) => typeof x === 'string' && x in records) : [], base: rec(k.base) as Flat, others: readDays(k.others), cursor: num(k.cursor, 0), tag: str(k.tag, ''), last: str(k.last, ''), mark: num(k.mark, 0) };
 }
 
 const isJot = (key: string) => key.startsWith('jot:');
@@ -71,6 +73,7 @@ export class Replica {
     k.revs[key] = rev;
     const mine = k.records[key];
     const waits = this.#dirty.has(key);
+    let more = false;
     let next = mine ? merge(mine, theirs) : theirs;
     if (waits && mine && isJot(key)) {
       // A note is what somebody wrote. Nothing of that is lost because two computers were apart
@@ -80,6 +83,7 @@ export class Replica {
         const [name, other] = twin(kept, lost.f.text![0], from, this.#clock);
         k.records[name] = other;
         this.#mark(name);
+        more = true;
       } else if (alive(mine) && here !== before && !alive(next)) next = { f: { ...mine.f, text: [mine.f.text![0], this.#clock.next()] }, gone: theirs.gone! };
       else if (!alive(mine) && alive(theirs) && there !== before) next = theirs;
     }
@@ -88,7 +92,15 @@ export class Replica {
     if (sameRec(next, theirs)) this.#dirty.delete(key);
     else this.#mark(key);
     this.#written();
-    return !mine || !sameRec(mine, next);
+    return more || !mine || !sameRec(mine, next);
+  }
+
+  /** Everything there has to be read again, because it isn't sure what of it is known here */
+  whole(): void { [this.kept.revs, this.kept.cursor, this.kept.tag] = [{}, 0, '']; }
+  /** After everything was read: what isn't there goes there */
+  missing(): void {
+    for (const key of Object.keys(this.kept.records)) if (!(key in this.kept.revs)) this.#mark(key);
+    this.#written();
   }
 
   /** What the database has under this name can't be read, so the one from here has to go there again */
@@ -129,20 +141,47 @@ export class Replica {
 
   // ---------- becoming one with a Dockyard that is there already ----------
 
-  /** What is here goes along with what is there. What is there comes first where both have the same */
-  joined(state: Saved): Saved {
+  /**
+   * What is here goes along with what is there. What is there comes first where both have the same, but no text is lost.
+   * If this computer was connected `before`, its minutes are there already
+   */
+  joined(state: Saved, before = false): Saved {
     const k = this.kept;
-    k.others = {};
+    k.others = before ? othersDays(k.records, k.device) : {};
     const there = compose(k.records, { ...state, profiles: [], mine: [], days: {} }, this.#how);
     const mine = joining(state, there, k.computer);
     const all = flatten(mine, {}, this.#how);
-    for (const key of Object.keys(all)) if (alive(k.records[key]) || key === 'me:me') delete all[key];
+    for (const [key, f] of Object.entries(all)) {
+      const r = k.records[key];
+      if (!alive(r) && key !== 'me:me') continue;
+      delete all[key];
+      // Written on here while it wasn't connected
+      if (r && /^(jot|task):/.test(key) && str(f.text, '').trim() && !same(f.text, r.f.text?.[0])) {
+        const [name, other] = isJot(key) ? twin(r, f.text, k.computer, this.#clock) : [`task:${newId()}`, { f: { ...r.f, text: [f.text, this.#clock.next()], done: [f.done, this.#clock.last] } } as Rec];
+        k.records[name] = other;
+        this.#mark(name);
+      }
+    }
     const last = Object.values(k.records).reduce((m, r) => { const w = str(r.f.order?.[0], ''); return w > m ? w : m; }, '');
     // Behind what is there
     for (const f of Object.values(all)) if (typeof f.order === 'string') f.order = `${last}${f.order}`;
     for (const key of record(k.records, changes({}, all), this.#clock)) this.#mark(key);
     this.#written();
     return this.apply(state);
+  }
+  /**
+   * This computer was part of it before. What was changed here since goes along, thing by thing, as if it had only
+   * been without the internet. What was deleted here comes back, because it says that both are kept
+   */
+  rejoined(state: Saved, there: Kept): void {
+    const k = this.kept;
+    this.whole();
+    const now = flatten(state, k.base, this.#how);
+    for (const key of record(k.records, changes(k.base, now).filter((x) => x.set), this.#clock)) this.#mark(key);
+    k.base = now;
+    for (const [key, r] of Object.entries(there.records)) this.receive(key, r, there.revs[key] ?? 1);
+    [k.cursor, k.tag] = [there.cursor, there.tag];
+    this.missing();
   }
   /** What is here makes way for what is there */
   replaced(state: Saved): Saved {

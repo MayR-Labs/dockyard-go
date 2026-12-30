@@ -68,8 +68,11 @@ export function merge(a: Rec, b: Rec): Rec {
 export const same = (a: Value, b: Value): boolean => a === b || JSON.stringify(a) === JSON.stringify(b);
 export const sameRec = (a: Rec, b: Rec): boolean => a.gone === b.gone && Object.keys(a.f).length === Object.keys(b.f).length && Object.entries(a.f).every(([k, [, t]]) => b.f[k]?.[1] === t);
 
-/** A list that a window changed while something else changed it too */
-export function followed<T extends { id: string }>(seen: T[] | undefined, mine: T[], now: T[]): T[] {
+/**
+ * A list that a window changed while something else changed it too. `seen` is what the window had before.
+ * `both` says what has to stay of the other one if the same thing was changed at both ends
+ */
+export function followed<T extends { id: string }>(seen: T[] | undefined, mine: T[], now: T[], both: (there: T, mine: T, before: T) => T[] = () => []): T[] {
   if (!seen) return mine;
   const was = new Map(seen.map((x) => [x.id, x]));
   const is = new Map(now.map((x) => [x.id, x]));
@@ -77,7 +80,7 @@ export function followed<T extends { id: string }>(seen: T[] | undefined, mine: 
     const [before, there] = [was.get(x.id), is.get(x.id)];
     if (!before) return [x]; // new here
     if (!there) return same(before, x) ? [] : [x]; // deleted elsewhere, unless it was changed here
-    return [same(before, x) ? there : x];
+    return same(before, x) ? [there] : [x, ...(same(before, there) ? [] : both(there, x, before))];
   });
   const has = new Set(mine.map((x) => x.id));
   // New elsewhere: behind the one that it came after
@@ -88,6 +91,10 @@ export function followed<T extends { id: string }>(seen: T[] | undefined, mine: 
   });
   return kept;
 }
+
+/** A note that was written on at both ends stays twice. Nothing that somebody wrote is lost */
+export const bothTexts = (there: Jot, mine: Jot, before: Jot): Jot[] => (there.text === before.text || mine.text === before.text || there.text === mine.text ? [] : [{ ...there, id: newId(), title: otherTitle(there.title, there.text, 'other version') }]);
+const otherTitle = (title: string, text: string, from: string) => `${(title.trim() || text.trim().split('\n')[0]!.slice(0, 60)).slice(0, 80)} (${from})`;
 
 // ---------- from the state to records ----------
 
@@ -270,8 +277,7 @@ export function joining(mine: Saved, there: Saved, computer: string): Saved {
 export function twin(r: Rec, text: Value, from: string, clock: Clock): [string, Rec] {
   const t = clock.next();
   const f = Object.fromEntries(Object.entries(r.f).map(([k, [v]]) => [k, [v, t] as [Value, Stamp]]));
-  const title = str(r.f.title?.[0], '').trim() || str(text, '').trim().split('\n')[0]!.slice(0, 60);
-  return [`jot:${newId()}`, { f: { ...f, text: [text, t], title: [`${title.slice(0, 80)} (${from})`, t] } }];
+  return [`jot:${newId()}`, { f: { ...f, text: [text, t], title: [otherTitle(str(r.f.title?.[0], ''), str(text, ''), from), t] } }];
 }
 
 /** Reads what came out of the database. It was written by a computer of the same person, but perhaps by a newer Dockyard */

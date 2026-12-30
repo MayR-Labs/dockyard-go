@@ -1,5 +1,5 @@
 import type { Kdf } from '../crypto.ts';
-import { type DeviceRow, KeyChanged, NAMES, parts, type Row, type Shelf, type Vault } from './shelf.ts';
+import { type DeviceRow, KeyChanged, NAMES, parts, type Row, type Shelf, trailed, type Vault } from './shelf.ts';
 
 export type Line = Record<string, unknown>;
 /** What differs between PostgreSQL and MySQL */
@@ -33,21 +33,21 @@ export class SqlShelf implements Shelf {
     }
   }
   /** Whoever has this row writes, and the others wait. So the numbers have no holes */
-  async #hold(epoch: number): Promise<number> {
-    const { rows } = await this.#d.run(`select epoch, seq from ${V} where id = 1 for update`);
+  async #hold(epoch: number): Promise<{ seq: number; trail: string }> {
+    const { rows } = await this.#d.run(`select epoch, seq, trail from ${V} where id = 1 for update`);
     if (!rows[0] || Number(rows[0].epoch) !== epoch) throw new KeyChanged();
-    return Number(rows[0].seq);
+    return { seq: Number(rows[0].seq), trail: String(rows[0].trail) };
   }
 
   async look(): Promise<Vault | null> {
     if (!(await this.#d.has(V))) return null;
     const { rows: [r] } = await this.#d.run(`select * from ${V} where id = 1`);
-    return r ? { format: Number(r.format), vault: String(r.vault), epoch: Number(r.epoch), seq: Number(r.seq), kdf: JSON.parse(String(r.kdf)) as Kdf, salt: bytes(r.salt), key: bytes(r.wrapped_key), recovery: r.wrapped_recovery ? bytes(r.wrapped_recovery) : null, hint: String(r.hint) } : null;
+    return r ? { format: Number(r.format), vault: String(r.vault), epoch: Number(r.epoch), seq: Number(r.seq), kdf: JSON.parse(String(r.kdf)) as Kdf, salt: bytes(r.salt), key: bytes(r.wrapped_key), recovery: r.wrapped_recovery ? bytes(r.wrapped_recovery) : null, hint: String(r.hint), trail: String(r.trail) } : null;
   }
 
   async create(v: Vault): Promise<void> {
     for (const t of this.#d.tables) await this.#d.run(t);
-    await this.#d.run(`insert into ${V} (id, format, vault, epoch, seq, kdf, salt, wrapped_key, wrapped_recovery, hint) values (1,?,?,?,?,?,?,?,?,?)`, [v.format, v.vault, v.epoch, v.seq, JSON.stringify(v.kdf), v.salt, v.key, v.recovery, v.hint]);
+    await this.#d.run(`insert into ${V} (id, format, vault, epoch, seq, kdf, salt, wrapped_key, wrapped_recovery, hint, trail) values (1,?,?,?,?,?,?,?,?,?,?)`, [v.format, v.vault, v.epoch, v.seq, JSON.stringify(v.kdf), v.salt, v.key, v.recovery, v.hint, v.trail]);
     // Whatever is left of one whose first row was deleted can't be opened by anybody
     for (const t of [R, D]) await this.#d.run(`delete from ${t}`);
   }
@@ -69,14 +69,15 @@ export class SqlShelf implements Shelf {
 
   put(epoch: number, rows: Row[]): Promise<boolean> {
     return this.#together(async () => {
-      const seq = (await this.#hold(epoch)) + 1;
+      const was = await this.#hold(epoch);
+      const seq = was.seq + 1;
       for (const some of parts(rows, 500)) {
         const { rows: there } = await this.#d.run(`select id, rev from ${R} where id in (${some.map(() => '?').join(',')}) for update`, some.map((r) => r.id));
         const revs = new Map(there.map((r) => [String(r.id), Number(r.rev)]));
         if (some.some((r) => (revs.get(r.id) ?? 0) !== r.rev - 1)) return false;
       }
       await this.#write(rows, seq);
-      await this.#d.run(`update ${V} set seq = ? where id = 1`, [seq]);
+      await this.#d.run(`update ${V} set seq = ?, trail = ? where id = 1`, [seq, trailed(was.trail)]);
       return true;
     });
   }
@@ -90,12 +91,12 @@ export class SqlShelf implements Shelf {
 
   renew(v: Vault, was: Pick<Vault, 'epoch' | 'seq'>, rows: Row[], devices: Omit<DeviceRow, 'seen'>[]): Promise<boolean> {
     return this.#together(async () => {
-      if ((await this.#hold(was.epoch)) !== was.seq) return false;
+      if ((await this.#hold(was.epoch)).seq !== was.seq) return false;
       await this.#d.run(`delete from ${R}`);
       await this.#write(rows, v.seq);
       await this.#d.run(`delete from ${D}`);
       for (const d of devices) await this.putDevice({ ...d, seen: Date.now() });
-      await this.#d.run(`update ${V} set epoch = ?, seq = ?, kdf = ?, salt = ?, wrapped_key = ?, wrapped_recovery = ?, hint = ? where id = 1`, [v.epoch, v.seq, JSON.stringify(v.kdf), v.salt, v.key, v.recovery, v.hint]);
+      await this.#d.run(`update ${V} set epoch = ?, seq = ?, kdf = ?, salt = ?, wrapped_key = ?, wrapped_recovery = ?, hint = ?, trail = ? where id = 1`, [v.epoch, v.seq, JSON.stringify(v.kdf), v.salt, v.key, v.recovery, v.hint, v.trail]);
       return true;
     });
   }

@@ -13,7 +13,7 @@ export const home = fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-e2e-'));
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // ---------- Dockyard, and a line to its pages ----------
-let child, port;
+let child, port, inside;
 // Nothing stays behind, also when the test is stopped
 process.on('exit', () => {
   if (child?.exitCode === null) child.kill('SIGKILL');
@@ -22,18 +22,26 @@ process.on('exit', () => {
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 /** A window that lies under another one isn't drawn, and several tests may run at once */
 const DRAWN = ['--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion'];
-export async function start(more = {}) {
-  child = spawn(program, [...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
+export async function start(more = {}, first = []) {
+  child = spawn(program, [...first, ...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
   port = await new Promise((done, no) => {
     let all = '';
     child.stderr.on('data', (b) => {
       all += b;
-      const at = /ws:\/\/[^:]+:(\d+)\//.exec(all);
+      inside = /Debugger listening on (ws:\S+)/.exec(all)?.[1];
+      const at = /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(all);
       if (at) done(at[1]);
     });
     child.once('exit', (c) => no(new Error(`Dockyard ended with ${c}\n${all}`)));
     setTimeout(() => no(new Error(`Dockyard did not start\n${all}`)), 30_000).unref();
   });
+}
+/** Says yes to the questions of the system from now on. It needs a Dockyard that was started with `--inspect=0` */
+export async function yes() {
+  const ws = new WebSocket(await until(async () => inside, 'the way inside'));
+  await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
+  await new Line(ws).run(`process.getBuiltinModule('module').createRequire(process.execPath)('electron').dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false }), true`);
+  ws.close();
 }
 export async function stop() {
   const gone = new Promise((r) => child.once('exit', r));

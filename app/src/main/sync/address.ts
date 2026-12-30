@@ -4,7 +4,7 @@ import tls from 'node:tls';
 // The address of a database, however it was pasted, and whether whoever answers there is who they say
 
 export type Kind = 'postgres' | 'mysql' | 'mongo';
-export interface Address { kind: Kind; host: string; port: number; user: string; password: string; database: string; options: Record<string, string>; /** Only for MongoDB, which may have several hosts */ url: string }
+export interface Address { kind: Kind; host: string; port: number; user: string; password: string; database: string; options: Record<string, string>; /** Only for MongoDB */ url: string; /** It may have several */ hosts: string[] }
 /** A certificate that the person looked at and chose to trust */
 export interface Trust { pem: string; print: string; /** It is the very one of the server, and not of whoever signs those */ exact: boolean }
 
@@ -50,8 +50,10 @@ export function readAddress(text: string): Address {
   const [, host, port] = /^(\[[^\]]+\]|[^:]*)(?::(\d+))?$/.exec(hosts!.split(',')[0]!) ?? [];
   if (!host) throw new Trouble('address', 'There is no server in that address.');
   const options = Object.fromEntries(new URLSearchParams(query));
-  const url = kind === 'mongo' ? `${scheme}://${who ? `${encodeURIComponent(user)}:${encodeURIComponent(password)}@` : ''}${hosts}/${database}${query ? `?${query}` : ''}` : '';
-  return { kind, host: host.replace(/^\[|\]$/g, ''), port: Number(port) || PORTS[kind], user, password, database: plain(database), options, url };
+  // Whether it is encrypted and who is checked is decided here, and not by what somebody put into an address
+  const others = query.split('&').filter((x) => x && !/^(tls|ssl)/i.test(plain(x))).join('&');
+  const url = kind === 'mongo' ? `${scheme}://${who ? `${encodeURIComponent(user)}:${encodeURIComponent(password)}@` : ''}${hosts}/${database}${others && `?${others}`}` : '';
+  return { kind, host: host.replace(/^\[|\]$/g, ''), port: Number(port) || PORTS[kind], user, password, database: plain(database), options, url, hosts: hosts!.split(',').map((h) => h.replace(/:\d+$/, '').replace(/^\[|\]$/g, '')) };
 }
 
 /** On this computer, or in the same house. Everywhere else the way there has to be encrypted */
@@ -60,7 +62,7 @@ export function near(host: string): boolean {
   if (net.isIPv4(host)) return /^(127|10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(host);
   return net.isIPv6(host) && /^(::1$|f[cd]|fe80)/i.test(host);
 }
-const wants = (a: Address) => !near(a.host) || /^(require|verify-ca|verify-full)$/.test(a.options.sslmode ?? '') || /^(true|1|\{.*)$/.test(a.options.tls ?? a.options.ssl ?? '');
+const wants = (a: Address) => !a.hosts.every(near) || /^(require|verify-ca|verify-full)$/.test(a.options.sslmode ?? '') || /^(true|1|\{.*)$/.test(a.options.tls ?? a.options.ssl ?? '');
 
 /** How the way to it is encrypted. Never without checking who is at the other end */
 export function secure(a: Address, trust: Trust | null): tls.ConnectionOptions | null {

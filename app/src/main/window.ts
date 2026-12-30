@@ -28,8 +28,6 @@ export class ProfileWindow {
   lastFocus = Date.now();
   /** The app that had the focus before this one */
   before: string | null = null;
-  /** The lists as this window has them, to tell what it changed from what came from elsewhere */
-  readonly seen = new Map<string, { id: string }[]>();
   /** One that was opened with its password, and may be brought back */
   backup: Inside | null = null;
 

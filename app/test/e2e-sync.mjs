@@ -18,7 +18,8 @@ let kept = '';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 desk.begin(usual(one, two));
-await Promise.all([desk.start(), lap.start()]);
+await Promise.all([desk.start(), lap.start({}, ['--inspect=0'])]);
+await lap.yes();
 desk.use(await desk.Line.to(desk.isUi));
 lap.use(await lap.Line.to(lap.isUi));
 await Promise.all([desk.ui.ready(), lap.ui.ready()]);
@@ -59,8 +60,7 @@ await step('what is done at one is soon at the other, while its pages stay open'
   const page = await until(async () => (await lap.targets()).find((t) => t.url.startsWith(one.url)), 'an open page');
   await act(desk, 'renameWorkspace', w, 'Morning');
   await act(desk, 'saveHome', w, { tasks: [{ id: 'tasktask1', text: 'Buy rope', done: false }] });
-  await act(desk, 'jotsOf', w);
-  await act(desk, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one', at: 1 }]);
+  await act(desk, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one', at: 1 }], []);
   await wait(300);
   await act(lap, 'syncNow');
   await both((x) => x.name === 'Morning' && x.home.tasks.length === 1 && x.jots.length === 1, 'the name, the task and the note');
@@ -69,16 +69,23 @@ await step('what is done at one is soon at the other, while its pages stay open'
 });
 await step('notes that are written on at both ends stay, also with an old list in the window', async () => {
   const w = first(desk).id;
-  await act(lap, 'jotsOf', w);
-  await act(desk, 'jotsOf', w);
-  await act(desk, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one, desk', at: 2 }, { id: 'notenote2', title: 'New', text: 'from the desk', at: 2 }]);
+  const had = first(lap).jots;
+  await act(desk, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one, desk', at: 2 }, { id: 'notenote2', title: 'New', text: 'from the desk', at: 2 }], had);
   await wait(200);
   await act(lap, 'syncNow');
   // The window of the laptop hasn't asked again, and saves the list that it had
-  await act(lap, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one, laptop', at: 3 }]);
+  await act(lap, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one, laptop', at: 3 }], had);
   await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), first(desk).jots.length >= 2 && JSON.stringify(first(desk).jots) === JSON.stringify(first(lap).jots)), 'the same notes at both');
   assert.ok(first(desk).jots.some((j) => j.text === 'from the desk'));
-  assert.ok(first(desk).jots.some((j) => j.text === 'one, laptop'));
+  for (const text of ['one, laptop', 'one, desk']) assert.ok(first(desk).jots.some((j) => j.text === text), text);
+  // And when somebody types while the database is still being asked
+  const now = first(lap).jots;
+  const typed = (more) => now.map((j) => (j.id === 'notenote2' ? { ...j, text: `from the desk${more}` } : j));
+  await act(desk, 'saveJots', w, typed(', more'), now);
+  await wait(200);
+  await act(desk, 'syncNow');
+  await lap.ui.run(`void dockyard.act('syncNow'); dockyard.act('saveJots', ${JSON.stringify(w)}, ${JSON.stringify(typed(', and typed'))}, ${JSON.stringify(now)})`);
+  await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), JSON.stringify(first(desk).jots) === JSON.stringify(first(lap).jots) && ['from the desk, more', 'from the desk, and typed'].every((x) => first(desk).jots.some((j) => j.text === x))), 'both texts at both');
 });
 await step('an app that is deleted at one goes at the other, but its login stays there for a while', async () => {
   const gone = first(desk).apps[1];
@@ -108,6 +115,86 @@ await step('a new password doesn’t disturb the others, and a new key asks them
   await good(act(desk, 'syncUnlock', recovery.toLowerCase()));
   await until(async () => (await act(lap, 'syncNow'), first(lap).name === 'Night'), 'what was done in the meantime');
 });
+const { readAddress } = await import('../src/main/sync/address.ts');
+const shelf = async () => {
+  const a = readAddress(url);
+  const load = { postgres: () => import('../src/main/sync/db/postgres.ts'), mysql: () => import('../src/main/sync/db/mysql.ts'), mongo: () => import('../src/main/sync/db/mongo.ts') };
+  return (await load[a.kind]()).open(a, null);
+};
+await step('one that is disconnected and comes back brings what was done on it, and deletes nothing', async () => {
+  const w = first(lap).id;
+  const [had, tasks] = [first(lap).jots, first(lap).home.tasks];
+  await good(act(lap, 'syncLeave', false));
+  assert.equal((await act(lap, 'syncState')).state, 'off');
+  await act(lap, 'saveJots', w, had.map((j) => (j.id === 'notenote1' ? { ...j, text: 'while away' } : j)), had);
+  await act(lap, 'saveHome', w, { tasks: [] }, tasks);
+  await act(desk, 'saveJots', w, had.map((j) => (j.id === 'notenote1' ? { ...j, text: 'meanwhile here' } : j)), had);
+  await wait(200);
+  await act(desk, 'syncNow');
+  await good(act(lap, 'syncLook', url));
+  await good(act(lap, 'syncEnter', 'a third good one'));
+  await act(lap, 'syncJoin', 'join', 'Laptop', false);
+  await until(async () => (await act(lap, 'syncNow'), await act(desk, 'syncNow'), JSON.stringify(first(desk).jots) === JSON.stringify(first(lap).jots) && ['while away', 'meanwhile here'].every((x) => first(desk).jots.some((j) => j.text === x))), 'both texts at both');
+  assert.equal(first(lap).home.tasks.length, 1);
+  assert.equal((await act(desk, 'syncDevices')).length, 2);
+});
+await step('a database that was put back is noticed, and what it lost goes back to it', async () => {
+  const s = await shelf();
+  const [v, rows, all] = [await s.look(), await s.since(0), await s.devices()];
+  await act(desk, 'renameWorkspace', first(desk).id, 'After the copy');
+  await wait(200);
+  await act(desk, 'syncNow');
+  await until(async () => (await act(lap, 'syncNow'), first(lap).name === 'After the copy'), 'the name at both');
+  const later = await s.look();
+  assert.equal(await s.renew(v, later, rows, all), true);
+  // Somebody wrote on, so that its number alone says nothing
+  for (let i = v.seq; i <= later.seq; i++) assert.equal(await s.put(v.epoch, [{ id: `odd${i}`, rev: 1, body: Buffer.from('odd') }]), true);
+  await s.close();
+  for (const who of [desk, lap]) {
+    await until(async () => (await act(who, 'syncNow'), (await act(who, 'syncState')).state === 'older'), 'that it is an older one');
+    await good(act(who, 'syncAgain'));
+    assert.equal((await act(who, 'syncState')).state, 'idle');
+  }
+  const t = await shelf();
+  assert.ok((await t.look()).seq > later.seq + 1, 'what was lost is there again');
+  await t.close();
+  await both((x) => x.name === 'After the copy', 'the name');
+});
+await step('also when only the last thing that this computer did is missing', async () => {
+  const s = await shelf();
+  const [v, rows, all] = [await s.look(), await s.since(0), await s.devices()];
+  await act(desk, 'renameWorkspace', first(desk).id, 'The very last');
+  await wait(200);
+  await act(desk, 'syncNow');
+  const later = await s.look();
+  assert.ok(later.seq > v.seq);
+  assert.equal(await s.renew(v, later, rows, all), true);
+  await s.close();
+  await until(async () => (await act(desk, 'syncNow'), (await act(desk, 'syncState')).state === 'older'), 'that it is an older one');
+  await good(act(desk, 'syncAgain'));
+  await until(async () => { await act(lap, 'syncNow'); if ((await act(lap, 'syncState')).state === 'older') await act(lap, 'syncAgain'); return first(lap).name === 'The very last'; }, 'the name at the other');
+});
+await step('a new key can’t be taken back for an old one', async () => {
+  const s = await shelf();
+  const [v, rows, all] = [await s.look(), await s.since(0), await s.devices()];
+  await good(act(lap, 'syncRenew', 'the fourth good one', ''));
+  await good(act(desk, 'syncUnlock', 'the fourth good one'));
+  await until(async () => (await act(desk, 'syncState')).state === 'idle', 'both have the new one');
+  const now = await s.look();
+  assert.equal(await s.renew({ ...v, seq: now.seq + 5 }, now, rows, all), true);
+  await until(async () => (await act(desk, 'syncNow'), (await act(desk, 'syncState')).state === 'older'), 'that it is an older one');
+  assert.match((await act(desk, 'syncAgain')).error, /before its key was a new one/);
+  assert.match((await act(desk, 'syncUnlock', 'a third good one')).error, /before its key was a new one/);
+  // As it was, for the steps after this
+  await s.destroy();
+  await s.create({ ...now, seq: 0, trail: '' });
+  await s.close();
+  for (const who of [desk, lap]) {
+    await until(async () => (await act(who, 'syncNow'), ['older', 'idle'].includes((await act(who, 'syncState')).state)), 'an answer');
+    await good(act(who, 'syncAgain'));
+  }
+  await until(async () => (await act(desk, 'syncNow'), (await act(lap, 'syncNow')), (await act(desk, 'syncDevices')).length === 2), 'both go on');
+});
 await step('what was done in the last second goes too when Dockyard ends', async () => {
   await act(desk, 'renameWorkspace', first(desk).id, 'Last words');
   await desk.stop();
@@ -119,10 +206,7 @@ await step('what was done in the last second goes too when Dockyard ends', async
 });
 // So that the next run finds it empty
 await step('it is taken out of the database again', async () => {
-  const { readAddress } = await import('../src/main/sync/address.ts');
-  const a = readAddress(url);
-  const load = { postgres: () => import('../src/main/sync/db/postgres.ts'), mysql: () => import('../src/main/sync/db/mysql.ts'), mongo: () => import('../src/main/sync/db/mongo.ts') };
-  const s = await (await load[a.kind]()).open(a, null);
+  const s = await shelf();
   const all = Buffer.concat((await s.since(0)).map((r) => r.body)).toString('latin1');
   assert.ok(all.length > 1000 && !/Last words|Buy rope|Plan|example/.test(all));
   await s.destroy();

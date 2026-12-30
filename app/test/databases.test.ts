@@ -2,14 +2,15 @@
 // DOCKYARD_TEST_DB="postgresql://… mysql://… mongodb://…" node --test test/databases.test.ts
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
+import net from 'node:net';
 import { describe, test } from 'node:test';
 import { certificateOf, explain, near, readAddress, secure, Trouble } from '../src/main/sync/address.ts';
-import { KeyChanged, NAMES, parts, type Shelf, type Vault } from '../src/main/sync/db/shelf.ts';
+import { KeyChanged, NAMES, parts, type Shelf, signAt, trailed, type Vault } from '../src/main/sync/db/shelf.ts';
 
 const load = { postgres: () => import('../src/main/sync/db/postgres.ts'), mysql: () => import('../src/main/sync/db/mysql.ts'), mongo: () => import('../src/main/sync/db/mongo.ts') };
-const open = async (url: string, trust: Parameters<typeof secure>[1] = null): Promise<Shelf> => { const a = readAddress(url); return (await load[a.kind]()).open(a, trust); };
+const open = async (url: string, trust: Parameters<typeof secure>[1] = null, patience?: number): Promise<Shelf> => { const a = readAddress(url); return (await load[a.kind]()).open(a, trust, patience); };
 const urls = (process.env.DOCKYARD_TEST_DB ?? '').split(/\s+/).filter(Boolean);
-const vault = (): Vault => ({ format: 1, vault: 'v1', epoch: 1, seq: 0, kdf: { name: 'scrypt', N: 2 ** 17, r: 8, p: 1 }, salt: randomBytes(16), key: randomBytes(61), recovery: randomBytes(61), hint: 'Ìyá mi, “the trip” 🐳' });
+const vault = (): Vault => ({ format: 1, vault: 'v1', epoch: 1, seq: 0, kdf: { name: 'scrypt', N: 2 ** 17, r: 8, p: 1 }, salt: randomBytes(16), key: randomBytes(61), recovery: randomBytes(61), trail: '', hint: 'Ìyá mi, “the trip” 🐳' });
 const ids = (n: number, from = 0) => Array.from({ length: n }, (_, i) => `id_${from + i}`);
 
 // Each has its own server, so they don't wait for each other
@@ -66,13 +67,17 @@ describe('real ones', { concurrency: true }, () => {
 
       const next = vault();
       await a.rewrap(1, { ...next, recovery: null });
-      assert.deepEqual(await b.look(), { ...next, recovery: null, seq: (await a.look())!.seq });
+      assert.deepEqual(await b.look(), { ...next, recovery: null, seq: (await a.look())!.seq, trail: (await a.look())!.trail });
       await assert.rejects(a.rewrap(9, next), KeyChanged);
 
-      const { seq } = (await a.look())!;
+      const last = (await a.look())!;
+      assert.equal(last.trail.length, last.seq * 4, 'a sign for each time');
+      assert.equal(await a.put(1, [{ id: 'sign', rev: 1, body: Buffer.from('x') }]), true);
+      const { seq, trail } = (await a.look())!;
+      assert.deepEqual([signAt({ seq, trail }, last.seq), trail.length], [signAt(last, last.seq), seq * 4]);
       const fresh = { ...vault(), epoch: 2, seq: seq + 1 };
       assert.equal(await a.renew(fresh, { epoch: 1, seq: seq - 1 }, [], []), false, 'something was changed in the meantime');
-      assert.equal((await a.since(0)).length, all.size);
+      assert.equal((await a.since(0)).length, all.size + 1);
       assert.equal(await a.renew(fresh, { epoch: 1, seq }, [{ id: 'shared', rev: 25, body: Buffer.from('new key') }], [{ id: 'one', body: Buffer.from('Desk') }]), true);
       assert.deepEqual((await b.since(seq)).map((r) => [r.id, r.rev]), [['shared', 25]]);
       assert.equal((await b.since(0)).length, 1);
@@ -86,6 +91,28 @@ describe('real ones', { concurrency: true }, () => {
       const a = readAddress(url);
       if (a.password) await assert.rejects(open(url.replace(`:${a.password}@`, ':nope@')).catch((e: unknown) => { throw explain(e, a); }), { code: 'login' });
       await assert.rejects(open(url.replace(`:${a.port}`, ':1')).catch((e: unknown) => { throw explain(e, { ...a, port: 1 }); }), (e: Trouble) => e.code === 'offline' && !e.message.includes(a.password || '\0'));
+    });
+  }
+
+  for (const url of urls) {
+    test(`${readAddress(url).kind}: a line that goes silent doesn’t hold anything up`, { timeout: 60_000 }, async (t) => {
+      const a = readAddress(url);
+      let silent = false;
+      const all = new Set<net.Socket>();
+      const between = net.createServer((here) => {
+        const there = net.connect(a.port, a.host);
+        for (const [x, y] of [[here, there], [there, here]] as const) { all.add(x); x.on('data', (d) => { if (!silent) y.write(d); }); x.on('error', () => {}); }
+      });
+      await new Promise<void>((done) => between.listen(0, '127.0.0.1', done));
+      t.after(() => { for (const x of all) x.destroy(); between.close(); });
+      const { port } = between.address() as net.AddressInfo;
+      const s = await open(url.replace(`:${a.port}`, `:${port}`).replace('replicaSet=rs0', 'directConnection=true'), null, 1500);
+      await s.look();
+      silent = true;
+      const from = Date.now();
+      await assert.rejects(s.put(1, [{ id: 'x', rev: 1, body: Buffer.from('x') }]).catch((e: unknown) => { throw explain(e, a); }), { code: 'offline' });
+      await s.close().catch(() => {});
+      assert.ok(Date.now() - from < 12_000, `${Date.now() - from} ms`);
     });
   }
 
@@ -133,6 +160,26 @@ test('over the internet it is always encrypted, and checked', () => {
   for (const h of ['db.example.com', '172.32.0.1', '8.8.8.8', '2a05:d018::1', 'localhost.example.com']) assert.ok(!near(h), h);
   assert.equal(secure(readAddress('postgresql://a:b@localhost/x'), null), null);
   for (const u of ['postgresql://a:b@db.example.com/x', 'postgresql://a:b@db.example.com/x?sslmode=disable', 'mysql://a:b@db.example.com/x', 'postgresql://a:b@localhost/x?sslmode=require']) assert.equal(secure(readAddress(u), null)?.rejectUnauthorized, true, u);
+});
+
+test('an address can’t turn off who is checked, nor hide a server on the internet behind one that is near', () => {
+  const m = readAddress('mongodb://a:b@db.example.com/x?tlsInsecure=true&retryWrites=true&tlsAllowInvalidCertificates=true&ssl=false&%74lsAllowInvalidHostnames=true');
+  assert.equal(m.url, 'mongodb://a:b@db.example.com/x?retryWrites=true');
+  assert.equal(secure(m, null)?.rejectUnauthorized, true);
+  assert.equal(readAddress('mongodb+srv://a:b@c.example.com/x?tls=false').url, 'mongodb+srv://a:b@c.example.com/x');
+  assert.ok(secure(readAddress('mongodb://a:b@nas,db.example.com:27018/x'), null));
+  assert.equal(secure(readAddress('mongodb://a:b@nas,[::1]:27018/x'), null), null);
+});
+
+test('a database that was put back is noticed, also after more was written', () => {
+  const grown = (n: number, t = '') => { for (let i = 0; i < n; i++) t = trailed(t); return t; };
+  const [old, then] = [grown(5), grown(3)];
+  const now = grown(4, then);
+  assert.equal(signAt({ seq: 7, trail: now }, 3), signAt({ seq: 3, trail: then }, 3));
+  assert.notEqual(signAt({ seq: 7, trail: now }, 5), signAt({ seq: 5, trail: old }, 5));
+  const long = grown(600);
+  assert.equal(long.length, 2000);
+  assert.deepEqual([signAt({ seq: 600, trail: long }, 100), signAt({ seq: 600, trail: long }, 101)?.length, signAt({ seq: 0, trail: '' }, 0)], [null, 4, null]);
 });
 
 test('what went wrong is said for somebody who never saw a database', () => {

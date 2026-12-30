@@ -367,14 +367,15 @@ export class Dockyard {
   async restore(b: Inside): Promise<void> {
     if (this.restoring) return;
     this.restoring = true;
+    // It is an old state, and the other computers shouldn't have to go back to it too
+    const apart = this.sync.on;
+    if (apart) await this.sync.leave(false);
+    // Only now, because something may have come in until here
     const old = this.state;
     const apps = old.profiles.flatMap(m.appsOf);
     const logins = [...new Set(apps.map((a) => a.login))];
     const next = b.state;
     const used = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.login));
-    // It is an old state, and the other computers shouldn't have to go back to it too
-    const apart = this.sync.on;
-    if (apart) await this.sync.leave(false);
     try {
       this.timer.stop();
       for (const id of [...this.pages.keys()]) this.sleep(id);
@@ -382,6 +383,7 @@ export class Dockyard {
       this.photos.bring(b.photos);
       for (const [login, all] of Object.entries(b.cookies)) if (used.has(login)) await bringCookies(login, all);
       next.trash = [...new Set([...old.trash, ...next.trash])].filter((l) => !used.has(l));
+      next.resting = Object.fromEntries(Object.entries(old.resting).filter(([l]) => !used.has(l)));
       this.store.replace(next);
       this.notes = [];
     } finally {

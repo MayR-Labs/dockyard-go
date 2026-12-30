@@ -190,6 +190,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
           <h2 tabIndex={-1}>Now lock it</h2>
           <p class="lead">This password locks everything before it leaves your computer. Dockyard doesn’t send it anywhere, so nobody can look it up for you. Choose one that you don’t use elsewhere.</p>
           <NewPassword word="Lock it and connect" busy={busy} bad={bad} done={async (password, hint) => { const x = await ask<{ recovery: string }>('syncMake', password, hint, computer); if (x) go({ at: 'keep', code: x.recovery }); }}>{naming}</NewPassword>
+          <div class="row"><button class="calm" disabled={busy} onClick={() => go({ at: 'old' })}>Another address</button></div>
         </>
       )}
       {s.at === 'keep' && <Recovery code={s.code} done={() => done(false)} />}
@@ -217,7 +218,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
             </fieldset>
           )}
           <label class="item"><input type="checkbox" checked={own} onChange={(e) => setOwn(e.currentTarget.checked)} /><span class="grow"><b>This computer has its own layout</b><small>Good for a small screen. The colours are the same everywhere.</small></span></label>
-          <div class="row end"><button class="main" data-first>Bring it here</button></div>
+          <div class="row end"><button type="button" class="calm" onClick={() => go({ at: 'old' })}>Back</button><button class="main" data-first>Bring it here</button></div>
         </form>
       )}
     </div>
@@ -325,9 +326,14 @@ function Connected({ s, close, say }: { s: SyncView; close: () => void; say: (t:
             <div class="row end"><button class="main" disabled={!word || busy}>{busy ? 'One moment…' : 'Go on'}</button></div>
           </form>
         ) : over ? (
-          <div class="row"><button class="main" onClick={() => void ask('syncLeave', false)}>Disconnect</button><span class="hint">Then you can connect it again, or begin anew.</span></div>
+          <>
+            <p class="hint">{s.state === 'older' ? 'Dockyard can put together what is there and what is here. Of each thing, the newest counts, and what the database lost goes back.' : 'If it is somewhere else now, give the new address. Otherwise disconnect, and begin anew.'}</p>
+            {bad && <Alert>{bad}</Alert>}
+            <div class="row end">{s.state === 'gone' ? <button class="main" disabled={busy} onClick={() => void ask('syncLeave', false)}>Disconnect</button> : <button class="main" disabled={busy} onClick={async () => { if (await ask('syncAgain')) say({ text: 'It goes on' }); }}>{busy ? 'One moment…' : 'Put it together'}</button>}</div>
+          </>
         ) : s.state !== 'newer' && <div class="row"><button class="main" disabled={s.state === 'working'} onClick={() => void act('syncNow')}>Sync now</button></div>}
       </div>
+      {(locked || s.state === 'gone') && <div class="items">{row('Another address', 'If the password of the database is a new one, or it moved', 'address')}</div>}
       {!locked && !over && (
         <>
           <h3>Your computers</h3>
