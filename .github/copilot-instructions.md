@@ -18,10 +18,10 @@ dockyard-go/
 │   └── utils/            # colours of the terminal
 ├── app/
 │   ├── embed.go          # app/dist, embedded
-│   ├── src/shared/       # the rules, without Electron: model.ts (what is saved), web.ts, theme.ts, view.ts
-│   ├── src/main/         # the main process: pages, windows, sleep, notifications, permissions
+│   ├── src/shared/       # the rules, without Electron: model.ts (what is saved), keys.ts (every shortcut), home.ts, timer.ts, share.ts, games/
+│   ├── src/main/         # the main process: pages, windows, sleep, notifications, permissions, photos, shots.ts, backup.ts
 │   ├── src/preload/      # window.ts for our own page, page.ts for the sites
-│   ├── src/ui/           # the window (Preact)
+│   ├── src/ui/           # the window (Preact); home, games and most panels are loaded when they are opened
 │   ├── test/             # node --test, and e2e.mjs with the real app
 │   └── dist/             # built and committed, so `go install` needs no Node
 └── scripts/              # icon.sh (needs a Mac), electron.sh (another version)
@@ -34,7 +34,8 @@ as ⌘K, our page is moved in front.
 
 The main process has the truth. The UI calls `act(name, …)` (see
 `main/actions.ts`) and gets a new `View` back. Nothing is kept in the UI but what
-is open.
+is open. What is large or personal (notes, tasks, games) isn't in the `View`: the UI
+asks for it when it shows it.
 
 ## Rules
 

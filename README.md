@@ -14,15 +14,20 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 <table>
 <tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png" alt="Home over a photo of the sea: the time, a greeting, the aim of the day and a list of tasks" width="100%"></a><br><b>A home for each workspace</b><br><sub>The time, one aim, your tasks, a quote and a photo.</sub></td>
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/palette.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/palette.png" alt="A search field over the window, with apps, workspaces and commands below it" width="100%"></a><br><b>Go anywhere with ⌘K</b><br><sub>Apps, workspaces, profiles and commands.</sub></td>
-<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/catalogue.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/catalogue.png" alt="The catalogue: a search field, categories, stacks of apps and single apps" width="100%"></a><br><b>372 apps to pick from</b><br><sub>Or paste any web address.</sub></td>
 </tr>
 <tr>
-<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png" alt="The settings of one app: when it sleeps, its notifications and its sound" width="100%"></a><br><b>Each app its own way</b><br><sub>Sleep, notifications, sound and name.</sub></td>
-<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/theme.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/theme.png" alt="The theme panel: light or dark, a coloured or plain frame, and eight colours" width="100%"></a><br><b>A colour for each profile</b><br><sub>So you see at once where you are.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/catalogue.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/catalogue.png" alt="The catalogue: a search field, categories, stacks of apps and single apps" width="100%"></a><br><b>685 apps to pick from</b><br><sub>Or paste any web address, and make it yours.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/theme.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/theme.png" alt="The theme panel over a frame that goes from purple to orange: eight colours and twelve gradients" width="100%"></a><br><b>Colours and gradients</b><br><sub>One for each profile, so you see at once where you are.</sub></td>
 </tr>
 <tr>
-<td colspan="2" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png" alt="The app list at the bottom of the window, and the layout panel with pictures of the five places it can have" width="100%"></a><br><b>The list where you want it</b><br><sub>Drag it to any side, make it wider, or keep only the icons.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/games.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/games.png" alt="The games: a typing test, a word game, Sudoku, Solitaire, 2048 and six more" width="100%"></a><br><b>Eleven games</b><br><sub>With a typing test. None of them needs the internet.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/developer.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/developer.png" alt="A web page shown as it is on a phone, with a bar of tools for developers above it" width="100%"></a><br><b>Developer mode</b><br><sub>Phone and tablet sizes, and the inspector.</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png" alt="The app list at the bottom of the window, and the layout panel with pictures of the five places it can have" width="100%"></a><br><b>The list where you want it</b><br><sub>Drag it to any side, or keep only the icons.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png" alt="The settings of one app: when it sleeps, its notifications and its sound" width="100%"></a><br><b>Each app its own way</b><br><sub>Sleep, notifications, sound, name and icon.</sub></td>
 </tr>
 </table>
 
@@ -38,7 +43,20 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🪟 Split view** shows two apps side by side, and each workspace remembers its own.
 - **⌨️ ⌘K** goes to any app or workspace and runs the common commands.
 - **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Hold `⌘` and scroll on it, or pinch, to change the size of the icons. Right-click it for the rest: a slider for that size, the count of apps that are awake, and the bar above the page. Each profile has its own.
-- **🎨 Themes**: light, dark or your system's, and eight colours.
+- **🎨 Themes**: light, dark or your system's, eight colours, and twelve gradients or two colours of your own.
+
+**For the work itself**
+
+- **🏠 Home** in every workspace: the time, one aim for today, tasks, a quote and a photo. The photos come with Dockyard. If you choose so, a new one comes from Wikimedia Commons every day, or you use your own.
+- **🍅 Pomodoro**, with rounds, breaks and a sound as you like them, and the minutes you did each day.
+- **🎯 Focus mode** hides the apps you marked and keeps notifications quiet until you are done.
+- **📝 Notes** for each workspace, one key away.
+- **➕ Your own apps.** What isn't in the catalogue gets a name and an icon from you, and stays on your computer. [Suggest it for everybody](CONTRIBUTING.md#suggest-an-app) if you like.
+- **📸 Screenshots** of what you see, a part of it, or the whole page, to copy or save.
+- **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
+- **📤 Share a workspace** as a small file, without your logins.
+- **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
+- **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake.
 - **🔒 No account, no tracking, no server.** What you do stays on your computer.
 
 ---
@@ -93,12 +111,18 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 
 ## ⌨️ Keys
 
-On Windows and Linux, `⌘` is `Ctrl`.
+`⌘/` shows all of them in the app. On Windows and Linux, `⌘` is `Ctrl`. Where more is different, the second column says it.
 
 | Key | What it does |
 | :-- | :-- |
 | `⌘K` | Go to or do anything. `⌘Enter` there opens an app in a split |
 | `⌘1` to `⌘9` | Go to a workspace |
+| `⌥⌘1` to `⌥⌘9` | Go to an app of this workspace. `Alt+1` to `Alt+9` on Windows and Linux |
+| `⌥⌘0` | Home. `Alt+0` |
+| `⌘J` | The app you were in before |
+| `⌥⌘N`, `⌥⌘T`, `⌥⌘F` | Notes, the Pomodoro, focus mode. `Ctrl+Shift+J`, `T`, `F` |
+| `⌥⌘S`, `⌥⌘I` | Screenshot, inspect. `Ctrl+Shift+X`, `I` |
+| `⌥⌘G` | Games. `Ctrl+Shift+G` |
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app |
 | `⌘T`, `⌘N` | Add an app, new workspace |
 | `⌘\`, `⌘;` | Split view, and go to its other side |
@@ -136,10 +160,12 @@ node test/e2e.mjs "$(go run ../cmd/dockyard where)"   # uses the real app
 
 `DOCKYARD_HOME` gives the app another folder for its data, so you can try things without touching your own. `scripts/electron.sh 45.9.0` moves to another Electron.
 
+An app is missing, or something is wrong? [CONTRIBUTING.md](CONTRIBUTING.md) says how to tell us, and how to add an app yourself.
+
 The first Dockyard was [dockyard-electron](https://github.com/MayR-Labs/dockyard-electron). This one is written anew, and doesn't take over its data.
 
 ---
 
 ## 📄 License
 
-[MIT](LICENSE). The app on your computer also has Electron and Chromium in it, with licences of their own, and the font [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) under the SIL Open Font License. The names and icons of the apps in the catalogue belong to their owners, who have nothing to do with Dockyard.
+[MIT](LICENSE), © 2026 MLabs Technologies Ltd. What others made, and is in the app, has licences of its own: Electron and Chromium, the font, the photos and the word list. [docs/third-party.md](docs/third-party.md) lists them. The names and icons of the apps in the catalogue belong to their owners, who have nothing to do with Dockyard.
