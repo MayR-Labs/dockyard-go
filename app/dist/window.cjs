@@ -1,1 +1,1 @@
-"use strict";var o=require("electron"),e=n=>i=>{o.ipcRenderer.on(n,(t,r)=>i(r))},d={act:(n,...i)=>o.ipcRenderer.invoke("act",n,...i),onView:e("view"),onCommand:e("command"),onToast:e("toast"),onFind:e("find")};o.contextBridge.exposeInMainWorld("dockyard",d);
+"use strict";var o=require("electron"),n=e=>i=>{o.ipcRenderer.on(e,(t,r)=>i(r))},d={act:(e,...i)=>o.ipcRenderer.invoke("act",e,...i),onView:n("view"),onCommand:n("command"),onToast:n("toast"),onFind:n("find"),onRing:n("ring")};o.contextBridge.exposeInMainWorld("dockyard",d);

@@ -14,7 +14,7 @@ Every app you add gets a login of its own: its own cookies, storage and cache. T
 | Windows | `%APPDATA%\MayR Labs\Dockyard` |
 | Linux | `~/.config/MayR Labs/Dockyard` |
 
-`dockyard.json` has your profiles, workspaces and apps. `Partitions` has the logins. Quit Dockyard before you copy the folder.
+`dockyard.json` has your profiles, workspaces and apps. `Partitions` has the logins. Quit Dockyard before you copy the folder. To move to another computer, an [encrypted backup](backup.md) is easier, and can keep you signed in.
 
 ## What protects them
 

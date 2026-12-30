@@ -1,11 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, type DownloadItem, dialog, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
+import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
 import * as m from '../shared/model.ts';
+import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
+import { Photos } from './photos.ts';
+import { Shots } from './shots.ts';
+import { bringCookies, type Inside } from './inside.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
+import { Timer } from './timer.ts';
 import { ProfileWindow } from './window.ts';
 
 /** A minute. The tests have shorter ones. */
@@ -17,6 +22,9 @@ export class Dockyard {
   readonly pages = new Map<string, Page>();
   readonly downloads = new Map<DownloadItem, WebContents>();
   readonly icons: Icons;
+  readonly photos: Photos;
+  readonly timer: Timer;
+  readonly shots = new Shots();
   readonly store: Store;
   readonly dir: string;
   notes: Note[] = [];
@@ -25,10 +33,15 @@ export class Dockyard {
   readonly #asking = new Map<string, Promise<boolean>>();
   #drawing: NodeJS.Immediate | null = null;
   quitting = false;
+  /** Everything is being replaced by what is in a backup */
+  restoring = false;
 
   constructor(store: Store, dir: string) {
     this.store = store;
     this.dir = dir;
+    store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
+    this.photos = new Photos(dir);
+    this.timer = new Timer(this, 60_000 / MINUTE);
     this.icons = new Icons(dir, () => this.changed());
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
@@ -81,7 +94,9 @@ export class Dockyard {
     return w;
   }
 
-  closed(id: string): void {
+  closed(id: string, w: ProfileWindow): void {
+    if (this.windows.get(id) !== w) return; // it made way for the ones of a backup
+    this.shots.forget(id);
     this.windows.delete(id);
     const p = m.profileOf(this.state, id);
     if (p) for (const a of m.appsOf(p)) this.sleep(a.id);
@@ -98,6 +113,7 @@ export class Dockyard {
   // ---------- sleep ----------
 
   wake(id: string): Page | undefined {
+    if (this.restoring) return;
     const at = this.find(id);
     const w = this.windowOf(id);
     if (!at || !w) return;
@@ -173,7 +189,7 @@ export class Dockyard {
     this.notes = [{ id: key, app: page.id, title, text: body, at: Date.now() }, ...this.notes.filter((x) => x.id !== key)].slice(0, 50);
     this.changed();
     const tell = (what: string) => { if (!page.gone) page.contents.send('page:event', n, what); };
-    if (this.state.dnd || !Notification.isSupported()) return;
+    if (this.state.dnd || this.timer.focusing || !Notification.isSupported()) return;
     const who = at.app.label ? `${at.app.name}, ${at.app.label}` : at.app.name;
     const mac = process.platform === 'darwin';
     const shown = new Notification({ title, ...(mac ? { subtitle: who } : {}), body: mac ? body : `${body}${body ? '\n' : ''}${who}`, silent: wish.silent || !at.app.sound });
@@ -191,6 +207,12 @@ export class Dockyard {
     shown.show();
   }
 
+  /** Writes down now what is otherwise written in a moment, also the cookies */
+  keep(): void {
+    this.store.flush();
+    for (const s of new Set([...this.pages.values()].map((p) => p.view.webContents.session))) void s.cookies.flushStore();
+  }
+
   unnotify(page: Page, n: number): void { this.#shown.get(`${page.id} ${n}`)?.close(); }
 
   /** Shows an app, wherever it is */
@@ -205,9 +227,12 @@ export class Dockyard {
     this.changed(true);
   }
 
+  /** Whether focus mode has put it out of sight */
+  hides(app: m.SavedApp): boolean { return app.away && this.timer.focusing; }
+
   badgeOf(id: string): number {
     const app = this.find(id)?.app;
-    return app && app.notify !== 'off' ? (this.pages.get(id)?.badge ?? 0) : 0;
+    return app && app.notify !== 'off' && !this.hides(app) ? (this.pages.get(id)?.badge ?? 0) : 0;
   }
 
   #lastCount = -1;
@@ -287,6 +312,43 @@ export class Dockyard {
     }
   }
 
+  /** Puts everything of a backup in the place of what there is. Dockyard goes on running. */
+  async restore(b: Inside): Promise<void> {
+    if (this.restoring) return;
+    this.restoring = true;
+    const old = this.state;
+    const apps = old.profiles.flatMap(m.appsOf);
+    const logins = [...new Set(apps.map((a) => a.login))];
+    const next = b.state;
+    const used = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.login));
+    try {
+      this.timer.stop();
+      for (const id of [...this.pages.keys()]) this.sleep(id);
+      for (const l of logins) for (const w of popupsOf(l)) w.destroy();
+      this.photos.bring(b.photos);
+      for (const [login, all] of Object.entries(b.cookies)) if (used.has(login)) await bringCookies(login, all);
+      next.trash = [...new Set([...old.trash, ...next.trash])].filter((l) => !used.has(l));
+      this.store.replace(next);
+      this.notes = [];
+    } finally {
+      this.restoring = false;
+    }
+    // The new windows come first: without any, Dockyard would end on Windows and Linux
+    const before = [...this.windows];
+    this.windows.clear();
+    for (const id of [...next.windows]) this.openProfile(id);
+    for (const [id, w] of before) {
+      this.shots.forget(id);
+      w.win.destroy();
+    }
+    const line = Menu.getApplicationMenu()?.getMenuItemById('dev');
+    if (line) line.checked = next.dev;
+    this.front()?.show();
+    this.front()?.tell('toast', { text: 'The backup is back', detail: Object.keys(b.cookies).length ? 'Some apps may ask you to sign in again' : 'Sign in to an app when you open it' });
+    const kept = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.id));
+    await this.drop(logins.filter((l) => !used.has(l)), apps.map((a) => a.id).filter((id) => !kept.has(id)));
+  }
+
   // ---------- what a window shows ----------
 
   view(profile: string, fullScreen: boolean): View {
@@ -298,16 +360,23 @@ export class Dockyard {
     };
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
     return {
-      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd,
+      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
       profile: { id: p.id, name: p.name, look: p.look },
-      workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps) })),
+      workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),
       open: m.workspaceOf(p).id,
-      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, color: x.look.color, workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
+      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
+      mine: this.state.mine,
+      dev: this.state.dev,
     };
   }
 }
+
+const card = (look: m.Look) => {
+  const c = palette({ ...look, tint: true }, false);
+  return { paint: c.paint, on: c.on, solid: c.fill };
+};
 
 /** Deletes the folders of logins that were given up. Only at the start, before anything opens them. */
 export function emptyTrash(store: Store, dir: string): void {

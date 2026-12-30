@@ -28,6 +28,13 @@ export function hostOf(address: string): string {
   }
 }
 
+/** Whether anybody could open it, and not only somebody on the same network */
+export function onTheWeb(address: string): boolean {
+  const u = URL.parse(address);
+  if (!u || !/^https?:$/.test(u.protocol)) return false;
+  return /\.[a-z][a-z\d-]*[a-z]$/i.test(u.hostname) && !/\.(local|localhost|internal|intranet|lan|home|corp|test|example|invalid|arpa|onion)$/i.test(u.hostname) && !/(^|\.)ts\.net$/i.test(u.hostname);
+}
+
 /** Reads what somebody typed as an address, or returns null if it is not one */
 export function addressFrom(text: string): string | null {
   const t = text.trim();

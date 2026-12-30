@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
+import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
 import { Dockyard, emptyTrash } from './dockyard.ts';
 import { setMenu } from './menu.ts';
@@ -13,6 +14,11 @@ app.setName('Dockyard');
 const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', 'Dockyard');
 fs.mkdirSync(kept, { recursive: true });
 app.setPath('userData', kept);
+if (home) {
+  const downloads = path.join(kept, 'Downloads');
+  fs.mkdirSync(downloads, { recursive: true });
+  app.setPath('downloads', downloads);
+}
 
 // Dockyard says what it is. Google refuses a browser that pretends to be another.
 
@@ -36,6 +42,16 @@ function start(): void {
     // Windows shows notifications only of an app whose shortcut has its id
     shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Dockyard.lnk'), 'update', { target: process.execPath, appUserModelId: 'ng.mlabs.dockyard' });
   }
+  app.setAboutPanelOptions({
+    applicationName: 'Dockyard',
+    applicationVersion: app.getVersion(),
+    version: `Chromium ${process.versions.chrome}`,
+    copyright: `${COPYRIGHT}. MIT licence.`,
+    credits: `Your web apps in workspaces, each with its own login.\n\nMade by ${MLABS.name}, a Nigerian technology group.\n${MLABS.url.replace('https://', '')}   ${LINKS.site.replace('https://', '')}\n${MLABS.email}`,
+    website: LINKS.site,
+    authors: [MLABS.name],
+    iconPath: path.join(import.meta.dirname, 'icon.png'),
+  });
   nativeTheme.themeSource = 'system';
   emptyTrash(store, app.getPath('userData'));
   // Dockyard's own page has nothing to ask for

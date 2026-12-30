@@ -1,9 +1,11 @@
 import path from 'node:path';
 import { BaseWindow, screen, shell, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
-import { palette } from '../shared/theme.ts';
-import type { Command, FindResult, Layout, Toast } from '../shared/view.ts';
+import { blendOf, colorAt, palette } from '../shared/theme.ts';
+import type { Rules } from '../shared/timer.ts';
+import type { Behind, Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
+import type { Inside } from './inside.ts';
 import type { Page } from './page.ts';
 
 const BAR = 56;
@@ -24,46 +26,54 @@ export class ProfileWindow {
   #sent = '';
   #frame = '';
   lastFocus = Date.now();
+  /** The app that had the focus before this one */
+  before: string | null = null;
+  /** One that was opened with its password, and may be brought back */
+  backup: Inside | null = null;
 
   constructor(to: Dockyard, profile: string) {
     this.#to = to;
     this.profile = profile;
     const p = m.profileOf(to.state, profile)!;
     const mac = process.platform === 'darwin';
+    const { max = false, ...bounds } = p.bounds && onScreen(p.bounds) ? p.bounds : firstSize();
     this.win = new BaseWindow({
-      width: 1360, height: 860, ...(p.bounds && onScreen(p.bounds) ? p.bounds : {}), minWidth: 560, minHeight: 480, title: `${p.name}, Dockyard`,
+      ...bounds, minWidth: 560, minHeight: 480, title: `${p.name}, Dockyard`,
       ...(mac ? { titleBarStyle: 'hidden' as const, trafficLightPosition: { x: 18, y: 22 } } : { titleBarStyle: 'hidden' as const, titleBarOverlay: { height: BAR - 1 } }),
       ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}),
     });
-    this.ui = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'window.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, partition: 'dockyard' } });
+    this.ui = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'window.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', partition: 'dockyard' } });
     this.ui.setBackgroundColor('#00000000');
     const wc = this.ui.webContents;
     wc.setWindowOpenHandler(({ url }) => {
-      if (/^https:/.test(url)) void shell.openExternal(url);
+      if (/^(https|mailto):/.test(url)) void shell.openExternal(url);
       return { action: 'deny' };
     });
     wc.on('will-navigate', (e) => e.preventDefault());
     void wc.loadFile(path.join(import.meta.dirname, 'index.html'));
     this.win.contentView.addChildView(this.ui);
+    if (max) this.win.maximize();
     this.#fit();
-    this.win.on('resize', () => this.#fit());
     const moved = () => {
       const now = m.profileOf(to.state, profile);
       if (!now || this.win.isFullScreen() || this.win.isMinimized()) return;
-      now.bounds = this.win.getNormalBounds();
+      now.bounds = { ...this.win.getNormalBounds(), ...(this.win.isMaximized() ? { max: true } : {}) };
       to.store.save();
     };
-    this.win.on('resized', moved);
-    this.win.on('moved', moved);
+    // Not `resized` and `moved`: those are only for a person's own dragging, and not for
+    // maximising, snapping to a side, or an app that arranges windows
+    this.win.on('resize', () => { this.#fit(); moved(); });
+    this.win.on('move', moved);
     this.win.on('focus', () => {
       this.lastFocus = Date.now();
       this.#focusRight();
     });
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
-    this.win.on('close', () => { if (process.platform === 'linux') moved(); });
+    // Windows shuts down without asking the app to quit
+    if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
     this.win.on('closed', () => {
-      to.closed(profile);
+      to.closed(profile, this);
       if (!wc.isDestroyed()) wc.close(); // a view isn't closed with its window
     });
   }
@@ -83,7 +93,7 @@ export class ProfileWindow {
 
   attach(page: Page): void {
     this.win.contentView.addChildView(page.view);
-    this.#place();
+    this.place();
   }
 
   detach(page: Page): void {
@@ -102,10 +112,11 @@ export class ProfileWindow {
       else this.win.contentView.addChildView(this.ui, 0);
       if (this.focused) this.#focusRight();
     }
-    this.#place();
+    this.place();
   }
 
-  #place(): void {
+  /** Puts the pages where there is room for them */
+  place(): void {
     if (this.win.isDestroyed()) return;
     const { width, height } = this.win.getContentBounds();
     const p = m.profileOf(this.#to.state, this.profile);
@@ -119,11 +130,28 @@ export class ProfileWindow {
         const x = Math.max(0, Math.round(r.x));
         const y = Math.max(0, Math.round(r.y));
         page.view.setBounds({ x, y, width: Math.max(0, Math.min(width - x, Math.round(r.width))), height: Math.max(0, Math.min(height - y, Math.round(r.height))) });
+        const s = pane.size;
+        const fits = (n: number) => Number.isFinite(n) && n >= 100 && n <= 8000;
+        page.resize(s && fits(s.w) && fits(s.h) ? s : undefined, s ? r.width / s.w : 1);
       }
       page.view.setVisible(Boolean(pane) && !page.failed);
       if (pane) page.hiddenSince = Date.now();
     }
     if (this.#layout.over) this.win.contentView.addChildView(this.ui);
+  }
+
+  /**
+   * What is in sight behind the window's own things. A page is a view of its own, so CSS can't
+   * blur it: glass that lies over it is given a small picture of it, which is all that blur needs.
+   */
+  async behind(): Promise<Behind[]> {
+    const all = await Promise.all(this.#layout.panes.map(async ({ id, rect }): Promise<Behind | null> => {
+      const page = this.#to.pages.get(id);
+      if (!page || page.gone || page.failed) return null;
+      const image = await page.contents.capturePage().catch(() => null);
+      return !image || image.isEmpty() ? null : { rect, src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` };
+    }));
+    return all.filter((x) => x !== null);
   }
 
   /** The keyboard belongs to what is on top, or to the pane that was used last */
@@ -146,13 +174,17 @@ export class ProfileWindow {
     if (!p) return;
     const v = this.#to.view(this.profile, this.win.isFullScreen());
     const c = palette(v.profile.look, v.dark);
-    if (this.#frame !== c.frame + c.on) {
-      this.#frame = c.frame + c.on;
+    // The system draws its own buttons at the top right, on one colour
+    const { width, height } = this.win.getContentBounds();
+    const blend = blendOf(v.profile.look, v.dark);
+    const corner = blend ? colorAt(blend, width - 70, BAR / 2, width, height) : c.frame;
+    if (this.#frame !== c.frame + c.on + corner) {
+      this.#frame = c.frame + c.on + corner;
       this.win.setBackgroundColor(c.frame);
-      if (process.platform !== 'darwin') this.win.setTitleBarOverlay({ color: c.frame, symbolColor: c.on, height: BAR - 1 });
+      if (process.platform !== 'darwin') this.win.setTitleBarOverlay({ color: corner, symbolColor: c.on, height: BAR - 1 });
     }
     this.win.setTitle(`${p.name}, Dockyard`);
-    this.#place();
+    this.place();
     const text = JSON.stringify(v);
     if (!this.#ready || text === this.#sent) return;
     this.#sent = text;
@@ -170,10 +202,17 @@ export class ProfileWindow {
   tell(channel: 'command', x: Command): void;
   tell(channel: 'toast', x: Toast): void;
   tell(channel: 'find', x: FindResult): void;
+  tell(channel: 'ring', x: Rules): void;
   tell(channel: string, x: unknown): void {
     if (this.#ready) this.ui.webContents.send(channel, x);
     else this.#queue.push([channel, x]);
   }
+}
+
+/** Most of the screen that the pointer is on, but not more than is comfortable */
+function firstSize(): Partial<m.Bounds> & { width: number; height: number } {
+  const { width, height } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  return { width: Math.round(Math.min(2000, width * 0.9)), height: Math.round(Math.min(1300, height * 0.9)) };
 }
 
 /** A window that was on a screen that is gone now would be nowhere */
