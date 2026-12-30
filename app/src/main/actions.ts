@@ -396,6 +396,16 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
 
     // ---------- the rest ----------
+    tool(id: string, on: boolean) {
+      if (!m.isTool(id)) return;
+      s().off = on ? s().off.filter((x) => x !== id) : [...new Set([...s().off, id])];
+      if (id === 'timer' && !on) { to.timer.stop(); to.timer.focus(false); }
+      to.changed(true);
+    },
+    welcomed() {
+      s().welcomed = true;
+      to.changed(true);
+    },
     quit: () => electron.quit(),
     versions: () => ({ electron: process.versions.electron, chrome: process.versions.chrome }),
     dnd(on: boolean) {

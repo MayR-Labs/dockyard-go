@@ -194,3 +194,12 @@ test('the bar at the top has only what there is, and once', () => {
   assert.deepEqual(m.readLook({ pins: [] }, was).pins, []);
   assert.deepEqual(m.readLook({ pins: 'x' }, was).pins, [...m.USUAL_PINS]);
 });
+
+test('a tool that is put away stays so, and only somebody new gets the first steps', () => {
+  const s = m.firstState();
+  assert.equal(s.welcomed, false);
+  assert.equal(m.readState({ ...s, off: ['games', 'nothing', 'games', 3] }).off.join(), 'games');
+  const { welcomed: _, ...older } = s;
+  assert.equal(m.readState(older).welcomed, true);
+  assert.deepEqual(['focus', 'games', 'theme'].map(m.toolOf), ['timer', 'games', null]);
+});

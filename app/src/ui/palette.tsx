@@ -1,6 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
-import type { Edge, Look } from '../shared/model.ts';
+import type { Edge, Look, Tool } from '../shared/model.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { addressFrom } from '../shared/web.ts';
@@ -21,15 +21,16 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const l = v.profile.look;
   const look = (x: Partial<Look>) => () => void act('look', x);
   const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
+  const has = (t: Tool, ...hits: Hit[]) => (v.off.includes(t) ? [] : hits);
   const commands: Hit[] = [
     ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'Workspace')),
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), 'Profile', p.solid)),
-    cmd('Home', doors.home), cmd('Notes', doors.jots), cmd('Tasks', () => doors.run('tasks')), cmd('Games', () => doors.game(null)), ...GAMES.map((g) => cmd(`Play ${GAME_NAMES[g]}`, () => doors.game(g), 'Game')), cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), 'Focus'), cmd('Pomodoro and focus mode', doors.timer, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'Focus'), cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
-    ...(current ? [cmd('Back', () => void act('back', current.id)), cmd('Reload', () => void act('reload', current.id)), cmd('Split view', doors.split), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Take a screenshot', doors.shot), ...(v.dev ? [cmd('Inspect', () => void act('inspect', current.id), 'Developer'), cmd('Full reload', () => void act('reload', current.id, true), 'Developer'), cmd('Clear site data', () => void act('clearSite', current.id), 'Developer')] : []), cmd('Copy the address of this page', () => void act('copyAddress', current.id)), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
+    cmd('Home', doors.home), ...has('jots', cmd('Notes', doors.jots)), ...has('tasks', cmd('Tasks', () => doors.run('tasks'))), ...has('games', cmd('Games', () => doors.game(null))), ...GAMES.flatMap((g) => has(g === 'typing' ? 'typing' : 'games', cmd(`Play ${GAME_NAMES[g]}`, () => doors.game(g), 'Game'))), ...has('timer', cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), 'Focus'), cmd('Pomodoro and focus mode', doors.timer, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'Focus')), cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
+    ...(current ? [cmd('Back', () => void act('back', current.id)), cmd('Reload', () => void act('reload', current.id)), cmd('Split view', doors.split), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), ...has('shot', cmd('Take a screenshot', doors.shot)), ...(v.dev ? [cmd('Inspect', () => void act('inspect', current.id), 'Developer'), cmd('Full reload', () => void act('reload', current.id, true), 'Developer'), cmd('Clear site data', () => void act('clearSite', current.id), 'Developer')] : []), cmd('Copy the address of this page', () => void act('copyAddress', current.id)), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
     cmd('Sleep apps not in view', () => void act('sleepIdle')),
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd)),
     cmd(v.dark ? 'Use the light theme' : 'Use the dark theme', () => void act('look', { mode: v.dark ? 'light' : 'dark' })),
-    cmd('Theme', () => doors.show('theme')), cmd('Layout', () => doors.show('layout')), cmd('Top bar', () => doors.run('bar')), cmd('Profiles', () => doors.show('profiles')), cmd('Notifications', () => doors.show('notifications')),
+    cmd('Theme', () => doors.show('theme')), cmd('Layout', () => doors.show('layout')), cmd('Top bar and tools', () => doors.run('bar')), cmd('Profiles', () => doors.show('profiles')), cmd('Notifications', () => doors.show('notifications')),
     ...places.filter(([, list]) => l.hidden || list !== l.list).map(([where, list]) => cmd(`App list ${where}`, look({ list, hidden: false }), 'Layout')),
     cmd(l.hidden ? 'Show the app list' : 'Hide the app list', look({ hidden: !l.hidden }), 'Layout'),
     cmd(l.names ? 'App list with only icons' : 'App list with names', look({ names: !l.names, hidden: false }), 'Layout'),

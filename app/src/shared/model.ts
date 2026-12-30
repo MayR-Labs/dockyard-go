@@ -57,6 +57,13 @@ export const PINS = { home: 'Home', timer: 'Pomodoro', tasks: 'Tasks', jots: 'No
 export type Pin = keyof typeof PINS;
 export const USUAL_PINS: readonly Pin[] = ['timer', 'tasks', 'jots', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
+/** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
+export const TOOLS = { tasks: 'Tasks', jots: 'Notes', timer: 'Pomodoro and focus mode', typing: 'Typing Test', games: 'Games', shot: 'Screenshots' } as const;
+export type Tool = keyof typeof TOOLS;
+export const isTool = (x: string): x is Tool => Object.hasOwn(TOOLS, x);
+/** The tool that a button of the bar, or a command, belongs to */
+export const toolOf = (x: string): Tool | null => (x === 'focus' ? 'timer' : isTool(x) ? x : null);
+
 export interface Look {
   mode: Mode;
   color: ColorId;
@@ -111,6 +118,10 @@ export interface Saved {
   mine: Mine[];
   /** Developer mode */
   dev: boolean;
+  /** The tools that were put away */
+  off: Tool[];
+  /** They have been asked who they are and what they like */
+  welcomed: boolean;
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -170,7 +181,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, off: [], welcomed: false, allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -377,7 +388,7 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), welcomed: bool(from.welcomed, true), allowed, trash };
 }
 
 export const MAX_MINE = 200;

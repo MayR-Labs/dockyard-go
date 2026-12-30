@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import type { KeyId } from '../shared/keys.ts';
-import { type Edge, type Pin, PINS, USUAL_PINS } from '../shared/model.ts';
+import { type Edge, type Pin, PINS, type Tool, toolOf, TOOLS, USUAL_PINS } from '../shared/model.ts';
 import type { View } from '../shared/view.ts';
 import { act, Icon, keysFor, Panel, type Point } from './parts.tsx';
 import { put as putBefore, useSort } from './sort.ts';
@@ -29,12 +29,14 @@ export const PinIcon = ({ pin, side = 'left', off = false }: { pin: Pin; side?: 
 );
 const KEY: Partial<Record<Pin, KeyId>> = { home: 'home', timer: 'timer', tasks: 'tasks', jots: 'jots', typing: 'typing', games: 'games', notifications: 'notifications', shot: 'shot', focus: 'focus', catalogue: 'catalogue', layout: 'layout', theme: 'theme' };
 const put = (pins: Pin[]) => void act('look', { pins });
+/** The ones whose tool isn't put away */
+export const inUse = (pins: Pin[], off: Tool[]) => pins.filter((p) => { const t = toolOf(p); return !t || !off.includes(t); });
 const moved = (pins: Pin[], p: Pin, to: number) => pins.filter((x) => x !== p).toSpliced(Math.max(0, to), 0, p);
 
 /** What the person has in the bar. It can be dragged to another place there, and a right-click changes it. */
 export function Pins({ v, room, on, run, change }: { v: View; /** How many fit */ room: number; on: Pin | null; run: (p: Pin) => void; change: (at: Point) => void }) {
   const { pins } = v.profile.look;
-  const shown = pins.slice(0, room);
+  const shown = inUse(pins, v.off).slice(0, room);
   const side = v.profile.look.hidden ? null : v.profile.look.list;
   const line = (p: Pin) => {
     const news = p === 'notifications' && v.notes.length > 0 && !v.dnd;
@@ -46,7 +48,7 @@ export function Pins({ v, room, on, run, change }: { v: View; /** How many fit *
       </button>
     );
   };
-  const { box, grab } = useSort<HTMLDivElement>({ flat: true, items: shown, drop: (p, before) => put([...(putBefore(shown, p, before) as Pin[]), ...pins.slice(room)]) });
+  const { box, grab } = useSort<HTMLDivElement>({ flat: true, items: shown, drop: (p, before) => put([...(putBefore(shown, p, before) as Pin[]), ...pins.filter((x) => !shown.includes(x))]) });
   return (
     <div ref={box} class="pins" onContextMenu={(e) => { e.stopPropagation(); change({ x: e.clientX, y: 58 }); }}>
       {/* The time of a round is there while one runs, also for those who have put its button away */}
@@ -62,16 +64,16 @@ export function Pins({ v, room, on, run, change }: { v: View; /** How many fit *
 
 /** Chooses what is in the bar */
 export function BarPanel({ v, at, close }: { v: View; at?: Point | undefined; close: () => void }) {
-  const { pins } = v.profile.look;
+  const pins = inUse(v.profile.look.pins, v.off);
   const { box, grab } = useSort<HTMLUListElement>({ flat: false, items: pins, drop: (p, before) => put(putBefore(pins, p, before) as Pin[]) });
-  const rest = (Object.keys(PINS) as Pin[]).filter((p) => !pins.includes(p));
-  const same = pins.join() === USUAL_PINS.join();
+  const rest = inUse((Object.keys(PINS) as Pin[]).filter((p) => !pins.includes(p)), v.off);
+  const same = pins.join() === inUse([...USUAL_PINS], v.off).join();
   const step = (p: Pin, by: number) => {
     const to = pins.indexOf(p) + by;
     if (to >= 0 && to < pins.length) put(moved(pins, p, to));
   };
   return (
-    <Panel name="Top bar" place="right" at={at} close={close}>
+    <Panel name="Top bar and tools" place="right" at={at} close={close}>
       <h2>Top bar</h2>
       <p class="lead">Drag them into the order you like. What you take out is still under the three dots.</p>
       <ul ref={box} class="pinlist">
@@ -86,6 +88,9 @@ export function BarPanel({ v, at, close }: { v: View; at?: Point | undefined; cl
       </ul>
       {rest.length > 0 && <><h3>More to put there</h3><div class="addpins">{rest.map((p) => <button key={p} aria-label={`Put ${PINS[p]} in the bar`} onClick={() => put([...pins, p])}><PinIcon pin={p} />{PINS[p]}</button>)}</div></>}
       <div class="row end"><button class="calm" disabled={same} onClick={() => put([...USUAL_PINS])}>Back to how it was at first</button></div>
+      <h2 style={{ marginTop: '18px' }}>Tools</h2>
+      <p class="lead">Turn off what you don’t use, and it is out of the way everywhere. What is in it stays.</p>
+      {(Object.keys(TOOLS) as Tool[]).map((t) => { const on = !v.off.includes(t); return <button key={t} class={`switch slim ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => void act('tool', t, !on)}><span><b>{TOOLS[t]}</b></span><span class="knob" /></button>; })}
     </Panel>
   );
 }

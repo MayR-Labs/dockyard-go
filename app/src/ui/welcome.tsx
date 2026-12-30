@@ -1,0 +1,149 @@
+import type { ComponentChildren } from 'preact';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+import { BLENDS, COLOR_IDS, COLORS, type Edge, type Look, type Mode, type Tool } from '../shared/model.ts';
+import { css, palette, readable } from '../shared/theme.ts';
+import type { View } from '../shared/view.ts';
+import { PinIcon } from './bar.tsx';
+import { act, Icon } from './parts.tsx';
+import { changeMe, useMe } from './saved.ts';
+
+const STEPS = ['hello', 'name', 'look', 'places', 'tools', 'ready'] as const;
+type Step = (typeof STEPS)[number];
+
+const KIT: [Tool, string, string][] = [
+  ['tasks', 'Tasks', 'A short list for each workspace'],
+  ['jots', 'Notes', 'Write something down, over any app'],
+  ['timer', 'Pomodoro', 'Rounds of focus, with the noise turned off'],
+  ['shot', 'Screenshots', 'Of a page, whole or in part'],
+  ['typing', 'Typing Test', 'See how fast your fingers are'],
+  ['games', 'Games', 'Ten small ones, for a short break'],
+];
+
+/** Each thing in it appears a little after the one before */
+function Reveal({ children, name }: { children: ComponentChildren[]; name: string }) {
+  const box = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current!;
+    [...el.children].forEach((x, i) => (x as HTMLElement).style.setProperty('--i', String(i)));
+    (el.querySelector<HTMLElement>('[data-first]') ?? el.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
+  }, []);
+  return <section ref={box} class="step_" aria-label={name}>{children}</section>;
+}
+
+/** The first steps: who they are, what they like, and what they want at hand. What they choose is there at once */
+export function Welcome({ v }: { v: View }) {
+  const me = useMe();
+  const [step, setStep] = useState<Step>('hello');
+  const [name, setName] = useState<string | null>(null);
+  const [profile, setProfile] = useState(v.profile.name);
+  const [place, setPlace] = useState(v.workspaces[0]!.name);
+  const l = v.profile.look;
+  const look = (x: Partial<Look>) => void act('look', x);
+  const c = palette(l, v.dark);
+  const at = STEPS.indexOf(step);
+  const called = (name ?? me?.name ?? '').trim();
+  const go = (by: number) => setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, at + by))]!);
+  const next = () => {
+    if (step === 'name') void changeMe({ name: called, asked: true });
+    if (step === 'places') {
+      if (profile.trim() && profile.trim() !== v.profile.name) void act('renameProfile', v.profile.id, profile.trim());
+      if (place.trim() && place.trim() !== v.workspaces[0]!.name) void act('renameWorkspace', v.workspaces[0]!.id, place.trim());
+    }
+    go(1);
+  };
+  const end = () => void changeMe({ asked: true }).then(() => act('welcomed'));
+  const go_ = (text: string, run = next) => <button class="next_" onClick={run}>{text}</button>;
+  const form = (e: Event) => { e.preventDefault(); next(); };
+  const ideas = (all: string[], set: (x: string) => void) => <div class="ideas">{all.map((x) => <button key={x} type="button" onClick={() => set(x)}>{x}</button>)}</div>;
+  const list: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
+
+  const shown: Record<Step, () => ComponentChildren> = {
+    hello: () => (
+      <Reveal name="Welcome">
+        <img class="logo" src="icon.png" alt="" />
+        <h1 tabIndex={-1}>Hello, and welcome to Dockyard</h1>
+        <p class="lead_">One calm window for all the web apps you use. Let’s make it yours. It takes about a minute.</p>
+        {go_('Let’s go')}
+      </Reveal>
+    ),
+    name: () => (
+      <Reveal name="Your name">
+        <h1><label for="first-name">What should we call you?</label></h1>
+        <p class="lead_">Dockyard greets you with it. That is all it is for.</p>
+        <form onSubmit={form}>
+          <input id="first-name" data-first class="big_" maxLength={40} value={name ?? me?.name ?? ''} placeholder="Your first name" autocomplete="off" spellcheck={false} onInput={(e) => setName(e.currentTarget.value)} />
+          <button class="next_">{called ? 'Nice to meet you' : 'I’d rather not say'}</button>
+        </form>
+      </Reveal>
+    ),
+    look: () => (
+      <Reveal name="Your colours and layout">
+        <h1 tabIndex={-1}>{called ? `Pick a colour, ${called}` : 'Pick a colour'}</h1>
+        <p class="lead_">The whole window wears it. You can change your mind at any time.</p>
+        <div class="swatches" role="group" aria-label="Colours">
+          {COLOR_IDS.map((x) => { const on = !l.blend && l.color === x; return <button key={x} class={on ? 'on' : ''} aria-pressed={on} aria-label={COLORS[x][0]} title={COLORS[x][0]} style={{ background: COLORS[x][1] }} onClick={() => look({ color: x, blend: null, tint: true })} />; })}
+          {BLENDS.map(([title, from, to, angle]) => { const on = l.blend?.from === from && l.blend.to === to; return <button key={title} class={on ? 'on' : ''} aria-pressed={on} aria-label={title} title={title} style={{ background: css(readable({ from, to, angle })) }} onClick={() => look({ blend: { from, to, angle }, tint: true })} />; })}
+        </div>
+        <div class="halves">
+          <section role="group" aria-label="Light or dark"><h2>Light or dark</h2><div class="bits">{([['Light', 'light'], ['Dark', 'dark'], ['Like my computer', 'system']] as [string, Mode][]).map(([title, mode]) => <button key={mode} class={l.mode === mode ? 'on' : ''} aria-pressed={l.mode === mode} onClick={() => look({ mode })}>{title}</button>)}</div></section>
+          <section role="group" aria-label="Where your apps are"><h2>Where your apps are</h2><div class="bits">{list.map(([title, edge]) => <button key={edge} class={l.list === edge ? 'on' : ''} aria-pressed={l.list === edge} onClick={() => look({ list: edge, hidden: false })}><span aria-hidden="true" class={`mini ${edge}`}><i /></span>{title}</button>)}</div></section>
+        </div>
+        {go_('I like it')}
+      </Reveal>
+    ),
+    places: () => (
+      <Reveal name="Your first profile and workspace">
+        <h1 tabIndex={-1}>Give your apps a home</h1>
+        <p class="lead_">Keep these names or choose your own. You can add as many as you like later.</p>
+        <form onSubmit={form}>
+          <div class="two_">
+            <div>
+              <label for="first-profile">Your first profile</label>
+              <p>A part of your life, with its own window, colours and workspaces.</p>
+              <input id="first-profile" data-first class="big_" maxLength={40} value={profile} autocomplete="off" spellcheck={false} onInput={(e) => setProfile(e.currentTarget.value)} />
+              {ideas(['Personal', 'Work', 'School', 'Studio'], setProfile)}
+            </div>
+            <div>
+              <label for="first-place">Its first workspace</label>
+              <p>A tab for apps that belong together, such as one client or project.</p>
+              <input id="first-place" class="big_" maxLength={40} value={place} autocomplete="off" spellcheck={false} onInput={(e) => setPlace(e.currentTarget.value)} />
+              {ideas(['Main', 'Every day', 'Projects', 'Messages'], setPlace)}
+            </div>
+          </div>
+          <button class="next_" disabled={!profile.trim() || !place.trim()}>Sounds good</button>
+        </form>
+      </Reveal>
+    ),
+    tools: () => (
+      <Reveal name="What you want at hand">
+        <h1 tabIndex={-1}>What would you like at hand?</h1>
+        <p class="lead_">Tap to put away what you don’t need. You can bring it back whenever you like.</p>
+        <div class="kit">
+          {KIT.map(([id, title, text]) => { const on = !v.off.includes(id); return <button key={id} class={on ? 'on' : ''} role="switch" aria-checked={on} aria-label={title} onClick={() => void act('tool', id, !on)}><PinIcon pin={id} /><b>{title}</b><small>{text}</small><span class="tick" aria-hidden="true">{on && <Icon name="check" />}</span></button>; })}
+        </div>
+        {go_('That’s my kit')}
+      </Reveal>
+    ),
+    ready: () => (
+      <Reveal name="Ready">
+        <img class="logo" src="icon.png" alt="" />
+        <h1 tabIndex={-1}>{called ? `It’s all yours, ${called}` : 'It’s all yours'}</h1>
+        <p class="lead_">Now choose the first apps you want to have here. One is enough to begin with.</p>
+        {go_('Choose my apps', end)}
+      </Reveal>
+    ),
+  };
+  const off = c.on === '#ffffff' ? (v.dark ? '#14181a' : c.fill) : '#ffffff';
+  return (
+    <div class={`first ${v.platform === 'darwin' ? 'mac' : 'other'}`} style={{ ...Object.fromEntries(Object.entries(c).map(([k, x]) => [`--${k}`, x])), '--off': off, '--paint1': c.frame }}>
+      <div class="drag" />
+      <div class="sun" /><div class="sun" />
+      <main key={step}>{shown[step]()}</main>
+      <footer>
+        {at > 0 ? <button class="quiet_" onClick={() => go(-1)}>Back</button> : <span />}
+        <div class="dots_" role="img" aria-label={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} class={i === at ? 'on' : ''} />)}</div>
+        {step !== 'ready' ? <button class="quiet_" onClick={end}>Skip this</button> : <span />}
+      </footer>
+    </div>
+  );
+}

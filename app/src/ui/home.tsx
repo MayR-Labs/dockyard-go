@@ -10,6 +10,7 @@ import { act, ago, Choice, Icon, NameField, Panel } from './parts.tsx';
 import { photoOf } from './picture.ts';
 import { changeHome, changeMe, useHome, useJots } from './saved.ts';
 import { Tasks } from './tasks.tsx';
+import type { Tool } from '../shared/model.ts';
 import { Ring, useLeft } from './timer.tsx';
 import { CalendarCard, CalendarChip, CalendarLinks, PlaceField, WeatherCard, WeatherChip } from './widgets.tsx';
 
@@ -167,7 +168,7 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
   const mine = ownQuotes(me.quotes);
   const quotes = mine.length ? mine : QUOTES;
   const [said, by] = quotes[ofDay(w.id, day, quotes.length, home.skip)]!;
-  const { show } = home;
+  const show = Object.fromEntries(Object.entries(home.show).map(([k, on]) => [k, on && !v.off.includes(k as Tool)])) as HomeState['show'];
   const hello = naming || (show.greeting && !me.name && !me.asked);
   const left = home.tasks.filter((t) => !t.done).length;
   const shut = () => { const was = open; setOpen(null); box.current?.querySelector<HTMLElement>(`[data-chip="${was}"]`)?.focus(); };
@@ -259,7 +260,7 @@ const ABOUT: Record<PhotoFrom, string> = {
   none: 'Only the colour of your theme.',
 };
 
-export function HomePanel({ w, close }: { w: WorkspaceView; close: () => void }) {
+export function HomePanel({ v, w, close }: { v: View; w: WorkspaceView; close: () => void }) {
   const at = useHome(w.id);
   if (!at) return null;
   const { home, me } = at;
@@ -269,7 +270,7 @@ export function HomePanel({ w, close }: { w: WorkspaceView; close: () => void })
       <h2>Home in {w.name}</h2>
       {toggle('Show it when this workspace opens', '', home.first, () => void changeHome(w.id, { first: !home.first }))}
       <h3>What is on it</h3>
-      {(Object.entries(HOME_PARTS) as [HomePart, string][]).map(([k, name]) => toggle(name, '', home.show[k], () => void changeHome(w.id, { show: { ...home.show, [k]: !home.show[k] } })))}
+      {(Object.entries(HOME_PARTS) as [HomePart, string][]).filter(([k]) => !v.off.includes(k as Tool)).map(([k, name]) => toggle(name, '', home.show[k], () => void changeHome(w.id, { show: { ...home.show, [k]: !home.show[k] } })))}
       <h2 style={{ marginTop: '26px' }}>Home everywhere</h2>
       <Choice<PhotoFrom> title="Photos" value={me.photos} options={FROM} pick={(photos) => void changeMe({ photos })} hint={ABOUT[me.photos]} />
       {me.photos === 'mine' && <Mine />}

@@ -1,13 +1,14 @@
 // Apps, their pages and logins, and how the window looks: node test/e2e.mjs <the program>
 import assert from 'node:assert/strict';
-import { add, apps, at, click, finish, isUi, Line, saved, site, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { add, apps, at, begin, click, finish, isUi, Line, saved, site, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 
+begin({ version: 1, me: { asked: true }, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', workspaces: [{ id: 'spaceone1', name: 'Main', apps: [] }] }] });
 await start();
 use(await Line.to(isUi));
 await step('it starts with a welcome and the catalogue', async () => {
-  await until(async () => (await text()).includes('Welcome to Dockyard'), 'the welcome');
+  await until(async () => (await text()).includes('What do you open every day'), 'the welcome');
   await ui.shot('welcome');
 });
 await step('the catalogue has icons, and they come with the app', async () => {

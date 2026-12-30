@@ -3,7 +3,7 @@ import type { Mine, NewApp } from '../shared/model.ts';
 import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
 import type { View, WorkspaceView } from '../shared/view.ts';
 import data from '../shared/catalogue.json';
-import { changeMe, useMe } from './saved.ts';
+import { useMe } from './saved.ts';
 import { act, focusOnce, full, Icon, Panel, Tile } from './parts.tsx';
 
 export interface Entry { name: string; url: string; category: string; color: string; icon?: string; art?: string | null; id?: string }
@@ -34,12 +34,11 @@ export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView
   const has = (e: Entry) => w.apps.filter((a) => a.name === e.name).length;
   const me = useMe();
   return (
-    <section class="catalogue" aria-label="App catalogue">
+    <section class={`catalogue ${fresh ? 'fresh' : ''}`} aria-label="App catalogue">
       <div class="top">
         <div style={{ flex: '1 1 260px' }}>
-          <h1>{fresh ? `Welcome to Dockyard${me?.name ? `, ${me.name}` : ''}` : `Add to ${w.name}`}</h1>
-          {fresh && <p style={{ marginTop: '8px', fontSize: '16px', color: 'var(--ink2)', maxWidth: '440px' }}>Pick the apps you use every day. Each one keeps its own login, so you can have two of the same.</p>}
-          {fresh && me && !me.asked && !me.name && <form class="yours" onSubmit={(e) => { e.preventDefault(); const name = new FormData(e.currentTarget).get('name'); void changeMe({ name: String(name).trim(), asked: true }); }}><label class="quiet" for="welcome-name">What’s your name? Home greets you with it.</label><div class="row"><input id="welcome-name" name="name" class="field" maxLength={40} autocomplete="off" spellcheck={false} /><button class="calm">Save</button></div></form>}
+          <h1>{fresh ? `What do you open every day${me?.name ? `, ${me.name}` : ''}?` : `Add to ${w.name}`}</h1>
+          {fresh && <p>Start with one or two. Each app keeps its own login, so you can have the same one twice, and you can always add more.</p>}
         </div>
         <div style={{ flex: '1 1 320px', maxWidth: '460px' }}>
           <label class="quiet" for="cat-q">Search {APPS.length + v.mine.length} apps, or paste any web address</label>

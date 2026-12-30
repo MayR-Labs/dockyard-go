@@ -1,6 +1,6 @@
 // What the window is told, and what it can ask for
 
-import type { Look, Mine, SavedApp } from './model.ts';
+import type { Look, Mine, SavedApp, Tool } from './model.ts';
 import type { Rules, Run } from './timer.ts';
 
 export interface AppView extends SavedApp {
@@ -49,6 +49,10 @@ export interface View {
   mine: Mine[];
   /** Developer mode */
   dev: boolean;
+  /** The tools that were put away */
+  off: Tool[];
+  /** False until they have been through the first steps */
+  welcomed: boolean;
 }
 
 export interface Rect { x: number; y: number; width: number; height: number }

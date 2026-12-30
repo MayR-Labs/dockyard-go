@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameId } from '../shared/games/index.ts';
 import type { KeyId } from '../shared/keys.ts';
-import { type Mine, type Pin, PINS } from '../shared/model.ts';
+import { type Mine, type Pin, PINS, type Tool, toolOf, TOOLS } from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Command, FindResult, Layout, Size, Toast, View } from '../shared/view.ts';
 import { Adding, Catalogue, type Entry } from './catalogue.tsx';
@@ -11,7 +11,7 @@ import { type Doors, Palette } from './palette.tsx';
 import { type Dev, Panes } from './panes.tsx';
 import { addTask } from './saved.ts';
 import { ring } from './sounds.ts';
-import { BarPanel, Pins } from './bar.tsx';
+import { BarPanel, inUse, Pins } from './bar.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
 import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
 import { put, useSort } from './sort.ts';
@@ -27,6 +27,7 @@ const Backup = lazy(() => import('./move.tsx').then((x) => x.Backup));
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
 const TasksPanel = lazy(() => import('./tasks.tsx').then((x) => x.TasksPanel));
 const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
+const Welcome = lazy(() => import('./welcome.tsx').then((x) => x.Welcome));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
 
 /** What is there in place of the pages */
@@ -99,6 +100,8 @@ function Dockyard({ v }: { v: View }) {
 
   const run = useRef<(c: Command) => void>(() => {});
   run.current = (what) => {
+    const tool = toolOf(what);
+    if (tool && v.off.includes(tool)) return setToast({ text: `${TOOLS[tool]}: turned off`, detail: 'Turn it on again under the three dots, Top bar and tools' });
     if (what === 'close') { close(); setScreen(null); }
     else if (what === 'enter') { close(); enter(); }
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
@@ -194,7 +197,7 @@ function Dockyard({ v }: { v: View }) {
         )}
         <div style={{ display: 'flex' }}>
           <Pins v={v} room={room} on={pinned} run={pin} change={(at) => setOver({ bar: at })} />
-          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{v.notes.length > 0 && !v.dnd && !look.pins.slice(0, room).includes('notifications') && <span class="dot" />}</button>
+          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{v.notes.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
         </div>
       </header>
 
@@ -223,9 +226,9 @@ function Dockyard({ v }: { v: View }) {
       {sharing && <Share w={sharing} close={close} say={setToast} />}
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
       {over === 'backup' && <Backup close={close} say={setToast} />}
-      {over === 'change-home' && <HomePanel w={w} close={close} />}
+      {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More dev={v.dev} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
+      {over === 'more' && <More dev={v.dev} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
@@ -240,19 +243,20 @@ function Dockyard({ v }: { v: View }) {
 }
 
 /** What is not in the frame by itself */
-function More({ dev, run, shoot, close, show, go }: { dev: boolean; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
+function More({ dev, off, run, shoot, close, show, go }: { dev: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
+  const has = (t: Tool) => !off.includes(t);
   return (
     <Panel name="More" place="right menu" close={close}>
       {line('Home', () => go('home'), 'home')}
-      {line('Tasks', () => show('tasks'), 'tasks')}
-      {line('Notes', () => run('jots'), 'jots')}
-      {line('Typing Test', () => run('typing'), 'typing')}
-      {line('Games', () => run('games'), 'games')}
-      {line('Pomodoro and focus mode', () => show('timer'), 'timer')}
+      {has('tasks') && line('Tasks', () => show('tasks'), 'tasks')}
+      {has('jots') && line('Notes', () => run('jots'), 'jots')}
+      {has('typing') && line('Typing Test', () => run('typing'), 'typing')}
+      {has('games') && line('Games', () => run('games'), 'games')}
+      {has('timer') && line('Pomodoro and focus mode', () => show('timer'), 'timer')}
       {line('Notifications', () => show('notifications'), 'notifications')}
       <hr />
-      {line('Screenshot', () => { close(); shoot(); }, 'shot')}
+      {has('shot') && line('Screenshot', () => { close(); shoot(); }, 'shot')}
       {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}
       <hr />
       {line('Share this workspace', () => run('share'))}
@@ -261,7 +265,7 @@ function More({ dev, run, shoot, close, show, go }: { dev: boolean; run: (c: Com
       <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}
       {line('Theme', () => show('theme'), 'theme')}
-      {line('Top bar', () => run('bar'))}
+      {line('Top bar and tools', () => run('bar'))}
       <hr />
       {line('Keyboard shortcuts', () => show('shortcuts'), 'shortcuts')}
       {line('About Dockyard and MLabs', () => go('about'))}
@@ -295,6 +299,6 @@ function App() {
     window.dockyard.onView(set);
     void act('ready');
   }, []);
-  return v ? <Dockyard v={v} /> : null;
+  return !v ? null : v.welcomed ? <Dockyard v={v} /> : <Welcome v={v} />;
 }
 render(<App />, document.getElementById('root')!);
