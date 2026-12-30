@@ -1,0 +1,60 @@
+// Every shortcut, once. The menu makes them work and the list of shortcuts shows them.
+
+/** One for every system, or one for a Mac and one for the others: AltGr is Ctrl and Alt there, and writes letters */
+type Key = string | { mac: string; other: string };
+const alt = (mac: string, other: string): Key => ({ mac: `Cmd+Alt+${mac}`, other });
+
+export const KEYS = {
+  palette: ['Go', 'Go to or do anything', 'CmdOrCtrl+K'],
+  workspaceN: ['Go', 'Workspace 1 to 9', 'CmdOrCtrl+1…9'],
+  appN: ['Go', 'App 1 to 9 of this workspace', alt('1…9', 'Alt+1…9')],
+  nextApp: ['Go', 'Next app', 'Ctrl+Tab'],
+  previousApp: ['Go', 'Previous app', 'Ctrl+Shift+Tab'],
+  lastApp: ['Go', 'The app you were in before', 'CmdOrCtrl+J'],
+  nextWorkspace: ['Go', 'Next workspace', 'CmdOrCtrl+Shift+]'],
+  previousWorkspace: ['Go', 'Previous workspace', 'CmdOrCtrl+Shift+['],
+
+  back: ['Page', 'Back', 'CmdOrCtrl+['],
+  forward: ['Page', 'Forward', 'CmdOrCtrl+]'],
+  start: ['Page', 'Start page of the app', 'CmdOrCtrl+Shift+H'],
+  reload: ['Page', 'Reload', 'CmdOrCtrl+R'],
+  find: ['Page', 'Find in page', 'CmdOrCtrl+F'],
+  copyAddress: ['Page', 'Copy the address', 'CmdOrCtrl+Shift+C'],
+  zoomIn: ['Page', 'Zoom in', 'CmdOrCtrl+Plus'],
+  zoomOut: ['Page', 'Zoom out', 'CmdOrCtrl+-'],
+  zoomReset: ['Page', 'Actual size', 'CmdOrCtrl+0'],
+
+  split: ['Window', 'Split view', 'CmdOrCtrl+\\'],
+  otherSide: ['Window', 'Other side of the split', 'CmdOrCtrl+;'],
+  hideList: ['Window', 'Show or hide the app list', 'CmdOrCtrl+Shift+\\'],
+  notifications: ['Window', 'Notifications', 'CmdOrCtrl+Shift+N'],
+  theme: ['Window', 'Theme', 'CmdOrCtrl+,'],
+  layout: ['Window', 'Layout', 'CmdOrCtrl+Shift+L'],
+  settings: ['Window', 'App settings', 'CmdOrCtrl+Shift+,'],
+  shortcuts: ['Window', 'This list', 'CmdOrCtrl+/'],
+  closeWindow: ['Window', 'Close window', 'CmdOrCtrl+Shift+W'],
+
+  catalogue: ['Make', 'Add an app', 'CmdOrCtrl+T'],
+  workspace: ['Make', 'New workspace', 'CmdOrCtrl+N'],
+  profiles: ['Make', 'Profiles', 'CmdOrCtrl+Shift+P'],
+  sleep: ['Make', 'Put the app to sleep', 'CmdOrCtrl+Shift+S'],
+} as const satisfies Record<string, readonly [string, string, Key]>;
+export type KeyId = keyof typeof KEYS;
+
+export const keyOf = (id: KeyId, mac: boolean): string => {
+  const k: Key = KEYS[id][2];
+  return typeof k === 'string' ? k : mac ? k.mac : k.other;
+};
+
+const SIGNS: Record<string, string> = { Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Cmd: '⌘', CmdOrCtrl: '⌘', Tab: '⇥', Plus: '+' };
+const ORDER = '⌃⌥⇧⌘';
+
+/** The keys to press, each by itself: ⇧ ⌘ P, or Ctrl Shift P */
+export function keyCaps(id: KeyId, mac: boolean): string[] {
+  const parts = keyOf(id, mac).split('+');
+  if (!mac) return parts.map((p) => (p === 'CmdOrCtrl' ? 'Ctrl' : p === 'Plus' ? '+' : p));
+  const caps = parts.map((p) => SIGNS[p] ?? p);
+  const at = (c: string) => (ORDER.includes(c) ? ORDER.indexOf(c) : 9);
+  return caps.sort((a, b) => at(a) - at(b));
+}
+export const keyText = (id: KeyId, mac: boolean) => keyCaps(id, mac).join(mac ? '' : '+');

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app as electron, dialog, shell } from 'electron';
+import { app as electron, clipboard, dialog, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import { addressFrom } from '../shared/web.ts';
 import type { Layout } from '../shared/view.ts';
@@ -32,10 +32,17 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- going somewhere ----------
     openApp(id: string) {
       const at = own(id);
+      const now = m.workspaceOf(p());
+      const was = now.side === 1 && now.second ? now.second : now.open;
+      if (was && was !== id) w.before = was;
       p().open = at.workspace.id;
       m.openApp(at.workspace, id);
       to.notes = to.notes.filter((n) => n.app !== id);
       done();
+    },
+    /** Back and forth between two apps */
+    lastApp() {
+      if (w.before && to.find(w.before)?.profile.id === w.profile) this.openApp(w.before);
     },
     openWorkspace(id: string) {
       if (p().workspaces.some((x) => x.id === id)) p().open = id;
@@ -135,6 +142,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     stop: (id: string) => page(id)?.contents.stop(),
     home: (id: string) => void page(id)?.contents.loadURL(own(id).app.url).catch(() => {}),
     outside: (id: string) => void shell.openExternal(page(id)?.address ?? own(id).app.url),
+    copyAddress(id: string) {
+      clipboard.writeText(page(id)?.address ?? own(id).app.url);
+      w.tell('toast', { text: 'Address copied' });
+    },
     find(id: string, text: string, forward = true, next = false) {
       if (text) page(id)?.contents.findInPage(String(text), { forward, findNext: !next });
       else page(id)?.contents.stopFindInPage('clearSelection');
@@ -209,6 +220,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- the rest ----------
     quit: () => electron.quit(),
+    versions: () => ({ electron: process.versions.electron, chrome: process.versions.chrome }),
     dnd(on: boolean) {
       s().dnd = Boolean(on);
       to.changed(true);

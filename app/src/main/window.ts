@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { BaseWindow, screen, shell, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
-import { palette } from '../shared/theme.ts';
+import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { Page } from './page.ts';
@@ -24,6 +24,8 @@ export class ProfileWindow {
   #sent = '';
   #frame = '';
   lastFocus = Date.now();
+  /** The app that had the focus before this one */
+  before: string | null = null;
 
   constructor(to: Dockyard, profile: string) {
     this.#to = to;
@@ -40,7 +42,7 @@ export class ProfileWindow {
     this.ui.setBackgroundColor('#00000000');
     const wc = this.ui.webContents;
     wc.setWindowOpenHandler(({ url }) => {
-      if (/^https:/.test(url)) void shell.openExternal(url);
+      if (/^(https|mailto):/.test(url)) void shell.openExternal(url);
       return { action: 'deny' };
     });
     wc.on('will-navigate', (e) => e.preventDefault());
@@ -150,10 +152,14 @@ export class ProfileWindow {
     if (!p) return;
     const v = this.#to.view(this.profile, this.win.isFullScreen());
     const c = palette(v.profile.look, v.dark);
-    if (this.#frame !== c.frame + c.on) {
-      this.#frame = c.frame + c.on;
+    // The system draws its own buttons at the top right, on one colour
+    const { width, height } = this.win.getContentBounds();
+    const blend = blendOf(v.profile.look, v.dark);
+    const corner = blend ? colorAt(blend, width - 70, BAR / 2, width, height) : c.frame;
+    if (this.#frame !== c.frame + c.on + corner) {
+      this.#frame = c.frame + c.on + corner;
       this.win.setBackgroundColor(c.frame);
-      if (process.platform !== 'darwin') this.win.setTitleBarOverlay({ color: c.frame, symbolColor: c.on, height: BAR - 1 });
+      if (process.platform !== 'darwin') this.win.setTitleBarOverlay({ color: corner, symbolColor: c.on, height: BAR - 1 });
     }
     this.win.setTitle(`${p.name}, Dockyard`);
     this.#place();

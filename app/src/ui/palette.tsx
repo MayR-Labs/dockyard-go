@@ -1,11 +1,11 @@
 import { useRef, useState } from 'preact/hooks';
-import { COLORS, type Edge, type Look } from '../shared/model.ts';
+import type { Edge, Look } from '../shared/model.ts';
 import type { AppView, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { act, full, Panel, Tile } from './parts.tsx';
 
 interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; url?: string; icon?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings') => void }
+export interface Doors { split: () => void; catalogue: () => void; about: () => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -21,9 +21,9 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
   const commands: Hit[] = [
     ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'Workspace')),
-    ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), 'Profile', COLORS[p.color][1])),
+    ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), 'Profile', p.solid)),
     cmd('Add an app', doors.catalogue), cmd('New workspace', () => doors.show('workspace')),
-    ...(current ? [cmd('Back', () => void act('back', current.id)), cmd('Reload', () => void act('reload', current.id)), cmd('Split view', doors.split), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
+    ...(current ? [cmd('Back', () => void act('back', current.id)), cmd('Reload', () => void act('reload', current.id)), cmd('Split view', doors.split), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id)), cmd(`Settings of ${full(current)}`, () => doors.show('settings')), cmd('Copy the address of this page', () => void act('copyAddress', current.id)), cmd('Open this page in your browser', () => void act('outside', current.id))] : []),
     cmd('Sleep apps not in view', () => void act('sleepIdle')),
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd)),
     cmd(v.dark ? 'Use the light theme' : 'Use the dark theme', () => void act('look', { mode: v.dark ? 'light' : 'dark' })),
@@ -33,6 +33,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd(l.names ? 'App list with only icons' : 'App list with names', look({ names: !l.names, hidden: false }), 'Layout'),
     cmd('Larger icons in the app list', look({ icon: l.icon + 6 }), 'Layout'), cmd('Smaller icons in the app list', look({ icon: l.icon - 6 }), 'Layout'),
     cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'Layout'),
+    cmd('Keyboard shortcuts', () => doors.show('shortcuts')), cmd('About Dockyard and MLabs', doors.about),
     cmd('Quit Dockyard', () => void act('quit')),
   ];
   const q = text.trim().toLowerCase();

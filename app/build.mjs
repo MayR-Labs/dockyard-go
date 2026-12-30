@@ -9,7 +9,7 @@ const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'w
 await Promise.all([
   build({ ...common, entryPoints: ['src/main/main.ts'], outfile: `${out}/main.mjs`, platform: 'node', format: 'esm', target: 'node24' }),
   build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
-  build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'iife', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
+  build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
 ]);
 fs.copyFileSync('src/ui/index.html', `${out}/index.html`);

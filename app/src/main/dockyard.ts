@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, type DownloadItem, dialog, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
 import * as m from '../shared/model.ts';
+import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
@@ -309,11 +310,16 @@ export class Dockyard {
       profile: { id: p.id, name: p.name, look: p.look },
       workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps) })),
       open: m.workspaceOf(p).id,
-      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, color: x.look.color, workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
+      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
     };
   }
 }
+
+const card = (look: m.Look) => {
+  const c = palette({ ...look, tint: true }, false);
+  return { paint: c.paint, on: c.on, solid: c.fill };
+};
 
 /** Deletes the folders of logins that were given up. Only at the start, before anything opens them. */
 export function emptyTrash(store: Store, dir: string): void {

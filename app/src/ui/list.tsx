@@ -43,6 +43,8 @@ interface Props {
   w: WorkspaceView;
   /** The catalogue is in front, so no app is */
   catalogue: boolean;
+  /** Something is in place of the pages, so none of them is on */
+  covered: boolean;
   narrow: boolean;
   open: (id: string) => void;
   beside: (id: string) => void;
@@ -55,7 +57,7 @@ interface Props {
   dragging: (on: boolean) => void;
 }
 
-export function AppList({ v, w, catalogue, narrow, open, beside, add, settings, layout, mayDrop, drop, dragging }: Props) {
+export function AppList({ v, w, catalogue, covered, narrow, open, beside, add, settings, layout, mayDrop, drop, dragging }: Props) {
   const look = v.profile.look;
   const [to, setTo] = useState<Edge | null>(null);
   const [px, setPx] = useState<number | null>(null);
@@ -143,7 +145,7 @@ export function AppList({ v, w, catalogue, narrow, open, beside, add, settings, 
       onContextMenu={(e) => { if (empty(e)) layout({ x: e.clientX, y: e.clientY }); }}>
       <div ref={list} class="list" onDragOver={mayDrop} onDrop={(e) => drop(e)} onPointerDown={(e) => { if (empty(e)) move(e); }}>
         {w.apps.map((a: AppView, i) => {
-          const on = !catalogue && (a.id === w.open || a.id === w.second);
+          const on = !covered && (a.id === w.open || a.id === w.second);
           const tip = `${full(a)}${a.awake ? '' : ', asleep'}${a.badge ? `, ${a.badge} new` : ''}`;
           return (
             <button key={a.id} class={`app ${on ? 'on' : ''}`} aria-label={tip} aria-current={on} title={names ? '' : tip} draggable onDragStart={(e) => e.dataTransfer?.setData('dockyard/app', a.id)} onDragOver={mayDrop} onDrop={(e) => { e.stopPropagation(); drop(e, i); }} onKeyDown={(e) => reorder(e, i, a.id)}

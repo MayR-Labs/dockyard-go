@@ -1,6 +1,10 @@
 // What Dockyard remembers, and the rules for changing it. Nothing in here knows
 // about Electron, so all of it can be tested by itself.
 
+import { bool, cleanName, color, id, isColor, list, newId, num, oneOf, rec, str, within } from './read.ts';
+
+export { cleanName, newId };
+
 export type Notify = 'on' | 'badge' | 'off';
 export type Mode = 'light' | 'dark' | 'system';
 
@@ -39,6 +43,8 @@ export type Edge = 'left' | 'right' | 'top' | 'bottom';
 export interface Look {
   mode: Mode;
   color: ColorId;
+  /** Two colours over the frame, in place of the one */
+  blend: Blend | null;
   tint: boolean;
   /** The side of the window where the apps are listed */
   list: Edge;
@@ -54,6 +60,9 @@ export interface Look {
   /** How many apps are awake, at the end of the list */
   count: boolean;
 }
+
+/** From one colour to another, at an angle in degrees as in CSS: 90 goes to the right */
+export interface Blend { from: string; to: string; angle: number }
 
 /** Where a window is. With `max` it fills the screen, and the rest is what it goes back to */
 export interface Bounds { x: number; y: number; width: number; height: number; max?: boolean }
@@ -92,6 +101,21 @@ export const COLORS = {
 export type ColorId = keyof typeof COLORS;
 export const COLOR_IDS = Object.keys(COLORS) as ColorId[];
 
+export const BLENDS = [
+  ['Lagos dusk', '#5b2a86', '#c2410c', 105],
+  ['Deep water', '#0b3c5d', '#0f766e', 105],
+  ['Palm oil', '#8a1c1c', '#b45309', 105],
+  ['Mangrove', '#14532d', '#0f6670', 105],
+  ['Night shift', '#111827', '#4338ca', 105],
+  ['Orchid', '#6b21a8', '#be185d', 105],
+  ['Harmattan', '#7a5a10', '#9c3b2e', 105],
+  ['Slate', '#1f2937', '#475569', 105],
+  ['First light', '#ffd9a8', '#ffb3c1', 105],
+  ['Mint', '#c5f2d8', '#a9def9', 105],
+  ['Lemon ice', '#fff3b0', '#b8f2e6', 105],
+  ['Lilac', '#e4d4ff', '#ffd1e3', 105],
+] as const satisfies readonly (readonly [string, string, string, number])[];
+
 export const RATIO = { min: 25, max: 75 };
 export const EDGES: readonly Edge[] = ['left', 'right', 'top', 'bottom'];
 export const ICON = { min: 18, usual: 32, max: 72 };
@@ -103,14 +127,10 @@ export const WIDTH = { names: 140, min: 170, usual: 244, max: 420 };
 /** Chat, email and calendars can't tell you anything while they sleep, so they don't */
 export const STAYS_AWAKE = new Set(['Email', 'Messaging', 'Calendar']);
 
-export function newId(): string {
-  return crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-}
-
 /** How the window is laid out until someone changes it */
 export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, bar: true, count: true } as const satisfies Partial<Look>;
 
-export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, tint: true, ...USUAL });
+export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL });
 
 export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50 });
 
@@ -146,12 +166,6 @@ export function findApp(s: Saved, id: string): { profile: Profile; workspace: Wo
 export const shown = (w: Workspace): string[] => [w.open, w.second].filter((id): id is string => id !== null);
 
 export const loginUsers = (s: Saved, login: string) => s.profiles.flatMap(appsOf).filter((a) => a.login === login);
-
-// ---------- names ----------
-
-export function cleanName(text: string, fallback: string, max = 40): string {
-  return text.replace(/\s+/g, ' ').trim().slice(0, max).trim() || fallback;
-}
 
 // ---------- changing things ----------
 
@@ -283,21 +297,13 @@ export function freeColor(s: Saved): ColorId {
 
 // ---------- reading a file ----------
 
-const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
-const str = (v: unknown, or: string) => (typeof v === 'string' ? v : or);
-const bool = (v: unknown, or: boolean) => (typeof v === 'boolean' ? v : or);
-const num = (v: unknown, or: number) => (typeof v === 'number' && Number.isFinite(v) ? v : or);
-const oneOf = <T>(v: unknown, all: readonly T[], or: T): T => (all.includes(v as T) ? (v as T) : or);
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const color = (v: unknown) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : '#26323a');
-/** It becomes the name of a folder, so it can't be just anything */
-const id = (v: unknown) => (typeof v === 'string' && /^[a-z0-9]{6,32}$/.test(v) ? v : newId());
-
 /** Takes what is good of a change, or of a file, and keeps the rest as it was */
 export function readLook(raw: unknown, was: Look): Look {
   const l = rec(raw);
+  const b = rec(l.blend);
   return {
-    mode: oneOf(l.mode, ['light', 'dark', 'system'], was.mode), color: oneOf(l.color, COLOR_IDS, was.color), tint: bool(l.tint, was.tint),
+    mode: oneOf(l.mode, ['light', 'dark', 'system'], was.mode), color: oneOf(l.color, COLOR_IDS, was.color),
+    blend: l.blend === null ? null : isColor(b.from) && isColor(b.to) ? { from: b.from, to: b.to, angle: Math.round(within(b.angle, 0, 360, 105)) } : was.blend, tint: bool(l.tint, was.tint),
     list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
     width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count),
   };

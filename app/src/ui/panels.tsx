@@ -1,7 +1,9 @@
 import { useState } from 'preact/hooks';
-import { COLOR_IDS, COLORS, type Edge, ICON, type Look, type Notify, type SavedApp, USUAL } from '../shared/model.ts';
+import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type Mode, type Notify, type SavedApp, USUAL } from '../shared/model.ts';
+import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
-import { act, ago, Choice, full, Icon, NameField, Panel, type Point, Tile } from './parts.tsx';
+import { KEYS, type KeyId } from '../shared/keys.ts';
+import { act, ago, Choice, full, Icon, Keys, keysFor, NameField, Panel, type Point, Tile } from './parts.tsx';
 
 type Close = { close: () => void };
 
@@ -15,9 +17,9 @@ export function Profiles({ v, close }: { v: View } & Close) {
   };
   const line = (p: ProfileLine) => (
     <div key={p.id}>
-      <div class="profile" style={{ background: COLORS[p.color][1] }}>
+      <div class="profile" style={{ background: p.paint, color: p.on }}>
         <button class="go" onClick={() => { close(); void act('openProfile', p.id); }}>
-          <span aria-hidden="true" class="round" style={{ width: '40px', height: '40px', background: '#fff', color: COLORS[p.color][1], fontSize: '18px' }}>{[...p.name][0]?.toUpperCase()}</span>
+          <span aria-hidden="true" class="round" style={{ width: '40px', height: '40px', background: '#fff', color: p.solid, fontSize: '18px' }}>{[...p.name][0]?.toUpperCase()}</span>
           <span class="grow"><b class="cut">{p.name}</b><small class="cut">{p.workspaces.join(', ')}</small></span>
           <small>{p.badge ? `${p.badge} new` : p.id === v.profile.id ? 'This window' : p.isOpen ? 'Open' : ''}</small>
         </button>
@@ -102,17 +104,48 @@ export function Notifications({ v, close }: { v: View } & Close) {
   );
 }
 
+/** Two colours and a direction. The frame follows while they are chosen. */
+function OwnBlend({ value, set }: { value: Blend; set: (b: Blend) => void }) {
+  const [now, hold] = useState(value);
+  const change = (x: Partial<Blend>) => {
+    const next = { ...now, ...x };
+    hold(next);
+    set(next);
+  };
+  return (
+    <div class="own">
+      <label>From<input type="color" value={now.from} onInput={(e) => change({ from: e.currentTarget.value })} /></label>
+      <label>To<input type="color" value={now.to} onInput={(e) => change({ to: e.currentTarget.value })} /></label>
+      <label class="grow">Direction<input type="range" min={0} max={360} step={5} value={now.angle} aria-valuetext={`${now.angle} degrees`} onInput={(e) => change({ angle: Number(e.currentTarget.value) })} /></label>
+    </div>
+  );
+}
+
 export function Theme({ v, close }: { v: View } & Close) {
   const l = v.profile.look;
-  const look = (x: object) => void act('look', x);
+  const look = (x: Partial<Look>) => void act('look', x);
+  const is = (from: string, to: string) => l.blend?.from === from && l.blend.to === to;
+  const [own, setOwn] = useState(Boolean(l.blend) && !BLENDS.some(([, from, to, angle]) => is(from, to) && l.blend?.angle === angle));
   return (
     <Panel name="Theme" place="right" close={close}>
       <h2>Theme for {v.profile.name}</h2>
       <p class="lead">Other profiles keep their own.</p>
-      <Choice title="Light or dark" value={l.mode} options={[['Light', 'light'], ['Dark', 'dark'], ['System', 'system']]} pick={(mode) => look({ mode })} hint="This is for Dockyard’s own window. Sites follow your system." />
+      <Choice<Mode> title="Light or dark" value={l.mode} options={[['Light', 'light'], ['Dark', 'dark'], ['System', 'system']]} pick={(mode) => look({ mode })} hint="This is for Dockyard’s own window. Sites follow your system." />
       <Choice title="Frame" value={l.tint} options={[['Coloured', true], ['Plain', false]]} pick={(tint) => look({ tint })} />
-      <h3>Colour</h3>
-      <div class="colors">{COLOR_IDS.map((c) => <button key={c} class={l.color === c ? 'on' : ''} aria-pressed={l.color === c} style={{ background: COLORS[c][1] }} onClick={() => look({ color: c })}>{COLORS[c][0]}</button>)}</div>
+      <h3>One colour</h3>
+      <div class="colors">{COLOR_IDS.map((c) => { const on = !l.blend && l.color === c; return <button key={c} class={on ? 'on' : ''} aria-pressed={on} style={{ background: COLORS[c][1] }} onClick={() => { setOwn(false); look({ color: c, blend: null, tint: true }); }}>{COLORS[c][0]}</button>; })}</div>
+      <h3>Gradient</h3>
+      <div class="colors">
+        {BLENDS.map(([name, from, to, angle]) => {
+          const b = readable({ from, to, angle });
+          const on = !own && is(from, to);
+          return <button key={name} class={on ? 'on' : ''} aria-pressed={on} style={{ background: css(b), color: b.on }} onClick={() => { setOwn(false); look({ blend: { from, to, angle }, tint: true }); }}>{name}</button>;
+        })}
+      </div>
+      <button class={`switch ${own ? 'on' : ''}`} role="switch" aria-checked={own} onClick={() => { setOwn(!own); if (!own) look({ blend: l.blend ?? { from: COLORS[l.color][1], to: '#7a1f5c', angle: 105 }, tint: true }); }}>
+        <span><b>My own colours</b><small>Dockyard makes them a little lighter or darker if the text on them would be hard to read.</small></span><span class="knob" />
+      </button>
+      {own && l.blend && <OwnBlend value={l.blend} set={(blend) => look({ blend, tint: true })} />}
     </Panel>
   );
 }
@@ -184,6 +217,29 @@ export function AppSettings({ v, a, close }: { v: View; a: AppView } & Close) {
         <button class="stop" onClick={() => void act('signOut', a.id).then((yes) => yes && close())}>Sign out</button>
         <button class="stop" onClick={() => void act('removeApp', a.id).then((yes) => yes && close())}>Remove</button>
       </div>
+    </Panel>
+  );
+}
+
+export function Shortcuts({ close }: Close) {
+  const [q, setQ] = useState('');
+  const all = (Object.keys(KEYS) as KeyId[]).filter((id) => KEYS[id][1].toLowerCase().includes(q.trim().toLowerCase()));
+  const groups = [...new Set(all.map((id) => KEYS[id][0]))];
+  return (
+    <Panel name="Keyboard shortcuts" place="sheet" close={close} dim>
+      <div class="row" style={{ justifyContent: 'space-between', gap: '20px' }}>
+        <h2>Keyboard shortcuts</h2>
+        <input data-first class="field" style={{ maxWidth: '260px' }} aria-label="Search the shortcuts" placeholder="Search" value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+      </div>
+      <div class="keylist">
+        {groups.map((g) => (
+          <section key={g}>
+            <h3>{g}</h3>
+            {all.filter((id) => KEYS[id][0] === g).map((id) => <div key={id} class="keyline"><span>{KEYS[id][1]}</span><Keys id={id} /></div>)}
+          </section>
+        ))}
+      </div>
+      {!all.length && <p class="lead">No shortcut by that name. {keysFor('palette')} finds every command.</p>}
     </Panel>
   );
 }

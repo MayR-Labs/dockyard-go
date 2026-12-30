@@ -1,6 +1,6 @@
 // What the window is told, and what it can ask for
 
-import type { ColorId, Look, SavedApp } from './model.ts';
+import type { Look, SavedApp } from './model.ts';
 
 export interface AppView extends SavedApp {
   icon: string | null;
@@ -25,7 +25,7 @@ export interface WorkspaceView {
   badge: number;
 }
 
-export interface ProfileLine { id: string; name: string; color: ColorId; workspaces: string[]; isOpen: boolean; badge: number }
+export interface ProfileLine { id: string; name: string; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number }
 
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
@@ -48,7 +48,7 @@ export interface Rect { x: number; y: number; width: number; height: number }
 export interface Layout { over: boolean; panes: { id: string; rect: Rect }[] }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'about' | 'shortcuts';
 
 export interface Toast { text: string; detail?: string; file?: string }
 

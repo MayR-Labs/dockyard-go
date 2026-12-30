@@ -306,6 +306,31 @@ await step('the layout is a click away, and goes back to how it was', async () =
   await look((l) => l.list === 'left' && !l.hidden && l.bar && l.icon === 32 && l.width === 244, 'the usual');
   await ui.key('Escape', 'Escape', 27);
 });
+await step('a gradient, own colours, the shortcuts and About', async () => {
+  const look = (f, what) => saved((s) => f(s.profiles[0].look), what);
+  await click('Theme');
+  await click('Deep water');
+  await look((l) => l.blend?.from === '#0b3c5d', 'the gradient');
+  await until(() => ui.run(`getComputedStyle(document.querySelector('header')).backgroundImage.startsWith('linear-gradient')`), 'the gradient on the frame');
+  await click('My own colours');
+  await ui.run(`(() => { const i = document.querySelector('.own input[type=color]'); i.value = '#ffee00'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await look((l) => l.blend?.from === '#ffee00', 'own colours');
+  await ui.shot('gradient');
+  await click('Kelp');
+  await look((l) => l.blend === null && l.color === 'kelp', 'one colour');
+  await ui.key('Escape', 'Escape', 27);
+  await click('More');
+  await click('Keyboard shortcuts');
+  await until(() => ui.run(`document.querySelectorAll('.keyline').length > 25`), 'the shortcuts');
+  await ui.type('split');
+  await until(() => ui.run(`document.querySelectorAll('.keyline').length === 2`), 'the ones for a split');
+  await ui.key('Escape', 'Escape', 27);
+  await click('More');
+  await click('About Dockyard');
+  await until(async () => (await text()).includes('MLabs Technologies Ltd') && (await text()).includes('with Chromium'), 'About');
+  await click('Done');
+  await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages again');
+});
 await step('a page of an app can’t use what is for the window', async () => {
   assert.equal(await a.run('typeof window.dockyard'), 'undefined');
   assert.equal(await a.run('typeof require'), 'undefined');
