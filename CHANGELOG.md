@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Every tool has a drawing of its own**, in the first steps, in `⌘K` and under the three dots, and commands in `⌘K` have real icons in place of a letter in a box.
+
 ### Fixed
 
 - **The buttons in the bar at the top work again.** In 0.2.0 a click on them did nothing.

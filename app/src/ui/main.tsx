@@ -6,6 +6,7 @@ import { type Mine, type Pin, PINS, type Tool, toolOf, TOOLS } from '../shared/m
 import { palette } from '../shared/theme.ts';
 import type { AppView, Command, FindResult, Layout, Size, Toast, View } from '../shared/view.ts';
 import { Adding, Catalogue, type Entry } from './catalogue.tsx';
+import { Drawing } from './art.tsx';
 import { AppList } from './list.tsx';
 import { type Doors, Palette } from './palette.tsx';
 import { type Dev, Panes } from './panes.tsx';
@@ -249,19 +250,15 @@ function Dockyard({ v }: { v: View }) {
 /** What is not in the frame by itself */
 function More({ dev, stuck, off, run, shoot, close, show, go }: { dev: boolean; stuck: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
-  const has = (t: Tool) => !off.includes(t);
+  const tools = ([
+    ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'],
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+  ] as [Tool, string, string, () => void, KeyId?][]).filter(([t]) => !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>
+      {tools.length > 0 && <div class="kits">{tools.map(([t, short, name, run_, key]) => <button key={t} aria-label={name} title={`${name}${key ? ` ${keysFor(key)}` : ''}`} onClick={run_}><Drawing of={t} size={38} /><span>{short}</span></button>)}</div>}
       {line('Home', () => go('home'), 'home')}
-      {has('tasks') && line('Tasks', () => show('tasks'), 'tasks')}
-      {has('jots') && line('Notes', () => run('jots'), 'jots')}
-      {has('typing') && line('Typing Test', () => run('typing'), 'typing')}
-      {has('games') && line('Games', () => run('games'), 'games')}
-      {has('timer') && line('Pomodoro and focus mode', () => show('timer'), 'timer')}
       {line('Notifications', () => show('notifications'), 'notifications')}
-      <hr />
-      {has('pdf') && line('Edit a PDF', () => run('pdf'))}
-      {has('shot') && line('Screenshot', () => { close(); shoot(); }, 'shot')}
       {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}
       <hr />
       {line('Share this workspace', () => run('share'))}

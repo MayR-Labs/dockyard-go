@@ -272,6 +272,12 @@ hr { margin: 6px 14px; border: 0; border-top: 1px solid var(--line); }
 .menu .hit { min-height: 44px; font-weight: 600; }
 .menu .hit:hover, .menu .hit:focus-visible { background: var(--soft); }
 .menu .where { font-weight: 400; color: var(--ink2); }
+.panel.menu:has(.kits) { width: 332px; }
+.kits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.kits button { display: grid; justify-items: center; gap: 5px; padding: 10px 2px 8px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.kits button:hover, .kits button:focus-visible { background: var(--soft); }
+.kits .drawing { transition: transform .3s cubic-bezier(.2, 1.4, .4, 1); }
+.kits button:hover .drawing { transform: translateY(-2px) scale(1.06); }
 .panel.here { width: 256px; top: 58px; left: 12px; --pad: 6px; animation: opens .16s cubic-bezier(.2, .8, .2, 1); }
 .here .hit { min-height: 36px; padding: 4px 12px; border-radius: 9px; }
 .here .hit:disabled { background: none; }
@@ -888,13 +894,18 @@ label.main.file { color: #fff; margin-top: 14px; min-height: 44px; font-size: 15
 .first .ideas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 10px; }
 .first .ideas button { min-height: 36px; padding: 0 14px; border-radius: 18px; background: color-mix(in srgb, var(--on) 13%, transparent); font-weight: 600; }
 .first .ideas button:hover { background: color-mix(in srgb, var(--on) 24%, transparent); }
-.first .kit { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 28px; text-align: left; }
-.first .kit button { position: relative; display: block; min-height: 118px; padding: 16px 16px 14px; border-radius: 22px; background: color-mix(in srgb, var(--on) 9%, transparent); text-align: left; transition: background .25s, transform .2s; }
-.first .kit button:hover { transform: translateY(-2px); }
-.first .kit .on { background: var(--on); color: var(--off); }
-.first .kit b { display: block; margin: 10px 0 2px; font: 800 17px 'Nunito', system-ui, sans-serif; }
-.first .kit small { display: block; font-size: 14px; line-height: 1.35; }
-.first .kit .tick { position: absolute; top: 15px; right: 15px; border-radius: 50%; }
+.first .step_:has(.kit) { width: min(1040px, 100% - 56px); }
+.first .kit { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 28px; }
+.first .kit button { position: relative; flex: 0 0 168px; min-height: 150px; padding: 16px 12px 14px; border-radius: 24px; background: color-mix(in srgb, var(--on) 9%, transparent); text-align: center; transition: background .25s, transform .2s; }
+.first .kit button:hover { transform: translateY(-3px); }
+.first .kit .drawing { margin: 0 auto; transition: transform .35s cubic-bezier(.2, 1.4, .4, 1), filter .25s, opacity .25s; }
+.first .kit button:hover .drawing { transform: scale(1.08) rotate(-3deg); }
+.first .kit button:not(.on) .drawing { filter: saturate(.25); opacity: .6; }
+.first .kit .on { background: #fff; color: #17242c; box-shadow: 0 10px 30px rgba(4, 10, 16, .16); }
+.first .kit b { display: block; margin: 9px 0 1px; font: 800 16px 'Nunito', system-ui, sans-serif; }
+.first .kit small { display: block; font-size: 13px; line-height: 1.35; text-wrap: balance; }
+.first .kit .tick { position: absolute; top: 11px; right: 11px; border-radius: 50%; }
+.first .kit .on .tick { color: #0b7a56; }
 @media (max-height: 760px) {
   .first main { inset: 44px 0 64px; } .first footer { bottom: 10px; } .first .step_ { padding: 4px; } .first h1 { font-size: clamp(30px, 4.4vw, 44px); } .first .lead_ { margin-top: 8px; font-size: 16px; }
   .first .logo { width: 72px; height: 72px; margin-bottom: 14px; } .first .swatches, .first .halves, .first .two_, .first .kit { margin-top: 16px; } .first .next_ { height: 48px; margin-top: 16px; } .first .step_:has(.kit, .swatches) { width: min(900px, 100% - 40px); }
@@ -934,3 +945,7 @@ button.item > svg { flex: none; color: var(--ink2); }
 .status_ .row { margin-top: 14px; }
 .status_.bad { padding: 16px 18px; border-radius: 14px; border: 1.5px solid var(--danger); }
 .first .also_ { display: block; margin: 14px auto 0; }
+
+/* The drawings of the tools, and the signs of what is a command */
+.drawing { display: block; flex: none; overflow: visible; }
+.mark { flex: none; display: grid; place-items: center; border-radius: 27%; background: linear-gradient(145deg, color-mix(in srgb, var(--tint) 78%, #fff), var(--tint) 60%, color-mix(in srgb, var(--tint) 82%, #000)); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3); }

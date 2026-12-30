@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { BLENDS, COLOR_IDS, COLORS, type Edge, type Look, type Mode, type Tool } from '../shared/model.ts';
 import { css, palette, readable } from '../shared/theme.ts';
 import type { View } from '../shared/view.ts';
-import { PinIcon } from './bar.tsx';
+import { Drawing } from './art.tsx';
 import { act, Icon } from './parts.tsx';
 import { changeMe, useMe } from './saved.ts';
 import { Connect } from './sync.tsx';
@@ -125,7 +125,7 @@ export function Welcome({ v }: { v: View }) {
         <h1 tabIndex={-1}>What would you like at hand?</h1>
         <p class="lead_">Tap to put away what you don’t need. You can bring it back whenever you like.</p>
         <div class="kit">
-          {KIT.map(([id, title, text]) => { const on = !v.off.includes(id); return <button key={id} class={on ? 'on' : ''} role="switch" aria-checked={on} aria-label={title} onClick={() => void act('tool', id, !on)}><PinIcon pin={id} /><b>{title}</b><small>{text}</small><span class="tick" aria-hidden="true">{on && <Icon name="check" />}</span></button>; })}
+          {KIT.map(([id, title, text]) => { const on = !v.off.includes(id); return <button key={id} class={on ? 'on' : ''} role="switch" aria-checked={on} aria-label={title} onClick={() => void act('tool', id, !on)}><Drawing of={id} size={54} /><b>{title}</b><small>{text}</small><span class="tick" aria-hidden="true">{on && <Icon name="check" />}</span></button>; })}
         </div>
         {go_('That’s my kit')}
       </Reveal>
