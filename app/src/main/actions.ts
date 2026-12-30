@@ -3,7 +3,9 @@ import { app as electron, clipboard, dialog, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
-import { addressFrom } from '../shared/web.ts';
+import { LINKS } from '../shared/about.ts';
+import { isArt } from '../shared/read.ts';
+import { addressFrom, onTheWeb } from '../shared/web.ts';
 import type { Layout } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
@@ -94,13 +96,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (made[0]) m.openApp(x, made[0].id);
       done();
     },
-    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound' | 'away'>>) {
+    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound' | 'away' | 'art'>>) {
       const a = own(id).app;
       if (to_.name !== undefined) a.name = m.cleanName(String(to_.name), a.name);
       if (to_.label !== undefined) a.label = m.cleanName(String(to_.label), '');
       if (m.SLEEPS.includes(to_.sleep as never)) a.sleep = to_.sleep!;
       if (['on', 'badge', 'off'].includes(to_.notify as string)) a.notify = to_.notify!;
       if (typeof to_.away === 'boolean') a.away = to_.away;
+      if (to_.art === null || isArt(to_.art)) a.art = to_.art;
       if (typeof to_.sound === 'boolean') {
         a.sound = to_.sound;
         page(id)?.contents.setAudioMuted(!a.sound);
@@ -128,6 +131,33 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const others = users.filter((a) => a.id !== id).map((a) => a.name + (a.label ? `, ${a.label}` : ''));
       if (!(await sure(`Sign out of ${app.name}${app.label ? `, ${app.label}` : ''}?`, `Everything the site kept on this computer is deleted.${others.length ? ` These use the same login and are signed out too: ${others.join('; ')}.` : ''}`, 'Sign out'))) return false;
       await to.signOut(app.login);
+      return true;
+    },
+
+    /** Keeps an app of the person's own in the catalogue. The apps that were added from it stay as they are. */
+    saveMine(what: Partial<m.Mine>) {
+      const url = addressFrom(String(what.url));
+      if (!url) throw new Error('That is not a web address');
+      const [made] = m.readMine([{ ...what, url }]);
+      const all = s().mine;
+      const at = all.findIndex((x) => x.id === made!.id);
+      if (at >= 0) all[at] = made!;
+      else if (all.length < m.MAX_MINE) all.push(made!);
+      to.changed(true);
+      return made;
+    },
+    removeMine(id: string) {
+      s().mine = s().mine.filter((x) => x.id !== id);
+      to.changed(true);
+    },
+    /** Opens a form on GitHub that is filled in already. The person reads it, and sends it or not. */
+    suggest(what: { name: string; url: string; category: string }) {
+      const url = addressFrom(String(what.url));
+      if (!url || !onTheWeb(url)) return false;
+      const { origin, pathname } = new URL(url); // not what comes after: it may say who they are
+      const name = m.cleanName(String(what.name), 'App');
+      const q = new URLSearchParams({ template: 'new-app.yml', title: `New app: ${name}`, name, url: origin + pathname, category: m.cleanName(String(what.category), '') });
+      void shell.openExternal(`${LINKS.issues}/new?${q}`);
       return true;
     },
 

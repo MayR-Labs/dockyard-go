@@ -2,6 +2,7 @@ import type { ComponentChildren, FunctionComponent } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { iconOf } from '../shared/icons.ts';
 import { keyCaps, type KeyId, keyText } from '../shared/keys.ts';
+import { iconFrom } from './picture.ts';
 import type { AppView, Bridge } from '../shared/view.ts';
 
 declare global {
@@ -30,7 +31,7 @@ function isPale(img: HTMLImageElement): boolean {
   return seen > 0 && light / seen > 0.9;
 }
 
-export function Tile({ app, size = 32 }: { app: { name: string; color: string; url?: string; icon?: string | null; awake?: boolean }; size?: number }) {
+export function Tile({ app, size = 32 }: { app: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; size?: number }) {
   const [, again] = useState(0);
   const look = (img: HTMLImageElement) => {
     if (pale.has(img.src)) return;
@@ -39,9 +40,23 @@ export function Tile({ app, size = 32 }: { app: { name: string; color: string; u
   };
   const ours = app.url && iconOf(app.name, app.url);
   return (
-    <span aria-hidden="true" class={`tile ${ours ? 'art' : ''} ${app.awake === false ? 'asleep' : ''}`} style={{ width: `${size}px`, height: `${size}px`, borderRadius: `${Math.round(size / 4)}px`, background: app.color, fontSize: `${Math.round(size * 0.47)}px` }}>
-      {ours ? <img src={`icons/${ours}.webp`} alt="" loading="lazy" decoding="async" /> : app.icon ? <img src={app.icon} alt="" style={pale.get(app.icon) ? { background: 'transparent' } : {}} onLoad={(e) => look(e.currentTarget)} /> : ([...app.name][0] ?? '?').toUpperCase()}
+    <span aria-hidden="true" class={`tile ${app.art ? 'own' : ours ? 'art' : ''} ${app.awake === false ? 'asleep' : ''}`} style={{ width: `${size}px`, height: `${size}px`, borderRadius: `${Math.round(size / 4)}px`, background: app.art ? 'transparent' : app.color, fontSize: `${Math.round(size * 0.47)}px` }}>
+      {app.art ? <img src={app.art} alt="" /> : ours ? <img src={`icons/${ours}.webp`} alt="" loading="lazy" decoding="async" /> : app.icon ? <img src={app.icon} alt="" style={pale.get(app.icon) ? { background: 'transparent' } : {}} onLoad={(e) => look(e.currentTarget)} /> : ([...app.name][0] ?? '?').toUpperCase()}
     </span>
+  );
+}
+
+/** Chooses a picture as the icon of an app */
+export function ArtField({ app, set, none }: { app: { name: string; color: string; url?: string; icon?: string | null; art: string | null }; set: (art: string | null) => void; none: string }) {
+  const [bad, setBad] = useState(false);
+  return (
+    <div class="artfield">
+      <Tile app={app} size={52} />
+      <div class="grow">
+        <div class="row"><label class="calm file">Choose a picture<input type="file" class="gone" accept="image/*" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void iconFrom(f).then((a) => { setBad(false); set(a); }, () => setBad(true)); }} /></label>{app.art && <button type="button" class="calm" onClick={() => set(null)}>Use the usual one</button>}</div>
+        <p class="hint">{bad ? 'That file isn’t a picture that Dockyard can read.' : app.art ? 'A small copy is kept in Dockyard.' : none}</p>
+      </div>
+    </div>
   );
 }
 

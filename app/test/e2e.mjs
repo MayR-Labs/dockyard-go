@@ -50,7 +50,7 @@ async function stop() {
 }
 const targets = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
 class Line {
-  constructor(ws) { this.ws = ws; this.n = 0; this.open = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); this.open.get(m.id)?.(m); }; }
+  constructor(ws) { this.ws = ws; this.n = 0; this.open = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); this.open.get(m.id)?.(m); }; ws.onclose = () => { for (const f of this.open.values()) f({ error: { message: 'The page is gone' } }); }; }
   static async to(find) {
     const t = await until(async () => (await targets()).find(find), 'a page');
     const ws = new WebSocket(t.webSocketDebuggerUrl);
@@ -444,6 +444,30 @@ await step('eleven games open, one can be won, and the typing test writes down i
   await ui.key('Escape', 'Escape', 27);
   await click('Games');
 });
+await step('an app of one’s own has a name and an icon, and comes back in the catalogue', async () => {
+  await ui.run(`dockyard.act('addWorkspace', 'Own')`);
+  await until(async () => (await text()).includes('Own'), 'the workspace');
+  await click('Add an app');
+  await until(() => ui.run(`Boolean(document.querySelector('.cats'))`), 'the catalogue');
+  await click('My apps');
+  await click('Make your own app');
+  await until(() => ui.run(`document.activeElement?.id === 'mk-url'`), 'the form');
+  await ui.type(one.url);
+  await ui.run(`document.querySelector('#mk-name').focus()`);
+  await ui.type('Shop admin');
+  await ui.run(`(() => { const d = new DataTransfer(); d.items.add(new File(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><circle cx="4.5" cy="4.5" r="4" fill="purple"/></svg>'], 'a.svg', { type: 'image/svg+xml' })); const i = document.querySelector('.artfield input'); i.files = d.files; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await until(() => ui.run(`document.querySelector('.artfield img')?.src.startsWith('data:image/webp') ?? false`), 'the picture');
+  assert.equal(await ui.run(`[...document.querySelectorAll('.suggest button')][0].disabled`), true, 'an address on this computer can’t be suggested');
+  await ui.shot('own');
+  await click('Save and add');
+  await until(() => ui.run(`document.activeElement?.id === 'acct'`), 'the question about the login');
+  await click('Add to');
+  const s = await saved((x) => x.mine.length === 1 && x.profiles.flatMap((p) => p.workspaces).find((w) => w.name === 'Own')?.apps[0] && x, 'the app');
+  const a = apps(s).find((x) => x.name === 'Shop admin');
+  assert.ok(a.art.startsWith('data:image/webp') && a.art === s.mine[0].art);
+  await ui.run(`dockyard.act('removeMine', ${JSON.stringify(s.mine[0].id)})`);
+  await saved((x) => x.mine.length === 0 && apps(x).some((y) => y.name === 'Shop admin'), 'the app without its entry');
+});
 await step('a page of an app can’t use what is for the window', async () => {
   assert.equal(await a.run('typeof window.dockyard'), 'undefined');
   assert.equal(await a.run('typeof require'), 'undefined');
@@ -455,7 +479,7 @@ await step('logins and windows are there after a restart', async () => {
   await start();
   await until(async () => (await targets()).filter(isUi).length === 2, 'both windows');
   const s = state();
-  assert.equal(apps(s).length, 4);
+  assert.equal(apps(s).length, 5);
   for (const t of (await targets()).filter(isUi)) {
     const l = await Line.to((x) => x.id === t.id);
     await l.ready();

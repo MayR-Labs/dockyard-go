@@ -5,6 +5,7 @@ import { QUOTES } from '../shared/quotes.ts';
 import { countdown, PHASES } from '../shared/timer.ts';
 import type { View, WorkspaceView } from '../shared/view.ts';
 import { act, Choice, Icon, NameField, Panel } from './parts.tsx';
+import { photoOf } from './picture.ts';
 import { useLeft } from './timer.tsx';
 import { addTask, changeHome, changeMe, useHome } from './saved.ts';
 
@@ -156,20 +157,6 @@ export function Home({ v, w, change, jots, timer, games }: { v: View; w: Workspa
   );
 }
 
-/** Makes a photo small enough to keep: any kind of picture that Chromium can read becomes a JPEG */
-async function shrunk(file: File): Promise<string> {
-  const whole = await createImageBitmap(file);
-  const k = Math.min(1, 2560 / Math.max(whole.width, whole.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(whole.width * k);
-  c.height = Math.round(whole.height * k);
-  const draw = c.getContext('2d')!;
-  draw.imageSmoothingQuality = 'high';
-  draw.drawImage(whole, 0, 0, c.width, c.height);
-  whole.close();
-  return c.toDataURL('image/jpeg', 0.84);
-}
-
 function Mine() {
   const [all, setAll] = useState<{ name: string; src: string }[]>([]);
   const [says, say] = useState('');
@@ -178,7 +165,7 @@ function Mine() {
   const add = async (files: File[]) => {
     let bad = 0;
     for (const f of files) {
-      const ok = await shrunk(f).then((x) => act('addPhoto', x)).catch(() => false);
+      const ok = await photoOf(f).then((x) => act('addPhoto', x)).catch(() => false);
       if (!ok) bad++;
     }
     say(bad ? `${bad === 1 ? 'One file' : `${bad} files`} couldn’t be added. Dockyard keeps up to ${LIMIT.photos} photos.` : '');

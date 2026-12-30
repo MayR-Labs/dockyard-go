@@ -1,32 +1,35 @@
 import { useMemo, useState } from 'preact/hooks';
-import type { NewApp } from '../shared/model.ts';
+import type { Mine, NewApp } from '../shared/model.ts';
 import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
 import type { View, WorkspaceView } from '../shared/view.ts';
 import data from '../shared/catalogue.json';
-import { act, focusOnce, full, Panel, Tile } from './parts.tsx';
+import { act, focusOnce, full, Icon, Panel, Tile } from './parts.tsx';
 
-export interface Entry { name: string; url: string; category: string; color: string; icon?: string }
+export interface Entry { name: string; url: string; category: string; color: string; icon?: string; art?: string | null; id?: string }
 export const APPS: Entry[] = data.apps;
 const byName = new Map(APPS.map((a) => [a.name, a]));
 const STACKS = data.stacks.map((s) => ({ name: s.name, apps: s.apps.flatMap((n) => byName.get(n) ?? []) }));
 // The ones most people look for come first
 const FIRST = ['Gmail', 'Slack', 'WhatsApp', 'Google Calendar', 'Notion', 'GitHub', 'Figma', 'ChatGPT', 'Claude', 'Trello', 'Google Drive', 'Outlook', 'Telegram', 'Linear', 'Canva', 'Discord', 'LinkedIn', 'YouTube', 'X', 'Google Meet', 'Vercel', 'Todoist', 'Stripe', 'Paystack'];
 const TOP = FIRST.flatMap((n) => byName.get(n) ?? []);
-const CATEGORIES = ['Popular', ...[...new Set(APPS.map((a) => a.category))].sort(), 'All'];
+const OWN = 'My apps';
+const CATEGORIES = ['Popular', OWN, ...[...new Set(APPS.map((a) => a.category))].sort(), 'All'];
 
-export function find(text: string, limit = 60): Entry[] {
+export function find(text: string, limit = 60, mine: Mine[] = []): Entry[] {
   const q = text.trim().toLowerCase();
   const typed = addressFrom(text);
   const rank = (a: Entry) => (a.name.toLowerCase().startsWith(q) ? 0 : ` ${a.name.toLowerCase()}`.includes(` ${q}`) ? 1 : 2);
-  const hits = APPS.filter((a) => a.name.toLowerCase().includes(q) || (q.length > 3 && hostOf(a.url).includes(q))).sort((a, b) => rank(a) - rank(b));
+  const hits = [...mine, ...APPS].filter((a) => a.name.toLowerCase().includes(q) || (q.length > 3 && hostOf(a.url).includes(q))).sort((a, b) => rank(a) - rank(b));
   return [...(typed ? [{ name: nameFrom(typed), url: typed, category: 'Any web address', color: '#26323a' }] : []), ...hits].slice(0, limit);
 }
 
-export function Catalogue({ v, w, add, done }: { v: View; w: WorkspaceView; add: (e: Entry) => void; done: () => void }) {
+export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView; add: (e: Entry) => void; make: (m: Partial<Mine>) => void; done: () => void }) {
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('Popular');
   const fresh = v.workspaces.every((x) => !x.apps.length);
-  const shown = useMemo(() => (q.trim() ? find(q) : cat === 'Popular' ? TOP : cat === 'All' ? APPS : APPS.filter((a) => a.category === cat)), [q, cat]);
+  const shown = useMemo(() => (q.trim() ? find(q, 60, v.mine) : cat === OWN ? v.mine : cat === 'Popular' ? TOP : cat === 'All' ? [...v.mine, ...APPS] : APPS.filter((a) => a.category === cat)), [q, cat, v.mine]);
+  // An app of one's own has the icon that its site gave it when it was open
+  const known = (e: Entry) => (e.id && !e.art ? v.workspaces.flatMap((x) => x.apps).find((a) => a.url === e.url)?.icon ?? null : null);
   const has = (e: Entry) => w.apps.filter((a) => a.name === e.name).length;
   return (
     <section class="catalogue" aria-label="App catalogue">
@@ -36,7 +39,7 @@ export function Catalogue({ v, w, add, done }: { v: View; w: WorkspaceView; add:
           {fresh && <p style={{ marginTop: '8px', fontSize: '16px', color: 'var(--ink2)', maxWidth: '440px' }}>Pick the apps you use every day. Each one keeps its own login, so you can have two of the same.</p>}
         </div>
         <div style={{ flex: '1 1 320px', maxWidth: '460px' }}>
-          <label class="quiet" for="cat-q">Search {APPS.length} apps, or paste any web address</label>
+          <label class="quiet" for="cat-q">Search {APPS.length + v.mine.length} apps, or paste any web address</label>
           <input id="cat-q" class="field" value={q} placeholder="figma, or tools.example.com" autocomplete="off" spellcheck={false} ref={focusOnce} onInput={(e) => setQ(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && q.trim() && shown[0]) add(shown[0]); if (e.key === 'Escape' && !q && w.apps.length) done(); if (e.key === 'Escape') setQ(''); }} />
         </div>
         {w.apps.length > 0 && <button class="calm" onClick={done}>Done</button>}
@@ -61,29 +64,32 @@ export function Catalogue({ v, w, add, done }: { v: View; w: WorkspaceView; add:
       )}
       <h2 style={q.trim() ? { marginTop: '24px' } : {}}>{q.trim() ? (shown.length ? 'Found' : 'Nothing by that name') : cat === 'All' ? 'All apps' : cat}</h2>
       {q.trim() && !shown.length && <p style={{ color: 'var(--ink2)', fontSize: '15px' }}>Type the address of the site, such as tools.example.com, and it can be an app too.</p>}
+      {!q.trim() && cat === OWN && !v.mine.length && <p style={{ margin: '0 0 14px', maxWidth: '560px', color: 'var(--ink2)', fontSize: '15px' }}>Sites that only you need, such as the admin page of your shop or a tool at work. Give each a name and an icon, and find it here in every profile.</p>}
       <div class="found">
         {shown.map((e) => {
           const n = has(e);
           return (
-            <button key={e.url + e.category} aria-label={`Add ${e.name}`} onClick={() => add(e)}>
-              <Tile app={e} size={40} />
+            <button key={e.id ?? e.url + e.category} aria-label={`Add ${e.name}`} onClick={() => add(e)}>
+              <Tile app={{ ...e, icon: known(e) }} size={40} />
               <span class="grow"><b class="cut">{e.name}</b><small class="cut">{n ? `${n === 1 ? 'Added' : `Added ${n} times`}. Add another login` : e.category === 'Any web address' ? hostOf(e.url) : e.category}</small></span>
               <span aria-hidden="true" style={{ fontSize: '22px', color: 'var(--accentInk)' }}>+</span>
             </button>
           );
         })}
+        {(q.trim() || cat === OWN || cat === 'All') && <button aria-label="Make your own app" onClick={() => make({ ...(shown[0]?.category === 'Any web address' ? { url: shown[0].url, name: shown[0].name } : {}) })}><span class="plus" style={{ width: '40px', height: '40px', borderRadius: '10px' }}>+</span><span class="grow"><b class="cut">Make your own app</b><small class="cut">With your name and icon</small></span></button>}
       </div>
+      {!q.trim() && cat === OWN && v.mine.length > 0 && <div class="mineline"><h2>Change one of them</h2><div>{v.mine.map((x) => <button key={x.id} class="calm" aria-label={`Change ${x.name}`} onClick={() => make(x)}><Icon name="edit" />{x.name}</button>)}</div></div>}
     </section>
   );
 }
 
 /** Asks which login to use. Only when there is something to choose. */
-export function Adding({ v, w, e, close, added }: { v: View; w: WorkspaceView; e: Entry; close: () => void; added: () => void }) {
+export function Adding({ v, w, e, close, make, added }: { v: View; w: WorkspaceView; e: Entry; close: () => void; make: (m: Partial<Mine>) => void; added: () => void }) {
   const [label, setLabel] = useState('');
   const [login, setLogin] = useState<string | null>(null);
   const same = v.workspaces.flatMap((x) => x.apps).filter((a) => sameSite(a.url, e.url)).filter((a, i, all) => all.findIndex((b) => b.login === a.login) === i).slice(0, 4);
   const add = () => {
-    const from: NewApp = { ...e, label, ...(login ? { login } : {}) };
+    const from: NewApp = { name: e.name, url: e.url, color: e.color, category: e.category, ...(e.art ? { art: e.art } : {}), label, ...(login ? { login } : {}) };
     close();
     void act('addApp', from).then(added);
   };
@@ -100,6 +106,7 @@ export function Adding({ v, w, e, close, added }: { v: View; w: WorkspaceView; e
           {same.map((a) => choice(a.login, `The same as ${full(a)}`, 'You are signed in already, if you are there.'))}
         </>
       )}
+      {e.category === 'Any web address' && <button class="calm" style={{ margin: '12px 0 0 -16px' }} onClick={() => make({ url: e.url, name: e.name })}>Give it a name and an icon first</button>}
       <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={add}>Add to {w.name}</button></div>
     </Panel>
   );

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressFrom, countIn, nameFrom, opensOutside, signInHint, sameSite, siteOf } from '../src/shared/web.ts';
+import { addressFrom, countIn, nameFrom, onTheWeb, opensOutside, signInHint, sameSite, siteOf } from '../src/shared/web.ts';
 
 test('the site of an address', () => {
   assert.equal(siteOf('https://mail.google.com/mail/u/0'), 'google.com');
@@ -44,4 +44,9 @@ test('Google’s sign-in gets a hint where it stops, and nothing else does', () 
   assert.equal(signInHint('https://accounts.google.com/v3/signin/challenge/pwd'), null);
   assert.equal(signInHint('https://example.com/v3/signin/rejected'), null);
   assert.equal(signInHint(''), null);
+});
+
+test('only what anybody can open can be suggested', () => {
+  for (const u of ['https://linear.app/', 'http://a.co.uk/x', 'https://xn--bcher-kva.example.de/']) assert.ok(onTheWeb(u), u);
+  for (const u of ['http://localhost:3000/', 'http://127.0.0.1/', 'http://[::1]/', 'https://wiki.internal/', 'http://nas.local/', 'https://intranet/', 'https://box.tail1.ts.net/', 'file:///x', 'x']) assert.equal(onTheWeb(u), false, u);
 });

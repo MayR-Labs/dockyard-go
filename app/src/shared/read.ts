@@ -10,6 +10,10 @@ export const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 export const isColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 export const color = (v: unknown) => (isColor(v) ? v : '#26323a');
 
+/** A small picture that somebody chose as an icon */
+export const isArt = (v: unknown): v is string => typeof v === 'string' && v.length <= 80_000 && /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(v);
+export const art = (v: unknown): string | null => (isArt(v) ? v : null);
+
 export function newId(): string {
   return crypto.randomUUID().replaceAll('-', '').slice(0, 12);
 }

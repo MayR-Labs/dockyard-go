@@ -174,3 +174,16 @@ test('a window remembers that it filled the screen', () => {
   s.profiles[0]!.bounds = { x: 1, y: 2, width: 900, height: 700, max: true };
   assert.deepEqual(m.readState(JSON.parse(JSON.stringify(s))).profiles[0]!.bounds, { x: 1, y: 2, width: 900, height: 700, max: true });
 });
+
+test('own apps are read with care, and their icon goes along', () => {
+  const art = 'data:image/webp;base64,AAAA';
+  const mine = m.readMine([{ id: 'abcdef12', name: ' Shop  admin ', url: 'https://x.example.com/', category: 'Shops', color: '#123456', art }, { name: 'x', url: 'javascript:alert(1)' }, { url: 'https://y.example.com/', art: 'data:image/svg+xml;base64,AAAA' }]);
+  assert.deepEqual(mine.map((x) => [x.name, x.art]), [['Shop admin', art], ['App', null]]);
+  const s = m.firstState();
+  const a = m.addApp(s.profiles[0]!, s.profiles[0]!.workspaces[0]!, mine[0]!);
+  assert.equal(a.art, art);
+  s.mine = mine;
+  const again = m.readState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(again.mine, mine);
+  assert.equal(again.profiles[0]!.workspaces[0]!.apps[0]!.art, art);
+});

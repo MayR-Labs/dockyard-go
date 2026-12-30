@@ -1,0 +1,65 @@
+name: Suggest an app
+description: A web app that should be in the catalogue
+title: 'New app: '
+labels: [catalogue]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name
+      description: As the app writes it itself
+      placeholder: Linear
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Address
+      description: Where you land when you are signed in, or the page to sign in. Not the page that advertises it. Leave out anything that is only yours, such as the name of your team.
+      placeholder: https://linear.app
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - AI
+        - Business
+        - Calendar
+        - Calls
+        - Cloud
+        - Coding
+        - Design
+        - Docs
+        - Email
+        - Files
+        - Learning
+        - Marketing
+        - Messaging
+        - Money
+        - Music and video
+        - Notes
+        - Other
+        - Productivity
+        - Shops
+        - Social
+        - Support
+        - Tasks
+        - Writing
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Anything else
+      description: What it is for, if it isn't well known. If it does something odd in Dockyard, say that too.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I looked in the catalogue, and it isn't there
+          required: true
+        - label: Anybody can open the address
+          required: true

@@ -581,3 +581,22 @@ textarea.field { display: block; padding: 11px 14px; line-height: 1.5; resize: v
 .past_ i.on { background: var(--accentInk); }
 @container (max-width: 700px) { .results { grid-template-columns: 1fr; } .results .two { grid-template-columns: 1fr; gap: 24px; } .hero strong { font-size: 76px; } }
 @media (prefers-reduced-motion: reduce) { .game * { animation: none !important; transition: none !important; } }
+
+/* Apps of one's own */
+.tile.own { overflow: visible; }
+.tile.own img { padding: 0; background: none; border-radius: inherit; }
+.panel.middle.tall { top: 50%; transform: translate(-50%, -50%); max-height: calc(100% - 40px); overflow: auto; }
+.artfield { display: flex; align-items: center; gap: 14px; }
+.artfield .row { margin: 0 0 0 -12px; }
+.artfield .hint { margin: 0; }
+label.file { display: inline-flex; align-items: center; margin: 0; min-height: 40px; padding: 0 12px; font-size: 14px; cursor: pointer; }
+label.file:focus-within { outline: 3px solid #ffd91c; }
+.dots { display: flex; gap: 8px; margin-top: 12px; }
+.dots button { width: 30px; height: 30px; border-radius: 50%; }
+.dots button.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accentInk); }
+.suggest { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.suggest p { margin: 4px 0 8px; color: var(--ink2); line-height: 1.45; }
+.suggest .calm { margin-left: -16px; color: var(--accentInk); }
+.mineline { margin-top: 30px; }
+.mineline > div { display: flex; flex-wrap: wrap; gap: 4px; margin-left: -12px; }
+.mineline .calm { display: flex; align-items: center; gap: 8px; padding: 0 12px; }

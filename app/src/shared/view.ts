@@ -1,6 +1,6 @@
 // What the window is told, and what it can ask for
 
-import type { Look, SavedApp } from './model.ts';
+import type { Look, Mine, SavedApp } from './model.ts';
 import type { Rules, Run } from './timer.ts';
 
 export interface AppView extends SavedApp {
@@ -46,6 +46,7 @@ export interface View {
   open: string;
   profiles: ProfileLine[];
   notes: Note[];
+  mine: Mine[];
 }
 
 export interface Rect { x: number; y: number; width: number; height: number }

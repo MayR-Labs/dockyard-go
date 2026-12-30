@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { GameId } from '../shared/games/index.ts';
 import type { KeyId } from '../shared/keys.ts';
+import type { Mine } from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Command, FindResult, Layout, Toast, View } from '../shared/view.ts';
 import { Adding, Catalogue, type Entry } from './catalogue.tsx';
@@ -17,6 +18,7 @@ import { act, Dots, full, Icon, keysFor, lazy, Panel, type Point, Tile } from '.
 const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
 const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
 const TimerPanel = lazy(() => import('./timer.tsx').then((x) => x.TimerPanel));
+const Make = lazy(() => import('./make.tsx').then((x) => x.Make));
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
 const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
@@ -24,7 +26,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'games' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -179,7 +181,7 @@ function Dockyard({ v }: { v: View }) {
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           <div style={{ flex: 1, minHeight: 0, display: 'flex', }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} games={() => { setGame(null); setScreen('games'); }} v={v} /> : inFront === 'games' ? <Games open={game} pick={setGame} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
+            {catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={() => setOver('jots')} timer={() => setOver('timer')} games={() => { setGame(null); setScreen('games'); }} v={v} /> : inFront === 'games' ? <Games open={game} pick={setGame} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} /> : <Panes key={w.id} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={split} settings={(id) => setOver({ settings: id })} />}
             {side !== 'right' && <div class="edge side" />}
           </div>
           {side !== 'bottom' && <div class="edge bottom" />}
@@ -200,7 +202,8 @@ function Dockyard({ v }: { v: View }) {
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
       {settings && <AppSettings v={v} a={settings} close={close} />}
       {over && typeof over === 'object' && 'workspace' in over && <WorkspacePanel v={v} w={v.workspaces.find((x) => x.id === over.workspace) ?? w} close={close} />}
-      {over && typeof over === 'object' && 'adding' in over && <Adding v={v} w={w} e={over.adding} close={close} added={() => setScreen(null)} />}
+      {over && typeof over === 'object' && 'make' in over && <Make from={over.make} place={w.name} close={close} add={(e) => setOver({ adding: e })} />}
+      {over && typeof over === 'object' && 'adding' in over && <Adding v={v} w={w} e={over.adding} close={close} make={(x) => setOver({ make: x })} added={() => setScreen(null)} />}
     </div>
   );
 }

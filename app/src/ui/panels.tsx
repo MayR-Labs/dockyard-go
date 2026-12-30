@@ -3,7 +3,7 @@ import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { KEYS, type KeyId } from '../shared/keys.ts';
-import { act, ago, Choice, full, Icon, Keys, keysFor, NameField, Panel, type Point, Tile } from './parts.tsx';
+import { act, ago, ArtField, Choice, full, Icon, Keys, keysFor, NameField, Panel, type Point, Tile } from './parts.tsx';
 
 type Close = { close: () => void };
 
@@ -210,6 +210,8 @@ export function AppSettings({ v, a, close }: { v: View; a: AppView } & Close) {
       <NameField id="app-label" value={a.label} placeholder="billing" save={(label) => set({ label })} />
       <label for="app-name">App</label>
       <NameField id="app-name" value={a.name} save={(name) => set({ name })} />
+      <h3>Icon</h3>
+      <ArtField app={a} set={(art) => set({ art })} none="The one from the catalogue, or from the site." />
       <label for="app-ws">Workspace</label>
       <select id="app-ws" class="field" value={at.id} onChange={(e) => { close(); void act('moveApp', a.id, e.currentTarget.value); }}>{v.workspaces.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}</select>
       <div class="row wrap">

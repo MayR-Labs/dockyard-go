@@ -4,7 +4,7 @@
 import { readGames } from './games/index.ts';
 import { type Home, type Jot, type Me, newHome, newMe, readHome, readJots, readMe } from './home.ts';
 import { type Days, readDays, readRules, type Rules, USUAL_RULES } from './timer.ts';
-import { bool, cleanName, color, id, isColor, list, newId, num, oneOf, rec, str, within } from './read.ts';
+import { art, bool, cleanName, color, id, isColor, list, newId, num, oneOf, rec, str, within } from './read.ts';
 
 export { cleanName, newId };
 
@@ -29,7 +29,12 @@ export interface SavedApp {
   zoom: number;
   /** Out of sight in focus mode */
   away: boolean;
+  /** The icon that the person chose, in place of the usual one */
+  art: string | null;
 }
+
+/** An app that the person added to the catalogue, for themself */
+export interface Mine { id: string; name: string; url: string; category: string; color: string; art: string | null }
 
 export interface Workspace {
   id: string;
@@ -96,6 +101,7 @@ export interface Saved {
   days: Days;
   /** What each game keeps: results, and the board as it was left */
   games: Record<string, unknown>;
+  mine: Mine[];
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -155,7 +161,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -226,7 +232,7 @@ export function setRatio(w: Workspace, ratio: number): void {
   if (Number.isFinite(ratio)) w.ratio = Math.round(Math.max(RATIO.min, Math.min(RATIO.max, ratio)) * 10) / 10;
 }
 
-export interface NewApp { name: string; label?: string; url: string; color: string; category?: string; login?: string }
+export interface NewApp { name: string; label?: string; url: string; color: string; category?: string; login?: string; art?: string | null }
 
 export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
   const shared = from.login ? appsOf(p).find((a) => a.login === from.login) : undefined;
@@ -242,6 +248,7 @@ export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
     sound: true,
     zoom: 0,
     away: false,
+    art: art(from.art),
   };
   w.apps.push(app);
   return app;
@@ -335,7 +342,7 @@ export function readState(raw: unknown): Saved {
       const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
         id: id(a.id), name: cleanName(str(a.name, ''), 'App'), label: cleanName(str(a.label, ''), ''), url: a.url as string,
         color: color(a.color), login: id(a.login), sleep: oneOf(a.sleep, SLEEPS, 15), notify: oneOf(a.notify, ['on', 'badge', 'off'], 'on'),
-        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false),
+        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false), art: art(a.art),
       }));
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
@@ -359,8 +366,11 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), allowed, trash };
 }
+
+export const MAX_MINE = 200;
+export const readMine = (raw: unknown): Mine[] => list(raw).map(rec).filter((a) => isWebAddress(a.url)).slice(0, MAX_MINE).map((a) => ({ id: id(a.id), name: cleanName(str(a.name, ''), 'App'), url: a.url as string, category: cleanName(str(a.category, ''), 'Productivity'), color: color(a.color), art: art(a.art) }));
 
 export function isWebAddress(v: unknown): boolean {
   if (typeof v !== 'string') return false;
