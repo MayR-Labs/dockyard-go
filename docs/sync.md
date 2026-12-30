@@ -1,0 +1,73 @@
+# Sync
+
+Your data. Your database. Your key.
+
+Dockyard can have your profiles, workspaces, apps, tasks and notes on every computer you use. They go through a database that belongs to you. MLabs has no part in it: there is no account with us, nothing goes through a computer of ours, and we couldn't read or stop it if we wanted to.
+
+## Set it up
+
+**⋯ → Sync** on the first computer. Choose where the database should be, and Dockyard shows the steps. It takes about five minutes, and these have more room than Dockyard needs, at no cost:
+
+| Where | Kind | Good to know |
+| :-- | :-- | :-- |
+| [Neon](https://dockyard.mlabs.ng/guides/neon) | PostgreSQL | The quickest to set up |
+| [Supabase](https://dockyard.mlabs.ng/guides/supabase) | PostgreSQL | Pauses after a week without use |
+| [Aiven](https://dockyard.mlabs.ng/guides/aiven) | PostgreSQL | Signs its own certificate, which you look at once |
+| [TiDB Cloud](https://dockyard.mlabs.ng/guides/tidb) | MySQL | |
+| [MongoDB Atlas](https://dockyard.mlabs.ng/guides/atlas) | MongoDB | Pauses after 30 days without use |
+| A server of your own | PostgreSQL, MySQL, MariaDB, or MongoDB as a replica set | |
+
+Then you choose a password. Dockyard shows a **recovery key** once. Keep it: without the password and without that key nobody can open what is in the database, and that includes us.
+
+**On the next computer**, click **I already use Dockyard** on the first screen. Give the same address and the password, and a name for that computer.
+
+One database holds one Dockyard. It makes three tables whose names begin with `dockyard_`, and touches no others.
+
+## What goes along
+
+| Goes along | Stays on each computer |
+| :-- | :-- |
+| Profiles, workspaces and apps, with names, icons, colours and settings | Your logins. You sign in to an app once on each computer |
+| Tasks, aims and notes | What is open or asleep, and the size of the windows |
+| Themes, and the layout, unless a computer has its own | Your own photos behind Home, and results of games |
+| Your name, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Downloads, zoom, permissions of sites, backups |
+
+Each computer has a full copy, so everything works without the internet, and what you did meanwhile goes along later. If two computers changed the same thing, the last change counts, for each detail by itself. If both wrote in the same note, you get both, and nothing that you wrote is lost.
+
+An app that you delete on one computer goes on the others. Its login stays there for 30 days, in case it was a mistake.
+
+## What is locked, and with what
+
+Everything is locked on your computer before it leaves.
+
+- One key of 32 random bytes is made on the first computer. Every record is packed with gzip, filled up so that its size says little, and locked with **AES-256-GCM**. Its name and version are part of the lock, so one record can't be put in the place of another.
+- That key is in the database only in locked form: once with your password, through **scrypt** (N = 131072, r = 8, p = 1, with 16 random bytes of salt), and once with the recovery key, which is 160 random bits.
+- Neither the password nor a hash of it is in the database, and Dockyard sends it nowhere.
+- The way to the database is always encrypted over the internet, and the certificate is checked. If nobody vouches for it, you see its fingerprint before any name or password is sent, and from then on only that one is accepted. Only a database on this computer or in your own network may do without.
+
+### What the database can see
+
+Whoever runs the database can't read your things. They can see: your hint, how many records there are and about how large, when they change, how many computers there are and when each was last there, and the address you connect from. They could also delete everything, or put back an older state. Dockyard notices an older state and stops, and every computer still has its own copy.
+
+### What a password can't do
+
+- **A weak password can be guessed** by whoever has a copy of the database. scrypt makes each guess slow, but four or five random words are what makes it hopeless.
+- **Whoever can open your user account on a computer** can read what Dockyard has there, as with its other files. The address of the database and the key are in `sync-key.json`, which other users of the computer can't read, and which is encrypted by Windows on Windows. With **Ask for my password at every start** the key isn't kept at all.
+- **The address is a secret too.** It lets somebody into the database, where they could delete things, though not read them.
+
+## If something happens
+
+| | |
+| :-- | :-- |
+| You forgot the password | Type the recovery key in its place. Then choose a new password under **⋯ → Sync** |
+| You have neither | A computer that is still connected can choose a new password. If there is none, it can't be opened, by anyone |
+| You lost a computer | **I lost a computer** shows two steps: a new password for the database, and a new key for everything. What is on that computer is still there, so sign out of your sites elsewhere too |
+| The database moved | **Another address** |
+| You want to leave | **Stop syncing**. Everything stays on this computer. You can also delete it from the database, for all computers |
+| You bring back a backup | Sync is turned off on this computer, so that old things don't replace new ones elsewhere. Connect it again afterwards |
+
+A backup is still a good idea: what you delete on one computer is deleted on all of them.
+
+## For those who want to look
+
+The code is in [`app/src/main/sync`](../app/src/main/sync) and [`app/src/shared/sync`](../app/src/shared/sync). `crypto.ts` is about a hundred lines. The additional data of each record is `dockyard-record|vault|epoch|name|revision`. The keys for records and for their names come from the main key with HKDF-SHA-256. A lock is one byte with the version, 1, then 12 bytes of nonce, 16 of tag, and the rest.

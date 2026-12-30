@@ -13,17 +13,28 @@ export class Trouble extends Error {
   readonly code: 'address' | 'offline' | 'login' | 'rights' | 'full' | 'untrusted' | 'other';
   constructor(code: Trouble['code'], message: string) { super(message); this.code = code; }
 }
-export class Untrusted extends Trouble {
-  readonly trust: Trust;
-  constructor(trust: Trust) { super('untrusted', 'Nobody that this computer knows vouches for the certificate of this database.'); this.trust = trust; }
-}
-
 const PORTS: Record<Kind, number> = { postgres: 5432, mysql: 3306, mongo: 27017 };
 const plain = (s: string) => { try { return decodeURIComponent(s); } catch { return s; } };
 
+/** Some show a command for the terminal, or a list of host, user and password, instead of an address */
+function fromParts(text: string): string | null {
+  const parts: Record<string, string> = {};
+  if (/\bmysql\s+-/.test(text)) {
+    const names: Record<string, string> = { u: 'user', user: 'user', h: 'host', host: 'host', P: 'port', port: 'port', D: 'database', database: 'database', p: 'password', password: 'password' };
+    for (const [, long, short, one, two, three] of text.matchAll(/\s(?:--([a-z]+)[= ]|-([uhPDp]) ?)(?:'([^']*)'|"([^"]*)"|([^\s'"-][^\s'"]*))/g)) { const k = names[long ?? short!]; if (k) parts[k] = one ?? two ?? three!; }
+  } else {
+    for (const [, name, one, two, three] of text.matchAll(/(?:^|[\s,;{'"])(?:db_)?(host|port|user|password|database|db(?=name))(?:name)?['"]?\s*[:=]\s*(?:'([^']*)'|"([^"]*)"|([^\s'",;]+))/gi)) parts[name!.toLowerCase()] = one ?? two ?? three!;
+  }
+  const { host, port = '', user, password, database = parts.db ?? '' } = parts;
+  if (!host || !user) return null;
+  const scheme = /^(5432|6543)$/.test(port) || /postgres/i.test(text) ? 'postgresql' : 'mysql';
+  return `${scheme}://${encodeURIComponent(user)}:${encodeURIComponent(password || '[PASSWORD]')}@${host}${port && `:${port}`}/${encodeURIComponent(database)}`;
+}
+
 /** Takes an address out of whatever was pasted, such as a whole command. Passwords with odd signs are fine */
 export function readAddress(text: string): Address {
-  const found = /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?):\/\/[^\s'"`]+/i.exec(text.trim());
+  const one = /\b(postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?)(?:\+\w+)?:\/\/[^\s'"`]+/i;
+  const found = one.exec(text.trim()) ?? one.exec(fromParts(text) ?? '');
   if (!found) throw new Trouble('address', /^https?:/i.test(text.trim()) ? 'That is the address of a website. The one for the database begins with postgresql://, mysql:// or mongodb+srv://.' : 'That doesn’t look like the address of a database. It begins with postgresql://, mysql:// or mongodb+srv://.');
   const whole = found[0];
   if (/\[[A-Z_-]*PASSWORD[A-Z_-]*\]|<[a-z_ -]*password[a-z_ -]*>|\*{4,}/i.test(plain(whole))) throw new Trouble('address', 'The password isn’t in it yet. Put your database password where it now says “password”, without the brackets.');

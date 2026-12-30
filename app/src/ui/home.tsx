@@ -56,7 +56,7 @@ function Hello({ me, done }: { me: Me; done: () => void }) {
       <label for="your-name">{me.name ? 'What should Dockyard call you?' : 'Hello. What’s your name?'}</label>
       <input ref={field} id="your-name" maxLength={40} value={name} autocomplete="off" spellcheck={false} onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Escape') save(me.name); }} />
       <div class="row"><button class="go" disabled={!name.trim() && !me.name}>Continue</button><button type="button" class="soft" onClick={() => save(me.name)}>{me.name ? 'Cancel' : 'Not now'}</button></div>
-      <p>It is only for the greeting, and stays on this computer.</p>
+      <p>It is only for the greeting. Nobody else gets it.</p>
     </form>
   );
 }

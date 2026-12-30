@@ -109,7 +109,8 @@ function AddressForm({ how, word = 'Connect', done, back }: { how: 'syncLook' | 
   return (
     <form onSubmit={(e) => { e.preventDefault(); void look(null); }}>
       <label for="s-url">The address of your database</label>
-      <input id="s-url" class="field" autocomplete="off" spellcheck={false} placeholder="postgresql://…" value={url} onInput={(e) => { setUrl(e.currentTarget.value); setBad(''); }} />
+      <input id="s-url" class="field" autocomplete="off" spellcheck={false} placeholder="postgresql://…" value={url} onInput={(e) => { setUrl(e.currentTarget.value); setBad(''); }}
+        onPaste={(e) => { const all = e.clipboardData?.getData('text') ?? ''; if (/\n/.test(all.trim())) { e.preventDefault(); setUrl(all.trim().replace(/\s+/g, ' ')); setBad(''); } }} />
       <p class="hint">It has the password of the database in it. It stays on this computer, in a file that only you can read.</p>
       {bad && <Alert>{bad}</Alert>}
       <div class="row end">{back && <button type="button" class="calm" onClick={back}>Back</button>}<button class="main" disabled={!url.trim() || busy}>{busy ? 'Knocking…' : word}</button></div>
@@ -164,7 +165,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
           {s.g ? (
             <>
               <ol class="steps_">{s.g.steps.map((x, i) => <li key={i}><span>{x}</span>{i === 0 && <a class="calm" href={s.g!.url} target="_blank" rel="noreferrer">Open {s.g!.name}</a>}</li>)}</ol>
-              <p class="hint">{s.g.note} <a href={guideOf(s.g.id)} target="_blank" rel="noreferrer">The guide with pictures</a></p>
+              <p class="hint">{s.g.note} <a href={guideOf(s.g.id)} target="_blank" rel="noreferrer">The whole guide</a></p>
             </>
           ) : <p class="lead">Dockyard makes three tables whose names begin with dockyard_, and touches nothing else. An empty database just for this is best. MongoDB has to be a replica set.</p>}
           <AddressForm how="syncLook" back={() => go({ at: 'pick' })} done={(x) => found(x)} />

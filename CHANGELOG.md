@@ -8,9 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Sync, in a database that is yours.** Your profiles, workspaces, apps, tasks and notes on all your computers, through a PostgreSQL, MySQL or MongoDB database that you own. Everything is locked with your password before it leaves the computer, and a recovery key opens it if you forget that. Dockyard shows how to get a database at Neon, Supabase, Aiven, TiDB Cloud or MongoDB Atlas. [How it works](docs/sync.md).
+- **I already use Dockyard**, on the first screen, brings everything to a new computer.
 - **A menu for every app and workspace**, on a right-click, right where the pointer is. It also works on a workspace that isn't open.
 - **Workspaces are dragged into the order you like**, and `⌥←` and `⌥→` move the one that has the keyboard.
-
 - **A warm start.** Somebody new is asked for a name, colours, where the apps go, a first profile and workspace, and which tools they want. The window wears each choice at once, and all of it can be skipped.
 - **Tools can be put away.** Turn off games, notes or any other tool under the three dots, Top bar and tools. It is then out of the bar, the menu, `⌘K` and Home, and what is in it stays.
 - **PDFs can be written on.** Add text, drawings, highlights, pictures and your signature. Put pages in another order, turn them, take them out, or add those of another PDF. Open one from a download, or with Edit a PDF in the menu and `⌘K`. Dockyard saves a copy, and leaves the first file as it was.

@@ -18,7 +18,7 @@ export function About({ v, done }: { v: View; done: () => void }) {
           <button class="calm" onClick={done}>Done</button>
         </div>
         <p class="big">Every web app you work in, in one window. Apps live in workspaces, each one keeps its own login, and the ones you aren’t using sleep.</p>
-        <p>Dockyard is free and open source. It has no account and no server, and it doesn’t track what you do. Your apps, tasks and notes are files on this computer.</p>
+        <p>Dockyard is free and open source. It has no account and no server of ours, and it doesn’t track what you do. Your apps, tasks and notes are files on this computer. If you turn on sync, they are also in a database of your own, locked with your password.</p>
         <div class="links"><Out to={LINKS.site}>dockyard.mlabs.ng</Out><Out to={LINKS.code}>Source code</Out><Out to={LINKS.issues}>Report a problem</Out></div>
 
         <h2>Made by MLabs</h2>

@@ -14,7 +14,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 <table>
 <tr>
-<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png" alt="Home over a photo of the sea: the time, a greeting by name, the aim of the day, and tasks, a Pomodoro and notes on glass" width="100%"></a><br><b>A home for each workspace</b><br><sub>It greets you by name, with your aim, tasks, notes and a photo.</sub></td>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/home.png" alt="Home over a photo of a night sky: the time in large round figures, a greeting by name, the weather, the aim of the day, and small buttons for tasks, notes and a Pomodoro" width="100%"></a><br><b>A home for each workspace</b><br><sub>It greets you by name. Tasks, notes and a Pomodoro are one click away.</sub></td>
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/palette.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/palette.png" alt="A search field over the window, with apps, workspaces and commands below it" width="100%"></a><br><b>Go anywhere with ⌘K</b><br><sub>Apps, workspaces, profiles and commands.</sub></td>
 </tr>
 <tr>
@@ -32,6 +32,10 @@ dockyard          # makes the app on your computer the first time, then opens it
 <tr>
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/layout.png" alt="The app list at the bottom of the window, and the layout panel with pictures of the five places it can have" width="100%"></a><br><b>The list where you want it</b><br><sub>Drag it to any side, or keep only the icons.</sub></td>
 <td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/settings.png" alt="The settings of one app: when it sleeps, its notifications and its sound" width="100%"></a><br><b>Each app its own way</b><br><sub>Sleep, notifications, sound, name and icon.</sub></td>
+</tr>
+<tr>
+<td width="50%" valign="top"><a href="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/sync.png"><img src="https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/docs/assets/screenshots/sync.png" alt="The sync panel over the window: all computers are up to date, and a list of two computers" width="100%"></a><br><b>On all your computers</b><br><sub>Through a database that you own, locked with your key.</sub></td>
+<td width="50%" valign="top"></td>
 </tr>
 </table>
 
@@ -60,9 +64,11 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **📸 Screenshots** of what you see, a part of it, or the whole page, to copy or save.
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
 - **📤 Share a workspace** as a small file, without your logins.
+- **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
+- **📄 PDFs**: write on them, draw, highlight, add pictures and your signature, and arrange their pages. Dockyard saves a copy.
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
 - **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was.
-- **🔒 No account, no tracking, no server.** What you do stays on your computer.
+- **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database of your own only if you turn on sync.
 
 ---
 
@@ -144,6 +150,8 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 ## 🔐 Logins and privacy
 
 You sign in on the site's own page, and Dockyard doesn't see your password. The site's cookies stay on your computer, as in a browser. [docs/logins.md](docs/logins.md) says where, and what protects them.
+
+[Sync](docs/sync.md) is off until you set it up. It locks everything on your computer first, so whoever runs your database can't read it, and neither can we. Logins to websites are never synced.
 
 - **Google** accepts Dockyard, because Dockyard says openly what it is. Google may change its mind: officially it doesn't want sign-ins inside other apps. If it refuses, `⋯` and **Open in browser** still works.
 - **Passkeys may not work.** On a Mac, Touch ID and iCloud passkeys need an app signed with a paid Apple account, which one made on your computer can't have. Choose **Try another way** and use your password.

@@ -22,7 +22,7 @@ export function Make({ from, place, close, add }: { from: Partial<Mine>; place: 
   return (
     <Panel name={from.id ? `Change ${from.name}` : 'Make your own app'} place="middle tall" close={close} dim>
       <h2>{from.id ? `Change ${from.name}` : 'Make your own app'}</h2>
-      <p class="lead">For a site that isn’t in the catalogue. It stays on this computer, under My apps, in all your profiles.</p>
+      <p class="lead">For a site that isn’t in the catalogue. You find it under My apps, in all your profiles. It isn’t sent to us.</p>
       <label for="mk-url">Address</label>
       <input id="mk-url" {...(from.url ? {} : { 'data-first': true })} class="field" value={x.url} placeholder="tools.example.com" spellcheck={false} autocomplete="off" onInput={(e) => change({ url: e.currentTarget.value })} />
       <label for="mk-name">Name</label>

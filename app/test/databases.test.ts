@@ -114,6 +114,16 @@ test('an address is read however it was pasted', () => {
   const m = readAddress('mongodb+srv://ada:p@ss@cluster0.ab1.mongodb.net/?retryWrites=true');
   assert.equal(m.url, 'mongodb+srv://ada:p%40ss@cluster0.ab1.mongodb.net/?retryWrites=true');
   assert.equal(readAddress('postgresql://a:b@[::1]:5433/x').host, '::1');
+  // Some show a command or a list instead
+  const want = ['mysql', 'gw01.eu.tidbcloud.com', 4000, 'x1.root', 'S3cret', 'test'];
+  const is = (t: string) => { const x = readAddress(t); return [x.kind, x.host, x.port, x.user, x.password, x.database]; };
+  assert.deepEqual(is(`mysql -u 'x1.root' -h gw01.eu.tidbcloud.com -P 4000 -D 'test' --ssl-mode=VERIFY_IDENTITY --ssl-ca=/etc/ssl/cert.pem -p'S3cret'`), want);
+  assert.deepEqual(is(`mysql --comments -u 'x1.root' -h gw01.eu.tidbcloud.com -P 4000 -D 'test' -pS3cret`), want);
+  assert.deepEqual(is(`HOST: gw01.eu.tidbcloud.com PORT: 4000 USERNAME: x1.root PASSWORD: S3cret DATABASE: test`), want);
+  assert.deepEqual(is(`DB_HOST='gw01.eu.tidbcloud.com'\nDB_PORT='4000'\nDB_USERNAME='x1.root'\nDB_PASSWORD='S3cret'\nDB_DATABASE='test'`), want);
+  assert.deepEqual(is(`mysql+pymysql://x1.root:S3cret@gw01.eu.tidbcloud.com:4000/test?ssl_verify_cert=true`), want);
+  assert.deepEqual(is('host=ep-1.neon.tech port=5432 user=ada password=b dbname=neondb'), ['postgres', 'ep-1.neon.tech', 5432, 'ada', 'b', 'neondb']);
+  assert.throws(() => readAddress(`mysql -u 'x1.root' -h gw01.eu.tidbcloud.com -P 4000 -D test -p`), /password isn’t in it yet/);
   for (const x of ['postgresql://postgres:[YOUR-PASSWORD]@db.abc.supabase.co:5432/postgres', 'mongodb+srv://ada:<db_password>@c.mongodb.net/', 'postgresql://ada:********@ep-1.neon.tech/neondb']) assert.throws(() => readAddress(x), /password isn’t in it yet/, x);
   for (const x of ['', 'hello', 'https://neon.tech', 'postgresql://']) assert.throws(() => readAddress(x), Trouble, x);
 });

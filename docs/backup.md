@@ -14,6 +14,8 @@
 | Windows | `%APPDATA%\MayR Labs\Dockyard` |
 | Linux | `~/.config/MayR Labs/Dockyard` |
 
+If [sync](sync.md) is on, bringing back a backup turns it off on this computer. Otherwise old things would replace newer ones on your other computers. Connect it again afterwards, and choose what counts.
+
 ### The file
 
 It is made of standard parts, so you can open your own without Dockyard:
