@@ -895,7 +895,10 @@ label.main.file { color: #fff; margin-top: 14px; min-height: 44px; font-size: 15
 .first .kit b { display: block; margin: 10px 0 2px; font: 800 17px 'Nunito', system-ui, sans-serif; }
 .first .kit small { display: block; font-size: 14px; line-height: 1.35; }
 .first .kit .tick { position: absolute; top: 15px; right: 15px; border-radius: 50%; }
-@media (max-height: 640px) { .first .logo { width: 72px; height: 72px; margin-bottom: 14px; } .first .swatches, .first .halves, .first .two_, .first .kit { margin-top: 18px; } .first .next_ { margin-top: 18px; } }
+@media (max-height: 760px) {
+  .first main { inset: 44px 0 64px; } .first footer { bottom: 10px; } .first .step_ { padding: 4px; } .first h1 { font-size: clamp(30px, 4.4vw, 44px); } .first .lead_ { margin-top: 8px; font-size: 16px; }
+  .first .logo { width: 72px; height: 72px; margin-bottom: 14px; } .first .swatches, .first .halves, .first .two_, .first .kit { margin-top: 16px; } .first .next_ { height: 48px; margin-top: 16px; } .first .step_:has(.kit, .swatches) { width: min(900px, 100% - 40px); }
+}
 @media (prefers-reduced-motion: reduce) { .first .step_ > *, .first .sun { animation: none; } }
 
 /* Sync */

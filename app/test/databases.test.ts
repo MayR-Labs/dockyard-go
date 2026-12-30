@@ -1,7 +1,7 @@
 // The databases themselves. Without any at hand this is skipped:
 // DOCKYARD_TEST_DB="postgresql://… mysql://… mongodb://…" node --test test/databases.test.ts
 import assert from 'node:assert/strict';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, X509Certificate } from 'node:crypto';
 import net from 'node:net';
 import { describe, test } from 'node:test';
 import { certificateOf, explain, near, readAddress, secure, Trouble } from '../src/main/sync/address.ts';
@@ -124,7 +124,7 @@ describe('real ones', { concurrency: true }, () => {
       await assert.rejects(open(url), isCertificate);
       const trust = await certificateOf(a);
       assert.match(trust.print, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
-      assert.equal(trust.exact, a.kind === 'mongo', 'whoever signed it, if the server says who that is');
+      assert.equal(trust.exact, a.kind === 'mongo' || /_Auto_Generated_CA_/.test(new X509Certificate(trust.pem).subject), 'whoever signed it, if the server says who that is');
       const s = await open(url, trust);
       await s.look();
       await s.close();

@@ -112,7 +112,9 @@ export async function certificateOf(a: Address, ms = 10_000): Promise<Trust> {
     let top = leaf;
     while (top.issuerCertificate && top.issuerCertificate.fingerprint256 !== top.fingerprint256) top = top.issuerCertificate;
     s.destroy();
-    return { pem: `-----BEGIN CERTIFICATE-----\n${top.raw.toString('base64').match(/.{1,64}/g)!.join('\n')}\n-----END CERTIFICATE-----\n`, print: top.fingerprint256, exact: top.fingerprint256 === leaf.fingerprint256 };
+    // MySQL makes itself one that names no address, and a signer for it whose key never leaves that server. Whatever that signed is this very server
+    const own = /_Auto_Generated_/.test(String(leaf.subject.CN ?? '')) && /_Auto_Generated_CA_/.test(String(top.subject.CN ?? ''));
+    return { pem: `-----BEGIN CERTIFICATE-----\n${top.raw.toString('base64').match(/.{1,64}/g)!.join('\n')}\n-----END CERTIFICATE-----\n`, print: top.fingerprint256, exact: own || top.fingerprint256 === leaf.fingerprint256 };
   } finally {
     socket.destroy();
   }
@@ -126,6 +128,7 @@ export function explain(e: unknown, a: Address): Trouble {
   const says = `${x.message} ${(e as Error)?.message ?? ''}`;
   const is = (...all: string[]) => all.includes(code);
   if (is('28P01', '28000', 'ER_ACCESS_DENIED_ERROR', '18', '8000') || /auth(entication)? fail|bad auth|password authentication|access denied for user|SASL/i.test(says)) return new Trouble('login', 'The database doesn’t accept that name and password. Copy the address again, and check that the password in it is the one of the database.');
+  if (/RSA public key/i.test(says)) return new Trouble('address', 'This MySQL takes a password only over an encrypted connection. Put ?ssl=true at the end of the address.');
   if (is('3D000', 'ER_BAD_DB_ERROR', 'ER_NO_DB_ERROR')) return new Trouble('address', 'There is no database of that name on the server. The name is at the end of the address, after the last slash.');
   if (is('ENOTFOUND', 'EAI_AGAIN', 'ENODATA', 'ESERVFAIL') || /tenant or user not found/i.test(says)) return new Trouble('offline', 'That server can’t be found. Are you online, and is the whole address there? A free database that slept for long may have to be started again on its website.');
   if (/^db\..+\.supabase\.co$/.test(a.host) && is('ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT', 'EADDRNOTAVAIL', 'ECONNREFUSED')) return new Trouble('address', 'Your network can’t reach this kind of Supabase address. In Supabase, click Connect, choose Session pooler, and paste that address.');

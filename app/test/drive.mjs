@@ -103,7 +103,25 @@ export const at = (u) => (t) => t.url.startsWith(u);
 /** The window that is worked. A test sets it with `use` */
 export let ui;
 export const use = (l) => { ui = l; };
-export const press = (name) => ui.run(`(() => { const all = [...document.querySelectorAll('button')]; const b = all.find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim().startsWith(${JSON.stringify(name)})); if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | ')); b.click(); })()`);
+/** Presses a button as a hand does. A click that is made in code comes through even where a real one is swallowed */
+export const press = async (name) => {
+  const [x, y] = await ui.run(`(async () => {
+    const all = [...document.querySelectorAll('button')];
+    const b = all.find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim().startsWith(${JSON.stringify(name)}));
+    if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | '));
+    b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    // A hand waits until it has come to rest
+    const now = () => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+    let at = now();
+    for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 34)); const next = now(); const same = Math.hypot(next[0] - at[0], next[1] - at[1]) < 0.5; at = next; if (same) break; }
+    const top = document.elementFromPoint(...at);
+    if (!b.contains(top)) throw new Error('No button to press at ${name.replace(/['`\\$]/g, '')}: over it is ' + (top?.outerHTML ?? 'nothing').slice(0, 200));
+    return at;
+  })()`);
+  await ui.mouse('mouseMoved', x, y);
+  await ui.mouse('mousePressed', x, y);
+  await ui.mouse('mouseReleased', x, y);
+};
 /** What a click opens may be loaded first, so a button has a moment to appear */
 export const click = async (name) => {
   for (let left = 20; ; left--) {

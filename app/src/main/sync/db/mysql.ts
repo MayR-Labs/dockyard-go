@@ -16,6 +16,8 @@ export async function open(a: Address, trust: Trust | null, patience = 60_000): 
   if (tls && net.isIP(a.host) && !trust?.exact) throw new Trouble('address', 'Use the name of the server in the address, not its number. Only then can Dockyard check that it is the right one.');
   const c = await mysql.createConnection({
     host: a.host, port: a.port, user: a.user, password: a.password, database: a.database, connectTimeout: 20_000, charset: 'utf8mb4',
+    // MySQL 8 asks for this without encryption. On this very computer there is nobody in between who could give a false key
+    allowPublicKeyRetrieval: /^(localhost|127\.[\d.]+|::1)$/i.test(a.host),
     ...(tls ? { ssl: { rejectUnauthorized: true, minVersion: 'TLSv1.2', verifyIdentity: !trust?.exact, ...(trust ? { ca: trust.pem } : {}) } as mysql.SslOptions } : {}),
   });
   c.on('error', () => {});

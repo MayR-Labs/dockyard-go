@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The buttons in the bar at the top work again.** In 0.2.0 a click on them did nothing.
+- Dockyard quits when an empty PDF window is open, without asking about changes that nobody made.
+- The first steps fit in a small window.
+- Sync with MySQL 8.4 as it comes: with the certificate that it makes for itself, and on your own computer without one.
+
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - **Sync, in a database that is yours.** Your profiles, workspaces, apps, tasks and notes on all your computers, through a PostgreSQL, MySQL or MongoDB database that you own. Everything is locked with your password before it leaves the computer, and a recovery key opens it if you forget that. Dockyard shows how to get a database at Neon, Supabase, Aiven, TiDB Cloud or MongoDB Atlas. [How it works](docs/sync.md).

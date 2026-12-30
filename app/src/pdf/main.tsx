@@ -277,7 +277,7 @@ function Editor() {
   const [asks, setAsks] = useState<null | 'sign' | { name: string; data: Uint8Array; wrong: boolean; forbids: boolean; then: (d: Doc) => void }>(null);
   const [busy, setBusy] = useState('');
   const [says, say] = useState<{ text: string; file?: boolean } | null>(null);
-  const clean = useRef<PageState[]>([]);
+  const clean = useRef(pages); // the very same list, or an empty window would count as changed and ask before it closes
   const scroll = useRef<HTMLDivElement>(null);
   const files = useRef<HTMLInputElement>(null);
   const pictures = useRef<HTMLInputElement>(null);

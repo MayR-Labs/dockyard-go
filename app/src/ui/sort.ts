@@ -72,6 +72,9 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
     let base = { x: 0, y: 0 };
 
     const lift = () => {
+      // Not before: whoever has the pointer gets the click too, and the button inside would never hear of it
+      hold(e.pointerId);
+      held.addEventListener('lostpointercapture', again);
       first = el.getBoundingClientRect();
       scroll0 = scrolled();
       spans = all.map((x) => { const r = x.getBoundingClientRect(); return flat ? { from: r.left, to: r.right } : { from: r.top, to: r.bottom }; });
@@ -183,7 +186,8 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
     };
     const up = (x: PointerEvent) => { if (x.pointerId === e.pointerId) end(true); };
     // The window goes over the pages when something is lifted, and the pointer may be lost by that
-    const again = (x: PointerEvent) => { if (x.buttons && held.isConnected) try { held.setPointerCapture(x.pointerId); } catch { /* the window hears it anyway */ } };
+    const hold = (id: number) => { try { held.setPointerCapture(id); } catch { /* the window hears it anyway */ } };
+    const again = (x: PointerEvent) => { if (x.buttons && held.isConnected) hold(x.pointerId); };
     const stop = () => end(false);
     const esc = (k: KeyboardEvent) => {
       if (k.key !== 'Escape' || !ghost) return;
@@ -191,11 +195,9 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
       k.preventDefault();
       stop();
     };
-    held.setPointerCapture(e.pointerId);
     window.addEventListener('pointermove', move, true);
     window.addEventListener('pointerup', up, true);
     window.addEventListener('pointercancel', stop, true);
-    held.addEventListener('lostpointercapture', again);
     window.addEventListener('keydown', esc, true);
     cancel.current = stop;
   };
