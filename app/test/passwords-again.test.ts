@@ -149,3 +149,64 @@ test('no room for what was deleted, and one entry twice: they don’t go on writ
   rests(s, [a, b], 'open');
   for (const c of [a, b]) assert.deepEqual(c.has(), ['a.example ada one']);
 });
+test('a backup from another computer, and then the same lock from the sync: the password opens it', async () => {
+  for (const word of [WORD, OTHER]) {
+    const { s, a, b } = await pair();
+    b.v.lock();
+    const code = newRecovery();
+    await a.v.renew(word, code, 1);
+    b.v.restore(JSON.parse(JSON.stringify(a.v.copy())));
+    a.sync(s);
+    rests(s, [b, a], 'both have it');
+    for (const again of [false, true]) {
+      if (again) b.restart();
+      assert.equal(await b.opens(word), true);
+      assert.equal(await b.opens(CODE), false);
+      assert.equal(await b.opens(code), true);
+      assert.deepEqual(b.has(), ['a.example ada one']);
+    }
+    rests(s, [a, b], 'open');
+  }
+});
+test('a new key on each of them: once each has the password of the other one, both read everything', async () => {
+  for (const [first, last] of [[0, 1], [1, 0]] as const) {
+    const { s, a, b } = await pair();
+    await a.v.renew('password of the desk', newRecovery(), 1);
+    if (first) await a.v.renew('password of the desk', newRecovery(), 1);
+    await b.v.renew('password of the laptop', newRecovery(), 1);
+    if (last) await b.v.renew('password of the laptop', newRecovery(), 1);
+    for (const c of last ? [b, a, b] : [a, b, a]) c.sync(s);
+    // First where the lower one is asked for. The higher one goes to the database then, and the other computer asks for that
+    const [high, low] = first ? [a, b] : [b, a];
+    const [top, under] = first ? ['password of the desk', 'password of the laptop'] : ['password of the laptop', 'password of the desk'];
+    assert.equal(await high.v.unlockOld(under), true);
+    rests(s, [a, b], 'the other password typed');
+    assert.equal(lockOf(low).epoch, 3);
+    assert.equal(await low.v.unlockOld(top), true);
+    a.v.add({ site: 'https://new.example', user: 'ada', password: 'n' });
+    rests(s, [a, b], 'and a new entry');
+    for (const c of [a, b]) assert.deepEqual(c.has(), ['a.example ada one', 'new.example ada n']);
+  }
+});
+test('somebody takes a part of the lock away: it is put right, and the password goes on opening it', async () => {
+  const spoil: ((l: Lock) => object)[] = [(l) => ({ ...l, seals: {} }), (l) => ({ ...l, older: '' }), (l) => ({ ...l, row: 'x' }), (l) => ({ ...l, gave: { ['a'.repeat(24)]: 5 } }), (l) => ({ ...l, sync: 900 })];
+  for (const [i, f] of spoil.entries()) {
+    const { s, a, b } = await pair();
+    b.v.lock();
+    await a.v.renew(OTHER, newRecovery(), 1);
+    a.sync(s);
+    const evil = new Computer('Evil');
+    evil.anew(s);
+    evil.r.put([{ key: 'secretkey:main', set: { lock: f(lockOf(a)) } }]);
+    const out = evil.r.outgoing();
+    assert.ok(s.put(out));
+    b.sync(s);
+    rests(s, [a, b], `put right ${i}`);
+    assert.equal(await b.opens(OTHER), true, `the one that was locked ${i}`);
+    assert.equal(await b.opens(WORD), false);
+    const c = new Computer('New');
+    c.sync(s);
+    assert.equal(await c.opens(OTHER), true, `a new one ${i}`);
+    rests(s, [a, b, c], `at rest ${i}`);
+  }
+});

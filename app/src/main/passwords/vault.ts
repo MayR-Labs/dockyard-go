@@ -51,7 +51,8 @@ export const LEAST = 10;
 const restOf = (minutes: number) => Math.max(5, Math.min(240, Math.round(minutes) || 15)) * 60_000;
 type Name = Pick<Lock, 'vault' | 'epoch' | 'kid'>;
 const byOf = (l: Name) => `${l.vault}.${l.epoch}.${l.kid}`;
-const idOf = (l: Lock) => `${byOf(l)} ${l.at} ${l.key} ${l.recovery}`;
+/** All of it, so that one that somebody changed anything in is another one. Its first part is the name of the passwords */
+const idOf = (l: Lock) => `${byOf(l)} ${l.at} ${createHash('sha256').update(JSON.stringify([l.salt, l.kdf.N, l.kdf.r, l.kdf.p, l.key, l.recovery, l.older, l.sync, l.row, ...[l.gave, l.seals].map((x) => Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1)))])).digest('base64')}`;
 const sealOf = (l: Lock, key: Buffer) => createHmac('sha256', derive(key, 'lock')).update(JSON.stringify([l.vault, l.epoch, l.kid, l.salt, l.kdf.N, l.kdf.r, l.kdf.p, l.key, l.recovery, l.older, l.sync, l.row, l.at, ...(Object.keys(l.gave).length ? [Object.entries(l.gave).sort(([a], [b]) => (a < b ? -1 : 1))] : [])])).digest();
 const sealed = (l: Lock, by: string, key: Buffer | undefined) => { const s = key && raw(l.seals[by] ?? ''); return Boolean(s && s.length === 32 && timingSafeEqual(s, sealOf(l, key))); };
 /** Of two for the same passwords. Every computer puts them in the same order, so all come to the same one */
@@ -310,6 +311,8 @@ export class Vault {
     const theirs = this.#locks.find((l) => idOf(l) === this.#record && sealed(l, byOf(l), this.#keys.get(byOf(l))));
     return instead(best, theirs ?? { vault: this.#there, gave: {} });
   }
+  /** What the sync has can be opened here too, and this one counts more */
+  #late(best: Lock): boolean { const l = this.#locks.find((x) => idOf(x) === this.#record); return Boolean(l && this.#keys.has(byOf(l)) && !this.#newLock && this.#tells(best)); }
   #tells(best: Lock): boolean { return this.#record !== '' && this.#record !== idOf(best) && this.#may(best); }
 
   /** With the password or the recovery key */
@@ -555,8 +558,8 @@ export class Vault {
     const needed = new Set([...this.#entries.values(), ...this.#prior.values(), ...[...this.#stash.values()].map((s) => s.x)].map((x) => x.by));
     const kept: Lock[] = [];
     // Nobody can tell the real ones from others yet
-    if (this.#state !== 'open') { const some = [...new Map(locks.map((l) => [idOf(l), l])).values()]; const many = some.length > LOCKS; const all = many ? some.filter((l, i) => i < LOCKS / 2 || i >= some.length - LOCKS / 2 || idOf(l) === this.#proved || needed.has(byOf(l)) && !some.slice(0, i).some((x) => byOf(x) === byOf(l))) : some; return all.length === this.#locks.length && all.every((l, i) => l === this.#locks[i]) ? this.#locks : all; }
-    for (const l of [...locks].sort((a, b) => Number(idOf(b) === this.#proved) - Number(idOf(a) === this.#proved))) {
+    if (this.#state !== 'open') { const twice = new Map<string, Lock>(); for (const l of locks) { const x = twice.get(idOf(l)); if (!x || (x.aside && !l.aside)) twice.set(idOf(l), l); } const some = [...twice.values()]; const many = some.length > LOCKS; const all = many ? some.filter((l, i) => i < LOCKS / 2 || i >= some.length - LOCKS / 2 || idOf(l) === this.#proved || needed.has(byOf(l)) && !some.slice(0, i).some((x) => byOf(x) === byOf(l))) : some; return all.length === this.#locks.length && all.every((l, i) => l === this.#locks[i]) ? this.#locks : all; }
+    for (const l of [...locks].sort((a, b) => Number(idOf(b) === this.#proved) - Number(idOf(a) === this.#proved) || Number(a.aside === true) - Number(b.aside === true))) {
       const [id, by] = [idOf(l), byOf(l)];
       if (kept.some((k) => idOf(k) === id)) continue;
       if (l === locks[0] || id === this.#proved || id === this.#record || (needed.has(by) && !kept.some((k) => byOf(k) === by))) kept.push(l);
@@ -580,7 +583,7 @@ export class Vault {
   /** Puts everything whose key is known under the one that counts */
   #settle(): void {
     const best = this.#state === 'open' ? this.#best(this.#keys) : null;
-    if (best && (best !== this.#locks[0] || this.#proved !== idOf(best))) this.#do(() => { this.#counts(best, this.#locks); this.#newLock ||= this.#tells(best); });
+    if (best && (best !== this.#locks[0] || this.#proved !== idOf(best) || this.#late(best))) this.#do(() => { this.#counts(best, this.#locks); this.#newLock ||= this.#tells(best); });
     const l = this.#locks[0];
     const key = l && this.#keys.get(byOf(l));
     if (this.#state !== 'open' || !key) return;
@@ -650,7 +653,7 @@ export class Vault {
     const more = [...this.#entries.keys()].filter((id) => !(id in secrets) && !this.#news.has(id));
     const same = !real || !mine || idOf(real) === idOf(mine) ? null : real;
     const left = [...this.#entries.keys()].some((id) => found.get(id) !== null);
-    const does = !mine ? 'take' : !same || (this.#record === idOf(same) && this.#locks.some((l) => idOf(l) === idOf(same))) ? 'none' : !open ? (idOf(mine) === this.#proved && instead(mine, same) ? 'refuse' : 'take') : this.#judge(mine, same, left);
+    const does = !mine ? 'take' : !same || (this.#record === idOf(same) && this.#locks.some((l) => !l.aside && idOf(l) === idOf(same))) ? 'none' : !open ? (idOf(mine) === this.#proved && instead(mine, same) ? 'refuse' : 'take') : this.#judge(mine, same, left);
     const gone = theirs === 'gone' && !left && ![...found.values()].some(Boolean);
     const newLock = theirs === null || (theirs === 'gone' && !gone) || does === 'refuse';
     const record = real ? idOf(real) : '';
