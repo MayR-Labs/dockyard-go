@@ -122,6 +122,8 @@ export interface Saved {
   off: Tool[];
   /** They have been asked who they are and what they like */
   welcomed: boolean;
+  /** Goes up with every sync, to tell that this file and the one about the sync belong together */
+  mark: number;
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -181,7 +183,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, off: [], welcomed: false, allowed: {}, trash: [] };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, mine: [], dev: false, off: [], welcomed: false, mark: 0, allowed: {}, trash: [] };
 }
 
 // ---------- finding things ----------
@@ -388,7 +390,7 @@ export function readState(raw: unknown): Saved {
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
   const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
-  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), welcomed: bool(from.welcomed, true), allowed, trash };
+  return { version: 1, profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash };
 }
 
 export const MAX_MINE = 200;

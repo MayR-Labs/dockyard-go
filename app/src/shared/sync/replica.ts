@@ -1,0 +1,152 @@
+// What one computer knows of a Dockyard that is shared. It knows nothing about databases or keys, so
+// everything that can go wrong between computers can be tried out in a test.
+
+import { newId, num, rec, str } from '../read.ts';
+import type { Saved } from '../model.ts';
+import { type Days, readDays } from '../timer.ts';
+import { alive, changes, Clock, compose, type Flat, flatten, type How, joining, merge, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
+
+export interface Kept {
+  device: string;
+  computer: string;
+  ownLayout: boolean;
+  records: Records;
+  /** The number that each record has in the database */
+  revs: Record<string, number>;
+  /** Which text of a note was last the same here and there */
+  texts: Record<string, Stamp>;
+  /** Changed here, and not sent yet */
+  dirty: string[];
+  /** How it was here after the last sync */
+  base: Flat;
+  others: Days;
+  /** How far the changes of the database have been read */
+  cursor: number;
+  last: Stamp;
+  /** The state that this belongs to has the same number, or a higher one */
+  mark: number;
+}
+
+export const newKept = (computer: string): Kept => ({ device: newId(), computer, ownLayout: false, records: {}, revs: {}, texts: {}, dirty: [], base: {}, others: {}, cursor: 0, last: '', mark: 0 });
+export function readKept(raw: unknown): Kept {
+  const k = rec(raw);
+  const usual = newKept(str(k.computer, 'This computer'));
+  const records = Object.fromEntries(Object.entries(rec(k.records)).flatMap(([key, r]) => { const x = readRec(r); return x ? [[key, x]] : []; }));
+  return { ...usual, device: str(k.device, usual.device), ownLayout: k.ownLayout === true, records, revs: rec(k.revs) as Kept['revs'], texts: rec(k.texts) as Kept['texts'], dirty: Array.isArray(k.dirty) ? k.dirty.filter((x) => typeof x === 'string' && x in records) : [], base: rec(k.base) as Flat, others: readDays(k.others), cursor: num(k.cursor, 0), last: str(k.last, ''), mark: num(k.mark, 0) };
+}
+
+const isJot = (key: string) => key.startsWith('jot:');
+const textOf = (r: Rec | undefined): Stamp => r?.f.text?.[1] ?? '';
+
+export class Replica {
+  readonly kept: Kept;
+  readonly #clock: Clock;
+  readonly #dirty: Set<string>;
+  constructor(kept: Kept, now?: () => number) {
+    this.kept = kept;
+    this.#clock = new Clock(kept.device.slice(0, 6).padEnd(6, '0'), kept.last, now);
+    this.#dirty = new Set(kept.dirty);
+  }
+
+  get #how(): How { return { device: this.kept.device, ownLayout: this.kept.ownLayout, others: this.kept.others }; }
+  get waiting(): number { return this.#dirty.size; }
+  #mark(key: string): void { this.#dirty.add(key); }
+  #written(): void { this.kept.dirty = [...this.#dirty]; this.kept.last = this.#clock.last; }
+
+  /** Takes up what was changed here. It says whether there was anything */
+  collect(state: Saved): boolean {
+    const now = flatten(state, this.kept.base, this.#how);
+    const found = record(this.kept.records, changes(this.kept.base, now), this.#clock);
+    for (const key of found) this.#mark(key);
+    this.kept.base = now;
+    this.#written();
+    return found.length > 0;
+  }
+
+  /** A record from the database, already opened. It says whether anything is different here now */
+  receive(key: string, theirs: Rec, rev: number): boolean {
+    const k = this.kept;
+    if (rev <= (k.revs[key] ?? 0)) return false;
+    for (const s of [theirs.gone ?? '', ...Object.values(theirs.f).map((x) => x[1])]) this.#clock.heard(s);
+    k.revs[key] = rev;
+    const mine = k.records[key];
+    const waits = this.#dirty.has(key);
+    let next = mine ? merge(mine, theirs) : theirs;
+    if (waits && mine && isJot(key)) {
+      // A note is what somebody wrote. Nothing of that is lost because two computers were apart
+      const [here, there, before] = [textOf(mine), textOf(theirs), k.texts[key] ?? ''];
+      if (alive(mine) && alive(theirs) && here !== before && there !== before && here !== there && !same(mine.f.text?.[0], theirs.f.text?.[0])) {
+        const [kept, lost, from] = here > there ? [mine, theirs, 'other version'] : [theirs, mine, k.computer];
+        const [name, other] = twin(kept, lost.f.text![0], from, this.#clock);
+        k.records[name] = other;
+        this.#mark(name);
+      } else if (alive(mine) && here !== before && !alive(next)) next = { f: { ...mine.f, text: [mine.f.text![0], this.#clock.next()] }, gone: theirs.gone! };
+      else if (!alive(mine) && alive(theirs) && there !== before) next = theirs;
+    }
+    k.records[key] = next;
+    k.texts[key] = textOf(theirs);
+    if (sameRec(next, theirs)) this.#dirty.delete(key);
+    else this.#mark(key);
+    this.#written();
+    return !mine || !sameRec(mine, next);
+  }
+
+  /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
+  apply(state: Saved): Saved {
+    const k = this.kept;
+    const next = compose(k.records, state, this.#how);
+    k.others = othersDays(k.records, k.device);
+    k.base = flatten(next, this.#words(), this.#how);
+    // What had to be made up here, such as a workspace for a profile without any, is news for the others
+    for (const key of Object.keys(k.base)) if (!alive(k.records[key]) && !key.startsWith('days:')) delete k.base[key];
+    return next;
+  }
+  /** The order that the records have, so that it isn't made anew */
+  #words(): Flat { return Object.fromEntries(Object.entries(this.kept.records).flatMap(([key, r]) => (r.f.order ? [[key, { order: r.f.order[0] }]] : []))); }
+
+  /** What has to go to the database, with the number that the record must still have there. What others stand in comes first */
+  outgoing(): { key: string; rec: Rec; rev: number }[] {
+    const rank = (key: string) => ['me', 'profile', 'workspace'].indexOf(key.slice(0, key.indexOf(':'))) >>> 0;
+    return [...this.#dirty].sort((a, b) => rank(a) - rank(b)).map((key) => ({ key, rec: this.kept.records[key]!, rev: this.kept.revs[key] ?? 0 }));
+  }
+  /** They are in the database. What was changed in the meantime still has to go */
+  sent(all: { key: string; rec: Rec; rev: number }[]): void {
+    for (const { key, rec: r, rev } of all) {
+      this.kept.revs[key] = rev + 1;
+      this.kept.texts[key] = textOf(r);
+      if (this.kept.records[key] === r) this.#dirty.delete(key);
+    }
+    this.#written();
+  }
+
+  // ---------- becoming one with a Dockyard that is there already ----------
+
+  /** What is here goes along with what is there. What is there comes first where both have the same */
+  joined(state: Saved): Saved {
+    const k = this.kept;
+    k.others = {};
+    const there = compose(k.records, { ...state, profiles: [], mine: [], days: {} }, this.#how);
+    const mine = joining(state, there, k.computer);
+    const all = flatten(mine, {}, this.#how);
+    for (const key of Object.keys(all)) if (alive(k.records[key]) || key === 'me:me') delete all[key];
+    const last = Object.values(k.records).reduce((m, r) => { const w = str(r.f.order?.[0], ''); return w > m ? w : m; }, '');
+    // Behind what is there
+    for (const f of Object.values(all)) if (typeof f.order === 'string') f.order = `${last}${f.order}`;
+    for (const key of record(k.records, changes({}, all), this.#clock)) this.#mark(key);
+    this.#written();
+    return this.apply(state);
+  }
+  /** What is here makes way for what is there */
+  replaced(state: Saved): Saved {
+    this.kept.others = {};
+    return this.apply({ ...state, profiles: [], mine: [], days: {} });
+  }
+  /** The file with the state is older than this one, such as after a crash or when somebody put an old one back. Nothing is deleted because of that */
+  recovered(state: Saved): Saved {
+    const all = flatten(state, this.kept.base, this.#how);
+    for (const key of Object.keys(all)) if (this.kept.records[key]) delete all[key]; // also what was deleted since
+    for (const key of record(this.kept.records, changes({}, all), this.#clock)) this.#mark(key);
+    this.#written();
+    return this.apply(state);
+  }
+}
