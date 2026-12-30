@@ -626,3 +626,13 @@ label.file:focus-within { outline: 3px solid #ffd91c; }
 .pane .hole:has(.device) { overflow: hidden; }
 /* Paints around the page, and not over it */
 .device { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 1px var(--line2), 0 0 0 4000px var(--soft); }
+
+/* Sharing, and backups */
+.items { display: grid; gap: 2px; margin: 6px 0; padding: 6px; border-radius: 12px; background: var(--soft); max-height: 300px; overflow-y: auto; }
+.panel .item { display: flex; align-items: center; gap: 12px; margin: 0; min-height: 48px; padding: 5px 10px; font-weight: 400; }
+.item input { width: 20px; height: 20px; flex: none; accent-color: var(--accentInk); }
+.item b { font-weight: 600; font-size: 15px; }
+.item small { display: block; font-size: 13px; line-height: 1.4; color: var(--ink2); }
+label.main.file { color: #fff; margin-top: 14px; min-height: 44px; font-size: 15px; }
+.warn_ { margin-top: 16px; padding: 14px 16px; border-radius: 12px; border: 1.5px solid var(--danger); }
+.warn_ p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink2); }

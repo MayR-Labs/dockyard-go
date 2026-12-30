@@ -59,10 +59,12 @@ export interface Size { w: number; h: number }
 
 /** A picture of a page, and a part of it from 0 to 1 */
 export interface Shot { src: string; width: number; height: number; /** The page was longer than a picture can be */ cut: boolean }
+/** What is in a backup, before it is brought back */
+export interface BackupIs { made: number; profiles: { name: string; workspaces: number; apps: number }[]; photos: number; logins: boolean }
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'games' | 'shot' | 'about' | 'shortcuts';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup';
 
 export interface Toast { text: string; detail?: string; file?: string }
 

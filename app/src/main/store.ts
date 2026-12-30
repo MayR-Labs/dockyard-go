@@ -35,6 +35,14 @@ export class Store {
     }
   }
 
+  /** Takes another state. The file from before stays, under another name. */
+  replace(state: Saved): void {
+    this.flush();
+    fs.copyFileSync(this.#file, `${this.#file}.before-restore-${Date.now()}`);
+    this.state = state;
+    this.flush();
+  }
+
   save(): void {
     this.#timer ??= setTimeout(() => this.flush(), 400);
   }

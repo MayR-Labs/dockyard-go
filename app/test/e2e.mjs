@@ -84,7 +84,7 @@ class Line {
       await wait(700);
     }
   }
-  async shot(name) { if (shots) fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from((await this.send('Page.captureScreenshot')).result.data, 'base64')); }
+  async shot(name) { const { result } = shots ? await this.send('Page.captureScreenshot') : {}; if (result) fs.writeFileSync(path.join(shots, `${name}.png`), Buffer.from(result.data, 'base64')); }
 }
 async function until(f, what, ms = 10_000) {
   const end = Date.now() + ms;
@@ -108,6 +108,11 @@ const click = async (name) => {
   }
 };
 const text = () => ui.run('document.body.innerText');
+/** Chooses a file, as a person does in the window of the system */
+const give = async (field, name, file) => {
+  await until(() => ui.run(`Boolean(document.querySelector(${JSON.stringify(field)}))`), 'the field for a file');
+  await ui.run(`(() => { const all = new DataTransfer(); all.items.add(new File([Uint8Array.from(atob(${JSON.stringify(fs.readFileSync(file).toString('base64'))}), (c) => c.charCodeAt(0))], ${JSON.stringify(name)})); const x = document.querySelector(${JSON.stringify(field)}); x.files = all.files; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+};
 const state = () => JSON.parse(fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8'));
 const saved = (f, what) => until(async () => f(state()), what);
 const apps = (s) => s.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps));
@@ -518,8 +523,80 @@ await step('a page is photographed, whole and in part, and developer mode makes 
   await ui.run(`dockyard.act('dev', false)`);
   await until(() => p.run('innerWidth !== 390'), 'the usual size');
 });
+await step('a workspace goes into a file for somebody else, and comes back without the logins', async () => {
+  const from = state().profiles[0].workspaces[0];
+  await click('More');
+  await click('Share this workspace');
+  await click('Save the file');
+  const file = path.join(home, 'Downloads', `${from.name}.dockyard.json`);
+  await until(async () => fs.existsSync(file), 'the file');
+  const text = fs.readFileSync(file, 'utf8');
+  for (const a of from.apps) assert.ok(!text.includes(a.login), 'no login is in it');
+  await click('More');
+  await click('Open a shared workspace');
+  await give('#shared-file', path.basename(file), file);
+  await ui.shot('shared');
+  await click('Add the workspace');
+  await saved((s) => s.profiles[0].workspaces.filter((w) => w.name === from.name).length === 2, 'the workspace');
+  const made = state().profiles[0].workspaces.at(-1);
+  assert.deepEqual(made.apps.map((a) => a.url), from.apps.map((a) => a.url));
+  assert.ok(!made.apps.some((a) => from.apps.some((b) => a.login === b.login || a.id === b.id)));
+});
+await step('a locked backup brings everything back, also the logins', async () => {
+  const s = state();
+  const signed = s.profiles[0].workspaces[0].apps[0];
+  await ui.run(`dockyard.act('openApp', ${JSON.stringify(signed.id)})`);
+  await until(() => ui.run(`document.querySelector('[data-page]')?.dataset.page === ${JSON.stringify(signed.id)}`), 'the app');
+  let page = await Line.to(at(signed.url));
+  await page.ready();
+  await page.run(`(document.cookie = 'kept=yes; max-age=9999; path=/', 1)`);
+  await ui.run(`dockyard.act('saveJots', ${JSON.stringify(s.profiles[0].workspaces[0].id)}, [{ id: 'jotjot001', text: 'before the backup', at: 1 }])`);
+  await click('More');
+  await click('Backup');
+  await until(() => ui.run(`document.activeElement?.id === 'b-one'`), 'the password');
+  const password = 'only for this test';
+  await ui.type(password);
+  await ui.run(`document.querySelector('#b-two').focus()`);
+  await ui.type(password);
+  await ui.run(`document.querySelector('.item input').click()`);
+  await click('Save the backup');
+  const dir = path.join(home, 'Downloads');
+  const name = await until(async () => fs.readdirSync(dir).find((f) => f.endsWith('.dockyard-backup')), 'the backup', 20_000);
+  assert.ok(!fs.readFileSync(path.join(dir, name)).includes('before the backup'));
+
+  await page.run(`(document.cookie = 'kept=; max-age=0; path=/', 1)`);
+  await ui.run(`dockyard.act('saveJots', ${JSON.stringify(s.profiles[0].workspaces[0].id)}, [])`);
+  await ui.run(`dockyard.act('addWorkspace', 'After the backup')`);
+  await saved((x) => x.profiles[0].workspaces.some((w) => w.name === 'After the backup'), 'the change');
+  await click('More');
+  await click('Backup');
+  await click('Bring one back');
+  await give('#backup-file', name, path.join(dir, name));
+  const tell = async (word) => { await ui.run(`(document.querySelector('#b-open').focus(), document.querySelector('#b-open').select(), 1)`); await ui.type(word); await click('Look inside'); };
+  await tell('not the password');
+  await until(async () => (await text()).includes('That is not its password'), 'the no');
+  await tell(password);
+  await until(async () => (await text()).includes('This replaces what is in Dockyard now'), 'what is in it');
+  await ui.shot('restore');
+  await click('Replace everything');
+  await saved((x) => !x.profiles[0].workspaces.some((w) => w.name === 'After the backup'), 'the state from before');
+  ui.ws.close();
+  await until(async () => (await targets()).filter(isUi).length === state().windows.length, 'the new windows');
+  for (const t of (await targets()).filter(isUi)) {
+    const l = await Line.to((x) => x.id === t.id);
+    await l.ready();
+    if (await l.run(`document.body.innerText.includes('second')`)) ui = l;
+  }
+  assert.equal(state().profiles[0].workspaces[0].jots[0]?.text, 'before the backup');
+  assert.ok(fs.readdirSync(home).some((f) => f.includes('.before-restore-')));
+  page = await Line.to(at(signed.url));
+  await page.ready();
+  assert.match(await page.run('document.cookie'), /kept=yes/);
+});
 await step('a page of an app can’t use what is for the window', async () => {
+  await ui.run(`dockyard.act('openApp', ${JSON.stringify(apps(state()).find((x) => x.label === 'other').id)})`);
   const b = await Line.to(at(two.url));
+  await until(() => b.run(`document.readyState === 'complete' && location.protocol !== 'about:'`), 'the page');
   assert.equal(await b.run('typeof window.dockyard'), 'undefined');
   assert.equal(await b.run('typeof require'), 'undefined');
 });
@@ -530,7 +607,7 @@ await step('logins and windows are there after a restart', async () => {
   await start();
   await until(async () => (await targets()).filter(isUi).length === 2, 'both windows');
   const s = state();
-  assert.equal(apps(s).length, 5);
+  assert.equal(apps(s).length, 9);
   for (const t of (await targets()).filter(isUi)) {
     const l = await Line.to((x) => x.id === t.id);
     await l.ready();
@@ -540,7 +617,7 @@ await step('logins and windows are there after a restart', async () => {
     const x = apps(s).find((y) => y.label === label);
     await ui.run(`dockyard.act('openApp', ${JSON.stringify(x.id)})`);
     await until(async () => {
-      for (const t of (await targets()).filter(at(one.url))) if ((await (await Line.to((y) => y.id === t.id)).run('document.cookie')) === cookie) return true;
+      for (const t of (await targets()).filter(at(one.url))) if ((await (await Line.to((y) => y.id === t.id)).run('document.cookie')).split('; ').includes(cookie)) return true;
       return false;
     }, `${label} signed in`);
   }

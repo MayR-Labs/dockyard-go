@@ -5,6 +5,7 @@ import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
 import type { Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
+import type { Inside } from './inside.ts';
 import type { Page } from './page.ts';
 
 const BAR = 56;
@@ -27,6 +28,8 @@ export class ProfileWindow {
   lastFocus = Date.now();
   /** The app that had the focus before this one */
   before: string | null = null;
+  /** One that was opened with its password, and may be brought back */
+  backup: Inside | null = null;
 
   constructor(to: Dockyard, profile: string) {
     this.#to = to;
@@ -70,7 +73,7 @@ export class ProfileWindow {
     // Windows shuts down without asking the app to quit
     if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
     this.win.on('closed', () => {
-      to.closed(profile);
+      to.closed(profile, this);
       if (!wc.isDestroyed()) wc.close(); // a view isn't closed with its window
     });
   }

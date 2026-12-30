@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, clipboard, dialog, Menu, shell } from 'electron';
 import * as m from '../shared/model.ts';
@@ -7,6 +8,10 @@ import { LINKS } from '../shared/about.ts';
 import { isArt } from '../shared/read.ts';
 import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
 import type { Layout, Part } from '../shared/view.ts';
+import { readShared, share } from '../shared/share.ts';
+import { seal, SHORTEST, unseal } from './backup.ts';
+import { describe, pack, unpack } from './inside.ts';
+import { freeName } from './page.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
 
@@ -258,6 +263,54 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       done();
       await to.drop(free, apps);
       return true;
+    },
+
+    // ---------- for somebody else, and for another computer ----------
+    share(id: string, without: string[]) {
+      const x = place(id);
+      const file = freeName(electron.getPath('downloads'), `${x.name}.dockyard.json`);
+      fs.writeFileSync(file, share(x, Array.isArray(without) ? without : []));
+      return file;
+    },
+    addShared(text: string) {
+      const from = readShared(String(text));
+      if (!from) throw new Error('That is not a workspace');
+      const x = m.newWorkspace(from.name);
+      p().workspaces.push(x);
+      const logins = new Map<number, string>();
+      for (const a of from.apps) {
+        const made = m.addApp(p(), x, { name: a.name, label: a.label, url: a.url, color: a.color, art: a.art, ...(logins.has(a.login) ? { login: logins.get(a.login)! } : {}) });
+        logins.set(a.login, made.login);
+        Object.assign(made, { sleep: a.sleep, notify: a.notify, away: a.away });
+      }
+      x.open = x.apps[0]!.id;
+      p().open = x.id;
+      done();
+    },
+    async backup(password: string, logins: boolean) {
+      if (String(password).length < SHORTEST) throw new Error('That password is too short');
+      const all = await seal(await pack(to, logins === true), String(password));
+      const now = new Date();
+      const two = (n: number) => String(n).padStart(2, '0');
+      const file = freeName(electron.getPath('downloads'), `Dockyard ${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}.dockyard-backup`);
+      fs.writeFileSync(file, all, { mode: 0o600 });
+      return file;
+    },
+    async openBackup(file: Uint8Array, password: string) {
+      try {
+        const b = unpack(await unseal(file, String(password)));
+        w.backup = b;
+        return describe(b);
+      } catch (e) {
+        return { error: e instanceof Error ? e.message : 'That file couldn’t be read.' };
+      }
+    },
+    forgetBackup() { w.backup = null; },
+    restore() {
+      const b = w.backup;
+      if (!b) throw new Error('There is no backup open');
+      // This window goes too, so it gets its answer first
+      setImmediate(() => void to.restore(b).catch((e: unknown) => dialog.showErrorBox('The backup could not be brought back', e instanceof Error ? e.message : String(e))));
     },
 
     // ---------- profiles ----------

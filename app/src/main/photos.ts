@@ -11,6 +11,7 @@ const API = 'https://commons.wikimedia.org/w/api.php?' + new URLSearchParams({
   action: 'query', format: 'json', generator: 'categorymembers', gcmtitle: 'Category:Featured pictures of landscapes', gcmtype: 'file',
   prop: 'imageinfo', iiprop: 'url|size|extmetadata', iiurlwidth: '1920', iiextmetadatafilter: 'LicenseShortName|Artist',
 });
+const NAME = /^[a-z0-9]{6,32}\.jpg$/;
 const WEEK = 7 * 86_400_000;
 
 /** The photos behind Home: the ones that come with Dockyard, one of Wikimedia Commons a day, or the person's own */
@@ -28,7 +29,7 @@ export class Photos {
 
   mine(): string[] {
     try {
-      return fs.readdirSync(this.dir).filter((f) => /^[a-z0-9]{6,32}\.jpg$/.test(f)).sort();
+      return fs.readdirSync(this.dir).filter((f) => NAME.test(f)).sort();
     } catch {
       return [];
     }
@@ -37,13 +38,22 @@ export class Photos {
   /** It was made smaller by the window already. Here it only has to be a picture. */
   add(data: string): boolean {
     const bytes = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(data))?.[1];
-    if (!bytes || bytes.length > 6_000_000 || this.mine().length >= LIMIT.photos) return false;
-    const image = nativeImage.createFromBuffer(Buffer.from(bytes, 'base64'));
-    if (image.isEmpty()) return false;
+    return Boolean(bytes) && this.#put(`${Date.now().toString(36)}${newId().slice(0, 6)}.jpg`, bytes!);
+  }
+
+  #put(name: string, bytes: string): boolean {
+    const all = this.mine();
+    if (!NAME.test(name) || all.includes(name) || bytes.length > 6_000_000 || all.length >= LIMIT.photos) return false;
+    const file = Buffer.from(bytes, 'base64');
+    if (nativeImage.createFromBuffer(file).isEmpty()) return false;
     fs.mkdirSync(this.dir, { recursive: true });
-    fs.writeFileSync(path.join(this.dir, `${Date.now().toString(36)}${newId().slice(0, 6)}.jpg`), Buffer.from(bytes, 'base64'));
+    fs.writeFileSync(path.join(this.dir, name), file);
     return true;
   }
+
+  // For a backup
+  all(): Record<string, string> { return Object.fromEntries(this.mine().map((f) => [f, fs.readFileSync(path.join(this.dir, f)).toString('base64')])); }
+  bring(all: Record<string, string>): void { for (const [name, bytes] of Object.entries(all)) this.#put(name, bytes); }
 
   remove(name: string): void {
     if (isId(name.replace(/\.jpg$/, '')) && this.mine().includes(name)) fs.rmSync(path.join(this.dir, name));

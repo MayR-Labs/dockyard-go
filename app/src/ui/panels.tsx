@@ -47,7 +47,7 @@ export function Profiles({ v, close }: { v: View } & Close) {
   );
 }
 
-export function WorkspacePanel({ v, w, close }: { v: View; w: WorkspaceView } & Close) {
+export function WorkspacePanel({ v, w, share, close }: { v: View; w: WorkspaceView; share: () => void } & Close) {
   const i = v.workspaces.findIndex((x) => x.id === w.id);
   return (
     <Panel name="Workspace" place="left" close={close}>
@@ -57,6 +57,7 @@ export function WorkspacePanel({ v, w, close }: { v: View; w: WorkspaceView } & 
       <div class="row wrap">
         <button class="calm" disabled={i === 0} onClick={() => void act('moveWorkspace', w.id, -1)}>Move left</button>
         <button class="calm" disabled={i === v.workspaces.length - 1} onClick={() => void act('moveWorkspace', w.id, 1)}>Move right</button>
+        <button class="calm" onClick={share}>Share</button>
         <button class="stop" disabled={v.workspaces.length === 1} onClick={() => void Promise.resolve(act('removeWorkspace', w.id)).then((gone) => gone && close())}>Delete workspace</button>
       </div>
       {v.workspaces.length === 1 && <p class="hint">A profile always has one workspace.</p>}

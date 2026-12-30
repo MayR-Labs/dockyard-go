@@ -20,6 +20,9 @@ const HomePanel = lazy(() => import('./home.tsx').then((x) => x.HomePanel));
 const TimerPanel = lazy(() => import('./timer.tsx').then((x) => x.TimerPanel));
 const Make = lazy(() => import('./make.tsx').then((x) => x.Make));
 const Shot = lazy(() => import('./shot.tsx').then((x) => x.Shot));
+const Share = lazy(() => import('./move.tsx').then((x) => x.Share));
+const OpenShared = lazy(() => import('./move.tsx').then((x) => x.OpenShared));
+const Backup = lazy(() => import('./move.tsx').then((x) => x.Backup));
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
 const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
 const About = lazy(() => import('./about.tsx').then((x) => x.About));
@@ -27,7 +30,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'games' | 'about';
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'shot' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'jots' | 'timer' | 'shot' | 'share' | 'shared' | 'backup' | 'change-home' | { settings: string } | { layout: Point | undefined } | { workspace: string } | { adding: Entry } | { make: Partial<Mine> };
 
 /** Draws again when the window has another size, also when only its height changed: the pages have to follow */
 function useWidth(): number {
@@ -94,6 +97,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'games') { close(); setGame(null); setScreen(screen === 'games' && !game && w.apps.length ? null : 'games'); }
     else if (what === 'catalogue' || what === 'about') { close(); setScreen(what); }
     else if (what === 'shot') { if (over === 'shot') close(); else { close(); shoot(); } }
+    else if (what === 'share') { if (w.apps.length) setOver('share'); else setToast({ text: 'There is nothing to share yet', detail: 'Add an app to this workspace first' }); }
     else if (what === 'find') { close(); if (target && !inFront) setFinding(target.id); }
     else if (what === 'split') { close(); if (!inFront) split(); }
     else if (what === 'settings') { if (target) setOver({ settings: target.id }); }
@@ -129,7 +133,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), shot: shoot, game: (id) => { setGame(id); setScreen('games'); }, add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => setOver('jots'), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: (id) => { setGame(id); setScreen('games'); }, add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target ? { settings: target.id } : null) : p) };
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
@@ -201,14 +205,17 @@ function Dockyard({ v }: { v: View }) {
       {over === 'jots' && <Jots key={w.id} w={w} close={close} />}
       {over === 'timer' && <TimerPanel v={v} close={close} />}
       {over === 'shot' && target && <Shot key={target.id} a={target} close={close} say={setToast} />}
+      {over === 'share' && <Share w={w} close={close} say={setToast} />}
+      {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
+      {over === 'backup' && <Backup close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More dev={v.dev} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setGame(null); setScreen(x); }} />}
+      {over === 'more' && <More dev={v.dev} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setGame(null); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
       {settings && <AppSettings v={v} a={settings} close={close} />}
-      {over && typeof over === 'object' && 'workspace' in over && <WorkspacePanel v={v} w={v.workspaces.find((x) => x.id === over.workspace) ?? w} close={close} />}
+      {over && typeof over === 'object' && 'workspace' in over && <WorkspacePanel v={v} w={v.workspaces.find((x) => x.id === over.workspace) ?? w} close={close} share={() => run.current('share')} />}
       {over && typeof over === 'object' && 'make' in over && <Make from={over.make} place={w.name} close={close} add={(e) => setOver({ adding: e })} />}
       {over && typeof over === 'object' && 'adding' in over && <Adding v={v} w={w} e={over.adding} close={close} make={(x) => setOver({ make: x })} added={() => setScreen(null)} />}
     </div>
@@ -216,7 +223,7 @@ function Dockyard({ v }: { v: View }) {
 }
 
 /** What is not in the frame by itself */
-function More({ dev, shoot, close, show, go }: { dev: boolean; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
+function More({ dev, run, shoot, close, show, go }: { dev: boolean; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   return (
     <Panel name="More" place="right menu" close={close}>
@@ -227,6 +234,10 @@ function More({ dev, shoot, close, show, go }: { dev: boolean; shoot: () => void
       <hr />
       {line('Screenshot', () => { close(); shoot(); }, 'shot')}
       {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}
+      <hr />
+      {line('Share this workspace', () => run('share'))}
+      {line('Open a shared workspace', () => run('shared'))}
+      {line('Backup', () => run('backup'))}
       <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}
       {line('Theme', () => show('theme'), 'theme')}

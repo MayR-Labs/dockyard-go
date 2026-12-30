@@ -1,13 +1,13 @@
 import { useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Edge, Look } from '../shared/model.ts';
-import type { AppView, View } from '../shared/view.ts';
+import type { AppView, Command, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { addressFrom } from '../shared/web.ts';
 import { act, full, Panel, Tile } from './parts.tsx';
 
 interface Hit { key: string; name: string; more?: string; where: string; tile: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; about: () => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
+export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -36,6 +36,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd('Larger icons in the app list', look({ icon: l.icon + 6 }), 'Layout'), cmd('Smaller icons in the app list', look({ icon: l.icon - 6 }), 'Layout'),
     cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'Layout'),
     cmd(v.dev ? 'Turn off developer mode' : 'Turn on developer mode', () => void act('dev', !v.dev)),
+    cmd('Share this workspace', () => doors.run('share')), cmd('Open a shared workspace', () => doors.run('shared')), cmd('Make a backup', () => doors.run('backup')), cmd('Bring back a backup', () => doors.run('backup')),
     cmd('Keyboard shortcuts', () => doors.show('shortcuts')), cmd('About Dockyard and MLabs', doors.about),
     cmd('Quit Dockyard', () => void act('quit')),
   ];

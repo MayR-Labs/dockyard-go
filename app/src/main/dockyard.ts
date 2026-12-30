@@ -1,12 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, type DownloadItem, dialog, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
+import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
 import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
 import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
+import { bringCookies, type Inside } from './inside.ts';
 import { clearLogin, Page, partition, popupsOf } from './page.ts';
 import type { Store } from './store.ts';
 import { Timer } from './timer.ts';
@@ -32,6 +33,8 @@ export class Dockyard {
   readonly #asking = new Map<string, Promise<boolean>>();
   #drawing: NodeJS.Immediate | null = null;
   quitting = false;
+  /** Everything is being replaced by what is in a backup */
+  restoring = false;
 
   constructor(store: Store, dir: string) {
     this.store = store;
@@ -90,7 +93,8 @@ export class Dockyard {
     return w;
   }
 
-  closed(id: string): void {
+  closed(id: string, w: ProfileWindow): void {
+    if (this.windows.get(id) !== w) return; // it made way for the ones of a backup
     this.shots.forget(id);
     this.windows.delete(id);
     const p = m.profileOf(this.state, id);
@@ -108,6 +112,7 @@ export class Dockyard {
   // ---------- sleep ----------
 
   wake(id: string): Page | undefined {
+    if (this.restoring) return;
     const at = this.find(id);
     const w = this.windowOf(id);
     if (!at || !w) return;
@@ -304,6 +309,43 @@ export class Dockyard {
       this.forgetAnswers(l);
       await clearLogin(l);
     }
+  }
+
+  /** Puts everything of a backup in the place of what there is. Dockyard goes on running. */
+  async restore(b: Inside): Promise<void> {
+    if (this.restoring) return;
+    this.restoring = true;
+    const old = this.state;
+    const apps = old.profiles.flatMap(m.appsOf);
+    const logins = [...new Set(apps.map((a) => a.login))];
+    const next = b.state;
+    const used = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.login));
+    try {
+      this.timer.stop();
+      for (const id of [...this.pages.keys()]) this.sleep(id);
+      for (const l of logins) for (const w of popupsOf(l)) w.destroy();
+      this.photos.bring(b.photos);
+      for (const [login, all] of Object.entries(b.cookies)) if (used.has(login)) await bringCookies(login, all);
+      next.trash = [...new Set([...old.trash, ...next.trash])].filter((l) => !used.has(l));
+      this.store.replace(next);
+      this.notes = [];
+    } finally {
+      this.restoring = false;
+    }
+    // The new windows come first: without any, Dockyard would end on Windows and Linux
+    const before = [...this.windows];
+    this.windows.clear();
+    for (const id of [...next.windows]) this.openProfile(id);
+    for (const [id, w] of before) {
+      this.shots.forget(id);
+      w.win.destroy();
+    }
+    const line = Menu.getApplicationMenu()?.getMenuItemById('dev');
+    if (line) line.checked = next.dev;
+    this.front()?.show();
+    this.front()?.tell('toast', { text: 'The backup is back', detail: Object.keys(b.cookies).length ? 'Some apps may ask you to sign in again' : 'Sign in to an app when you open it' });
+    const kept = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.id));
+    await this.drop(logins.filter((l) => !used.has(l)), apps.map((a) => a.id).filter((id) => !kept.has(id)));
   }
 
   // ---------- what a window shows ----------
