@@ -85,6 +85,8 @@ export function Choice<T>({ title, value, options, hint, pick }: { title: string
   );
 }
 
+export const Switch = ({ title, text, on, set }: { title: string; text: string; on: boolean; set: (on: boolean) => void }) => <button type="button" class={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={() => set(!on)}><span><b>{title}</b><small>{text}</small></span><span class="knob" /></button>;
+
 const mac = navigator.platform.startsWith('Mac');
 /** The keys of a shortcut, each on a cap of its own */
 export const Keys = ({ id }: { id: KeyId }) => <span class="caps">{keyCaps(id, mac).map((k) => <kbd key={k}>{k}</kbd>)}</span>;

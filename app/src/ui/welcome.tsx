@@ -6,9 +6,10 @@ import type { View } from '../shared/view.ts';
 import { PinIcon } from './bar.tsx';
 import { act, Icon } from './parts.tsx';
 import { changeMe, useMe } from './saved.ts';
+import { Connect } from './sync.tsx';
 
-const STEPS = ['hello', 'name', 'look', 'places', 'tools', 'ready'] as const;
-type Step = (typeof STEPS)[number];
+const ALL = ['hello', 'name', 'look', 'places', 'tools', 'everywhere', 'ready'] as const;
+type Step = (typeof ALL)[number];
 
 const KIT: [Tool, string, string][] = [
   ['tasks', 'Tasks', 'A short list for each workspace'],
@@ -35,6 +36,9 @@ function Reveal({ children, name }: { children: ComponentChildren[]; name: strin
 export function Welcome({ v }: { v: View }) {
   const me = useMe();
   const [step, setStep] = useState<Step>('hello');
+  /** Connecting a database, over the step it began from */
+  const [door, setDoor] = useState<'new' | 'old' | null>(null);
+  const STEPS = ALL.filter((s) => s !== 'everywhere' || s === step || v.sync.state === 'off');
   const [name, setName] = useState<string | null>(null);
   const [profile, setProfile] = useState(v.profile.name);
   const [place, setPlace] = useState(v.workspaces[0]!.name);
@@ -65,6 +69,7 @@ export function Welcome({ v }: { v: View }) {
         <h1 tabIndex={-1}>Hello, and welcome to Dockyard</h1>
         <p class="lead_">One calm window for all the web apps you use. Let’s make it yours. It takes about a minute.</p>
         {go_('Let’s go')}
+        <button class="quiet_ also_" onClick={() => setDoor('old')}>I already use Dockyard</button>
       </Reveal>
     ),
     name: () => (
@@ -125,6 +130,14 @@ export function Welcome({ v }: { v: View }) {
         {go_('That’s my kit')}
       </Reveal>
     ),
+    everywhere: () => (
+      <Reveal name="On your other computers">
+        <h1 tabIndex={-1}>Take it with you</h1>
+        <p class="lead_">Have all this on your other computers too. It lives in a database that belongs to you, and only your password opens it. There are good ones that cost nothing, and we show you how.</p>
+        {go_('Set up sync', () => setDoor('new'))}
+        <button class="quiet_ also_" onClick={next}>Maybe later</button>
+      </Reveal>
+    ),
     ready: () => (
       <Reveal name="Ready">
         <img class="logo" src="icon.png" alt="" />
@@ -139,12 +152,12 @@ export function Welcome({ v }: { v: View }) {
     <div class={`first ${v.platform === 'darwin' ? 'mac' : 'other'}`} style={{ ...Object.fromEntries(Object.entries(c).map(([k, x]) => [`--${k}`, x])), '--off': off, '--paint1': c.frame }}>
       <div class="drag" />
       <div class="sun" /><div class="sun" />
-      <main key={step}>{shown[step]()}</main>
-      <footer>
+      {door ? <main key={door}><div class="panel paper_"><div class="in"><Connect v={v} from={door} away={() => setDoor(null)} done={(joined) => { if (!joined) { setDoor(null); go(1); } }} /></div></div></main> : <main key={step}>{shown[step]()}</main>}
+      {!door && <footer>
         {at > 0 ? <button class="quiet_" onClick={() => go(-1)}>Back</button> : <span />}
         <div class="dots_" role="img" aria-label={`Step ${at + 1} of ${STEPS.length}`}>{STEPS.map((s, i) => <i key={s} class={i === at ? 'on' : ''} />)}</div>
         {step !== 'ready' ? <button class="quiet_" onClick={end}>Skip this</button> : <span />}
-      </footer>
+      </footer>}
     </div>
   );
 }

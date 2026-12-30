@@ -41,6 +41,9 @@ await step('somebody new is asked for a name, colours, places and tools, and eac
   assert.equal(await ui.run(`document.querySelector('#first-profile').value`), 'Work');
   await click('Sounds good');
   await click('That’s my kit');
+  await says('Take it with you');
+  await calm(); await fits(); await ui.shot('first-5b');
+  await click('Maybe later');
   await says('It’s all yours, Ada');
   assert.equal(state().welcomed, false);
   await calm(); await ui.shot('first-6');

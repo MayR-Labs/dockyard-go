@@ -70,6 +70,7 @@ export function setMenu(to: Dockyard): void {
       line,
       { label: 'Share this workspace…', click: say('share') },
       { label: 'Open a shared workspace…', click: say('shared') },
+      { label: 'Sync…', click: say('sync') },
       { label: 'Backup…', click: say('backup') },
       line,
       { label: 'Edit a PDF…', click: say('pdf') },

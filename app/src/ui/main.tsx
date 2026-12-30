@@ -13,6 +13,7 @@ import { addTask, refresh } from './saved.ts';
 import { ring } from './sounds.ts';
 import { BarPanel, inUse, Pins } from './bar.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
+import { needsYou, SyncPanel } from './sync.tsx';
 import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Panel, type Point, Tile } from './parts.tsx';
 import { put, useSort } from './sort.ts';
 
@@ -199,7 +200,7 @@ function Dockyard({ v }: { v: View }) {
         )}
         <div style={{ display: 'flex' }}>
           <Pins v={v} room={room} on={pinned} run={pin} change={(at) => setOver({ bar: at })} />
-          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{v.notes.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
+          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{needsYou(v.sync) ? <span class="dot" /> : v.notes.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
         </div>
       </header>
 
@@ -228,9 +229,10 @@ function Dockyard({ v }: { v: View }) {
       {sharing && <Share w={sharing} close={close} say={setToast} />}
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
       {over === 'backup' && <Backup close={close} say={setToast} />}
+      {over === 'sync' && <SyncPanel v={v} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More dev={v.dev} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
+      {over === 'more' && <More dev={v.dev} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
@@ -245,7 +247,7 @@ function Dockyard({ v }: { v: View }) {
 }
 
 /** What is not in the frame by itself */
-function More({ dev, off, run, shoot, close, show, go }: { dev: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
+function More({ dev, stuck, off, run, shoot, close, show, go }: { dev: boolean; stuck: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const has = (t: Tool) => !off.includes(t);
   return (
@@ -264,6 +266,7 @@ function More({ dev, off, run, shoot, close, show, go }: { dev: boolean; off: To
       <hr />
       {line('Share this workspace', () => run('share'))}
       {line('Open a shared workspace', () => run('shared'))}
+      {line(stuck ? 'Sync needs you' : 'Sync', () => show('sync'))}
       {line('Backup', () => run('backup'))}
       <hr />
       {line('Layout', () => show({ layout: undefined }), 'layout')}

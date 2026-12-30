@@ -897,3 +897,37 @@ label.main.file { color: #fff; margin-top: 14px; min-height: 44px; font-size: 15
 .first .kit .tick { position: absolute; top: 15px; right: 15px; border-radius: 50%; }
 @media (max-height: 640px) { .first .logo { width: 72px; height: 72px; margin-bottom: 14px; } .first .swatches, .first .halves, .first .two_, .first .kit { margin-top: 18px; } .first .next_ { margin-top: 18px; } }
 @media (prefers-reduced-motion: reduce) { .first .step_ > *, .first .sun { animation: none; } }
+
+/* Sync */
+.panel.sync { width: min(560px, calc(100% - 32px)); --pad: 26px 28px 24px; }
+.panel.paper_ { position: relative; width: min(580px, 100% - 32px); max-height: calc(100% - 16px); margin: auto; --pad: 30px 32px 26px; background: var(--surface); animation: rise .5s cubic-bezier(.2, .8, .2, 1); }
+.connect_ h2, .status_ h2 { font: 800 25px/1.2 'Nunito', system-ui, sans-serif; letter-spacing: -.015em; outline: none; text-wrap: balance; }
+.connect_ .lead, .status_ .lead { margin-top: 8px; font-size: 15px; line-height: 1.5; }
+.connect_ .items { max-height: none; margin-top: 16px; }
+button.item { width: 100%; border-radius: 8px; text-align: left; }
+button.item:hover { background: var(--soft); }
+button.item > svg { flex: none; color: var(--ink2); }
+.panel .code_ span { user-select: text; }
+.why_ { list-style: none; display: grid; gap: 14px; margin: 20px 0 4px; padding: 0; }
+.why_ b { display: block; font-size: 16px; font-weight: 700; }
+.why_ span { font-size: 15px; line-height: 1.5; color: var(--ink2); }
+.steps_ { list-style: none; counter-reset: n; display: grid; gap: 12px; margin: 18px 0 6px; padding: 0; }
+.steps_ li { counter-increment: n; position: relative; min-height: 28px; padding: 3px 0 0 42px; font-size: 15px; line-height: 1.5; }
+.steps_ li::before { content: counter(n); position: absolute; left: 0; top: 0; width: 28px; height: 28px; border-radius: 50%; background: var(--fill); color: #fff; font-weight: 700; line-height: 28px; text-align: center; }
+.steps_ .calm { display: flex; align-items: center; width: fit-content; min-height: 40px; margin-top: 8px; padding: 0 14px; background: var(--soft); color: var(--ink); text-decoration: none; }
+.calm.soft_ { background: var(--soft); }
+.steps_ .calm:hover, .calm.soft_:hover { box-shadow: inset 0 0 0 1.5px var(--line2); }
+.panel .hint a { color: var(--accentInk); font-weight: 600; }
+.secret_ { position: relative; }
+.secret_ .field { padding-right: 76px; }
+.secret_ button { position: absolute; right: 4px; top: 4px; height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 600; }
+.secret_ button:hover { background: var(--soft); }
+.code_ { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 18px 0 12px; padding: 16px; border-radius: 12px; background: var(--soft); font: 600 18px/1.6 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; text-align: center; letter-spacing: .06em; }
+.odd_ { margin-top: 16px; padding: 4px 16px 16px; border-radius: 12px; border: 1.5px solid var(--line2); }
+.odd_ code { display: block; padding: 10px 12px; border-radius: 8px; background: var(--soft); font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; overflow-wrap: anywhere; user-select: text; }
+.either_ { margin: 18px 0 8px; padding: 0; border: 0; }
+.either_ legend { margin-bottom: 4px; padding: 0; font-weight: 600; }
+.backto_ { display: flex; align-items: center; gap: 4px; min-height: 36px; margin: -8px 0 8px -12px; padding: 0 14px 0 8px; }
+.status_ .row { margin-top: 14px; }
+.status_.bad { padding: 16px 18px; border-radius: 14px; border: 1.5px solid var(--danger); }
+.first .also_ { display: block; margin: 14px auto 0; }

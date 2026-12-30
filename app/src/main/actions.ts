@@ -17,6 +17,12 @@ import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
 
 /** Everything that Dockyard's page can ask for. Each one only reaches the profile of its own window. */
+/** Copies a secret, and takes it out of the clipboard again if it is still there after a while */
+function copyBriefly(text: string): void {
+  clipboard.writeText(text);
+  setTimeout(async () => { if ((await clipboard.readText()) === text) clipboard.clear(); }, 60_000);
+}
+
 export function actions(to: Dockyard, w: ProfileWindow) {
   const s = () => to.state;
   const p = () => m.profileOf(s(), w.profile)!;
@@ -441,11 +447,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       await to.sync.leave(wipe === true);
       return true;
     }),
-    /** Copies a secret, and takes it out of the clipboard again if it is still there after a while */
-    copySecret(text: string) {
-      clipboard.writeText(String(text));
-      setTimeout(async () => { if ((await clipboard.readText()) === text) clipboard.clear(); }, 60_000);
-    },
+    syncCopyAddress: () => to.sync.url && copyBriefly(to.sync.url),
+    copySecret: (text: string) => copyBriefly(String(text)),
     saveRecovery(text: string) {
       const file = freeName(electron.getPath('downloads'), 'Dockyard recovery key.txt');
       fs.writeFileSync(file, `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my synced Dockyard if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });

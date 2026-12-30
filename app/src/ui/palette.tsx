@@ -37,7 +37,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd('Larger icons in the app list', look({ icon: l.icon + 6 }), 'Layout'), cmd('Smaller icons in the app list', look({ icon: l.icon - 6 }), 'Layout'),
     cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'Layout'),
     cmd(v.dev ? 'Turn off developer mode' : 'Turn on developer mode', () => void act('dev', !v.dev)),
-    cmd('Share this workspace', () => doors.run('share')), cmd('Open a shared workspace', () => doors.run('shared')), cmd('Make a backup', () => doors.run('backup')), cmd('Bring back a backup', () => doors.run('backup')),
+    cmd('Share this workspace', () => doors.run('share')), cmd('Open a shared workspace', () => doors.run('shared')), cmd('Sync with my other computers', () => doors.run('sync')), cmd('Make a backup', () => doors.run('backup')), cmd('Bring back a backup', () => doors.run('backup')),
     cmd('Keyboard shortcuts', () => doors.show('shortcuts')), cmd('About Dockyard and MLabs', doors.about),
     cmd('Quit Dockyard', () => void act('quit')),
   ];

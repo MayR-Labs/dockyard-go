@@ -284,6 +284,7 @@ export class Sync {
     return { state: this.#state, message: this.#message, last: s.last, waiting: this.#replica.waiting, computer: k.computer, ownLayout: k.ownLayout, ask: s.ask, recovery: s.recovery, hint: s.hint, kind: a.kind, place: a.host };
   }
   devices(): SyncDevice[] { return this.#devices; }
+  get url(): string { return this.#secret?.url ?? ''; }
   get on(): boolean { return this.#secret !== null; }
 
   #explained(e: unknown, a?: Address): Trouble {
