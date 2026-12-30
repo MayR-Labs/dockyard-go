@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { LIMIT, type Task } from '../shared/home.ts';
 import type { WorkspaceView } from '../shared/view.ts';
+import { confetti } from './confetti.ts';
 import { Icon, Panel } from './parts.tsx';
 import { addTask, changeHome, useHome } from './saved.ts';
 import { put, useSort } from './sort.ts';
@@ -8,7 +9,7 @@ import { put, useSort } from './sort.ts';
 function Line({ t, change, move, next }: { t: Task; change: (x: Partial<Task> | null) => void; move: (by: number) => void; next: () => void }) {
   return (
     <div class={`one ${t.done ? 'done' : ''}`} data-task={t.id}>
-      <button class="tick" role="checkbox" aria-checked={t.done} aria-label={t.text} onClick={() => change({ done: !t.done })}>{t.done && <Icon name="check" />}</button>
+      <button class="tick" role="checkbox" aria-checked={t.done} aria-label={t.text} onClick={(e) => { if (!t.done) confetti(e.currentTarget); change({ done: !t.done }); }}>{t.done && <Icon name="check" />}</button>
       <textarea rows={1} aria-label={`Change ${t.text}`} maxLength={LIMIT.task} defaultValue={t.text} key={t.text}
         onBlur={(e) => { const text = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (text !== t.text) change(text ? { text } : null); }}
         onKeyDown={(e) => {
@@ -44,7 +45,7 @@ export function Tasks({ id, tasks, name = 'Tasks' }: { id: string; tasks: Task[]
         ))}
       </ul>
       <form onSubmit={(e) => { e.preventDefault(); void addTask(id, text); setText(''); }}>
-        <input ref={field} class="field" aria-label="New task" placeholder="Add a task" maxLength={LIMIT.task} value={text} onInput={(e) => setText(e.currentTarget.value)} />
+        <input ref={field} class="field" data-first aria-label="New task" placeholder="Add a task" maxLength={LIMIT.task} value={text} onInput={(e) => setText(e.currentTarget.value)} />
       </form>
       {left < tasks.length && <button class="calm" onClick={() => save(tasks.filter((t) => !t.done))}>Clear what is done</button>}
     </section>

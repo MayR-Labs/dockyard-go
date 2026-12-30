@@ -1,6 +1,9 @@
 @font-face { font-family: 'Hanken Grotesk'; src: url('./font-vietnamese.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB; }
 @font-face { font-family: 'Hanken Grotesk'; src: url('./font-latin-ext.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0; }
 @font-face { font-family: 'Hanken Grotesk'; src: url('./font-latin.woff2') format('woff2'); font-weight: 100 900; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+@font-face { font-family: 'Nunito'; src: url('./round-vietnamese.woff2') format('woff2'); font-weight: 200 1000; unicode-range: U+0,U+D,U+20,U+A0,U+102-103,U+110-111,U+128-129,U+168-169,U+1A0-1A1,U+1AF-1B0,U+300-301,U+303-304,U+306,U+308-309,U+31B,U+323,U+1EA0-1EF9,U+20AB; }
+@font-face { font-family: 'Nunito'; src: url('./round-latin-ext.woff2') format('woff2'); font-weight: 200 1000; unicode-range: U+0,U+D,U+20,U+A0,U+100-130,U+132,U+134-151,U+154-17E,U+181,U+18A,U+18F,U+192,U+1A0-1A1,U+1AF-1B0,U+1B3-1B4,U+1C4-1CE,U+1D4,U+1E5-1E7,U+1E9-1EB,U+1EF,U+1FA-21B,U+21F,U+226-228,U+22A-22D,U+230-233,U+237,U+253,U+257,U+259,U+292,U+2B9-2BA,U+2BC,U+2BE-2BF,U+2C7-2CC,U+2DD,U+300-301,U+303-304,U+308-309,U+323,U+1E08-1E09,U+1E0C-1E0F,U+1E14-1E17,U+1E1C-1E1D,U+1E20-1E21,U+1E24-1E25,U+1E2A-1E2B,U+1E2E-1E2F,U+1E36-1E37,U+1E3A-1E3B,U+1E42-1E49,U+1E4C-1E53,U+1E5A-1E5B,U+1E5E-1E69,U+1E6C-1E6F,U+1E78-1E7B,U+1E80-1E85,U+1E8E-1E8F,U+1E92-1E93,U+1E97,U+1E9E,U+1EF2-1EF9,U+2020,U+20A1,U+20A3-20A4,U+20A6-20A7,U+20A9,U+20AB,U+20AD-20AE,U+20B1-20B2,U+20B4-20B5,U+20B8-20BA,U+20BC-20BD,U+2113; }
+@font-face { font-family: 'Nunito'; src: url('./round-latin.woff2') format('woff2'); font-weight: 200 1000; unicode-range: U+0,U+D,U+20-7E,U+A0-FF,U+131,U+152-153,U+1FA-1FB,U+22A-22D,U+2BB-2BC,U+2C6,U+2DA,U+2DC,U+300-304,U+308-30A,U+323,U+327,U+1E08-1E09,U+1E2E-1E2F,U+1E4C-1E4F,U+1EA0-1EA1,U+1EA4-1EAD,U+1EB8-1EB9,U+1EBE-1EC7,U+1ECC-1ECD,U+1ED0-1ED9,U+2009,U+200B,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+2044,U+20AC,U+2122,U+2212,U+2215; }
 
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; }
@@ -309,18 +312,18 @@ kbd { min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items:
 .home:not(.plain)::after { content: ''; position: absolute; inset: 0; background: radial-gradient(120% 90% at 50% 34%, transparent 50%, rgba(6, 14, 20, .26)), linear-gradient(0deg, rgba(6, 14, 20, .3), transparent 26%), linear-gradient(180deg, rgba(6, 14, 20, .36), transparent 100px), rgba(6, 14, 20, var(--dim)); }
 /* Without a photo: soft light over the colour of the theme, so that the glass has something to bend */
 .home.plain::before { content: ''; position: absolute; inset: 0; background: radial-gradient(60% 70% at 18% 12%, rgba(255, 255, 255, .22), transparent), radial-gradient(55% 60% at 88% 80%, rgba(255, 255, 255, .13), transparent), linear-gradient(rgba(6, 14, 20, .3), rgba(6, 14, 20, .42)); }
-.home .inner { position: absolute; inset: 0; z-index: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 3cqh, 30px); padding: 28px 32px 22px; scrollbar-width: none; animation: calm .7s cubic-bezier(.2, .7, .2, 1); }
+.home .inner { position: absolute; inset: 0; z-index: 1; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 3cqh, 30px); padding: 76px 32px 96px; scrollbar-width: none; animation: calm .7s cubic-bezier(.2, .7, .2, 1); }
 @keyframes calm { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) { .home .inner { animation: none; } .home .back { transition: none; } }
 .home .centre { margin: auto 0; width: min(680px, 100%); display: flex; flex-direction: column; align-items: center; text-align: center; text-shadow: 0 1px 24px rgba(6, 14, 20, .38); }
-.home time { font-size: clamp(72px, min(19cqh, 15cqw), 176px); line-height: 1; font-weight: 250; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.home h1 { margin-top: clamp(4px, 1.2cqh, 12px); font-size: clamp(22px, min(4.6cqh, 4cqw), 38px); font-weight: 500; line-height: 1.2; letter-spacing: -.012em; text-wrap: balance; }
+.home time { font: 800 clamp(76px, min(21cqh, 17cqw), 196px)/1 'Nunito', system-ui, sans-serif; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.home h1 { margin-top: clamp(4px, 1.2cqh, 12px); font: 800 clamp(24px, min(5.2cqh, 4.4cqw), 44px)/1.2 'Nunito', system-ui, sans-serif; letter-spacing: -.012em; text-wrap: balance; }
 .home .name_ { padding: 0 .12em; margin: 0 -.12em; border-radius: .25em; font: inherit; letter-spacing: inherit; text-shadow: inherit; }
 .home .name_:hover { background: rgba(255, 255, 255, .16); }
 .home .date { margin-top: 6px; font-size: 17px; font-weight: 500; text-shadow: 0 0 3px rgba(6, 14, 20, .3), 0 1px 16px rgba(6, 14, 20, .55); }
 
 /* Glass on a photo: it bends the light, darkens it enough for white text, and has a bright edge */
-.pane_, .home .tools, .home .ask input, .home .aim:not(.ask), .home .hello input { background: linear-gradient(155deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03) 60%), rgba(10, 20, 28, .3); backdrop-filter: blur(26px) saturate(1.5) brightness(.72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15), inset 0 1px 0 rgba(255, 255, 255, .3), 0 12px 40px rgba(4, 10, 16, .2); }
+.pane_, .home .tools, .chips_ > button, .home .credit, .home .ask input, .home .aim:not(.ask), .home .hello input { background: linear-gradient(155deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03) 60%), rgba(10, 20, 28, .3); backdrop-filter: blur(26px) saturate(1.5) brightness(.72); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15), inset 0 1px 0 rgba(255, 255, 255, .3), 0 12px 40px rgba(4, 10, 16, .2); }
 .home .aim { margin-top: clamp(14px, 3cqh, 28px); width: min(460px, 100%); font-size: 18px; text-shadow: none; }
 .home .ask input, .home .hello input { display: block; width: 100%; height: 54px; padding: 0 26px; border: 0; border-radius: 27px; font-size: 18px; text-align: center; outline: none; transition: box-shadow .2s; }
 .home .ask input::placeholder { color: rgba(255, 255, 255, .92); }
@@ -330,7 +333,7 @@ kbd { min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items:
 .home .aim strong { font-size: 18px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; user-select: text; }
 .home .aim.done strong { text-decoration: line-through; text-decoration-thickness: 1.5px; opacity: .85; }
 .home .hello { width: min(460px, 100%); }
-.home .hello label { margin: 0 0 22px; font-size: clamp(26px, min(6cqh, 5cqw), 44px); font-weight: 500; letter-spacing: -.02em; line-height: 1.15; text-wrap: balance; }
+.home .hello label { margin: 0 0 22px; font: 800 clamp(26px, min(6cqh, 5cqw), 46px)/1.15 'Nunito', system-ui, sans-serif; letter-spacing: -.02em; text-wrap: balance; }
 .home .hello input { height: 62px; border-radius: 31px; font-size: 22px; }
 .home .hello .row { justify-content: center; margin: 18px 0 14px; }
 .home .go, .home .soft { height: 44px; padding: 0 22px; border-radius: 22px; font-weight: 600; }
@@ -338,20 +341,38 @@ kbd { min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items:
 .home .soft { background: rgba(255, 255, 255, .16); }
 .home .soft:hover { background: rgba(255, 255, 255, .26); }
 
-.home .cards { flex: none; width: min(1000px, 100%); display: flex; justify-content: center; gap: 14px; height: clamp(208px, 33cqh, 282px); }
-.pane_ { flex: 1 1 0; min-width: 0; max-width: 480px; display: flex; flex-direction: column; padding: 18px; border-radius: 24px; color: #fff; }
-.pane_.wide_ { flex-grow: 1.45; }
+/* What Home has besides that stays small until it is asked for */
+.home .corner_ { position: absolute; z-index: 3; top: 16px; left: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; max-width: calc(100% - 180px); }
+.home .dock { position: absolute; z-index: 3; bottom: 24px; left: 50%; translate: -50% 0; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.chips_ { display: flex; gap: 8px; max-width: 100%; }
+.chips_ > button { display: flex; align-items: center; gap: 8px; min-width: 0; height: 44px; padding: 0 17px 0 14px; border-radius: 22px; color: #fff; font-weight: 600; white-space: nowrap; transition: background .2s, scale .2s; }
+.chips_ > button:hover, .chips_ > button.on { background: linear-gradient(rgba(255, 255, 255, .2), rgba(255, 255, 255, .2)), rgba(10, 20, 28, .3); }
+.chips_ > button:active { scale: .97; }
+.chips_ svg { flex: none; }
+.chips_ b, .chips_ .count { font-variant-numeric: tabular-nums; }
+.chips_ .next_ { max-width: 180px; }
+.leaf { flex: none; width: 24px; height: 24px; display: grid; place-items: end center; padding-bottom: 2px; border-radius: 7px; background: linear-gradient(#ff7a59 6px, #fff 6px); color: #14232b; font: 800 12px/1 'Nunito', system-ui, sans-serif; }
+.opened_ { outline: none; animation: open_ .28s cubic-bezier(.2, .9, .25, 1); }
+@keyframes open_ { from { opacity: 0; transform: translateY(var(--from, 10px)) scale(.97); } }
+.corner_ .opened_ { --from: -10px; }
+@media (prefers-reduced-motion: reduce) { .opened_ { animation: none; } }
+.pane_ { min-width: 0; display: flex; flex-direction: column; padding: 18px; border-radius: 24px; color: #fff; background: linear-gradient(155deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03) 60%), rgba(10, 20, 28, .56); }
+.opened_.pane_ { width: min(400px, 100cqw - 32px); max-height: calc(100cqh - 112px); overflow-y: auto; scrollbar-width: none; }
+.opened_ header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 2px; height: auto; min-height: 34px; margin: -5px -6px 8px 0; padding: 0; background: none; -webkit-app-region: no-drag; }
+.opened_ header h2 { flex: 1; min-width: 0; }
+.opened_ .take:hover { background: var(--soft); }
+.opened_ a, .link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.opened_ .hint { color: var(--ink2); }
+.dock .round_ { align-items: center; gap: 16px; width: 250px; padding: 24px; }
+.dock .todo_ { max-height: min(460px, 100cqh - 112px); overflow: hidden; }
 .pane_ h2 { font-size: 16px; font-weight: 600; }
 .pane_ { --soft: rgba(255, 255, 255, .13); --ink: #fff; --ink2: rgba(255, 255, 255, .86); --accentInk: #fff; --line2: rgba(255, 255, 255, .6); --field: rgba(255, 255, 255, .1); }
-.pane_.round_ { flex: 0 1 220px; align-items: center; justify-content: space-between; gap: 10px; }
 .ring_ { position: relative; flex: 0 1 auto; min-height: 0; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; }
 .ring_ svg { height: 100%; width: auto; max-height: 150px; }
 .ring_ > span { position: absolute; inset: 0; display: grid; place-content: center; }
-.ring_ strong { font-size: 25px; font-weight: 500; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ring_ strong { font: 800 30px/1.1 'Nunito', system-ui, sans-serif; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .ring_ small { font-size: 13px; }
 .ring_:hover { background: rgba(255, 255, 255, .08); }
-.latest header { display: flex; align-items: center; justify-content: space-between; height: auto; margin: -5px -6px 6px 0; padding: 0; background: none; -webkit-app-region: no-drag; }
-.latest .take:hover { background: var(--soft); }
 .latest .jot { flex: 0 1 auto; min-height: 0; display: block; width: calc(100% + 16px); margin: 0 -8px; padding: 7px 10px; border-radius: 12px; text-align: left; line-height: 1.35; overflow: hidden; }
 .latest .jot:hover { background: var(--soft); }
 .latest .jot b, .latest .jot span { display: block; }
@@ -365,7 +386,8 @@ kbd { min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items:
 .home .tools { position: absolute; z-index: 2; top: 16px; right: 16px; display: flex; padding: 3px; border-radius: 24px; }
 .home .tools .icon { width: 40px; height: 38px; border-radius: 20px; }
 .home .tools .icon:hover { background: rgba(255, 255, 255, .2); }
-.home .credit { position: absolute; z-index: 2; left: 20px; top: 22px; display: flex; gap: 14px; font-size: 13px; text-shadow: 0 0 3px rgba(6, 14, 20, .4), 0 1px 10px rgba(6, 14, 20, .7); }
+.home .credit { position: absolute; z-index: 3; top: 72px; right: 16px; max-width: min(340px, 100% - 32px); padding: 11px 16px; border-radius: 18px; font-size: 13px; line-height: 1.4; }
+.home .credit a, .home .credit span { display: block; color: #fff; text-decoration: none; }
 .home .hello p { font-size: 15px; font-weight: 500; text-shadow: 0 0 3px rgba(6, 14, 20, .4), 0 1px 14px rgba(6, 14, 20, .7); }
 .home .credit a { color: inherit; font-weight: 400; text-decoration: none; }
 .home .credit a:hover { text-decoration: underline; }
@@ -394,11 +416,9 @@ kbd { min-width: 26px; height: 26px; padding: 0 7px; display: grid; place-items:
 .tasks .calm { align-self: flex-start; margin-top: 6px; }
 
 @container (max-width: 720px) {
-  .home .inner { padding: 64px 18px 20px; }
-  .home .cards { flex-wrap: wrap; height: auto; }
-  .pane_ { flex: 1 1 260px; min-height: 200px; }
-  .pane_.wide_ { flex: 1 1 100%; max-width: none; max-height: 320px; }
-  .home .credit { max-width: calc(100% - 150px); }
+  .home .inner { padding: 72px 18px 90px; }
+  .chips_ .word_, .chips_ .next_ { display: none; }
+  .home .dock .chips_ > button { padding: 0 14px 0 11px; }
 }
 
 textarea.field { display: block; padding: 11px 14px; line-height: 1.5; resize: vertical; }
@@ -771,3 +791,46 @@ label.file:focus-within { outline: 3px solid #ffd91c; }
 label.main.file { color: #fff; margin-top: 14px; min-height: 44px; font-size: 15px; }
 .warn_ { margin-top: 16px; padding: 14px 16px; border-radius: 12px; border: 1.5px solid var(--danger); }
 .warn_ p { margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink2); }
+
+/* The weather */
+.now_ { display: flex; align-items: center; gap: 14px; }
+.now_ strong { font: 800 56px/1 'Nunito', system-ui, sans-serif; letter-spacing: -.03em; }
+.now_ span { line-height: 1.4; }
+.now_ b { display: block; }
+.days_ { list-style: none; display: flex; justify-content: space-between; margin: 16px 0 12px; padding: 14px 0 0; border-top: 1px solid rgba(255, 255, 255, .18); }
+.days_ li { flex: 1; display: grid; justify-items: center; gap: 5px; font-variant-numeric: tabular-nums; }
+.days_ span:not(.gone), .days_ small { font-size: 13px; }
+.days_ i { display: block; height: 22px; }
+.wait_ { margin: 6px 0 4px; line-height: 1.45; }
+.from_ { font-size: 13px; }
+.place_, .links_ { display: grid; gap: 4px; }
+.spot_, .linked { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 40px; padding: 0 6px 0 12px; border-radius: 10px; text-align: left; }
+.spot_:hover, .linked { background: var(--soft); }
+.linked small { display: block; font-size: 13px; }
+.links_ form { display: flex; gap: 8px; }
+.links_ form .field { flex: 1; min-width: 0; }
+.links_ details { margin-top: 6px; font-size: 14px; line-height: 1.45; }
+.links_ summary { padding: 6px 0; font-weight: 600; cursor: pointer; }
+.links_ details p { margin: 0 0 10px; }
+.links_ details b { display: block; }
+
+/* The calendar */
+.weeks_ { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+.weeks_ small { padding: 4px 0 6px; font-size: 13px; }
+.weeks_ button { position: relative; width: 40px; height: 36px; border-radius: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.weeks_ button:hover { background: var(--soft); }
+.weeks_ .other { opacity: .55; }
+.weeks_ .today { box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .8); }
+.weeks_ .on { background: #fff; color: #14232b; }
+.weeks_ i { position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: #ffd91c; }
+.weeks_ .on i { background: #d9482b; }
+.events_ { list-style: none; margin: 12px 0 0; padding: 10px 0 0; border-top: 1px solid rgba(255, 255, 255, .18); }
+.events_ li { display: flex; gap: 12px; padding: 6px 0; line-height: 1.35; }
+.events_ li > span { flex: none; width: 66px; font-variant-numeric: tabular-nums; }
+.events_ b { min-width: 0; overflow-wrap: anywhere; }
+.events_ small { display: block; font-size: 13px; font-weight: 400; }
+.events_ .over_ { opacity: .65; }
+.soft_ { flex: none; align-self: stretch; height: 40px; margin-top: 12px; border-radius: 20px; background: var(--soft); font-weight: 600; }
+.soft_:hover { background: rgba(255, 255, 255, .22); }
+
+.confetti { position: fixed; inset: 0; z-index: 99; width: 100%; height: 100%; pointer-events: none; }

@@ -50,9 +50,11 @@ test('Four in a Row: it wins when it can, and blocks when it must', () => {
   assert.equal(four.choose(c, 2, 4), 4);
   assert.deepEqual(four.four([...c.slice(0, 39), 1, 0, 0]), [36, 37, 38, 39]);
   assert.equal(four.lands(c, 1), 29);
-  const t = Date.now();
+  // the time of the processor, so that a busy computer doesn't count
+  const t = process.cpuUsage();
   four.choose(four.empty(), 1, 7);
-  assert.ok(Date.now() - t < 1500, `${Date.now() - t} ms`);
+  const ms = process.cpuUsage(t).user / 1000;
+  assert.ok(ms < 1500, `${ms} ms`);
 });
 
 test('Sudoku: one answer, on every level, and quickly', () => {

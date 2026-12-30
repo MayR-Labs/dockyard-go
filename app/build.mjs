@@ -16,5 +16,8 @@ fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
 const fonts = 'node_modules/@fontsource-variable/hanken-grotesk';
 for (const set of ['latin', 'latin-ext', 'vietnamese']) fs.copyFileSync(`${fonts}/files/hanken-grotesk-${set}-wght-normal.woff2`, `${out}/font-${set}.woff2`);
 fs.copyFileSync(`${fonts}/LICENSE`, `${out}/font-LICENSE.txt`);
+const round = 'node_modules/@fontsource-variable/nunito'; // the soft one, for the clock and the greetings
+for (const set of ['latin', 'latin-ext', 'vietnamese']) fs.copyFileSync(`${round}/files/nunito-${set}-wght-normal.woff2`, `${out}/round-${set}.woff2`);
+fs.copyFileSync(`${round}/LICENSE`, `${out}/round-LICENSE.txt`);
 fs.cpSync('assets', out, { recursive: true });
 fs.writeFileSync(`${out}/package.json`, `${JSON.stringify({ name: 'dockyard', productName: 'Dockyard', version: '0.0.0', main: 'main.mjs' })}\n`);

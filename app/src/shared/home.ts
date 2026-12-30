@@ -1,12 +1,14 @@
 // Home: what every workspace has besides its apps
 
+import { calendarFrom } from './calendar.ts';
 import { bool, cleanName, id, list, num, oneOf, rec, str, within } from './read.ts';
+import { type Place, readPlace } from './weather.ts';
 
 export interface Task { id: string; text: string; done: boolean }
 /** A note of the person's own. What sites send are notifications. */
 export interface Jot { id: string; title: string; text: string; at: number }
 
-export const HOME_PARTS = { clock: 'Clock', greeting: 'Greeting', aim: 'What matters most today', timer: 'Pomodoro', tasks: 'Tasks', jots: 'Notes', quote: 'Quote' } as const;
+export const HOME_PARTS = { clock: 'Clock', greeting: 'Greeting', aim: 'What matters most today', timer: 'Pomodoro', tasks: 'Tasks', jots: 'Notes', quote: 'Quote', weather: 'Weather', calendar: 'Calendar' } as const;
 export type HomePart = keyof typeof HOME_PARTS;
 
 export interface Home {
@@ -35,12 +37,17 @@ export interface Me {
   photos: PhotoFrom;
   /** Quotes of one's own, one on a line. Without any, Dockyard has some. */
   quotes: string;
+  /** Where the weather is asked for. Null until they choose one, and then nothing is asked */
+  place: Place | null;
+  fahrenheit: boolean;
+  /** The private links of their calendars */
+  calendars: string[];
 }
 
-export const LIMIT = { tasks: 300, task: 300, jots: 300, jot: 40_000, title: 120, aim: 140, quotes: 8000, photos: 24 };
+export const LIMIT = { tasks: 300, task: 300, jots: 300, jot: 40_000, title: 120, aim: 140, quotes: 8000, photos: 24, calendars: 8 };
 
-export const newHome = (): Home => ({ first: false, tasks: [], aim: { text: '', day: '', done: false }, show: { clock: true, greeting: true, aim: true, timer: true, tasks: true, jots: true, quote: true }, skip: 0 });
-export const newMe = (): Me => ({ name: '', asked: false, sounds: true, h24: true, photos: 'dockyard', quotes: '' });
+export const newHome = (): Home => ({ first: false, tasks: [], aim: { text: '', day: '', done: false }, show: { clock: true, greeting: true, aim: true, timer: true, tasks: true, jots: true, quote: true, weather: true, calendar: true }, skip: 0 });
+export const newMe = (): Me => ({ name: '', asked: false, sounds: true, h24: true, photos: 'dockyard', quotes: '', place: null, fahrenheit: false, calendars: [] });
 
 const line = (v: unknown, max: number) => cleanName(str(v, ''), '', max);
 
@@ -60,7 +67,9 @@ export function readHome(raw: unknown, was: Home): Home {
 
 export function readMe(raw: unknown, was: Me): Me {
   const m = rec(raw);
-  return { name: 'name' in m ? line(m.name, 40) : was.name, asked: bool(m.asked, was.asked), sounds: bool(m.sounds, was.sounds), h24: bool(m.h24, was.h24), photos: oneOf(m.photos, PHOTO_FROM, was.photos), quotes: str(m.quotes, was.quotes).slice(0, LIMIT.quotes) };
+  return { name: 'name' in m ? line(m.name, 40) : was.name, asked: bool(m.asked, was.asked), sounds: bool(m.sounds, was.sounds), h24: bool(m.h24, was.h24), photos: oneOf(m.photos, PHOTO_FROM, was.photos), quotes: str(m.quotes, was.quotes).slice(0, LIMIT.quotes),
+    place: 'place' in m ? readPlace(m.place) : was.place, fahrenheit: bool(m.fahrenheit, was.fahrenheit),
+    calendars: Array.isArray(m.calendars) ? [...new Set(m.calendars.flatMap((c) => calendarFrom(str(c, '')) ?? []))].slice(0, LIMIT.calendars) : was.calendars };
 }
 
 export const readJots = (raw: unknown): Jot[] => list(raw).slice(0, LIMIT.jots).map(rec).map((j) => ({ id: id(j.id), title: str(j.title, '').slice(0, LIMIT.title), text: str(j.text, '').slice(0, LIMIT.jot), at: num(j.at, 0) })).filter((j) => j.title.trim() || j.text.trim());

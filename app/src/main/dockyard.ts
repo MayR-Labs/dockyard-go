@@ -5,6 +5,7 @@ import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { Icons } from './icons.ts';
+import { Online } from './online.ts';
 import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
 import { bringCookies, type Inside } from './inside.ts';
@@ -23,6 +24,7 @@ export class Dockyard {
   readonly downloads = new Map<DownloadItem, WebContents>();
   readonly icons: Icons;
   readonly photos: Photos;
+  readonly online = new Online();
   readonly timer: Timer;
   readonly shots = new Shots();
   readonly store: Store;

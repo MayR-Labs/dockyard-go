@@ -52,7 +52,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 **For the work itself**
 
-- **🏠 Home** in every workspace: it greets you by name, with the time, one aim for today, tasks, a Pomodoro, your latest notes and a quote on glass over a photo. The photos come with Dockyard. If you choose so, a new one comes from Wikimedia Commons every day, or you use your own.
+- **🏠 Home** in every workspace: it greets you by name over a photo, with the time, one aim for today and a quote. The weather and your calendar are in the corner, and tasks, notes and a Pomodoro open from small buttons, so it stays calm. The photos come with Dockyard. If you choose so, a new landscape of Wikimedia Commons comes each day, or your own photos. Home asks the internet for nothing until you choose a town, a calendar or online photos.
 - **🍅 Pomodoro**, with rounds, breaks and a sound as you like them, and the minutes you did each day.
 - **🎯 Focus mode** hides the apps you marked and keeps notifications quiet until you are done.
 - **📝 Notes** for each workspace. They float over whatever page is open: write, search, change, delete, and bring back what you deleted by mistake.

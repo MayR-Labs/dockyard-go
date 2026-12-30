@@ -2,6 +2,7 @@
 // Each test file that uses it has its own Dockyard, so they can run at the same time.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -146,3 +147,18 @@ export async function finish() {
 }
 /** A file that was there from before, so that nobody is asked who they are */
 export const begin = (what) => fs.writeFileSync(path.join(home, 'dockyard.json'), JSON.stringify(what));
+
+const sitePage = (name) => `<!doctype html><title>(3) ${name}</title><link rel="icon" href="/icon.svg"><body style="font:20px system-ui;padding:30px"><h1>${name}</h1><p>needle one, needle two</p><button id="n" onclick="window.note=new Notification('Hello from ${name}',{body:'A message'});note.onclick=()=>document.title='clicked'">notify</button><a id="out" href="https://example.org/" target="_blank">out</a>`;
+/** A small site on this computer */
+export const site = (name) => new Promise((done) => {
+  const s = http.createServer((q, r) => {
+    if (q.url === '/icon.svg') return r.writeHead(200, { 'content-type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="green"/></svg>');
+    r.writeHead(200, { 'content-type': 'text/html' }).end(sitePage(name));
+  }).listen(0, '127.0.0.1', () => done({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() }));
+});
+/** Three apps in a workspace, the first two of the same site. Nobody is asked who they are */
+export const usual = (one, two) => {
+  const app = (n, label, url) => ({ id: `appapp0${n}`, name: `App ${n}`, label, url, color: '#335577', login: `login00${n}`, sleep: 15 });
+  return { version: 1, me: { name: 'Ada', asked: true }, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', look: { color: 'kelp', mode: 'dark' }, workspaces: [
+    { id: 'spaceone1', name: 'Main', open: 'appapp01', apps: [app(1, 'first', one.url), app(2, 'second', one.url), app(3, 'other', two.url)] }, { id: 'spacetwo2', name: 'Talk', apps: [] }] }] };
+};

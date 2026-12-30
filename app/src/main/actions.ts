@@ -367,6 +367,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const from = s().me.photos;
       return from === 'none' ? null : to.photos.of(from, x.id, x.home.skip);
     },
+    places: (q: string) => to.online.places(String(q)),
+    weather: () => { const { place: at } = s().me; return at && to.online.weather(at); },
+    events: (from: number, until: number, again?: boolean) => to.online.events(s().me.calendars, Number(from), Number(until), Boolean(again)),
     myPhotos: () => to.photos.small(),
     addPhoto: (data: string) => to.photos.add(data),
     removePhoto: (name: string) => to.photos.remove(String(name)),

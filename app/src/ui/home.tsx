@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { dayOf, greeting, type Home as HomeState, HOME_PARTS, type HomePart, jotName, jotRest, LIMIT, type Me, ofDay, ownQuotes, type PhotoFrom } from '../shared/home.ts';
 import type { Photo } from '../shared/photos.ts';
 import { QUOTES } from '../shared/quotes.ts';
 import { countdown, PHASES, type Rules } from '../shared/timer.ts';
 import type { View, WorkspaceView } from '../shared/view.ts';
+import { confetti } from './confetti.ts';
 import { act, ago, Choice, Icon, NameField, Panel } from './parts.tsx';
 import { photoOf } from './picture.ts';
 import { changeHome, changeMe, useHome, useJots } from './saved.ts';
 import { Tasks } from './tasks.tsx';
 import { Ring, useLeft } from './timer.tsx';
+import { CalendarCard, CalendarChip, CalendarLinks, PlaceField, WeatherCard, WeatherChip } from './widgets.tsx';
 
 /** The time, drawn again when the minute changes */
 function useMinute(): Date {
@@ -34,7 +37,7 @@ function Aim({ id, aim, day }: { id: string; aim: HomeState['aim']; day: string 
   }
   return (
     <div class={`aim ${today.done ? 'done' : ''}`}>
-      <button class="tick" role="checkbox" aria-checked={today.done} aria-label={today.text} onClick={() => void changeHome(id, { aim: { ...today, done: !today.done } })}>{today.done && <Icon name="check" />}</button>
+      <button class="tick" role="checkbox" aria-checked={today.done} aria-label={today.text} onClick={(e) => { if (!today.done) confetti(e.currentTarget, true); void changeHome(id, { aim: { ...today, done: !today.done } }); }}>{today.done && <Icon name="check" />}</button>
       <strong>{today.text}</strong>
       <button class="take" aria-label="Change it" title="Change it" onClick={() => { setText(today.text); void changeHome(id, { aim: { text: '', day: '', done: false } }); }}><Icon name="edit" /></button>
     </div>
@@ -73,74 +76,107 @@ function brightness(img: HTMLImageElement): number | null {
   }
 }
 
-function Back({ id, me, skip, day }: { id: string; me: Me; skip: number; day: string }) {
-  const [photo, setPhoto] = useState<Photo | null>(null);
+function Back({ photo }: { photo: Photo | null }) {
   const [here, setHere] = useState(false);
-  useEffect(() => {
-    let gone = false;
-    void act('photo', id).then((p) => { if (!gone) setPhoto(p as Photo | null); });
-    return () => { gone = true; };
-  }, [id, me.photos, skip, day]);
-  if (me.photos === 'none' || !photo) return null;
+  if (!photo) return null;
   // The brighter the photo, the more of it is dimmed, so that white text can be read on any
   const dim = (img: HTMLImageElement) => {
     const b = photo.bright ?? brightness(img) ?? 0.6;
     img.parentElement?.style.setProperty('--dim', String(Math.max(0.1, Math.min(0.56, b * 0.76 - 0.05)).toFixed(2)));
     setHere(true);
   };
-  return (
-    <>
-      <img class={`back ${here ? 'here' : ''}`} src={photo.src} alt="" onLoad={(e) => dim(e.currentTarget)} />
-      <div class="credit">
-        {photo.note && <span>{photo.note}</span>}
-        {photo.by && <a href={photo.page} target="_blank" rel="noreferrer" title="Open its page in your browser">Photo by {photo.by}, {photo.licence}</a>}
-      </div>
-    </>
-  );
+  return <img class={`back ${here ? 'here' : ''}`} src={photo.src} alt="" onLoad={(e) => dim(e.currentTarget)} />;
 }
 
-function Round({ v, open }: { v: View; open: () => void }) {
+/** The photo of the day. It is there again at once when Home comes back */
+function usePhoto(id: string, me: Me | undefined, skip: number | undefined, day: string): Photo | null {
+  const [photo, set] = useState<Photo | null>(null);
+  useEffect(() => {
+    if (!me || me.photos === 'none') return set(null);
+    let gone = false;
+    void act('photo', id).then((p) => { if (!gone) set(p as Photo | null); });
+    return () => { gone = true; };
+  }, [id, me?.photos, skip, day]);
+  return photo;
+}
+
+type Card = 'weather' | 'calendar' | 'tasks' | 'timer' | 'jots' | 'credit';
+
+/** Something small that opens a card when it is asked to */
+function Chip({ card, open, set, name, title, children }: { card: Card; open: Card | null; set: (c: Card | null) => void; name: string; title?: string; children: ComponentChildren }) {
+  const on = open === card;
+  return <button class={`chip_ ${on ? 'on' : ''}`} data-chip={card} aria-expanded={on} aria-label={name} title={title} onClick={() => set(on ? null : card)}>{children}</button>;
+}
+
+function Opened({ name, kind, children }: { name: string; kind: string; children: ComponentChildren }) {
+  const box = useRef<HTMLElement>(null);
+  useLayoutEffect(() => (box.current!.querySelector<HTMLElement>('[data-first]') ?? box.current!).focus(), []);
+  return <section ref={box} class={`pane_ opened_ ${kind}`} aria-label={name} tabIndex={-1}>{children}</section>;
+}
+
+/** What is left of the round, or how long one takes */
+function useRound(v: View): { left: number; part: number; says: string } {
   const left = useLeft(v.timer);
   const r = v.timer;
   const [long, setLong] = useState(25);
   useEffect(() => { if (!r) void act('pomodoro').then((x) => setLong((x as { rules: Rules }).rules.work)); }, [!r]);
+  return { left, part: r ? left / r.total : 1, says: countdown(r ? left : long * 60_000) };
+}
+function TimerChip({ v }: { v: View }) {
+  const { part, says } = useRound(v);
+  return <><Ring part={part} size={17} line={2.6} /><span class="count">{says}</span></>;
+}
+
+function Round({ v, open }: { v: View; open: () => void }) {
+  const { left, part, says } = useRound(v);
+  const r = v.timer;
   return (
-    <section class="pane_ round_" aria-label="Pomodoro">
+    <>
       <button class="ring_" aria-label="Pomodoro and focus mode" title="Change it" onClick={open}>
-        <Ring part={r ? left / r.total : 1} size={132} line={5} />
-        <span><strong>{countdown(r ? left : long * 60_000)}</strong><small>{r ? PHASES[r.phase] : PHASES.work}</small></span>
+        <Ring part={part} size={150} line={6} />
+        <span><strong>{says}</strong><small>{r ? PHASES[r.phase] : PHASES.work}</small></span>
       </button>
-      <button class="soft" onClick={() => void act('timer', 'toggle')}>{r?.ends ? 'Pause' : r && left < r.total ? 'Go on' : r ? `Start: ${PHASES[r.phase].toLowerCase()}` : 'Start a round'}</button>
-    </section>
+      <button class="soft" data-first onClick={() => void act('timer', 'toggle')}>{r?.ends ? 'Pause' : r && left < r.total ? 'Go on' : r ? `Start: ${PHASES[r.phase].toLowerCase()}` : 'Start a round'}</button>
+    </>
   );
 }
 
 function Latest({ id, open }: { id: string; open: (jot: string) => void }) {
   const all = useJots(id);
   return (
-    <section class="pane_ latest" aria-label="Notes">
+    <div class="latest">
       <header><h2>Notes</h2><button class="take" aria-label="Write a note" title="New note" onClick={() => open('new')}><Icon name="plus" /></button></header>
-      {all?.length ? [...all].sort((a, b) => b.at - a.at).slice(0, 3).map((j) => <button key={j.id} class="jot" onClick={() => open(j.id)}><b class="cut">{jotName(j)}</b><span class="cut">{jotRest(j) || ago(j.at)}</span></button>) : <button class="empty" onClick={() => open('new')}>Write something down, and find it here.</button>}
-    </section>
+      {all?.length ? [...all].sort((a, b) => b.at - a.at).slice(0, 5).map((j) => <button key={j.id} class="jot" onClick={() => open(j.id)}><b class="cut">{jotName(j)}</b><span class="cut">{jotRest(j) || ago(j.at)}</span></button>) : <button class="empty" onClick={() => open('new')}>Write something down, and find it here.</button>}
+    </div>
   );
 }
 
+const many = (n: number, one: string, more: string, none: string) => (n === 0 ? none : n === 1 ? `1 ${one}` : `${n} ${more}`);
+
 export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView; change: () => void; jots: (id: string) => void; timer: () => void }) {
   const at = useHome(w.id);
+  const notes = useJots(w.id);
   const now = useMinute();
   const [naming, setNaming] = useState(false);
+  const [open, setOpen] = useState<Card | null>(null);
+  const day = dayOf(now);
+  const photo = usePhoto(w.id, at?.me, at?.home.skip, day);
+  const box = useRef<HTMLElement>(null);
   if (!at) return <section class="screen home" aria-label="Home" />;
   const { home, me } = at;
-  const day = dayOf(now);
   const mine = ownQuotes(me.quotes);
   const quotes = mine.length ? mine : QUOTES;
   const [said, by] = quotes[ofDay(w.id, day, quotes.length, home.skip)]!;
   const { show } = home;
   const hello = naming || (show.greeting && !me.name && !me.asked);
-  const cards = show.tasks || show.timer || show.jots;
+  const left = home.tasks.filter((t) => !t.done).length;
+  const shut = () => { const was = open; setOpen(null); box.current?.querySelector<HTMLElement>(`[data-chip="${was}"]`)?.focus(); };
+  const chip = { open, set: setOpen };
   return (
-    <section class={`screen home ${me.photos === 'none' ? 'plain' : ''}`} aria-label={`Home of ${w.name}`}>
-      <Back key={w.id} id={w.id} me={me} skip={home.skip} day={day} />
+    <section ref={box} class={`screen home ${me.photos === 'none' ? 'plain' : ''} ${open ? 'opened' : ''}`} aria-label={`Home of ${w.name}`}
+      onPointerDown={(e) => { if (open && !(e.target as Element).closest('.opened_, [data-chip]')) setOpen(null); }}
+      onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); shut(); } }}>
+      <Back key={`${w.id} ${photo?.src.slice(-40)}`} photo={photo} />
       <div class="inner">
         <div class="centre">
           {hello ? <Hello me={me} done={() => setNaming(false)} /> : (
@@ -152,19 +188,41 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
             </>
           )}
         </div>
-        {cards && (
-          <div class="cards">
-            {show.tasks && <div class="pane_ wide_"><Tasks id={w.id} tasks={home.tasks} /></div>}
-            {show.timer && <Round v={v} open={timer} />}
-            {show.jots && <Latest id={w.id} open={jots} />}
-          </div>
-        )}
         {show.quote && <blockquote><p>{said}</p>{by && <footer>{by}</footer>}</blockquote>}
       </div>
+      {(show.weather || show.calendar) && (
+        <div class="corner_">
+          <div class="chips_">
+            {show.weather && <Chip card="weather" {...chip} name="Weather"><WeatherChip me={me} /></Chip>}
+            {show.calendar && <Chip card="calendar" {...chip} name="Calendar"><CalendarChip me={me} now={now} /></Chip>}
+          </div>
+          {open === 'weather' && <Opened name="Weather" kind="sky_"><WeatherCard me={me} /></Opened>}
+          {open === 'calendar' && <Opened name="Calendar" kind="month_"><CalendarCard me={me} now={now} /></Opened>}
+        </div>
+      )}
+      {(show.tasks || show.jots || show.timer) && (
+        <div class="dock">
+          {open === 'tasks' && <Opened name="Tasks" kind="todo_"><Tasks id={w.id} tasks={home.tasks} /></Opened>}
+          {open === 'jots' && <Opened name="Notes" kind="jots_"><Latest id={w.id} open={jots} /></Opened>}
+          {open === 'timer' && <Opened name="Pomodoro" kind="round_"><Round v={v} open={timer} /></Opened>}
+          <div class="chips_">
+            {show.tasks && <Chip card="tasks" {...chip} name="Tasks of this workspace"><Icon name="check" /><span>{home.tasks.length && !left ? 'All done' : many(left, 'task', 'tasks', 'Tasks')}</span></Chip>}
+            {show.jots && <Chip card="jots" {...chip} name="Notes of this workspace"><Icon name="note" /><span>{many(notes?.length ?? 0, 'note', 'notes', 'Notes')}</span></Chip>}
+            {show.timer && <Chip card="timer" {...chip} name="Pomodoro of Home"><TimerChip v={v} /></Chip>}
+          </div>
+        </div>
+      )}
       <div class="tools">
+        {photo && (photo.by || photo.note) && <button class="icon" data-chip="credit" aria-label="Who took this photo" title="Who took this photo" aria-expanded={open === 'credit'} onClick={() => setOpen(open === 'credit' ? null : 'credit')}><Icon name="info" /></button>}
         {me.photos !== 'none' && <button class="icon" aria-label="Another photo" title="Another photo and quote" onClick={() => void changeHome(w.id, { skip: home.skip + 1 })}><Icon name="photo" /></button>}
         <button class="icon" aria-label="Change Home" title="Change Home" onClick={change}><Icon name="edit" /></button>
       </div>
+      {open === 'credit' && photo && (
+        <div class="credit opened_">
+          {photo.note && <span>{photo.note}</span>}
+          {photo.by && <a href={photo.page} target="_blank" rel="noreferrer" title="Open its page in your browser">Photo by {photo.by}, {photo.licence}</a>}
+        </div>
+      )}
     </section>
   );
 }
@@ -218,6 +276,10 @@ export function HomePanel({ w, close }: { w: WorkspaceView; close: () => void })
       <Choice title="Clock" value={me.h24} options={[['24 hours', true], ['12 hours', false]]} pick={(h24) => void changeMe({ h24 })} />
       <label for="me-name">Your name, for the greeting</label>
       <NameField id="me-name" value={me.name} save={(name) => void changeMe({ name, asked: true })} />
+      <h3>Weather</h3>
+      <PlaceField me={me} />
+      <h3>Calendars</h3>
+      <CalendarLinks me={me} />
       <label for="me-quotes">Your own quotes</label>
       <textarea id="me-quotes" class="field quotes" maxLength={LIMIT.quotes} defaultValue={me.quotes} placeholder={'One on each line — and who said it'} onBlur={(e) => e.currentTarget.value !== me.quotes && void changeMe({ quotes: e.currentTarget.value })} />
       <p class="hint">Leave it empty for the ones that come with Dockyard.</p>

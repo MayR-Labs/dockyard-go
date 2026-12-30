@@ -11,14 +11,21 @@ All notable changes to this project are documented here. The format follows
 - **A menu for every app and workspace**, on a right-click, right where the pointer is. It also works on a workspace that isn't open.
 - **Workspaces are dragged into the order you like**, and `⌥←` and `⌥→` move the one that has the keyboard.
 
+- **Weather on Home**, for a town that you choose. Dockyard never looks up where you are, and asks for nothing until you choose a place.
+- **A calendar on Home**, with your own events if you paste the private link of your Google, Outlook or iCloud calendar.
+- **Confetti** when what matters most today is done, and a little of it for each task. None of it if your computer is set to reduce motion.
+
 ### Changed
 
+- **Home is calmer.** Tasks, notes and Pomodoro are small buttons at the bottom, and open when you click them. The clock and the greeting have a bold, round typeface.
+- Who took the photo is behind a button at the top right of Home.
 - **Dragging is smooth**: what you drag follows the pointer, the others move aside, and it glides into its place. For apps, workspaces, tasks and the tools of the top bar.
 - Settings of an app open beside it, not at the other end of the window.
 
 ### Fixed
 
 - A panel listens to `Esc` from the moment it opens.
+- Notes and games that open just as a page appears have the page behind their glass.
 
 ## [0.1.1] - 2026-12-30
 
