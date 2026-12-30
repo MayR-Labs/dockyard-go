@@ -19,7 +19,7 @@ func TestUpgrade(t *testing.T) {
 		`C:\Users\ada\scoop\apps\dockyard\current\dockyard.exe`:      "scoop update dockyard",
 		`C:\Users\ada\AppData\Local\Microsoft\WinGet\x\dockyard.exe`: "winget upgrade MayRLabs.Dockyard",
 		"/home/ada/go/bin/dockyard":                                  "go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest",
-		"/usr/local/bin/dockyard":                                    "curl -sSL https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.sh | bash",
+		"/somewhere/else/bin/dockyard":                               "curl -sSL https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.sh | bash",
 	} {
 		if got := upgrade(exe); got != want {
 			t.Errorf("%s: %s", exe, got)
