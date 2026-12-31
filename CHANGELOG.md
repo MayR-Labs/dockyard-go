@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `dockyard update` names a command that finds a new version right away. `scoop update dockyard` alone says that the old one is the latest for up to three hours. Now it is `scoop update scoop dockyard`, and with Homebrew `brew update && brew upgrade dockyard`.
+
+## [0.8.0] - 2026-12-31
+
 ### Added
 
 - **A signature from a photo can be kept** also if there was no paper that Dockyard could take away, such as a picture that is see-through already.

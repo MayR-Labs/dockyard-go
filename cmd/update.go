@@ -117,9 +117,11 @@ func upgrade(exe string) string {
 	p := strings.ToLower(strings.ReplaceAll(exe, `\`, "/"))
 	switch {
 	case strings.Contains(p, "/caskroom/") || strings.Contains(p, "/cellar/"):
-		return "brew upgrade dockyard"
+		return "brew update && brew upgrade dockyard" // it looks by itself only once in a while
 	case strings.Contains(p, "/scoop/"):
-		return "scoop update dockyard"
+		// With its own name in it, Scoop reads its lists first. Without, it does so
+		// only every three hours, and calls an old version the latest until then
+		return "scoop update scoop dockyard"
 	case strings.Contains(p, "/winget/"):
 		return "winget upgrade MayRLabs.Dockyard"
 	case strings.Contains(p, "/go/bin/"):

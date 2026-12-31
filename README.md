@@ -112,6 +112,13 @@ scoop bucket add mayr-labs https://github.com/MayR-Labs/scoop-bucket
 scoop install dockyard
 ```
 
+For a newer version later, name Scoop too. Otherwise it reads its lists only every three hours, and calls an old version the latest until then:
+
+```powershell
+scoop update scoop dockyard
+dockyard
+```
+
 With the **install script** (Linux, macOS), which checks the SHA-256 of what it downloads:
 
 ```bash
