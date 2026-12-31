@@ -36,6 +36,16 @@ await until(() => ui.run(`document.querySelectorAll('.list [data-sort]').length 
 const send = (...links) => new Promise((done) => { const [program, ...rest] = process.argv.slice(2); spawn(program, [...rest, ...links], { env: { ...process.env, DOCKYARD_HOME: home, ...env }, stdio: 'ignore' }).once('exit', done); });
 const outside = () => deep('globalThis.outside ?? []');
 const asks = () => ui.run(`document.querySelector('.arrives_ .link_')?.textContent ?? null`);
+/** The window in front asks. Which one that is, is up to whoever sits at this computer too */
+const asking = (end) => until(async () => {
+  for (const t of (await targets()).filter(isUi)) { const l = await Line.to((x) => x.id === t.id); if (await l.run(`document.querySelector('.arrives_ .link_')?.textContent.endsWith(${JSON.stringify(end)}) === true`)) { use(l); return true; } }
+  return false;
+}, `a window that asks about ${end}`);
+/** The window of a profile */
+const windowOf = (name) => until(async () => {
+  for (const t of (await targets()).filter(isUi)) { const l = await Line.to((x) => x.id === t.id); if ((await l.run(`document.querySelector('.who')?.textContent ?? ''`)).includes(name)) return l; }
+  return null;
+}, `the window of ${name}`);
 const enter = () => ui.key('Enter', 'Enter', 13, 0, '\r');
 const loginOf = (u) => deep(`(() => { const w = electron.webContents.getAllWebContents().find((x) => x.getURL() === ${JSON.stringify(u)}); return w ? ['readprofile01', 'readprofile02', 'identity01', 'login001'].find((l) => w.session === electron.session.fromPartition('persist:' + l)) ?? 'another' : null; })()`);
 const tabs = () => Object.values(state().tabs ?? {}).flat();
@@ -64,26 +74,24 @@ await step('the next link of that site opens there at once', async () => {
 await step('a site that is an app already is guessed: Enter opens it with that login', async () => {
   await deep(`(electron.BaseWindow.getAllWindows().find((w) => w.getTitle().startsWith('Personal')).focus(), true)`);
   await send(`${two}deep`);
-  await until(async () => (await asks())?.endsWith('/deep') || (await Line.to((t) => isUi(t)).then(() => false)), 'the question').catch(async (e) => {
-    // Another window may have been in front, on a computer that somebody uses. Then that one asks
-    for (const t of (await targets()).filter(isUi)) { const l = await Line.to((x) => x.id === t.id); if (await l.run(`Boolean(document.querySelector('.arrives_'))`)) { use(l); return; } }
-    throw e;
-  });
+  await asking('/deep');
   await until(() => ui.run(`document.activeElement?.textContent === 'Open it'`), 'the button');
   await enter();
   await until(async () => (await loginOf(`${two}deep`)) === 'identity01', 'it is the client');
 });
 await step('several links wait for one another, and one may go to another browser', async () => {
   await send(url('a.dockyardother.com', 'first'), url('b.dockyardother.com', 'second'), 'file:///etc/hosts', 'javascript:alert(1)');
+  await asking('/first');
   await until(async () => (await text()).includes('One more link waits'), 'the two of them');
   await ui.run(`(() => { const x = document.querySelector('.arrives_ [aria-label="Open in another browser"]'); x.value = '/Lion.app'; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await until(async () => (await outside()).at(-1) === `/Lion.app|${url('a.dockyardother.com', 'first')}`, 'the other browser has it');
-  await until(async () => (await asks())?.includes('/second'), 'the second one');
+  await asking('/second');
   await ui.key('Escape', 'Escape', 27);
   await until(async () => (await asks()) === null, 'nothing');
   assert.equal(seen.some((x) => /first|second/.test(x)), false, 'neither was opened here');
 });
 await step('a dangerous site doesn’t open: not from a link, not after a jump, not by typing it', async () => {
+  use(await windowOf('Personal'));
   await ui.run(`dockyard.act('openWorkspace', 'spaceone1').catch(() => {})`);
   const first = await ui.run(`dockyard.act('go', ${JSON.stringify(`${one}jump`)})`);
   await until(async () => (await text()).includes('login.dockyardbad.com'), 'the warning after a jump');
@@ -115,7 +123,7 @@ await step('a window that a page opens is stopped too', async () => {
   assert.equal(seen.some((x) => x.includes('/pop')), false);
 });
 await step('a locked profile opens its link once it is unlocked', async () => {
-  const studio = await (async () => { for (const t of (await targets()).filter(isUi)) { const l = await Line.to((x) => x.id === t.id); if ((await l.run(`document.querySelector('.who')?.textContent ?? ''`)).includes('Studio')) return l; } throw new Error('Where is Studio?'); })();
+  const studio = await windowOf('Studio');
   await studio.run(`dockyard.act('setLock', '4711', 15, '').then(() => dockyard.act('lock'))`);
   await until(() => studio.run(`Boolean(document.querySelector('.locked_'))`), 'it is locked');
   await send(url('late.dockyardthird.com', 'later'));
@@ -126,7 +134,7 @@ await step('a locked profile opens its link once it is unlocked', async () => {
   await until(async () => (await loginOf(url('late.dockyardthird.com', 'later'))) === 'readprofile02', 'it is open');
 });
 await step('the settings: what was chosen can be forgotten, and “Open in browser” goes to the other one', async () => {
-  for (const t of (await targets()).filter(isUi)) { const l = await Line.to((x) => x.id === t.id); if ((await l.run(`document.querySelector('.who')?.textContent ?? ''`)).includes('Personal')) use(l); }
+  use(await windowOf('Personal'));
   await click('More');
   await click('Default browser');
   await until(async () => (await text()).includes('Dockyard is your default browser'), 'how it is');
@@ -136,6 +144,12 @@ await step('the settings: what was chosen can be forgotten, and “Open in brows
   await ui.shot('links-settings');
   await click('Forget dockyardthird.com');
   await saved((x) => !Object.keys(x.links.sites).length, 'it is gone');
+  await until(() => ui.run(`document.activeElement === document.body`), 'the button is gone, and the keyboard with it');
+  await ui.key('Escape', 'Escape', 27);
+  await until(() => ui.run(`!document.querySelector('.panel')`), 'Escape closes it all the same');
+  await click('More');
+  await click('Default browser');
+  await until(() => ui.run(`Boolean(document.querySelector('#other-browser'))`), 'the settings again');
   await ui.run(`(() => { const x = document.querySelector('#other-browser'); x.value = '/Lion.app'; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await saved((x) => x.links.other === '/Lion.app', 'the other browser');
   await ui.run(`dockyard.act('outside', 'appapp01')`);

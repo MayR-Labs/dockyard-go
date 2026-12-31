@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.11.0] - Unreleased
 
 ### Added
 
@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - **Fill in five new words** sometimes said that a field was too short, when five short words would have fitted.
+- `Esc` closes a panel also after you clicked something in it that went away, such as the ✕ of a site.
 
 ## [0.10.0] - 2026-12-31
 

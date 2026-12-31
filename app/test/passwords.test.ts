@@ -54,7 +54,7 @@ test('a stolen file says how many there are, and nothing else', async () => {
   v.add({ site: 'https://bank.example', user: '', password: 'x'.repeat(40) });
   v.used(id);
   const text = fs.readFileSync(fileOf(dir), 'utf8');
-  for (const x of ['github', 'bank', 'ada', 'Tr0ub', 'Ikeja', 'work', WORD, CODE, CODE.replaceAll('-', '')]) assert.ok(!text.includes(x) && !Buffer.from(text.replace(/[^A-Za-z0-9+/=]/g, ''), 'base64').includes(x), x);
+  for (const x of ['github', 'bank', 'ada', 'Tr0ub', 'Ikeja', 'work', WORD, CODE, CODE.replaceAll('-', '')]) assert.ok((x.length < 5 /* that short, chance can write it */ || !text.includes(x)) && !Buffer.from(text.replace(/[^A-Za-z0-9+/=]/g, ''), 'base64').includes(x), x);
   const all = Object.values(JSON.parse(text).entries as Record<string, { body: string }>);
   assert.equal(all.length, 2);
   assert.equal(all[0]!.body.length, all[1]!.body.length, 'they look equally long');

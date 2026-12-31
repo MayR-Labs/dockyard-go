@@ -54,7 +54,8 @@ export async function stop() {
   // Windows has no such signal: it would end the app in the middle of its work
   if (process.platform === 'win32') { const main = await Line.to(isUi); void main.send('Runtime.evaluate', { expression: `dockyard.act('quit')` }); }
   else child.kill('SIGTERM');
-  await Promise.race([gone, wait(8000).then(() => { throw new Error('Dockyard did not quit'); })]);
+  // Its windows are gone in a moment, but on a busy computer the system took 13 seconds to end the program
+  await Promise.race([gone, wait(30_000).then(() => { throw new Error('Dockyard did not quit'); })]);
 }
 export const targets = async () => (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).filter((t) => t.type === 'page');
 export class Line {

@@ -240,6 +240,18 @@ export function Panel({ name, place, at, close, dim, children }: { name: string;
       first?.focus();
     }
   };
+  // A button that goes away when it is clicked takes the keyboard with it. The next key brings it back to the panel on top
+  const last = useRef(key);
+  last.current = key;
+  useEffect(() => {
+    const lost = (e: KeyboardEvent) => {
+      if (document.activeElement !== document.body || [...document.querySelectorAll('.panel')].at(-1) !== box.current) return;
+      box.current!.focus();
+      last.current(e);
+    };
+    window.addEventListener('keydown', lost);
+    return () => window.removeEventListener('keydown', lost);
+  }, []);
   return (
     <>
       <button class={`scrim ${dim ? 'dim' : 'low'}`} aria-label="Close" tabIndex={-1} onClick={close} />
