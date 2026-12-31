@@ -433,13 +433,17 @@ func dressMac(at, version string) error {
 // macLinks says that the app opens the links of the web. macOS offers those that do as the default browser
 const macLinks = "\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>Viewer</string>\n\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>Web address</string>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>http</string>\n\t\t\t\t<string>https</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n"
 
+// macWhere is what macOS shows when it asks whether Dockyard may know where the Mac is
+const macWhere = "\t<key>NSLocationUsageDescription</key>\n\t<string>" + whereAsks + "</string>\n\t<key>NSLocationWhenInUseUsageDescription</key>\n\t<string>" + whereAsks + "</string>\n"
+const whereAsks = "A site that you allowed wants to know where you are. Dockyard asks you for each site."
+
 func browserMac(plist []byte) ([]byte, error) {
 	const end = "</dict>\n</plist>"
 	at := bytes.LastIndex(plist, []byte(end))
-	if at < 0 || bytes.Contains(plist, []byte("CFBundleURLTypes")) {
-		return nil, errors.New("this engine describes itself in another way: its links")
+	if at < 0 || bytes.Contains(plist, []byte("CFBundleURLTypes")) || bytes.Contains(plist, []byte("NSLocation")) {
+		return nil, errors.New("this engine describes itself in another way: its links, or where it is")
 	}
-	return slices.Concat(plist[:at], []byte(macLinks), plist[at:]), nil
+	return slices.Concat(plist[:at], []byte(macLinks), []byte(macWhere), plist[at:]), nil
 }
 
 // DataDir has the apps, the logins and the settings of the person

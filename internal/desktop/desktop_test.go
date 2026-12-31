@@ -61,7 +61,7 @@ func TestOtherApps(t *testing.T) {
 func TestMacLinks(t *testing.T) {
 	const before = "<plist version=\"1.0\">\n<dict>\n\t<key>A</key>\n\t<dict>\n\t</dict>\n"
 	b, err := browserMac([]byte(before + "</dict>\n</plist>\n"))
-	if err != nil || string(b) != before+macLinks+"</dict>\n</plist>\n" {
+	if err != nil || string(b) != before+macLinks+macWhere+"</dict>\n</plist>\n" {
 		t.Errorf("it is %s, %v", b, err)
 	}
 	if _, err := browserMac(b); err == nil {

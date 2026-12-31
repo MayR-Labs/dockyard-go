@@ -2,6 +2,7 @@
 
 import { cleanName, isId, list, newId, num, oneOf, rec, str, bool } from './read.ts';
 import { addressFrom, hostOf } from './web.ts';
+import { type Place, readPlace } from './weather.ts';
 
 /** Where a search goes. The words are put at the end */
 export const ENGINES = {
@@ -28,8 +29,12 @@ export interface Browse {
   history: boolean;
   /** Two fingers to the side go back and forward */
   swipe: boolean;
+  /** What a site is told that may know where somebody is: where this computer is, or a town */
+  where: 'here' | 'town';
+  /** The town for that. Null: the one of the weather */
+  town: Place | null;
 }
-export const USUAL_BROWSE: Browse = { links: 'here', engine: 'google', days: 1, history: true, swipe: true };
+export const USUAL_BROWSE: Browse = { links: 'here', engine: 'google', days: 1, history: true, swipe: true, where: 'here', town: null };
 export const DAYS = [1, 7, 0] as const;
 /** In one workspace. More are too many to find anything in */
 export const MOST_TABS = 30;
@@ -37,7 +42,7 @@ const LONGEST = 4000;
 
 export function readBrowse(raw: unknown, was: Browse): Browse {
   const b = rec(raw);
-  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: oneOf(b.engine, Object.keys(ENGINES) as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history), swipe: bool(b.swipe, was.swipe) };
+  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: oneOf(b.engine, Object.keys(ENGINES) as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history), swipe: bool(b.swipe, was.swipe), where: oneOf(b.where, ['here', 'town'], was.where), town: 'town' in b ? readPlace(b.town) : was.town };
 }
 
 export const isPage = (url: unknown): url is string => typeof url === 'string' && url.length <= LONGEST && /^https?:\/\/[^/]/i.test(url);

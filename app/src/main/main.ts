@@ -98,7 +98,7 @@ function start(): void {
   });
   ipcMain.on('page:said', (e, what: unknown) => { e.returnValue = front(e) ? dockyard.asks.said(e.sender, String(what)) : 'denied'; });
   ipcMain.handle('page:may', (e) => (front(e) ? dockyard.asks.notify(e.sender) : 'denied'));
-  ipcMain.handle('page:where', (e) => (front(e) ? dockyard.asks.where(e.sender) : 'no'));
+  ipcMain.handle('page:where', (e, again: unknown) => (front(e) ? dockyard.asks.where(e.sender, again === true) : 'no'));
   // Two fingers to the side
   ipcMain.handle('page:turns', (e) => { const h = e.sender.navigationHistory; return dockyard.state.browse.swipe && front(e) ? { back: h.canGoBack(), forward: h.canGoForward() } : null; });
   ipcMain.on('page:turn', (e, by: unknown) => { const h = e.sender.navigationHistory; if (!dockyard.state.browse.swipe || !front(e)) return; if (by === -1 && h.canGoBack()) h.goBack(); else if (by === 1 && h.canGoForward()) h.goForward(); });

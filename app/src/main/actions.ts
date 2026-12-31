@@ -9,6 +9,7 @@ import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
 import { isArt, isColor } from '../shared/read.ts';
 import { formatOf, showsOf } from '../shared/data.ts';
+import { placeFrom } from '../shared/weather.ts';
 import { addressFrom, hostOf, onTheWeb, samePage, sameSite } from '../shared/web.ts';
 import type { Layout, Part } from '../shared/view.ts';
 import { sourceOf } from './source.ts';
@@ -367,6 +368,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     allowed: () => to.asks.all(w.profile),
     allow: (login: unknown, site: unknown, what: unknown, yes: unknown) => to.asks.set(w.profile, String(login), String(site), String(what), typeof yes === 'boolean' ? yes : null),
     forgetAllowed: (site: unknown) => to.asks.forget(w.profile, typeof site === 'string' ? site : null),
+    whereState: () => to.asks.here.state(),
+    whereSettings: () => void shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices'),
     answerSite: (id: unknown, text: unknown, quiet: unknown) => to.asks.answer(w.profile, String(id), text, quiet === true),
     // ---------- the browser of the computer ----------
     openLink: (id: unknown, how: unknown) => to.links.answer(String(id), (how ?? {}) as LinkAnswer),
@@ -704,7 +707,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const from = s().me.photos;
       return from === 'none' ? null : to.photos.of(from, x.id, x.home.skip);
     },
-    places: (q: string) => to.online.places(String(q)),
+    places: (q: string) => { const at = placeFrom(String(q)); return at ? [at] : to.online.places(String(q)); },
     async rates() {
       const old = s().kit.rates as Rates | undefined;
       const now = await to.online.rates(old?.of?.USD === 1 ? old : null);

@@ -28,7 +28,11 @@ With two fingers on a trackpad, a swipe to the right goes back and one to the le
 
 A site asks before it uses your location, your camera, your microphone, what you copied or your music devices, and in a tab also before it notifies you. The button beside the address shows your answers for that site, and **More → Site permissions** those for all sites. An app may notify you from the start, and has a setting for that.
 
-On a Mac, Dockyard can't find out where you are. A site that you allow is told the town or city that you choose, the same as for the weather on Home. It is rounded to about a kilometre, and the site is told that it may be 10 km off.
+### Where you are
+
+A site that you allow is told where your computer is. On a Mac, macOS asks you too: the first time, and once more after each update of Dockyard, because Dockyard has no certificate from Apple that macOS could know it by. You can change that answer in the settings of macOS, under **Privacy & Security → Location Services**. Dockyard writes down nowhere where you are.
+
+If you would rather say less, choose **A town** under **More → Site permissions**. Sites are then told the middle of that town, and that it may be 10 km off. It is the one of the weather on Home, unless you choose another one for sites. Type its name, or two numbers of a map such as `6.45, 3.39`. The town is also what a site is told when your computer can't find out where it is.
 
 ## Which login a tab has
 

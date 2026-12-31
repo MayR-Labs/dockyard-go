@@ -107,7 +107,7 @@ export interface View {
   weekly: WeeklyView;
 }
 /** A page asks for words, or for the place that it is told. `often`: it can be told to stop */
-export interface SiteAsk { id: string; host: string; kind: 'words' | 'place'; message: string; value: string; often: boolean }
+export interface SiteAsk { id: string; host: string; kind: 'words' | 'place'; /** Of a place: why this computer didn't say where it is, or nothing */ message: string; value: string; often: boolean }
 /** What a site was allowed, or not, and as whom somebody was there */
 export interface AllowedView extends Answer { who: string }
 export interface LockView { on: boolean; locked: boolean; /** Only digits */ pin: boolean; minutes: number; /** No other guess is taken before this */ until: number; /** Links that open once it is unlocked */ waits: number }

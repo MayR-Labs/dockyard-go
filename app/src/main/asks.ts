@@ -7,6 +7,7 @@ import { newId } from '../shared/read.ts';
 import type { AllowedView, SiteAsk } from '../shared/view.ts';
 import { hostOf } from '../shared/web.ts';
 import type { Dockyard } from './dockyard.ts';
+import { Here } from './here.ts';
 import { openerOf } from './page.ts';
 
 interface Open { profile: string; wc: WebContents; ask: SiteAsk; done: (x: string | null) => void }
@@ -23,6 +24,8 @@ export class Asks {
   readonly #times = new WeakMap<WebContents, number>();
   readonly #quiet = new WeakSet<WebContents>();
   readonly #heard = new WeakSet<WebContents>();
+
+  readonly here = new Here();
 
   constructor(to: Dockyard) { this.#to = to; }
 
@@ -74,23 +77,30 @@ export class Asks {
     return this.#put(wc, { kind: 'words', message: String(message ?? '').slice(0, LONG), value: String(value ?? '').slice(0, LONG), often: n > 2 });
   }
 
+  /** The town for sites, or else the one of the weather */
+  get #town() { return this.#to.state.browse.town ?? this.#to.state.me.place; }
+
   /**
-   * The engine can't find out where a Mac is: it asks nobody, and waits until the page gives up. Elsewhere it may.
-   * So a site is told the place that somebody chose, the same as for the weather.
+   * Where somebody is, once they allowed it. A Mac is asked itself, because the engine never asks it. Elsewhere the engine
+   * finds out, and `again` is when it couldn't. A town is there for those who would rather say only that, and for when nothing else works.
    */
-  async where(wc: WebContents): Promise<Where> {
+  async where(wc: WebContents, again = false): Promise<Where> {
     const at = this.#to.tabs.placeOf(wc);
     const site = originOf(wc.getURL());
     if (!at || !site) return 'no';
-    const place = () => this.#to.state.me.place;
     const mac = process.platform === 'darwin';
-    const now = place();
-    if (!(await this.#to.ask(wc, [answerKey(at.login, site, 'geolocation')], `${hostOf(site)} wants to ${MAY.geolocation[1]}`, now ? `Dockyard tells it the place that you chose: ${now.name}.` : mac ? 'If you allow it, you choose the place that it is told.' : ''))) return 'no';
-    if (!place()) {
-      if (!mac) return 'engine';
-      await this.#put(wc, { kind: 'place', message: '', value: '', often: false });
-    }
-    const p = place();
+    const here = this.#to.state.browse.where === 'here';
+    const town = this.#town;
+    if (!(await this.#to.ask(wc, [answerKey(at.login, site, 'geolocation')], `${hostOf(site)} wants to ${MAY.geolocation[1]}`, here ? `It is told where this ${mac ? 'Mac' : 'computer'} is.` : town ? `It is told the town that you chose: ${town.name}.` : 'If you allow it, you choose the town that it is told.'))) return 'no';
+    let why = '';
+    if (here && !mac && !again) return 'engine';
+    if (here && mac) {
+      const x = await this.here.find();
+      if (x.is === 'yes') return { lat: x.lat, lon: x.lon, near: x.near };
+      why = x.is;
+    } else if (here) why = 'lost';
+    if (!this.#town) await this.#put(wc, { kind: 'place', message: why, value: '', often: false });
+    const p = this.#town;
     return p ? { lat: p.lat, lon: p.lon, near: NEAR } : 'none';
   }
 

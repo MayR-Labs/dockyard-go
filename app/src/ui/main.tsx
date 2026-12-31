@@ -335,7 +335,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'links' && <LinksPanel v={v} close={close} />}
       {over === 'allowed' && <SitesPanel v={v} close={close} />}
       {whole && <PageAddress a={whole} out={more.out} close={close} allowed={() => more.allowed(whole.id)} />}
-      {site && <SitePanel key={site.id} a={site} tab={w.tabs.includes(site as TabView) || site === v.peek} close={close} all={() => setOver('allowed')} />}
+      {site && <SitePanel key={site.id} v={v} a={site} tab={w.tabs.includes(site as TabView) || site === v.peek} close={close} all={() => setOver('allowed')} />}
       {over === 'lock' && <LockPanel v={v} close={close} locked={() => void act('lock')} />}
       {over === 'profiles' && <Profiles v={v} close={close} lock={() => setOver('lock')} identities={() => setOver('identities')} />}
       {over === 'identities' && <IdentitiesPanel v={v} close={close} />}

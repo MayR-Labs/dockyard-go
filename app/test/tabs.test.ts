@@ -4,6 +4,7 @@ import { LOCK_AFTER, readLocks, waitAfter } from '../src/shared/lock.ts';
 import { firstState, readState } from '../src/shared/model.ts';
 import { around, plain, search } from '../src/shared/search.ts';
 import { goalOf, isSearch, MOST_TABS, readBrowse, readTabs, readVisits, searchFor, suggested, USUAL_BROWSE, visited } from '../src/shared/tabs.ts';
+import { placeFrom } from '../src/shared/weather.ts';
 import { EVERY, isDue, isLate, isOffered, KEEP, OFFER_AFTER, OFFER_AGAIN, outdated, weeklyName } from '../src/shared/weekly.ts';
 
 const DAY = 86_400_000;
@@ -50,7 +51,7 @@ test('tabs, locks and settings of them survive being read again', () => {
   const s = firstState();
   const w = s.profiles[0]!.workspaces[0]!.id;
   s.tabs = { [w]: [{ id: 'tabone1', url: 'https://a.example/', name: 'A', login: 'login001', at: 5 }] };
-  s.browse = { links: 'browser', engine: 'ecosia', days: 7, history: false, swipe: false };
+  s.browse = { links: 'browser', engine: 'ecosia', days: 7, history: false, swipe: false, where: 'town', town: { name: 'Jos, Nigeria', lat: 9.92, lon: 8.89 } };
   s.locks = { [s.profiles[0]!.id]: { salt: 'a'.repeat(32), hash: 'b'.repeat(64), recovery: 'c'.repeat(64), pin: false, minutes: 0, wrong: 0, until: 0 } };
   const again = readState(JSON.parse(JSON.stringify(s)))!;
   assert.deepEqual([again.tabs, again.browse, again.locks], [s.tabs, s.browse, s.locks]);
@@ -90,4 +91,9 @@ test('only old backups of this computer are deleted', () => {
   assert.equal(mine[0], 'Dockyard weekly, Ada Mac, 2026-01-01.dockyard-backup');
   const others = [weeklyName('Bo', new Date(2020, 0, 1)), 'Dockyard weekly, Ada Mac, old.dockyard-backup', 'taxes.pdf', `${mine[0]} copy`, 'Dockyard 2020-01-01.dockyard-backup'];
   assert.deepEqual(outdated([...others, ...mine.toReversed()], 'Ada: Mac'), mine.slice(0, 2));
+});
+
+test('a town can be two numbers of a map', () => {
+  assert.deepEqual(placeFrom(' 6.4512, -3.39 '), { name: '6.45, -3.39', lat: 6.45, lon: -3.39 });
+  for (const no of ['Lagos', '6.45', '96, 3', '6.45, 200', '1, 2, 3', '']) assert.equal(placeFrom(no), null, no);
 });

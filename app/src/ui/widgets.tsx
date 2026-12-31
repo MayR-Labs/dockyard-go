@@ -43,7 +43,8 @@ export function WeatherChip({ me }: { me: Me }) {
   return <><SkyIcon sky={sky} night={!w.now.day} /><b>{degrees(w.now.temp, me.fahrenheit)}</b><span class="word_">{says}</span></>;
 }
 
-export function PlaceField({ me, first = false }: { me: Me; first?: boolean }) {
+/** A town, by its name or by two numbers of a map */
+export function TownField({ value, pick, first = false, name = 'Town or city' }: { value: Place | null; pick: (p: Place) => void; first?: boolean; name?: string }) {
   const [text, setText] = useState('');
   const [all, setAll] = useState<Place[] | null>(null);
   const [bad, setBad] = useState(false);
@@ -55,17 +56,26 @@ export function PlaceField({ me, first = false }: { me: Me; first?: boolean }) {
     const t = setTimeout(() => void act('places', text).then((x) => { if (last.current === text) setAll(x as Place[]); }, () => { if (last.current === text) { setAll(null); setBad(true); } }), 350);
     return () => clearTimeout(t);
   }, [text]);
-  const pick = (place: Place | null) => { setText(''); setAll(null); void changeMe({ place }); };
+  const choose = (p: Place) => { setText(''); setAll(null); pick(p); };
+  return (
+    <>
+      <form onSubmit={(e) => { e.preventDefault(); if (all?.[0]) choose(all[0]); }}>
+        <input class="field" data-first={first || undefined} aria-label={name} placeholder={value ? value.name : 'Your town or city'} value={text} autocomplete="off" spellcheck={false} onInput={(e) => setText(e.currentTarget.value)} />
+      </form>
+      {all?.map((p) => <button key={`${p.lat} ${p.lon}`} type="button" class="spot_" onClick={() => choose(p)}>{p.name}</button>)}
+      {all && !all.length && <p class="hint">No place with that name. Two numbers of a map work too, such as 6.45, 3.39.</p>}
+      {bad && <p class="hint">The places couldn’t be looked up. Is there internet?</p>}
+    </>
+  );
+}
+
+export function PlaceField({ me, first = false }: { me: Me; first?: boolean }) {
+  const pick = (place: Place | null) => void changeMe({ place });
   return (
     <div class="place_">
-      <form onSubmit={(e) => { e.preventDefault(); if (all?.[0]) pick(all[0]); }}>
-        <input class="field" data-first={first || undefined} aria-label="Town or city" placeholder={me.place ? me.place.name : 'Your town or city'} value={text} autocomplete="off" spellcheck={false} onInput={(e) => setText(e.currentTarget.value)} />
-      </form>
-      {all?.map((p) => <button key={`${p.lat} ${p.lon}`} class="spot_" onClick={() => pick(p)}>{p.name}</button>)}
-      {all && !all.length && <p class="hint">No place with that name.</p>}
-      {bad && <p class="hint">The places couldn’t be looked up. Is there internet?</p>}
+      <TownField value={me.place} pick={pick} first={first} />
       {me.place ? <Choice title="Temperature" value={me.fahrenheit} options={[['Celsius', false], ['Fahrenheit', true]]} pick={(fahrenheit) => void changeMe({ fahrenheit })} /> : null}
-      <p class="hint">Dockyard never looks up where you are, and a site is told this place only if you allow it. Dockyard asks <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a> about the place you choose, and they see your internet address, as any site does.{me.place && <> <button class="link" onClick={() => pick(null)}>Forget this place</button></>}</p>
+      <p class="hint">The weather doesn’t look up where you are. It asks <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a> about the place you choose, and they see your internet address, as any site does.{me.place && <> <button class="link" onClick={() => pick(null)}>Forget this place</button></>}</p>
     </div>
   );
 }

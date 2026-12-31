@@ -2,7 +2,7 @@
 
 import { list, num, rec, str } from './read.ts';
 
-/** A place that the person chose by name, also for sites that may know it. Dockyard never looks up where they are */
+/** A place that the person chose by name, for the weather, or for sites that may know it */
 export interface Place { name: string; lat: number; lon: number }
 export type Sky = 'clear' | 'some' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
 export interface Weather {
@@ -19,6 +19,12 @@ export function readPlace(raw: unknown): Place | null {
   const [lat, lon] = [num(p.lat, Number.NaN), num(p.lon, Number.NaN)];
   const name = str(p.name, '').replace(/\s+/g, ' ').trim().slice(0, 80);
   return name && Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { name, lat: near(lat), lon: near(lon) } : null;
+}
+
+/** Two numbers, as a map shows them: 6.45, 3.39. For a village that has no name here */
+export function placeFrom(text: string): Place | null {
+  const n = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(text);
+  return n && readPlace({ name: `${near(Number(n[1]))}, ${near(Number(n[2]))}`, lat: Number(n[1]), lon: Number(n[2]) });
 }
 
 const [GEO, API] = ['https://geocoding-api.open-meteo.com/v1/search', 'https://api.open-meteo.com/v1/forecast'];

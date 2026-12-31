@@ -7,7 +7,7 @@ const web = await new Promise((done) => { const s = http.createServer((q, r) => 
 const url = `http://127.0.0.1:${web.address().port}`;
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 begin(usual(one, two));
-await start({}, ['--inspect=0']);
+await start({ DOCKYARD_TEST_WHERE: '6.5244,3.3792,42' }, ['--inspect=0']);
 const main = await Line.to(isUi);
 use(main);
 await ui.ready();
@@ -58,20 +58,41 @@ await step('a site in a tab asks before it notifies, and only after a click', as
   await says('The boat is here');
   await ui.key('Escape', 'Escape', 27); await shut();
 });
-await step('where somebody is: the place that they chose, if they allow it', async () => {
-  await main.run(`dockyard.act('saveMe', { place: { name: 'Lagos, Nigeria', lat: 6.45, lon: 3.39 } })`);
-  const got = await page.run(`new Promise((r) => navigator.geolocation.getCurrentPosition((p) => r([p.coords.latitude, p.coords.longitude, p.coords.accuracy]), (e) => r(e.message)))`);
-  assert.deepEqual(got, [6.45, 3.39, 10_000]);
-  assert.match((await deep('globalThis.asked')).at(-1), /know where you are \/ Dockyard tells it the place that you chose: Lagos, Nigeria/);
+const where = () => page.run(`new Promise((r) => navigator.geolocation.getCurrentPosition((p) => r([p.coords.latitude, p.coords.longitude, p.coords.accuracy]), (e) => r(e.code)))`);
+const mac = process.platform === 'darwin';
+if (mac) await step('where somebody is, as macOS says it', async () => {
+  assert.deepEqual(await where(), [6.5244, 3.3792, 42]);
+  assert.match((await deep('globalThis.asked')).at(-1), /know where you are \/ It is told where this Mac is/);
   assert.equal(await page.run(`navigator.permissions.query({ name: 'geolocation' }).then((x) => x.state)`), 'granted');
 });
-if (process.platform === 'darwin') await step('without a place, it is asked for', async () => {
+await step('or only the town that they chose', async () => {
+  await main.run(`dockyard.act('saveMe', { place: { name: 'Lagos, Nigeria', lat: 6.45, lon: 3.39 } })`);
+  await main.run(`dockyard.act('browse', { where: 'town' })`);
+  assert.deepEqual(await where(), [6.45, 3.39, 10_000], 'the one of the weather');
+  await main.run(`dockyard.act('browse', { town: { name: 'Jos, Nigeria', lat: 9.92, lon: 8.89 } })`);
+  assert.deepEqual(await where(), [9.92, 8.89, 10_000], 'one that is only for sites');
+  await saved((s) => s.browse.town?.name === 'Jos, Nigeria' && s.me.place?.name === 'Lagos, Nigeria', 'both of them');
+});
+if (mac) await step('the town is there for when macOS doesn’t say it, and is asked for if there is none', async () => {
+  await deep(`(process.env.DOCKYARD_TEST_WHERE = 'no', true)`);
+  await main.run(`dockyard.act('browse', { where: 'here' })`);
+  assert.deepEqual(await where(), [9.92, 8.89, 10_000]);
+  await main.run(`dockyard.act('browse', { town: null })`);
   await main.run(`dockyard.act('saveMe', { place: null })`);
-  const got = page.run(`new Promise((r) => navigator.geolocation.watchPosition((p) => r(p.coords.latitude), (e) => r(e.code)))`);
-  await says('Which place should sites be told?');
+  let got = where();
+  await says('macOS doesn’t let Dockyard know where this Mac is');
   await calm(); await ui.shot('asks-place');
   await click('Not now');
   assert.equal(await got, 2);
+  got = where();
+  await says('Which town should sites be told?');
+  await until(() => ui.run(`document.activeElement?.getAttribute('aria-label') === 'Town or city'`), 'the field');
+  await ui.type('6.45, 3.39');
+  await until(() => ui.run(`document.querySelector('.spot_')?.textContent === '6.45, 3.39'`), 'the place');
+  await ui.key('Enter', 'Enter', 13, 0, '\r');
+  assert.deepEqual(await got, [6.45, 3.39, 10_000]);
+  await saved((s) => s.browse.town?.lat === 6.45, 'the town');
+  await shut();
 });
 await step('what a site may do is behind a button, and can be changed', async () => {
   await click('Permissions of this site');

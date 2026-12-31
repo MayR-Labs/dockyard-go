@@ -65,5 +65,6 @@ fs.cpSync(`${pdfjs}/cmaps`, `${out}/pdf/cmaps`, { recursive: true });
 fs.cpSync(`${pdfjs}/standard_fonts`, `${out}/pdf/fonts`, { recursive: true });
 fs.cpSync(`${pdfjs}/iccs`, `${out}/pdf/iccs`, { recursive: true });
 fs.cpSync(`${pdfjs}/wasm`, `${out}/pdf/wasm`, { recursive: true, filter: (f) => !/quickjs|nowasm/i.test(f) });
+fs.copyFileSync('src/native/where.node', `${out}/where.node`); // native.mjs makes it
 fs.cpSync('assets', out, { recursive: true });
 fs.writeFileSync(`${out}/package.json`, `${JSON.stringify({ name: 'dockyard', productName: 'Dockyard', version: '0.0.0', main: 'main.mjs' })}\n`);
