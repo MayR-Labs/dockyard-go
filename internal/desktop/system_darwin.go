@@ -36,8 +36,17 @@ func sign(at string) error {
 
 func verify(at string) error { return run("/usr/bin/codesign", "--verify", "--deep", "--strict", at) }
 
-func register(string, string) error { return nil } // the Finder and Spotlight look for themselves
-func unregister() error             { return nil }
+const services = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+
+// register tells macOS that the app is there and opens links, so that it is one of
+// the browsers to choose from at once. Without it that comes with the first start,
+// so it is no reason to fail.
+func register(at, _ string) error {
+	_ = run(services, "-f", at)
+	return nil
+}
+
+func unregister() error { return nil } // macOS sees that the app is gone
 
 // Open starts the app, or brings it to the front
 func (a *App) Open() error {
