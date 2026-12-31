@@ -61,7 +61,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 **For the work itself**
 
 - **🏠 Home** in every workspace: it greets you by name over a photo, with the time, one aim for today and a quote. The weather and your calendar are in the corner, and tasks, notes and a Pomodoro open from small buttons, so it stays calm. The photos come with Dockyard. If you choose so, a new landscape of Wikimedia Commons comes each day, or your own photos. Home asks the internet for nothing until you choose a town, a calendar or online photos.
-- **🕰️ Home as you want it.** A digital clock, six dials, a percentage or the time in words. Seconds, AM and PM, seven ways to write the date, how much of the day, week, month and year is over, and a mantra. On the holidays that you choose, from New Year to Christmas, it dresses up. [docs/home.md](docs/home.md).
+- **🕰️ Home as you want it.** A digital clock, six dials, a percentage or the time in words. Seconds, AM and PM, six ways to write the date, how much of the day, week, month and year is over, and a mantra. On the holidays that you choose, from New Year to Christmas, it dresses up. [docs/home.md](docs/home.md).
 - **⏳ A timer.** One click for an hour, or type `timer 1h 20m` or `20 min tea` in `⌘K`. It rings when the time is up, and goes on if Dockyard was closed.
 - **🍅 Pomodoro**, with rounds, breaks and a sound as you like them, and the minutes you did each day.
 - **🎯 Focus mode** hides the apps you marked and keeps notifications quiet until you are done.

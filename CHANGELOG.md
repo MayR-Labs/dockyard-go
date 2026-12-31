@@ -4,27 +4,29 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.10.0] - 2026-12-31
 
 ### Added
 
 - **Identities.** An app or a whole workspace can be somebody else than the rest of the profile: a second Gmail, a client, a test account. Choose it when you add one, and switch it later with a right-click. A small face on the icon shows which apps are not the main identity. [How it works](docs/logins.md).
 - **A screen for identities**, under **More → Identities**: names, pictures, which apps use them, and signing out of everything at once.
 - **Pictures for profiles and identities.** Your own, or a face that Dockyard draws. They are made on your computer.
-
-- **Peek.** Hold Shift and click a link to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [How it works](docs/tabs.md#peek).
-- **Split view with three or four apps.** Add one with the button above a page, or with “Open beside”.
-- **A timer**, without rounds or breaks. One click starts an hour, and `⌘K` knows “timer 1h 20m” and “20 min tea”. If you arranged your top bar before, put it in there with a right-click. It is also on Home, under the three dots, and on `⌥⌘R` or `Alt+R`.
-- **A Home that you can change**: digital, analogue with six dials, percent or words, with seconds, AM and PM, a `:` that blinks, and seven choices for the date. It can show how much of the day, week, month and year is over, and a mantra. [All of it](docs/home.md).
-- **Home dresses up on holidays**, if you want: New Year, Lunar New Year, Valentine's Day, Women's Day, St Patrick's Day, Easter, Eid, Earth Day, Halloween, Hanukkah and Christmas. You choose which ones.
+- **Peek.** Hold Shift and click a link, or right-click it, to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [How it works](docs/tabs.md#peek).
+- **Split view with three or four apps.** Add one with the button above a page, or with “Open beside”. The lines between them can be dragged.
+- **A timer**, without rounds or breaks. One click starts an hour, and `⌘K` knows “timer 1h 20m” and “20 min tea”. It goes on when Dockyard is closed. You find it on Home, under the three dots, and with `⌥⌘R`, or `Alt+R` on Windows and Linux. If you have used Dockyard before, right-click the top bar to put it in there. [How it works](docs/home.md#the-timer).
+- **A clock as you like it on Home**: digital, analogue with six dials, percent, or in words. With seconds, AM and PM, a `:` that blinks, four kinds of letters, three sizes, and six ways to write the date. [All of it](docs/home.md).
+- **How much of the day, the week, the month and the year is over**, and **a mantra**, on Home. With several mantras, every day has another one.
+- **Home dresses up on holidays**, if you want: New Year, Lunar New Year, Valentine's Day, Women's Day, St Patrick's Day, Easter, Eid, Earth Day, Halloween, Hanukkah and Christmas. None is on until you choose it, and you can see each one first. [When they are](docs/home.md#holidays).
 
 ### Changed
 
-- **The page about Dockyard** says what it can do and opens it, shows how in steps with the keys of your computer, and answers what people ask, with a search.
-- **The apps of a profile share one login**, as in a browser. Sign in to Gmail, and Google Docs knows you too. Apps that you have already keep the login they have. Dockyard offers to sort them out, and then most sites stay signed in.
+- **The apps of a profile share one login**, as in a browser. Sign in to Gmail, and Google Docs knows you too. Apps that you have already keep the login they have, and nothing is signed out. Dockyard offers to sort them out, and then most sites stay signed in.
 - **Sign out** clears only the site of that app, and not all that shares its login.
 - Removing an app leaves you signed in to its site. **Remove and sign out** does both.
 - Tabs and pages for later are signed in as the app or the workspace that they come from. Searches still have a login of their own, so what you click in the results opens in a new tab.
+- **The page about Dockyard** shows what it can do and opens it, explains how in steps with the keys of your computer, and answers what people ask, with a search.
+- The settings of Home are in groups, and each clock is shown as it will look.
+- `⌘;` goes to the next side of a split, however many there are.
 
 ## [0.9.0] - 2026-12-31
 
