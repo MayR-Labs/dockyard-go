@@ -123,7 +123,9 @@ jobs:
             Windows)
               export MSYS_NO_PATHCONV=1
               reg query 'HKCU\Software\RegisteredApplications' /v Dockyard
-              reg query 'HKCU\Software\Classes\DockyardURL\shell\open\command' /ve | tee /dev/stderr | grep -q '"%1"' ;;
+              open="$(reg query 'HKCU\Software\Classes\DockyardURL\shell\open\command' /ve)"
+              echo "$open"
+              grep -q '"%1"' <<< "$open" ;;
           esac
 
       - name: Use it
