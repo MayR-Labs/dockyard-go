@@ -2,7 +2,7 @@
 
 import { list, num, rec, str } from './read.ts';
 
-/** A place that the person chose by name. Dockyard never asks where they are */
+/** A place that the person chose by name, also for sites that may know it. Dockyard never looks up where they are */
 export interface Place { name: string; lat: number; lon: number }
 export type Sky = 'clear' | 'some' | 'cloud' | 'fog' | 'rain' | 'snow' | 'storm';
 export interface Weather {

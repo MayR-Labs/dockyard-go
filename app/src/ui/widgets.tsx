@@ -65,7 +65,7 @@ export function PlaceField({ me, first = false }: { me: Me; first?: boolean }) {
       {all && !all.length && <p class="hint">No place with that name.</p>}
       {bad && <p class="hint">The places couldn’t be looked up. Is there internet?</p>}
       {me.place ? <Choice title="Temperature" value={me.fahrenheit} options={[['Celsius', false], ['Fahrenheit', true]]} pick={(fahrenheit) => void changeMe({ fahrenheit })} /> : null}
-      <p class="hint">Dockyard never looks up where you are. It asks <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a> about the place you choose, and they see your internet address, as any site does.{me.place && <> <button class="link" onClick={() => pick(null)}>Forget this place</button></>}</p>
+      <p class="hint">Dockyard never looks up where you are, and a site is told this place only if you allow it. Dockyard asks <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo</a> about the place you choose, and they see your internet address, as any site does.{me.place && <> <button class="link" onClick={() => pick(null)}>Forget this place</button></>}</p>
     </div>
   );
 }

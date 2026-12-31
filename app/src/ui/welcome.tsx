@@ -10,7 +10,7 @@ import { changeMe, useMe } from './saved.ts';
 import { Connect } from './sync.tsx';
 
 // The passwords come after the sync, because with it both have the same password
-const ALL = ['hello', 'name', 'look', 'places', 'tools', 'ads', 'everywhere', 'pass', 'ready'] as const;
+const ALL = ['hello', 'name', 'look', 'places', 'tools', 'ads', 'swipe', 'everywhere', 'pass', 'ready'] as const;
 type Step = (typeof ALL)[number];
 
 const KIT: [Tool, string, string][] = [
@@ -158,6 +158,15 @@ export function Welcome({ v }: { v: View }) {
         <p class="lead_">Dockyard can stop ads and trackers in all your apps, and pages load faster without them. It decides on this computer, by open lists that it fetches. If a page needs its ads, you can let them through there.</p>
         {go_('Yes, block them', () => { void act('ads', { on: true }); next(); })}
         <button class="quiet_ also_" onClick={() => { void act('ads', { on: false }); next(); }}>No, leave them</button>
+      </Reveal>
+    ),
+    swipe: () => (
+      <Reveal name="Going back">
+        <Drawing of="tabs" size={104} />
+        <h1 tabIndex={-1}>Swipe to go back?</h1>
+        <p class="lead_">With two fingers on your trackpad, a swipe to the right goes back to the page before, and one to the left goes forward again. It works in your apps and in tabs, as in other browsers.</p>
+        {go_('Yes, let me swipe', () => { void act('browse', { swipe: true }); next(); })}
+        <button class="quiet_ also_" onClick={() => { void act('browse', { swipe: false }); next(); }}>No, only the buttons</button>
       </Reveal>
     ),
     pass: () => (

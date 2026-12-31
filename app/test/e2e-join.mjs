@@ -142,6 +142,7 @@ await step('somebody new is offered it after the tools, and it can wait', async 
   await lap.click('Sounds good');
   await lap.click('That’s my kit');
   await lap.click('No, leave them');
+  await lap.click('Yes, let me swipe');
   await says(lap, 'Take it with you');
   await seen(lap, 'join-5');
   await lap.click('Set up sync');

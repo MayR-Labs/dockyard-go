@@ -50,11 +50,13 @@ export interface Tabbing { secret: boolean; address: () => void; keep: () => voi
 /** What a link that somebody peeks at has there */
 export interface Peeking { keep: () => void; later: (() => void) | null; close: () => void }
 /** Whose source is shown, and what else a pane can open */
-export interface More { source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void; /** What the button for leaving Dockyard says */ out: string }
+export interface More { /** The whole address of a page, to read */ address: (id: string) => void; /** What its site may do */ allowed: (id: string) => void; source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void; /** What the button for leaving Dockyard says */ out: string }
 
 function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; tab?: Tabbing; peek?: Peeking; more: More; dev: Dev | null; safe: Safe; a: AppView; side: number; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; /** Null when no more fit */ startSplit: (() => void) | null; settings: () => void }) {
   const live = a.awake && !a.failed && !away;
   const source = live && more.source === a.id;
+  const [fetching, setFetching] = useState(false);
+  const edit = () => { setFetching(true); void act('editFile', a.id).finally(() => setFetching(false)); };
   const [room, hole] = useRoom();
   const size = dev?.sizes[a.id];
   const ask = live ? safe.v.asks.find((x) => x.app === a.id) : undefined;
@@ -66,8 +68,10 @@ function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, 
         <button aria-label="Back" title="Back" disabled={!a.back} onClick={() => void act('back', a.id)}><Icon name="back" /></button>
         {roomy && <button aria-label="Forward" title="Forward" disabled={!a.forward} onClick={() => void act('forward', a.id)}><Icon name="forward" /></button>}
         <button aria-label={a.loading && live ? 'Stop' : 'Reload'} title={a.loading && live ? 'Stop' : 'Reload'} onClick={() => void act(a.loading && live ? 'stop' : 'reload', a.id)}><Icon name={a.loading && live ? 'stop' : 'reload'} /></button>
-        {tab ? <button class="address_ grow" title={`Go somewhere else ${keysFor('address')}`} aria-label={`Address: ${a.address}`} onClick={tab.address}>{tab.secret && <span class="mask"><Icon name="lock" />Private</span>}<b>{hostOf(a.address)}</b>{!finding && <span class="cut">{a.name}</span>}</button> : <div class="title grow cut"><b>{a.name}</b>{a.label && <span style={{ marginLeft: '8px' }}>{a.label}</span>}{roomy && !finding && <span style={{ marginLeft: '14px', color: 'var(--ink2)' }}>{hostOf(a.address)}</span>}</div>}
+        {tab ? <button class="address_ grow" title={`Go somewhere else ${keysFor('address')}`} aria-label={`Address: ${a.address}`} onClick={tab.address}>{tab.secret && <span class="mask"><Icon name="lock" />Private</span>}<b>{hostOf(a.address)}</b>{!finding && <span class="cut">{a.name}</span>}</button> : <button class="title address_ grow" title="The whole address" aria-label={`Address of ${full(a)}: ${a.address}`} onClick={() => more.address(a.id)}><b>{a.name}</b>{a.label && <span>{a.label}</span>}{!finding && <span class="cut">{hostOf(a.address)}</span>}</button>}
+        {live && !finding && <button aria-label="Permissions of this site" title="What this site may do" onClick={() => more.allowed(a.id)}><Icon name="tune" /></button>}
         {finding && live && <FindBar a={a} result={result} close={endFind} />}
+        {live && a.shows && <button class="read_ done" disabled={fetching} title={a.shows === 'pdf' ? 'Write on it, sign it, or move its pages, in a copy' : 'Make it smaller, cut it, turn it, or save it as another kind of file'} onClick={edit}><Icon name={a.shows === 'pdf' ? 'edit' : 'image'} />{fetching ? 'Opening' : a.shows === 'pdf' ? 'Edit PDF' : 'Image tools'}</button>}
         {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
         {peek ? <>
           {peek.later && <button aria-label="Read this page later" title="Keep it for later" onClick={peek.later}><Icon name="note" /></button>}
@@ -166,7 +170,7 @@ export function Panes({ more, dev, safe, w, focusing, down, bar, finding, result
   };
   const split = all.length > 1;
   const divider = (of: 'ratio' | 'low', flat: boolean, name: string) => <button class="divider" role="separator" aria-orientation={flat ? 'horizontal' : 'vertical'} aria-valuenow={Math.round(of === 'low' ? low : ratio)} aria-valuemin={RATIO.min} aria-valuemax={RATIO.max} aria-label={`${name}. Use the arrow keys`} onPointerDown={start(of, flat)} onKeyDown={nudge(of)}><span /></button>;
-  const pane = (side: number, grow: number) => { const a = all[side]!; return <Pane key={side} more={more} dev={dev} safe={safe} a={a} side={side} grow={grow} away={focusing && a.away} split={split} focus={split && w.side === side} roomy={!split && !down} bar={bar || Boolean(dev) || split || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={all.length < MOST_PANES ? startSplit : null} settings={() => settings(a.id)} />; };
+  const pane = (side: number, grow: number) => { const a = all[side]!; return <Pane key={side} more={more} dev={dev} safe={safe} a={a} side={side} grow={grow} away={focusing && a.away} split={split} focus={split && w.side === side} roomy={!split && !down} bar={bar || Boolean(dev) || split || finding === a.id || (a.awake && a.shows !== null)} finding={finding === a.id} result={result} endFind={endFind} startSplit={all.length < MOST_PANES ? startSplit : null} settings={() => settings(a.id)} />; };
   /** One side of the window: one app, or two over each other. In a narrow window they are next to each other, and the sides over each other */
   const half = (first: number, under: number, grow: number) => all[under] ? <div class={`half ${down ? '' : 'down'}`} style={{ flex: `${grow} 1 0` }}>{pane(first, low)}{divider('low', !down, first ? 'Resize the upper and the lower one' : 'Resize the ones on this side')}{pane(under, 100 - low)}</div> : pane(first, grow);
   // The fourth goes under the first, so that the others stay where they are

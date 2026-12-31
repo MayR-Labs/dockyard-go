@@ -26,8 +26,10 @@ export interface Browse {
   days: 1 | 7 | 0;
   /** Whether the pages of tabs are remembered, for suggestions */
   history: boolean;
+  /** Two fingers to the side go back and forward */
+  swipe: boolean;
 }
-export const USUAL_BROWSE: Browse = { links: 'here', engine: 'google', days: 1, history: true };
+export const USUAL_BROWSE: Browse = { links: 'here', engine: 'google', days: 1, history: true, swipe: true };
 export const DAYS = [1, 7, 0] as const;
 /** In one workspace. More are too many to find anything in */
 export const MOST_TABS = 30;
@@ -35,7 +37,7 @@ const LONGEST = 4000;
 
 export function readBrowse(raw: unknown, was: Browse): Browse {
   const b = rec(raw);
-  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: oneOf(b.engine, Object.keys(ENGINES) as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history) };
+  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: oneOf(b.engine, Object.keys(ENGINES) as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history), swipe: bool(b.swipe, was.swipe) };
 }
 
 export const isPage = (url: unknown): url is string => typeof url === 'string' && url.length <= LONGEST && /^https?:\/\/[^/]/i.test(url);

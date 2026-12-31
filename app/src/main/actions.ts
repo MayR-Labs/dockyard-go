@@ -8,7 +8,7 @@ import { LINKS } from '../shared/about.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
 import { isArt, isColor } from '../shared/read.ts';
-import { formatOf } from '../shared/data.ts';
+import { formatOf, showsOf } from '../shared/data.ts';
 import { addressFrom, hostOf, onTheWeb, samePage, sameSite } from '../shared/web.ts';
 import type { Layout, Part } from '../shared/view.ts';
 import { sourceOf } from './source.ts';
@@ -21,7 +21,7 @@ import { goalOf } from '../shared/tabs.ts';
 import { siteName } from '../shared/secrets.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
 import { fill } from './fill.ts';
-import { freeName, partition } from './page.ts';
+import { fileOf, freeName, partition } from './page.ts';
 import type { LinkAnswer } from './links.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
@@ -363,6 +363,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     tabAs: (id: string, login: string | null) => to.tabs.as(tab(id), login === null ? null : String(login)),
     browse: (x: unknown) => to.tabs.change(x),
+    // ---------- what sites may do ----------
+    allowed: () => to.asks.all(w.profile),
+    allow: (login: unknown, site: unknown, what: unknown, yes: unknown) => to.asks.set(w.profile, String(login), String(site), String(what), typeof yes === 'boolean' ? yes : null),
+    forgetAllowed: (site: unknown) => to.asks.forget(w.profile, typeof site === 'string' ? site : null),
+    answerSite: (id: unknown, text: unknown, quiet: unknown) => to.asks.answer(w.profile, String(id), text, quiet === true),
     // ---------- the browser of the computer ----------
     openLink: (id: unknown, how: unknown) => to.links.answer(String(id), (how ?? {}) as LinkAnswer),
     dropLink: (id: unknown) => to.links.drop(String(id)),
@@ -861,12 +866,26 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       to.changed(true);
     },
     clearNotes() {
-      const mine = new Set(m.appsOf(p()).map((a) => a.id));
-      to.notes = to.notes.filter((n) => !mine.has(n.app));
+      to.notes = to.notes.filter((n) => !to.mine(p(), n.app));
       to.changed();
     },
     pdf(file?: string) {
       if (file === undefined || (/\.pdf$/i.test(file) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('pdf', file ? { file } : {});
+    },
+    /** The PDF or the picture that a page shows, in its tool. It is a copy: nothing goes back to the site */
+    async editFile(id: string) {
+      const x = page(own(id).app.id);
+      const what = x?.shows;
+      if (!x || !what || s().off.includes(what)) return;
+      try {
+        const file = await fileOf(x.contents);
+        if (showsOf(file.type) !== what) throw new Error('The site sent something else');
+        if (what === 'pdf') to.rooms.open('pdf', { data: { name: file.name, data: file.data } });
+        else to.rooms.picture(file);
+      } catch (e) {
+        console.error(e);
+        w.tell('toast', { text: `The ${what === 'pdf' ? 'PDF' : 'picture'} couldn’t be opened there`, detail: 'Download it, and open that one' });
+      }
     },
     /** A file of data, from the Downloads. Any other is chosen in the window itself */
     data(file?: string) {

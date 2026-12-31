@@ -84,9 +84,12 @@ await step('Markdown is a page, and can’t do a thing', async () => {
   assert.equal(await page.run('String(window.bad)'), 'undefined');
   await wait(300);
   await page.shot('data-md');
-  await button(page, 'As it came');
+  await button(page, 'Source');
   await shows(page, '> [!TIP]');
-  await button(page, 'Page');
+  await button(page, 'Both');
+  await until(async () => { const x = await nodes(page); return x.some((n) => attr(n, 'class') === 'both' && words(n).includes('> [!TIP]')) && x.some((n) => tag(n) === 'math'); }, 'the source beside the page');
+  await page.shot('data-md-both');
+  await button(page, 'Preview');
   await push(page, (n) => tag(n) === 'a' && words(n) === 'the plan');
   await shows(page, 'Drill.');
 });

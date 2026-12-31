@@ -4,6 +4,24 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Edit PDF** is above a PDF that you opened. It opens a copy in the PDF editor, also when the file is behind a login.
+- **Image tools** is above a picture that you opened. Several pictures come together in one window.
+- **Markdown has a preview, its source, or both** beside each other. **Edit** opens a copy in the Markdown editor.
+- **Site permissions.** The button beside the address shows what a site may do: your location, notifications, the camera, the microphone, what you copied and music devices. Under **More → Site permissions** are all sites that you gave an answer to, to change or forget.
+- **The whole address of an app.** Click its name above the page to read and copy it. In an app it can't be changed, and in a tab you type another one there, as before.
+- **Swipe to go back and forward**, with two fingers on a trackpad. The first steps ask whether you want it, and it can be turned off under **More → Browser tabs**. It is on for those who have Dockyard already.
+
+### Fixed
+
+- JSON, CSV, YAML, TOML, XML and Markdown stayed plain text when a link opened them in a new tab of the same site, as with a ⌘-click. What else Dockyard adds to a page was missing in those tabs too, such as **Fake fill** beside a field and a look at a link with `⇧`.
+- A page that asks for words, with `prompt()`, gets them. Nothing happened before.
+- A site in a tab asks before it notifies you, and then its notifications come. It was told that it may, and they were dropped. Apps notify from the start, as before.
+- A site that may know where you are is told so on a Mac. The engine never finds out there, so Dockyard tells it the town or city that you choose, the same as for the weather.
+
 ## [0.11.0] - 2026-12-31
 
 ### Added

@@ -162,6 +162,7 @@ export class Rooms {
     // ---------- documents in Markdown ----------
     const state = () => this.#to.state;
     const listed = (docs: Doc[]) => { state().docs = docs; Object.assign(state(), used(docs, state().pics, state().loose, Date.now())); this.#to.store.save(); return docs; };
+    this.#listed = listed;
     const full = (pics: Pic[]) => pics.reduce((n, p) => n + p.src.length, 0) > MOST.pics;
     ipcMain.handle('docs:load', (e) => { of(e, 'docs'); return { docs: state().docs, pics: state().pics, mode: (state().kit.docs as { mode?: string } | undefined)?.mode }; });
     ipcMain.handle('docs:wanted', (e) => { of(e, 'docs'); const id = this.#wanted; this.#wanted = null; return id; });
@@ -209,12 +210,7 @@ export class Rooms {
     ipcMain.handle('seo:stop', (e) => { of(e, 'seo', 'preview'); stopAll(); });
     ipcMain.handle('seo:keep', (e, title: unknown, text: unknown) => {
       of(e, 'seo', 'data');
-      if (String(text).length > MOST.text) throw new Error('It is too long');
-      const doc = readDoc({ id: newId(), title: String(title), text: String(text), at: Date.now(), style: {} });
-      if (state().docs.length >= MOST.docs) throw new Error('There are too many documents');
-      listed([...state().docs, doc]);
-      this.arrived();
-      this.open('docs');
+      this.write(String(title), String(text));
     });
     // ---------- invoices ----------
     const bills = () => ({ bills: state().bills, brands: state().brands });
@@ -225,6 +221,7 @@ export class Rooms {
     ipcMain.handle('bills:remove', (e, id: unknown) => { of(e, 'bills'); state().bills = state().bills.filter((x) => x.id !== id); this.#to.store.save(); return bills(); });
     ipcMain.handle('bills:unbrand', (e, id: unknown) => { of(e, 'bills'); if (state().bills.some((x) => x.brand === id)) throw new Error('It has invoices'); state().brands = state().brands.filter((x) => x.id !== id); this.#to.store.save(); return bills(); });
     // ---------- pictures ----------
+    ipcMain.handle('image:wanted', (e) => { of(e, 'image'); return this.#pictures.splice(0); });
     /** One goes to the Downloads. Many go into a folder of their own there */
     ipcMain.handle('image:save', async (e, raw: unknown) => {
       const o = of(e, 'image');
@@ -244,6 +241,26 @@ export class Rooms {
     ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
     ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
     ipcMain.handle('room:close', (e) => of(e).win.close());
+  }
+
+  /** Pictures that wait for the window of the image tools. There is one, so they join those that are in it */
+  readonly #pictures: { name: string; type: string; data: Uint8Array }[] = [];
+  picture(what: { name: string; type: string; data: Uint8Array }): void {
+    this.#pictures.push(what);
+    this.open('image');
+    for (const o of this.#open.values()) if (o.room === 'image') o.win.webContents.send('docs:tell', 'open');
+  }
+
+  #listed: (docs: Doc[]) => Doc[] = (docs) => docs;
+  /** A new document, from text that came from elsewhere */
+  write(title: string, text: string): void {
+    const { docs } = this.#to.state;
+    if (text.length > MOST.text) throw new Error('It is too long');
+    if (docs.length >= MOST.docs) throw new Error('There are too many documents');
+    const doc = readDoc({ id: newId(), title, text, at: Date.now(), style: {} });
+    this.#listed([...docs, doc]);
+    this.arrived();
+    this.doc(doc.id);
   }
 
   /** A document that is opened by its name. Its window asks for it when it is there */

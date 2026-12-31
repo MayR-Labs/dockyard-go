@@ -20,6 +20,16 @@ Hold **Shift** and click a link, or right-click it and choose **Peek at the link
 - A link in a peek that you peek at takes its place. When you go to another app, the peek closes.
 - If a page has its own use for Shift and a click, that comes first.
 
+## Going back and forward
+
+With two fingers on a trackpad, a swipe to the right goes back and one to the left goes forward, in tabs and in apps. If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **More → Browser tabs**.
+
+## What a site may do
+
+A site asks before it uses your location, your camera, your microphone, what you copied or your music devices, and in a tab also before it notifies you. The button beside the address shows your answers for that site, and **More → Site permissions** those for all sites. An app may notify you from the start, and has a setting for that.
+
+On a Mac, Dockyard can't find out where you are. A site that you allow is told the town or city that you choose, the same as for the weather on Home. It is rounded to about a kilometre, and the site is told that it may be 10 km off.
+
 ## Which login a tab has
 
 - A tab is signed in as the [identity](logins.md) of the app or the tab that the link was in. If you have that site only as another identity, it opens as that one. A right-click and **Switch identity** changes it.

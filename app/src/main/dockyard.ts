@@ -12,6 +12,7 @@ import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
 import { bringCookies, carry, forgetSite, type Inside } from './inside.ts';
 import { Ads } from './ads.ts';
+import { Asks } from './asks.ts';
 import { Browsers } from './browsers.ts';
 import { Danger } from './danger.ts';
 import { Links } from './links.ts';
@@ -55,6 +56,7 @@ export class Dockyard {
   readonly keeper: Keeper;
   readonly reads = new Reads(this);
   readonly tabs: Tabs;
+  readonly asks = new Asks(this);
   readonly locks: Locks;
   readonly weekly: Weekly;
   notes: Note[] = [];
@@ -150,7 +152,7 @@ export class Dockyard {
     this.tabs.tidy();
     this.locks.tidy();
     if (this.quitting) return;
-    this.notes = this.notes.filter((n) => after.has(n.app));
+    this.notes = this.notes.filter((n) => after.has(n.app) || this.tabs.has(n.app));
     const gone = [...this.windows].filter(([id]) => !m.profileOf(next, id));
     // Another window comes first: without any, Dockyard would end on Windows and Linux
     if (gone.length === this.windows.size) {
@@ -247,6 +249,7 @@ export class Dockyard {
     const page = this.pages.get(id);
     if (!page) return;
     this.pages.delete(id);
+    this.asks.gone(page.contents); // it waits for an answer, and can't close before it has one
     this.windowOf(id)?.detach(page);
     this.reads.gone(id);
     this.#calls.delete(page.number);
@@ -309,16 +312,17 @@ export class Dockyard {
 
   notify(page: Page, n: number, wish: { title: string; body: string; tag: string; silent: boolean }): void {
     const at = this.find(page.id);
-    if (!at || at.app.notify !== 'on') return;
+    const tab = this.tabs.has(page.id);
+    if (!at || (tab ? this.asks.said(page.contents, 'notifications') !== 'granted' : at.app.notify !== 'on')) return;
     const text = (v: unknown, max: number) => String(v ?? '').slice(0, max);
     const title = text(wish.title, 200) || at.app.name;
     const body = text(wish.body, 500);
     const key = `${page.id} ${wish.tag ? `tag ${text(wish.tag, 200)}` : n}`;
-    this.notes = [{ id: key, app: page.id, title, text: body, at: Date.now() }, ...this.notes.filter((x) => x.id !== key)].slice(0, 50);
+    if (!this.tabs.secret(page.id)) this.notes = [{ id: key, app: page.id, title, text: body, at: Date.now() }, ...this.notes.filter((x) => x.id !== key)].slice(0, 50);
     this.changed();
     const tell = (what: string) => { if (!page.gone) page.contents.send('page:event', n, what); };
     if (this.state.dnd || this.timer.focusing || !Notification.isSupported()) return;
-    const who = at.app.label ? `${at.app.name}, ${at.app.label}` : at.app.name;
+    const who = tab ? hostOf(page.address) : at.app.label ? `${at.app.name}, ${at.app.label}` : at.app.name;
     const mac = process.platform === 'darwin';
     // While the profile is locked, it only says that there is something
     const shut = this.locks.is(at.profile.id);
@@ -350,13 +354,17 @@ export class Dockyard {
   reveal(id: string): void {
     const at = this.find(id);
     if (!at) return;
+    this.notes = this.notes.filter((n) => n.app !== id);
+    if (this.tabs.has(id)) { this.openProfile(at.profile.id); this.tabs.show(id); return; }
     at.profile.open = at.workspace.id;
     m.openApp(at.workspace, id);
-    this.notes = this.notes.filter((n) => n.app !== id);
     this.openProfile(at.profile.id)?.tell('command', 'close');
     this.wakeShown(at.profile.id);
     this.changed(true);
   }
+
+  /** Whether it is an app or a tab of this profile */
+  mine(p: m.Profile, id: string): boolean { return m.appsOf(p).some((a) => a.id === id) || this.tabs.of(p.id).includes(id); }
 
   /** Whether focus mode has put it out of sight */
   hides(app: m.SavedApp): boolean { return app.away && this.timer.focusing; }
@@ -404,7 +412,7 @@ export class Dockyard {
     const page = this.pageOf(wc);
     const at = page && this.find(page.id);
     const win = page && this.windowOf(page.id)?.win;
-    const options = { type: 'question' as const, message, detail: [detail, at && !this.isApart(at.app.id) ? `In ${at.app.name}${at.app.label ? `, ${at.app.label}` : ''}. You can change this in the app’s settings.` : ''].filter(Boolean).join('\n'), buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1 };
+    const options = { type: 'question' as const, message, detail: [detail, at && !this.isApart(at.app.id) ? `In ${at.app.name}${at.app.label ? `, ${at.app.label}` : ''}.` : '', 'You can change this under More, Site permissions.'].filter(Boolean).join('\n'), buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1 };
     const answer = (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)).then(({ response }) => {
       const yes = response === 0;
       for (const k of keys) book[k] = yes;
@@ -550,7 +558,7 @@ export class Dockyard {
     const app = (a: m.SavedApp): AppView => {
       const page = this.pages.get(a.id);
       const h = page && !page.gone ? page.contents.navigationHistory : null;
-      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, keys: this.keeper.keysOf(a.id), back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const lock = this.locks.view(p.id);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
@@ -565,9 +573,9 @@ export class Dockyard {
       peek: lock.locked ? null : this.tabs.viewPeek(m.workspaceOf(p).id, app),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
-      notes: lock.locked ? [] : this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
+      notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, links: this.links.view(lock.locked), link: this.links.ask(p.id), lock, weekly: this.weekly.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(),
     };
   }
 }

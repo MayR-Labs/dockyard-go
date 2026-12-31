@@ -4,7 +4,7 @@ import { bytesText, type Crop, formatOf, type Hidden, type ImageKind, type Image
 import { newId } from '../shared/read.ts';
 import { Field, Glyph, NumberIn, Pick, useKit, useSays, varsOf } from '../pdf/room.tsx';
 
-const bridge = (window as unknown as { image: { save(files: { name: string; data: Uint8Array }[]): Promise<string>; copy(png: Uint8Array): Promise<void> } }).image;
+const { image: bridge, docs } = window as unknown as { image: { save(files: { name: string; data: Uint8Array }[]): Promise<string>; copy(png: Uint8Array): Promise<void>; /** What was open in a page */ wanted(): Promise<{ name: string; type: string; data: Uint8Array<ArrayBuffer> }[]> }; docs: { on(run: (what: string) => void): void } };
 interface One { id: string; name: string; file: Blob; kind: ImageKind; url: string; /** As it stands, after its note about turning */ w: number; h: number; hidden: Hidden; own: Own }
 interface Made { key: string; data: Uint8Array<ArrayBuffer>; w: number; h: number; format: string; url: string; note: string }
 
@@ -90,7 +90,7 @@ function Tools() {
   const known = useRef(made);
   known.current = made;
 
-  const take = async (list: Iterable<File>) => {
+  const take = async (list: Iterable<File>, front = false) => {
     let bad = 0;
     for (const f of [...list].slice(0, 200)) {
       const url = URL.createObjectURL(f);
@@ -101,7 +101,7 @@ function Tools() {
         if (src instanceof ImageBitmap) src.close();
         const o: One = { id: newId(), name: f.name || 'Picture', file: f, kind: kindOf(head), url, w, h, hidden: lookInto(head), own: NEW_OWN };
         setAll((x) => [...x, o]);
-        setAt((x) => x ?? o.id);
+        setAt((x) => (front ? o.id : (x ?? o.id)));
       } catch { bad++; URL.revokeObjectURL(url); }
     }
     if (bad) say({ text: `${bad === 1 ? 'One file' : `${bad} files`} couldn’t be read as a picture. Photos in HEIC have to be saved as JPEG first, on the phone or the Mac that they come from.` });
@@ -109,6 +109,9 @@ function Tools() {
   useEffect(() => {
     const paste = (e: ClipboardEvent) => { const f = [...(e.clipboardData?.files ?? [])].filter((x) => x.type.startsWith('image/')); if (f.length) { e.preventDefault(); void take(f); } };
     window.addEventListener('paste', paste);
+    const wanted = () => void bridge.wanted().then((all) => take(all.map((x) => new File([x.data], x.name, { type: x.type })), true));
+    docs.on((what) => { if (what === 'open') wanted(); });
+    wanted();
     return () => window.removeEventListener('paste', paste);
   }, []);
   // The one that is seen comes first, then the others, one at a time. A change in between begins anew

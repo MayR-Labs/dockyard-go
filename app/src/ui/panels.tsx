@@ -96,11 +96,12 @@ export function NewWorkspace({ v, close, made }: { v: View; made: () => void } &
 }
 
 export function Notifications({ v, close }: { v: View } & Close) {
-  const apps = new Map(v.workspaces.flatMap((w) => w.apps).map((a) => [a.id, a]));
+  const apps = new Map(v.workspaces.flatMap((w) => [...w.apps, ...w.tabs]).map((a) => [a.id, a]));
+  const tabs = new Set(v.workspaces.flatMap((w) => w.tabs).map((a) => a.id));
   const line = (n: Note) => {
     const a = apps.get(n.app);
     return a && (
-      <button key={n.id} class="note" onClick={() => { close(); void act('openApp', a.id); }}>
+      <button key={n.id} class="note" onClick={() => { close(); void act(tabs.has(a.id) ? 'showTab' : 'openApp', a.id); }}>
         <AppTile app={a} size={34} />
         <span class="grow"><b class="cut">{n.title}</b><span class="text">{n.text}</span><small>{full(a)}, {ago(n.at)}</small></span>
       </button>
@@ -208,7 +209,7 @@ export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined 
   );
 }
 
-export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; at?: Point | undefined } & Close) {
+export function AppSettings({ v, a, at: point, close, allowed }: { v: View; a: AppView; at?: Point | undefined; allowed: () => void } & Close) {
   const at = v.workspaces.find((w) => w.apps.some((x) => x.id === a.id))!;
   const set = (x: Partial<SavedApp>) => void act('changeApp', a.id, x);
   const who = v.identities.find((x) => x.id === a.login);
@@ -233,6 +234,7 @@ export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; a
       <div class="row wrap">
         <button class="main" onClick={() => { close(); void act(a.awake ? 'sleep' : 'wake', a.id); }}>{a.awake ? 'Sleep now' : 'Wake'}</button>
         <button class="calm" onClick={() => { close(); void act('outside', a.id); }}>Open in browser</button>
+        <button class="calm" onClick={allowed}>Permissions</button>
         <button class="stop" onClick={() => void act('signOut', a.id).then((yes) => yes && close())}>Sign out</button>
         <button class="stop" onClick={() => void act('removeApp', a.id).then((yes) => yes && close())}>Remove</button>
       </div>
@@ -241,7 +243,7 @@ export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; a
 }
 
 /** What a right-click on an app offers */
-export function AppMenu({ v, a, at, close, open, beside, settings, source }: { v: View; a: AppView; at: Point; open: () => void; beside: () => void; settings: () => void; source: () => void } & Close) {
+export function AppMenu({ v, a, at, close, open, beside, settings, allowed, source }: { v: View; a: AppView; at: Point; open: () => void; beside: () => void; settings: () => void; allowed: () => void; source: () => void } & Close) {
   const w = v.workspaces.find((x) => x.apps.some((y) => y.id === a.id))!;
   const shown = onScreen(w).includes(a.id);
   const [sub, show] = useState<'move' | 'who' | null>(null);
@@ -258,7 +260,7 @@ export function AppMenu({ v, a, at, close, open, beside, settings, source }: { v
     null,
     { name: 'Reload', run: () => void act('reload', a.id), off: !a.awake }, { name: a.awake ? 'Sleep now' : 'Wake', run: () => void act(a.awake ? 'sleep' : 'wake', a.id) }, { name: a.sound ? 'Mute' : 'Turn the sound on', run: () => void act('changeApp', a.id, { sound: !a.sound }) },
     null,
-    { name: 'Move to another workspace', run: () => show('move'), off: !others.length, note: '›', keep: true }, { name: 'Switch identity', run: () => show('who'), note: '›', keep: true }, { name: 'Settings', run: settings, note: '…' },
+    { name: 'Move to another workspace', run: () => show('move'), off: !others.length, note: '›', keep: true }, { name: 'Switch identity', run: () => show('who'), note: '›', keep: true }, { name: 'Permissions', run: allowed, note: '…' }, { name: 'Settings', run: settings, note: '…' },
     null,
     { name: 'Sign out', run: () => void act('signOut', a.id), stop: true }, { name: 'Remove', run: () => void act('removeApp', a.id), stop: true },
   ];

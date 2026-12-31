@@ -53,6 +53,7 @@ export const FEATURES: readonly (readonly [string, string, readonly Feature[]])[
     { name: 'Encrypted backup', sign: 'safe', what: 'One locked file with all of it, by hand or every week.', open: 'backup' },
     { name: 'Passwords', art: 'pass', tool: 'pass', what: 'Kept when you sign in, and filled in only on the exact site.', open: 'pass' },
     { name: 'Warnings', sign: 'warn', what: 'Before a site opens that is known to steal passwords or money. The list is on your computer.', open: 'links' },
+    { name: 'Site permissions', sign: 'lock', what: 'What each site may do: your place, the camera, notifications and more. All of it in one list, to change or forget.', open: 'allowed' },
     { name: 'A lock', sign: 'lock', what: 'A PIN or a password in front of a profile.', open: 'lock' },
     { name: 'Ad blocking', art: 'ads', tool: 'ads', what: 'Fewer ads and trackers in every app. Off until you turn it on.', open: 'ads' },
   ]],

@@ -19,6 +19,7 @@ import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profile
 import { needsYou, SyncPanel } from './sync.tsx';
 import { AdsPanel } from './ads.tsx';
 import { LinkPanel, LinksPanel } from './links.tsx';
+import { AskPanel, PageAddress, SitePanel, SitesPanel } from './allow.tsx';
 import { PassPanel } from './pass.tsx';
 import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Nth, Panel, type Point, Tile } from './parts.tsx';
 import { AppTile, Face, Identities } from './identity.tsx';
@@ -50,7 +51,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string };
 
-type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'later' | 'games' | 'timer' | 'count' | 'shot' | 'qr' | 'calc' | 'convert' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'links' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null };
+type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'later' | 'games' | 'timer' | 'count' | 'shot' | 'qr' | 'calc' | 'convert' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -123,7 +124,7 @@ function Dockyard({ v }: { v: View }) {
   const playing = (id: GameId | null) => { if (inFront === 'offline') { close(); setWaiting(id); } else { setGame(id); setOver('games'); } };
   useEffect(() => setWaiting(null), [w.id, onScreen.join()]);
   // A link of another app comes before whatever is open
-  useEffect(() => { if (v.link) close(); }, [v.link?.id]);
+  useEffect(() => { if (v.link || v.ask) close(); }, [v.link?.id, v.ask?.id]);
   // The system may know that there is internet again. If it doesn't, it is tried from time to time
   const offline = v.reads.some((r) => r.offline) || v.workspaces.some((x) => x.apps.some((a) => a.offline) || x.tabs.some((t) => t.offline));
   useEffect(() => {
@@ -137,7 +138,7 @@ function Dockyard({ v }: { v: View }) {
   }, [offline]);
   /** The app whose source is shown in place of its page */
   const [source, setSource] = useState<string | null>(null);
-  const more: Extra = { source, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
+  const more: Extra = { address: (id) => setOver({ whole: id }), allowed: (id) => setOver({ site: id }), source, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
   const read = (workspace: string, task: string) => void act('read', workspace, task).then((id) => { if (id) { close(); setScreen({ read: id as string }); } else setToast({ text: 'That page couldn’t be opened' }); });
   reader.open = read;
   const endRead = (id: string) => { if (reading?.id === id) setScreen(null); void act('closeRead', id); };
@@ -230,7 +231,7 @@ function Dockyard({ v }: { v: View }) {
       const [w_, h_] = (el.dataset.size ?? '').split(' ').map(Number);
       return { id: el.dataset.page!, rect: { x, y, width: wide_, height }, ...(w_ && h_ ? { size: { w: w_, h: h_ } } : {}) };
     });
-    const shut = over !== null || drag || inFront !== null || v.link !== null;
+    const shut = over !== null || drag || inFront !== null || v.link !== null || v.ask !== null;
     const l: Layout = { over: shut || peek !== null, lift: !shut && peek !== null, panes: inFront ? [] : panes };
     const text = JSON.stringify(l);
     if (text === last.current) return;
@@ -249,6 +250,10 @@ function Dockyard({ v }: { v: View }) {
     } };
   const find = (id: string): AppView | undefined => v.workspaces.flatMap((x) => x.apps).find((a) => a.id === id);
   const settings = over && typeof over === 'object' && 'settings' in over ? find(over.settings) : undefined;
+  /** Also of a tab, of a page to read, and of a peek */
+  const pageOf = (id: string): AppView | undefined => find(id) ?? [...w.tabs, ...v.reads, ...(v.peek ? [v.peek] : [])].find((a) => a.id === id);
+  const whole = over && typeof over === 'object' && 'whole' in over ? pageOf(over.whole) : undefined;
+  const site = over && typeof over === 'object' && 'site' in over ? pageOf(over.site) : undefined;
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
   const menuOf = over && typeof over === 'object' && 'app' in over ? find(over.app) : undefined;
   const sharing = over && typeof over === 'object' && 'share' in over ? v.workspaces.find((x) => x.id === over.share) : undefined;
@@ -325,9 +330,12 @@ function Dockyard({ v }: { v: View }) {
       {over === 'palette' && <Palette v={v} current={catalogue ? undefined : target} close={close} doors={doors} />}
       {over === 'split' && <SplitWith apps={w.apps.filter((a) => !onScreen.includes(a.id))} close={close} add={() => { close(); setScreen('catalogue'); }} />}
       {asking && <Address key={asking} v={v} w={w} tab={asking === 'here' ? page : undefined} secret={asking === 'private'} close={close} open={showTab} app={openApp} settings={() => setOver('browse')} />}
-      {pageMenu && <TabMenu key={pageMenu.id} v={v} w={w} t={pageMenu} at={(over as { at: Point }).at} close={close} open={() => showTab(pageMenu.id)} keep={() => keepTab(pageMenu)} />}
+      {pageMenu && <TabMenu key={pageMenu.id} v={v} w={w} t={pageMenu} at={(over as { at: Point }).at} close={close} open={() => showTab(pageMenu.id)} keep={() => keepTab(pageMenu)} allowed={() => more.allowed(pageMenu.id)} />}
       {over === 'browse' && <BrowsePanel v={v} close={close} links={() => setOver('links')} />}
       {over === 'links' && <LinksPanel v={v} close={close} />}
+      {over === 'allowed' && <SitesPanel v={v} close={close} />}
+      {whole && <PageAddress a={whole} out={more.out} close={close} allowed={() => more.allowed(whole.id)} />}
+      {site && <SitePanel key={site.id} a={site} tab={w.tabs.includes(site as TabView) || site === v.peek} close={close} all={() => setOver('allowed')} />}
       {over === 'lock' && <LockPanel v={v} close={close} locked={() => void act('lock')} />}
       {over === 'profiles' && <Profiles v={v} close={close} lock={() => setOver('lock')} identities={() => setOver('identities')} />}
       {over === 'identities' && <IdentitiesPanel v={v} close={close} />}
@@ -355,13 +363,14 @@ function Dockyard({ v }: { v: View }) {
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace v={v} close={close} made={() => setScreen(null)} />}
-      {settings && <AppSettings v={v} a={settings} at={(over as { at?: Point }).at} close={close} />}
-      {menuOf && <AppMenu key={menuOf.id} v={v} a={menuOf} at={(over as { at: Point }).at} close={close} open={() => openApp(menuOf.id)} beside={() => { setScreen(null); void act('split', menuOf.id); }} settings={() => setOver({ settings: menuOf.id, at: (over as { at: Point }).at })} source={() => { setScreen(null); void act('openApp', menuOf.id); setSource(menuOf.id); }} />}
+      {settings && <AppSettings v={v} a={settings} at={(over as { at?: Point }).at} close={close} allowed={() => more.allowed(settings.id)} />}
+      {menuOf && <AppMenu key={menuOf.id} v={v} a={menuOf} at={(over as { at: Point }).at} close={close} open={() => openApp(menuOf.id)} beside={() => { setScreen(null); void act('split', menuOf.id); }} settings={() => setOver({ settings: menuOf.id, at: (over as { at: Point }).at })} allowed={() => more.allowed(menuOf.id)} source={() => { setScreen(null); void act('openApp', menuOf.id); setSource(menuOf.id); }} />}
       {tab && <WorkspaceMenu key={tab.id} v={v} w={tab} at={(over as { at: Point }).at} close={close} open={() => goTo(tab.id)} home={() => { goTo(tab.id); setScreen('home'); }} rename={() => setOver({ workspace: tab.id, at: (over as { at: Point }).at })} share={() => setOver({ share: tab.id })} make={() => setOver('new-workspace')} />}
       {over && typeof over === 'object' && 'workspace' in over && <WorkspacePanel v={v} w={v.workspaces.find((x) => x.id === over.workspace) ?? w} at={over.at} close={close} share={() => setOver({ share: over.workspace })} />}
       {over && typeof over === 'object' && 'make' in over && <Make from={over.make} place={w.name} close={close} add={(e) => setOver({ adding: e })} />}
       {over && typeof over === 'object' && 'adding' in over && <Adding v={v} w={w} e={over.adding} keep={over.keep} close={close} make={(x) => setOver({ make: x })} added={() => setScreen(null)} />}
       {v.link && <LinkPanel key={v.link.id} v={v} ask={v.link} />}
+      {v.ask && !v.link && <AskPanel key={v.ask.id} ask={v.ask} />}
     </div>
   );
 }
@@ -416,6 +425,7 @@ function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { l
       {line('Layout', () => show({ layout: undefined }), 'layout')}
       {line('Theme', () => show('theme'), 'theme')}
       {line('Top bar and tools', () => run('bar'))}
+      {line('Site permissions', () => show('allowed'))}
       {!off.includes('tabs') && line('Browser tabs', () => show('browse'))}
       {!off.includes('tabs') && line('Default browser', () => show('links'))}
       <hr />

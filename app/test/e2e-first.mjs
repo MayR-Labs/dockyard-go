@@ -59,6 +59,10 @@ await step('somebody new is asked for a name, colours, places and tools, and eac
   assert.equal(state().ads.on, false);
   await click('Yes, block them');
   await saved((s) => s.ads.on, 'no ads');
+  await says('Swipe to go back?');
+  await calm(); await ui.shot('first-5e'); await fits('first-5e');
+  await click('No, only the buttons');
+  await saved((s) => s.browse.swipe === false, 'no swipe');
   await says('Take it with you');
   await calm(); await ui.shot('first-5b'); await fits('first-5b');
   await click('Maybe later');

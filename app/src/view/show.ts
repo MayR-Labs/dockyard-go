@@ -41,7 +41,7 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
   const sheet_ = format === 'csv' || format === 'tsv' ? readCsv(raw, format === 'tsv') : null;
   let names = sheet_ ? namesFirst(sheet_.rows) : false;
   let roots = sheet_ ? [fromCsv(sheet_.rows, names)] : (is.roots ?? []);
-  let how: 'tree' | 'table' | 'text' | 'page' = bad ? 'text' : is.html !== undefined ? 'page' : sheet_ ? 'table' : 'tree';
+  let how: 'tree' | 'table' | 'text' | 'page' | 'both' = bad ? 'text' : is.html !== undefined ? 'page' : sheet_ ? 'table' : 'tree';
   if (!sheet_) openNear(roots);
   let lines: Row[] = [];
   let at: Node | null = roots[0] ?? null;
@@ -249,10 +249,26 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
       h('div', { class: 'near' }, ...near.map((l, i) => { const no = Math.max(0, bad.line - 6) + i + 1; const from = no === bad.line ? Math.max(0, bad.column - 90) : 0; return h('div', { class: no === bad.line ? 'here' : '' }, h('i', {}, String(no)), l.slice(from, from + 300), no === bad.line ? h('em', { style: `left:${bad.column - from - 1}ch` }) : null); })), h('pre', {}, raw));
   };
 
+  /** Markdown beside how it looks. Each scrolls, and takes the other along */
+  const both = (): HTMLElement => {
+    const sides = [h('div', { class: 'side', tabindex: '0', role: 'region', 'aria-label': 'The source' }, plain()), h('div', { class: 'side', tabindex: '0', role: 'region', 'aria-label': 'The preview' }, pageOf())];
+    let led: HTMLElement | null = null;
+    sides.forEach((me, i) => me.addEventListener('scroll', () => {
+      if (led === me) { led = null; return; } // it was moved by the other one
+      const it = sides[1 - i]!;
+      const far = (x: HTMLElement) => x.scrollHeight - x.clientHeight;
+      const to = Math.round(far(me) > 0 ? (me.scrollTop / far(me)) * far(it) : 0);
+      if (Math.abs(it.scrollTop - to) < 1) return;
+      led = it;
+      it.scrollTop = to;
+    }));
+    return h('div', { class: 'both' }, ...sides);
+  };
+
   const draw = () => {
-    views.replaceChildren(...(bad ? [] : (is.html !== undefined ? (['page', 'text'] as const) : sheet_ ? (['table', 'tree', 'text'] as const) : (['tree', 'table', 'text'] as const)).map((x) => button({ page: 'Page', tree: 'Tree', table: 'Table', text: 'As it came' }[x], '', () => { how = x; draw(); body.focus(); }, { 'aria-pressed': how === x }))));
+    views.replaceChildren(...(bad ? [] : (is.html !== undefined ? (['page', 'text', 'both'] as const) : sheet_ ? (['table', 'tree', 'text'] as const) : (['tree', 'table', 'text'] as const)).map((x) => button({ page: 'Preview', tree: 'Tree', table: 'Table', text: is.html !== undefined ? 'Source' : 'As it came', both: 'Both' }[x], '', () => { how = x; draw(); body.focus(); }, { 'aria-pressed': how === x }))));
     box.dataset.how = how;
-    if (how === 'tree') { lines = rows(roots); space.style.height = `${lines.length * LINE}px`; if (body.firstChild !== space) body.replaceChildren(space); paint(true); } else { body.replaceChildren(how === 'table' ? grid() : how === 'page' ? pageOf() : plain()); if (how === 'table') paint(true); if (word && how === 'page') toMark(0); }
+    if (how === 'tree') { lines = rows(roots); space.style.height = `${lines.length * LINE}px`; if (body.firstChild !== space) body.replaceChildren(space); paint(true); } else { body.replaceChildren(how === 'table' ? grid() : how === 'page' ? pageOf() : how === 'both' ? both() : plain()); if (how === 'table') paint(true); if (word && (how === 'page' || how === 'both')) toMark(0); }
     footer();
   };
   const footer = () => {
@@ -265,7 +281,7 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
   const toMark = (i: number) => { const all = [...body.querySelectorAll('mark')]; hit = all.length ? (i + all.length) % all.length : 0; all[hit]?.classList.add('now'); all[hit]?.scrollIntoView({ block: 'center' }); count.textContent = `${all.length ? hit + 1 : 0} of ${all.length.toLocaleString()}`; };
   const look = () => {
     word = search.value.trim().toLowerCase();
-    if (is.html !== undefined) { if (!word) count.textContent = ''; else how = 'page'; draw(); return; }
+    if (is.html !== undefined) { if (!word) count.textContent = ''; else if (how !== 'both') how = 'page'; draw(); return; }
     hits = [];
     if (word) each(roots, (n) => { if (hits.length < 5000 && found(n, word)) hits.push(n); });
     hit = 0;
@@ -275,7 +291,7 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     if (hits[0] && how === 'tree') { see(hits[0]); paint(true); }
   };
   const jump = (by: number) => {
-    if (how === 'page') { body.querySelector('mark.now')?.classList.remove('now'); toMark(hit + by); return; }
+    if (how === 'page' || how === 'both') { body.querySelector('mark.now')?.classList.remove('now'); toMark(hit + by); return; }
     if (!hits.length) return;
     hit = (hit + by + hits.length) % hits.length;
     count.textContent = `${hit + 1} of ${hits.length.toLocaleString()}`;
@@ -370,6 +386,8 @@ footer:empty { display: none; }
 footer code { flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12.5px ui-monospace, Menlo, Consolas, monospace; }
 .whole { flex: 1 1 40%; max-height: 120px; margin: 8px 0; padding: 0 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; user-select: text; }
 pre { margin: 0; padding: 14px 18px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 ui-monospace, Menlo, Consolas, monospace; tab-size: 2; }
+.both { display: grid; grid-template-columns: 1fr 1fr; height: 100%; } .side { min-width: 0; min-height: 0; overflow: auto; } .side + .side { border-left: 1px solid var(--line); } .side:focus-visible { outline-offset: -3px; }
+@media (max-width: 760px) { .both { grid-template: 1fr 1fr / 1fr; } .side + .side { border-left: 0; border-top: 1px solid var(--line); } }
 .none { padding: 40px; text-align: center; color: var(--ink2); }
 .of { position: sticky; left: 0; display: flex; align-items: center; gap: 10px; margin: 0; padding: 6px 16px; color: var(--ink2); width: max-content; }
 .of b { color: var(--ink); }

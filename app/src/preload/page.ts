@@ -2,10 +2,14 @@
 // Dockyard knows about, so that a click opens the right app, and "do not
 // disturb" is respected. It reads nothing of the page.
 import { contextBridge, ipcRenderer } from 'electron';
+import './asks.ts';
+import './swipe.ts';
 import './viewer.ts';
 import './fill.ts';
 import './sign.ts';
 
+/** Pages have another word for it here */
+const told = (x: string) => (x === 'prompt' ? 'default' : x);
 interface Wish { title: string; body: string; tag: string; silent: boolean }
 
 // Shift and a click is a look at a link, and Escape ends it. A page that has its own use for them comes first
@@ -21,17 +25,20 @@ window.addEventListener('keydown', (e) => { if (e.isTrusted && e.key === 'Escape
 // Sign-in pages are left exactly as they are
 if (location.hostname !== 'accounts.google.com' && location.protocol.startsWith('http')) {
   contextBridge.executeInMainWorld({
-    func: (show: (id: number, w: Wish) => void, hide: (id: number) => void, badge: (n: number) => void, listen: (run: (id: number, what: string) => void) => void) => {
+    func: (show: (id: number, w: Wish) => void, hide: (id: number) => void, badge: (n: number) => void, said: () => string, may: () => Promise<string>, listen: (run: (id: number, what: string) => void) => void) => {
       const live = new Map<number, EventTarget>();
       let last = 0;
       const wish = (title: unknown, o: NotificationOptions = {}): Wish => ({ title: String(title), body: String(o.body ?? ''), tag: String(o.tag ?? ''), silent: Boolean(o.silent) });
 
       class Notification extends EventTarget {
-        static get permission() { return 'granted'; }
+        static get permission() { return said(); }
         static get maxActions() { return 0; }
         static requestPermission(done?: (p: string) => void) {
-          done?.('granted');
-          return Promise.resolve('granted');
+          // Only after a click or a key, so that nobody is asked by a page that just opened
+          const now = said();
+          const says = now === 'default' && navigator.userActivation.isActive ? may() : Promise.resolve(now);
+          if (typeof done === 'function') void says.then(done);
+          return says;
         }
         readonly #id = ++last;
         readonly title: string;
@@ -55,6 +62,8 @@ if (location.hostname !== 'accounts.google.com' && location.protocol.startsWith(
           this.data = o.data ?? null;
           this.icon = String(o.icon ?? '');
           for (const what of ['click', 'show', 'close', 'error'] as const) this.addEventListener(what, (e) => this[`on${what}`]?.(e));
+          // It isn't allowed, so nothing comes, and the page is told
+          if (said() !== 'granted') { queueMicrotask(() => this.dispatchEvent(new Event('error'))); return; }
           live.set(this.#id, this);
           if (live.size > 100) live.delete(live.keys().next().value!);
           show(this.#id, w);
@@ -68,6 +77,7 @@ if (location.hostname !== 'accounts.google.com' && location.protocol.startsWith(
       Object.defineProperty(window, 'Notification', { value: Notification, configurable: true, writable: true });
       if (typeof ServiceWorkerRegistration !== 'undefined') {
         ServiceWorkerRegistration.prototype.showNotification = function (title: string, o?: NotificationOptions) {
+          if (said() !== 'granted') return Promise.reject(new TypeError('No notification permission has been granted for this origin.'));
           show(++last, wish(title, o));
           return Promise.resolve();
         };
@@ -80,6 +90,8 @@ if (location.hostname !== 'accounts.google.com' && location.protocol.startsWith(
       (id: number, w: Wish) => ipcRenderer.send('page:notify', id, w),
       (id: number) => ipcRenderer.send('page:unnotify', id),
       (n: number) => ipcRenderer.send('page:badge', n),
+      () => told(ipcRenderer.sendSync('page:said', 'notifications')),
+      async () => told(await ipcRenderer.invoke('page:may')),
       (run: (id: number, what: string) => void) => { ipcRenderer.on('page:event', (_, id: number, what: string) => run(id, what)); },
     ],
   });

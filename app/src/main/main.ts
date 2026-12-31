@@ -10,7 +10,7 @@ import { setMenu } from './menu.ts';
 import { announcePdf } from './pdf.ts';
 import { freeName } from './page.ts';
 import { cleanName } from '../shared/read.ts';
-import { FORMATS } from '../shared/data.ts';
+import { FORMATS, showsOf } from '../shared/data.ts';
 import { palette } from '../shared/theme.ts';
 import { Store } from './store.ts';
 
@@ -88,6 +88,21 @@ function start(): void {
   ipcMain.on('page:unnotify', page((p, n: number) => dockyard.unnotify(p, n)));
   ipcMain.on('page:badge', page((p, n: number) => p.setBadge(Math.max(0, Math.min(99_999, Math.trunc(Number(n)) || 0)), true)));
 
+  // What the engine has no answer for: words for a prompt, where somebody is, and whether a site may notify
+  const front = (e: { senderFrame: Electron.WebFrameMain | null; sender: Electron.WebContents }) => e.senderFrame !== null && e.senderFrame === e.sender.mainFrame;
+  ipcMain.on('page:words', (e, message: unknown, value: unknown) => {
+    // The page stands still until this is set
+    const say = (x: string | null) => { try { e.returnValue = x; } catch { /* it is gone */ } };
+    if (front(e)) dockyard.asks.words(e.sender, message, value).then(say, () => say(null));
+    else say(null);
+  });
+  ipcMain.on('page:said', (e, what: unknown) => { e.returnValue = front(e) ? dockyard.asks.said(e.sender, String(what)) : 'denied'; });
+  ipcMain.handle('page:may', (e) => (front(e) ? dockyard.asks.notify(e.sender) : 'denied'));
+  ipcMain.handle('page:where', (e) => (front(e) ? dockyard.asks.where(e.sender) : 'no'));
+  // Two fingers to the side
+  ipcMain.handle('page:turns', (e) => { const h = e.sender.navigationHistory; return dockyard.state.browse.swipe && front(e) ? { back: h.canGoBack(), forward: h.canGoForward() } : null; });
+  ipcMain.on('page:turn', (e, by: unknown) => { const h = e.sender.navigationHistory; if (!dockyard.state.browse.swipe || !front(e)) return; if (by === -1 && h.canGoBack()) h.goBack(); else if (by === 1 && h.canGoForward()) h.goForward(); });
+
   // Shift and a click on a link: a look at it, over the page
   ipcMain.on('page:peek', (e, url: unknown) => {
     if (typeof url !== 'string' || !/^https?:/.test(url)) return;
@@ -104,7 +119,7 @@ function start(): void {
     if (!p || e.senderFrame !== e.sender.mainFrame || dockyard.state.off.includes('json')) return null;
     const look = dockyard.find(p.id)!.profile.look;
     const dark = look.mode === 'dark' || (look.mode === 'system' && nativeTheme.shouldUseDarkColors);
-    return { colors: palette(look, dark), dark, mac: process.platform === 'darwin' };
+    return { colors: palette(look, dark), dark, mac: process.platform === 'darwin', docs: !dockyard.state.off.includes('docs') };
   });
   // Reading may take long, or for ever if somebody made the file for that. So it is done elsewhere, and only for so long
   ipcMain.handle('page:read', async (e, format: unknown, text: unknown) => {
@@ -118,6 +133,12 @@ function start(): void {
     } finally { if (reading.get(id) === w) reading.delete(id); void w.terminate(); }
   });
   ipcMain.on('page:viewing', page((p) => { p.viewing = true; }));
+  ipcMain.on('page:shows', page((p, type: unknown) => { p.shows = showsOf(String(type)); dockyard.changed(); }));
+  // Markdown of a page, in the editor: a copy, which is one's own from then on
+  ipcMain.on('page:write', page((p, name: unknown, text: unknown) => {
+    if (!p.viewing || dockyard.state.off.includes('docs') || typeof text !== 'string') return;
+    try { dockyard.rooms.write(String(name), text); } catch (e) { dockyard.toast(p.contents, { text: 'It couldn’t be opened in the editor', detail: e instanceof Error ? e.message : '' }); }
+  }));
   ipcMain.on('page:copy', page((p, text: string) => { if (p.viewing && typeof text === 'string') clipboard.writeText(text); }));
   ipcMain.on('page:keep', page((p, name: string, kind: string, text: string) => {
     if (!p.viewing || !Object.hasOwn(FORMATS, kind) || typeof text !== 'string') return;

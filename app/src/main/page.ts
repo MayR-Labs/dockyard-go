@@ -4,7 +4,8 @@ import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemC
 import type { SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
-import { formatOf, unboxed } from '../shared/data.ts';
+import { fileNameOf, formatOf, type Shows, showsOf, unboxed } from '../shared/data.ts';
+import { MAY } from '../shared/allow.ts';
 import { ENGINES } from '../shared/tabs.ts';
 import type { Dockyard } from './dockyard.ts';
 import { fillMenu, placeOf } from './fill.ts';
@@ -30,6 +31,8 @@ export class Page {
   #ownBadge = false;
   /** It is shown as a tree of JSON or XML */
   viewing = false;
+  /** It is nothing but a PDF or a picture */
+  shows: Shows | null = null;
   hiddenSince = Date.now();
   readonly #to: Dockyard;
   readonly id: string;
@@ -43,7 +46,7 @@ export class Page {
     this.id = saved.id;
     this.address = address;
     prepare(to, saved.login);
-    this.view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: preferences(saved.login) });
+    this.view = given ? new WebContentsView({ webContents: given, webPreferences: inPage /* it comes without them, and then nothing of ours runs in it */ }) : new WebContentsView({ webPreferences: preferences(saved.login) });
     this.view.setBackgroundColor('#ffffff');
     this.view.setVisible(false);
     const wc = this.contents;
@@ -54,7 +57,7 @@ export class Page {
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
     wc.on('did-stop-loading', () => { this.loading = false; changed(); });
     wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && !this.offline) { this.failed = null; this.danger = null; } });
-    wc.on('did-navigate', () => { this.viewing = false; if (this.offline) { this.offline = false; this.failed = null; } });
+    wc.on('did-navigate', () => { this.viewing = false; this.shows = null; if (this.offline) { this.offline = false; this.failed = null; } });
     const moved = () => {
       this.address = wc.getURL() || this.address;
       to.tabs.moved(this.id, this.address);
@@ -250,9 +253,9 @@ const prepared = new Set<string>();
 /** Pages that nobody sees may not ask anything, nor save a file */
 export const hushed = new Set<number>();
 /** What a site may do without a question */
-const FINE = new Set(['notifications', 'fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'background-sync', 'persistent-storage', 'speaker-selection', 'storage-access', 'top-level-storage-access']);
-/** What it may do if the person agrees */
-const ASK: Record<string, string> = { geolocation: 'know where you are', 'clipboard-read': 'read what you copied', midi: 'use your music devices', openExternal: 'open another app' };
+const FINE = new Set(['notifications' /* asked by the page's own part of Dockyard, see asks.ts */, 'fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'background-sync', 'persistent-storage', 'speaker-selection', 'storage-access', 'top-level-storage-access']);
+/** What it may do if the person agrees. A page asks for the camera and the microphone in another way */
+const ASK: Record<string, string> = { geolocation: MAY.geolocation[1], 'clipboard-read': MAY['clipboard-read'][1], midi: MAY.midi[1], openExternal: 'open another app' };
 
 /** Sets a login up, once: permissions, downloads and screen sharing */
 function prepare(to: Dockyard, login: string): Session {
@@ -327,6 +330,20 @@ async function systemAllows(kinds: string[]): Promise<boolean> {
   if (process.platform !== 'darwin') return true;
   for (const k of kinds) if (!(await systemPreferences.askForMediaAccess(k as 'camera' | 'microphone'))) return false;
   return true;
+}
+
+/** More than this no tool can work on */
+const MOST_FILE = 400_000_000;
+/** The PDF or the picture that a page shows, as the site sent it: from the cache if it is there, and with the login of the page */
+export async function fileOf(wc: WebContents): Promise<{ name: string; type: string; data: Uint8Array }> {
+  const url = wc.getURL();
+  const title = wc.getTitle();
+  const answer = await wc.session.fetch(url, { cache: 'force-cache', credentials: 'include', signal: AbortSignal.timeout(120_000) });
+  const type = (answer.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+  if (!answer.ok || !showsOf(type) || Number(answer.headers.get('content-length')) > MOST_FILE) { void answer.body?.cancel().catch(() => {}); throw new Error('The site sent something else'); }
+  const data = new Uint8Array(await answer.arrayBuffer());
+  if (!data.length || data.length > MOST_FILE) throw new Error('It is empty or too large');
+  return { name: fileNameOf(url, title, type, answer.headers.get('content-disposition') ?? ''), type, data };
 }
 
 /** The first name that isn't taken: report.pdf, report (2).pdf */

@@ -1,6 +1,8 @@
 // Data as a tree that can be opened, searched and shown as a table. The browser's own JSON.parse
 // rounds long numbers and hides keys that are there twice. What is shown here is what was sent.
 
+import { decoded } from './web.ts';
+
 export type Kind = 'object' | 'array' | 'string' | 'number' | 'bool' | 'null' | 'element' | 'text' | 'comment' | 'cdata' | 'instruction';
 export interface Node {
   kind: Kind;
@@ -244,6 +246,19 @@ export function formatOfPage(type: string, path: string): Format | null {
   if (said) return ({ csv: 'csv', 'tab-separated-values': 'tsv', yaml: 'yaml', toml: 'toml', markdown: 'md' } as const)[said as 'csv'];
   const named = type === 'text/plain' ? formatOf(path) : null;
   return named === 'xml' ? null : named;
+}
+
+/** A file that a tool of Dockyard can work on, when it is all that a page shows */
+export type Shows = 'pdf' | 'image';
+export const showsOf = (type: string): Shows | null => (type === 'application/pdf' ? 'pdf' : /^image\/[\w.+-]+$/.test(type) ? 'image' : null);
+/** What to call such a file: as the site says, or as its address ends, or else by its title */
+export function fileNameOf(url: string, title: string, type: string, told = ''): string {
+  const said = /filename\*\s*=\s*UTF-8''([^;\s]+)/i.exec(told)?.[1] ?? /filename\s*=\s*(?:"([^"]+)"|([^;\s]+))/i.exec(told)?.slice(1).find(Boolean);
+  const last = url.split(/[?#]/)[0]!.split('/').slice(3).at(-1) ?? '';
+  const end = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico' }[type] ?? type.split('/')[1] ?? '';
+  const named = [said, last].filter((x): x is string => Boolean(x)).map((x) => decoded(x).split(/[/\\]/).at(-1)!).find((x) => /[^.]\.\w{2,5}$/.test(x) && !/\.(php|aspx?|jsp|cgi|html?)$/i.test(x));
+  const name = named?.replace(/\.\w+$/, '') || title.replace(/[/\\:]/g, '-').replace(/\.\w{2,5}( \(.*\))?$/, '').trim() || (type === 'application/pdf' ? 'Document' : 'Picture');
+  return `${name.slice(0, 120)}.${end}`;
 }
 
 /** The lines of a table in text. Commas are usual, and where a comma stands in numbers it is a semicolon */

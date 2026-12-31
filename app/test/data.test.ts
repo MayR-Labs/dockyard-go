@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Bad, each, formatOf, formatOfPage, found, fromBare, fromCsv, moment, namesFirst, type Node, onlyText, openNear, pathOf, readCsv, readJson, readXml, rows, table, write } from '../src/shared/data.ts';
+import { Bad, each, fileNameOf, formatOf, formatOfPage, found, fromBare, fromCsv, moment, namesFirst, type Node, onlyText, openNear, pathOf, readCsv, readJson, readXml, rows, showsOf, table, write } from '../src/shared/data.ts';
 import { read } from '../src/view/read.ts';
 
 const all = (n: Node) => { const out: Node[] = []; each([n], (x) => out.push(x)); return out; };
@@ -96,6 +96,17 @@ test('Markdown is clean, and maths needs no typefaces', () => {
   assert.match(r.html, /<math[\s>]/);
   assert.match(r.html, /callout-note/);
   for (const x of ['<script', 'onerror', 'javascript:', '<iframe', '<style', '<form', 'katex-html']) assert.ok(!r.html.includes(x), x);
+});
+test('a PDF or a picture that is all of a page has a name', () => {
+  assert.deepEqual(['application/pdf', 'image/png', 'image/svg+xml', 'text/html', 'application/json', ''].map(showsOf), ['pdf', 'image', 'image', null, null, null]);
+  const at = 'https://bank.example';
+  assert.equal(fileNameOf(`${at}/files/May%20bill.pdf?x=1.png#p`, 'Anything', 'application/pdf'), 'May bill.pdf');
+  assert.equal(fileNameOf(`${at}/show.php?id=7`, 'Your bill', 'application/pdf'), 'Your bill.pdf');
+  assert.equal(fileNameOf(`${at}/7`, '', 'application/pdf', 'inline; filename="Bill 7.pdf"'), 'Bill 7.pdf');
+  assert.equal(fileNameOf(`${at}/7`, '', 'application/pdf', "inline; filename=x.pdf; filename*=UTF-8''..%2FR%C3%A9sum%C3%A9.pdf"), 'Résumé.pdf');
+  assert.equal(fileNameOf(`${at}/`, '', 'application/pdf'), 'Document.pdf');
+  assert.equal(fileNameOf(`${at}/photo`, 'photo (640×480)', 'image/jpeg'), 'photo (640×480).jpg');
+  assert.equal(fileNameOf(`${at}/a.jpg`, 'a.jpg (1×1)', 'image/webp'), 'a.webp');
 });
 test('what a file or a page is', () => {
   assert.deepEqual(['a.CSV', 'b.tab', 'c.yml', 'README.md', 'x.ipynb', 'x.toml', 'x.kml', 'x.txt', 'csv'].map(formatOf), ['csv', 'tsv', 'yaml', 'md', 'json', 'toml', 'xml', null, null]);

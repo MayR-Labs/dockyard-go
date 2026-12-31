@@ -2,6 +2,8 @@
 
 import type { Identity, Look, Mine, SavedApp, Tool } from './model.ts';
 import type { Count } from './count.ts';
+import type { Answer } from './allow.ts';
+import type { Shows } from './data.ts';
 import type { Browse } from './tabs.ts';
 import type { Links, Other } from './links.ts';
 import type { Held } from './held.ts';
@@ -19,6 +21,8 @@ export interface AppView extends SavedApp {
   offline: boolean;
   badge: number;
   address: string;
+  /** Its page is nothing but a file, and this is the tool for it */
+  shows: Shows | null;
   back: boolean;
   forward: boolean;
   /** How many passwords there are for its page. Null if it has nothing to do with them */
@@ -96,10 +100,16 @@ export interface View {
   links: LinksView;
   /** A link of another app, while nobody has said where it opens */
   link: LinkAsk | null;
+  /** What a page waits for */
+  ask: SiteAsk | null;
   /** While it is locked, nothing else of the profile is told */
   lock: LockView;
   weekly: WeeklyView;
 }
+/** A page asks for words, or for the place that it is told. `often`: it can be told to stop */
+export interface SiteAsk { id: string; host: string; kind: 'words' | 'place'; message: string; value: string; often: boolean }
+/** What a site was allowed, or not, and as whom somebody was there */
+export interface AllowedView extends Answer { who: string }
 export interface LockView { on: boolean; locked: boolean; /** Only digits */ pin: boolean; minutes: number; /** No other guess is taken before this */ until: number; /** Links that open once it is unlocked */ waits: number }
 export interface LinksView extends Omit<Links, 'sites'> {
   /** Dockyard is installed, so that the system can know it */
@@ -170,7 +180,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'links' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
+export type Command = 'links' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }
