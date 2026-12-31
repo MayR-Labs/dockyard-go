@@ -53,7 +53,7 @@ await step('a picture is made smaller, and the file is what it says', async () =
   await ui.shot('kit-image-1');
   assert.ok(await wide(), 'nothing is cut off');
   await click('Save it');
-  const made = await until(async () => fs.readdirSync(downloads)[0], 'the file');
+  const made = await until(async () => fs.readdirSync(downloads).find((f) => !f.endsWith('.part')), 'the file'); // it has that name until all of it is written
   assert.ok(fs.statSync(path.join(downloads, made)).size > 100, made);
   await says('Downloads');
 });
