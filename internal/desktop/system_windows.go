@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -48,18 +49,18 @@ func register(at, version string) error {
 		return err
 	}
 	exe := program("windows", at)
-	k, _, err := registry.CreateKey(registry.CURRENT_USER, listEntry, registry.SET_VALUE)
+	k, _, err := registry.CreateKey(registry.CURRENT_USER, listEntry, registry.SET_VALUE|registry.QUERY_VALUE)
 	if err != nil {
 		return err
 	}
 	defer k.Close()
-	self, err := os.Executable()
+	remove, err := remover(k)
 	if err != nil {
 		return err
 	}
 	for name, value := range map[string]string{
 		"DisplayName": Name, "DisplayVersion": Number(version), "DisplayIcon": exe, "InstallLocation": at,
-		"Publisher": "MLabs Technologies Ltd", "UninstallString": `"` + self + `" remove`,
+		"Publisher": "MLabs Technologies Ltd", "UninstallString": remove,
 	} {
 		if err := k.SetStringValue(name, value); err != nil {
 			return err
@@ -74,6 +75,20 @@ func register(at, version string) error {
 		return fmt.Errorf("the shortcut in the Start menu could not be made: %w\n%s", err, out)
 	}
 	return nil
+}
+
+// remover is the command that takes Dockyard away. After an update from inside the
+// app, this program is only there for the moment, and the one from before stays.
+func remover(k registry.Key) (string, error) {
+	if had, _, err := k.GetStringValue("UninstallString"); err == nil {
+		if exe, ok := strings.CutSuffix(had, `" remove`); ok {
+			if _, err := os.Stat(strings.TrimPrefix(exe, `"`)); err == nil && os.Getenv("DOCKYARD_UPDATING") != "" {
+				return had, nil
+			}
+		}
+	}
+	self, err := os.Executable()
+	return `"` + self + `" remove`, err
 }
 
 func unregister() error {

@@ -70,7 +70,7 @@ export interface View {
   ads: AdsView;
   pass: PassView;
   /** A newer Dockyard, if there is one */
-  news: { on: boolean; version: string | null };
+  news: NewsView;
   /** How tabs behave on this computer */
   browse: Browse;
   /** While it is locked, nothing else of the profile is told */
@@ -134,6 +134,9 @@ export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
 export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'fresh';
+
+/** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
+export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }
 
 export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean }
 

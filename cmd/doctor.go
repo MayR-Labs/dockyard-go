@@ -38,6 +38,9 @@ var doctorCmd = &cobra.Command{
 			if !a.Current(Version) {
 				state = "older than this command. Run `dockyard`"
 			}
+			if newer(a.Made, Version) {
+				state = "up to date. It updated itself"
+			}
 			line("App", fmt.Sprintf("%s, with engine %s, %s", a.Made, a.Electron, state))
 			line("", fmt.Sprintf("%s (%s)", a.At, size(a.At)))
 		}

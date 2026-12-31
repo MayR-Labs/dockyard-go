@@ -287,7 +287,7 @@ export class Rooms {
         left = 'asked';
         const saved = wc.executeJavaScript('window.leave?.()').catch((x: unknown) => console.error(x));
         void Promise.race([saved, new Promise((done) => setTimeout(done, 2000))]).then((kept) => {
-          if (kept === false && !win.isDestroyed() && dialog.showMessageBoxSync(win, { type: 'question', message: 'Close it without the last changes?', detail: 'They couldn’t be saved. Is the disk full?', buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 }) !== 0) { left = null; this.#to.quitting = false; return; }
+          if (kept === false && !win.isDestroyed() && dialog.showMessageBoxSync(win, { type: 'question', message: 'Close it without the last changes?', detail: 'They couldn’t be saved. Is the disk full?', buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 }) !== 0) { left = null; this.#to.stay(); return; }
           left = 'saved'; if (!win.isDestroyed()) win.close();
           if (this.#to.quitting) electron.quit();
         });
@@ -297,7 +297,7 @@ export class Rooms {
       const leave = dialog.showMessageBoxSync(win, { type: 'question', message: 'Close it without saving?', detail: 'What you changed in this PDF is lost.', buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 }) === 0;
       if (leave) return;
       e.preventDefault();
-      this.#to.quitting = false;
+      this.#to.stay();
     });
     win.on('closed', () => { this.#open.delete(id); if (room === 'seo' || room === 'preview') stopAll(); });
     void wc.loadURL(`${SCHEME}://app/${room}.html`);

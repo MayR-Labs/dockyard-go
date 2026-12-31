@@ -30,24 +30,37 @@ Your apps, logins and settings are kept.`,
   dockyard update --force   # make the app again, whatever it is`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
+		a, err := desktop.Find()
+		if err != nil {
+			return err
+		}
+		exe, _ := os.Executable()
 		newest, err := latest(cmd.Context())
 		switch {
 		case err != nil:
 			warn("The newest version could not be found: %v", err)
-		case newer(newest, Version):
-			exe, _ := os.Executable()
-			info("There is a newer Dockyard, %s. You have %s. Get it with:", newest, Version)
+		case newest == "":
+			info("There is no released version yet.")
+		case a != nil && newer(newest, a.Made) && newer(newest, Version):
+			info("There is a newer Dockyard, %s. You have %s. Open Dockyard and choose", newest, a.Made)
+			plain("  Check for updates")
+			plain("in its menu, or get it here with:")
 			plain("  %s", upgrade(exe))
 			plain("Then run `dockyard`, and the app is updated too.")
 			if !updateForce {
 				return nil
 			}
-		case newest == "":
-			info("There is no released version yet.")
+		case a == nil && newer(newest, Version):
+			info("There is a newer Dockyard, %s. This is %s. Get it with:", newest, Version)
+			plain("  %s", upgrade(exe))
+			plain("Then run `dockyard`.")
+			return nil
 		}
-		a, err := desktop.Find()
-		if err != nil {
-			return err
+		// Never back to an older one: it may not understand what the newer one kept
+		if a != nil && newer(a.Made, Version) {
+			success("The app is at %s. It updated itself.", a.Made)
+			plain("   This command is still %s, and works with it. To update it too: %s", Version, upgrade(exe))
+			return nil
 		}
 		if a != nil && a.Current(Version) && !updateForce {
 			success("The app is up to date: %s", a.Made)

@@ -148,6 +148,8 @@ You need macOS 13, Windows 10 or a Linux with a desktop, or newer.
 | `dockyard doctor` | Shows what is installed, how much space it uses, and whether it works |
 | `dockyard remove` | Deletes the app. Your apps and logins stay, unless you add `--data` |
 
+From 0.9.0 on you rarely need them: Dockyard [updates itself](docs/updates.md) with a click.
+
 An update of Dockyard also brings a newer Electron, and with it the security fixes of Chromium. So keep it up to date.
 
 ---

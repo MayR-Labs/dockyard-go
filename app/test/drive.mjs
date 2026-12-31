@@ -46,6 +46,9 @@ export async function deep(code) {
   await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
   try { return await new Line(ws).run(`((electron) => (${code}))(process.getBuiltinModule('module').createRequire(process.execPath)('electron'))`); } finally { ws.close(); }
 }
+/** To a Dockyard that was started in another way */
+export const attach = (to) => { port = to; };
+export const failures = () => failed;
 export async function stop() {
   const gone = new Promise((r) => child.once('exit', r));
   // Windows has no such signal: it would end the app in the middle of its work

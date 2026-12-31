@@ -1146,7 +1146,9 @@ button.item > svg { flex: none; color: var(--ink2); }
 .askbar b { flex: 1 1 auto; min-width: 60px; }
 .askbar .field { flex: 0 1 220px; min-width: 90px; height: 38px; font-size: 14px; }
 .askbar button { flex: none; min-height: 38px; }
-.about .news_ { margin: 18px 0; border-color: var(--accentInk); } .about .news_ code { padding: 2px 6px; border-radius: 6px; background: var(--soft); font: 14px ui-monospace, Menlo, Consolas, monospace; user-select: text; }
+.about .news_ { margin: 18px 0; border-color: var(--accentInk); } .about .news_ .row { margin-top: 12px; } .about .news_ progress { width: 100%; height: 8px; margin-top: 12px; accent-color: var(--fill); } .about .news_ .bad_ { color: var(--danger); }
+.about .now_ { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 14px 0; } .about .now_ p { margin: 0; color: var(--ink2); }
+ .about .news_ code { padding: 2px 6px; border-radius: 6px; background: var(--soft); font: 14px ui-monospace, Menlo, Consolas, monospace; user-select: text; }
 
 /* ---------- browser tabs ---------- */
 .apps hr.split_ { flex: none; align-self: stretch; margin: 5px 9px; border: 0; border-top: 1px solid currentColor; opacity: .22; }

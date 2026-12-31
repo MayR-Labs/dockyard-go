@@ -134,6 +134,18 @@ jobs:
           done
           if [ -n "$bad" ]; then echo "::error::Failed:$bad"; exit 1; fi
 
+      # Two versions of its own, and the way from one to the other as a person goes it. Ubuntu knows only the app from before
+      - name: Let it update itself
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+            xvfb-run -a node app/test/update.mjs go
+          else
+            node app/test/update.mjs go
+          fi
+
       - name: Keep the pictures
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

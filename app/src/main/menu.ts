@@ -53,6 +53,8 @@ export function setMenu(to: Dockyard): void {
     if (p) open(p.workspaces[(p.workspaces.indexOf(m.workspaceOf(p)) + by + p.workspaces.length) % p.workspaces.length]);
   };
 
+  const check = () => { say('about')(); void to.news.ask(true); };
+
   /** Through the apps, and then the tabs that are under them */
   const step = (by: number) => {
     const w = here();
@@ -82,6 +84,7 @@ export function setMenu(to: Dockyard): void {
     ...(mac ? [{ label: 'Dockyard', submenu: [
       { role: 'about' as const, label: 'About Dockyard' },
       { label: 'Dockyard and MLabs…', click: say('about') },
+      { label: 'Check for updates…', click: check },
       line,
       tell('theme', 'theme', '…'),
       line,
@@ -213,6 +216,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Dockyard on GitHub', click: () => void shell.openExternal('https://github.com/MayR-Labs/dockyard-go') },
       { label: 'Report a problem', click: () => void shell.openExternal('https://github.com/MayR-Labs/dockyard-go/issues') },
       line,
+      ...(mac ? [] : [{ label: 'Check for updates…', click: check }]),
       { label: 'About Dockyard and MLabs', click: say('about') },
     ] },
   ]));

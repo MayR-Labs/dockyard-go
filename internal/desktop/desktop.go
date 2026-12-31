@@ -16,6 +16,7 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"time"
 
 	"github.com/MayR-Labs/dockyard-go/app"
 	"github.com/MayR-Labs/dockyard-go/internal/electron"
@@ -123,51 +124,79 @@ func Find() (*App, error) {
 // ErrOpen is for when Dockyard has to be closed first
 var ErrOpen = errors.New("Dockyard is open. Quit it first, then try again")
 
-// Make puts the app together and installs it, in the place of an earlier one.
-// Until the last moment it happens beside that place, so there is never half
-// an app.
+// place is where the app is, or will be
+func place() (string, error) {
+	list, err := places()
+	if err != nil {
+		return "", err
+	}
+	if had, err := Find(); err != nil {
+		return "", err
+	} else if had != nil {
+		return had.At, nil
+	}
+	if _, err := os.Lstat(list[0]); err == nil {
+		return "", fmt.Errorf("there is another app at %s. Move it away first", list[0])
+	}
+	return list[0], nil
+}
+
+// prepare puts the app together in a new folder beside its place, so that there
+// is never half an app. The folder is the caller's to delete.
+func prepare(ctx context.Context, at, version string, p electron.Progress) (work string, err error) {
+	cache, err := CacheDir()
+	if err != nil {
+		return "", err
+	}
+	archive, err := electron.Get(ctx, cache, runtime.GOOS, runtime.GOARCH, p)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
+		return "", err
+	}
+	// What was left behind when a computer was turned off in the middle
+	left, _ := filepath.Glob(filepath.Join(filepath.Dir(at), ".dockyard-[0-9]*"))
+	for _, dir := range left {
+		if i, err := os.Stat(dir); err == nil && time.Since(i.ModTime()) > 24*time.Hour {
+			os.RemoveAll(dir)
+		}
+	}
+	work, err = os.MkdirTemp(filepath.Dir(at), ".dockyard-")
+	if err != nil {
+		return "", fmt.Errorf("the app can't be put in %s: %w", filepath.Dir(at), err)
+	}
+	made := filepath.Join(work, filepath.Base(at))
+	if err := assemble(runtime.GOOS, archive, made, version); err != nil {
+		return work, err
+	}
+	return work, sign(made)
+}
+
+// Make puts the app together and installs it, in the place of an earlier one
 func Make(ctx context.Context, version string, p electron.Progress) (*App, error) {
 	if Running() {
 		return nil, ErrOpen
 	}
-	list, err := places()
+	at, err := place()
 	if err != nil {
 		return nil, err
 	}
-	at := list[0]
-	if had, err := Find(); err != nil {
-		return nil, err
-	} else if had != nil {
-		at = had.At
-	} else if _, err := os.Lstat(at); err == nil {
-		return nil, fmt.Errorf("there is another app at %s. Move it away first", at)
+	work, err := prepare(ctx, at, version, p)
+	if work != "" {
+		defer os.RemoveAll(work)
 	}
-	cache, err := CacheDir()
 	if err != nil {
 		return nil, err
 	}
-	archive, err := electron.Get(ctx, cache, runtime.GOOS, runtime.GOARCH, p)
-	if err != nil {
+	if err := swap(filepath.Join(work, filepath.Base(at)), at, filepath.Join(work, "old")); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(filepath.Dir(at), 0o755); err != nil {
-		return nil, err
-	}
-	work, err := os.MkdirTemp(filepath.Dir(at), ".dockyard-")
-	if err != nil {
-		return nil, fmt.Errorf("the app can't be put in %s: %w", filepath.Dir(at), err)
-	}
-	defer os.RemoveAll(work)
-	made := filepath.Join(work, filepath.Base(at))
-	if err := assemble(runtime.GOOS, archive, made, version); err != nil {
-		return nil, err
-	}
-	if err := sign(made); err != nil {
-		return nil, err
-	}
-	if err := swap(made, at, filepath.Join(work, "old")); err != nil {
-		return nil, err
-	}
+	os.RemoveAll(waiting(at)) // one that was made ready before isn't needed any more
+	return installed(at, version)
+}
+
+func installed(at, version string) (*App, error) {
 	if err := register(at, version); err != nil {
 		return nil, err
 	}
@@ -176,6 +205,94 @@ func Make(ctx context.Context, version string, p electron.Progress) (*App, error
 		return nil, fmt.Errorf("the app at %s is damaged", at)
 	}
 	return a, nil
+}
+
+// ---------- an update while Dockyard is open ----------
+
+// waiting is the folder with the next app, until Dockyard is closed for it
+func waiting(at string) string { return filepath.Join(filepath.Dir(at), ".dockyard-next") }
+
+// its is the app that a program belongs to. Another one is never touched, such as
+// when somebody moved the app and has two.
+func its(program string) (*App, error) {
+	a, err := Find()
+	if err != nil {
+		return nil, err
+	}
+	if a != nil {
+		one, err1 := os.Stat(program)
+		two, err2 := os.Stat(a.Program())
+		if err1 == nil && err2 == nil && os.SameFile(one, two) {
+			return a, nil
+		}
+	}
+	return nil, fmt.Errorf("this Dockyard isn't where the installer put it, so it can't be replaced: %s", program)
+}
+
+// Stage puts the app together beside the one that is there, and changes nothing
+// about that one, which can be open meanwhile
+func Stage(ctx context.Context, program, version string, p electron.Progress) error {
+	a, err := its(program)
+	if err != nil {
+		return err
+	}
+	next := waiting(a.At)
+	if had := open(runtime.GOOS, filepath.Join(next, filepath.Base(a.At))); had != nil && had.Current(version) {
+		return nil
+	}
+	work, err := prepare(ctx, a.At, version, p)
+	if work != "" {
+		defer os.RemoveAll(work)
+	}
+	if err != nil {
+		return err
+	}
+	return errors.Join(os.RemoveAll(next), os.Rename(work, next))
+}
+
+// Finish waits until Dockyard is closed, and puts what Stage made in its place.
+// If that can't be done, the app from before is still there, and is returned too.
+func Finish(ctx context.Context, program, version string, patience time.Duration) (*App, error) {
+	a, err := its(program)
+	if err != nil {
+		return nil, err
+	}
+	ctx, stop := context.WithTimeout(ctx, patience)
+	defer stop()
+	for Running() {
+		if !pause(ctx) {
+			return nil, ErrOpen
+		}
+	}
+	next := waiting(a.At)
+	made, old := filepath.Join(next, filepath.Base(a.At)), filepath.Join(next, "old")
+	if had := open(runtime.GOOS, made); had == nil || !had.Current(version) {
+		return a, errors.New("the new version isn't ready any more. Get it again")
+	}
+	// Windows holds on to files for a moment after a program ended
+	for {
+		if err = swap(made, a.At, old); err == nil {
+			break
+		}
+		if _, gone := os.Lstat(a.At); gone != nil || !pause(ctx) {
+			return a, err
+		}
+	}
+	os.RemoveAll(next)
+	now, err := installed(a.At, version)
+	if now == nil {
+		now = open(runtime.GOOS, a.At)
+	}
+	return now, err
+}
+
+func pause(ctx context.Context) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(250 * time.Millisecond):
+		return true
+	}
 }
 
 func swap(made, at, old string) error {
@@ -336,7 +453,7 @@ func Remove() (*App, error) {
 		if err := unregister(); err != nil {
 			return nil, err
 		}
-		if err := os.RemoveAll(a.At); err != nil {
+		if err := errors.Join(os.RemoveAll(a.At), os.RemoveAll(waiting(a.At))); err != nil {
 			return nil, err
 		}
 	}

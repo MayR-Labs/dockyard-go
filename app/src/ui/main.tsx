@@ -335,7 +335,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'sync' && <SyncPanel v={v} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More locks={v.lock.on} dev={v.dev} news={v.news.version} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
+      {over === 'more' && <More locks={v.lock.on} dev={v.dev} news={v.news} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace close={close} made={() => setScreen(null)} />}
@@ -362,7 +362,7 @@ function WeeklyBar({ is, open }: { is: WeeklyView; open: () => void }) {
 }
 
 /** What is not in the frame by itself */
-function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { locks: boolean; dev: boolean; news: string | null; stuck: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
+function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { locks: boolean; dev: boolean; news: View['news']; stuck: boolean; off: Tool[]; run: (c: Command) => void; shoot: () => void; close: () => void; show: (o: Over) => void; go: (s: Screen) => void }) {
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['later', 'Read later', 'Read later', () => show('later')], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'], ['tabs', 'Browser', 'Open a page', () => run('tabs'), 'address'],
@@ -371,7 +371,7 @@ function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { l
   return (
     <Panel name="More" place="right menu" close={close}>
       {tools.length > 0 && <div class="kits">{tools.map(([t, short, name, run_, key]) => <button key={t} aria-label={name} title={`${name}${key ? ` ${keysFor(key)}` : ''}`} onClick={run_}><Drawing of={t} size={38} /><span>{short}</span></button>)}</div>}
-      {news && line(`Dockyard ${news} is out`, () => go('about'))}
+      {news.version && line(news.step === 'ready' ? `Dockyard ${news.version} is ready` : `Dockyard ${news.version} is out`, () => go('about'))}
       {line('Home', () => go('home'), 'home')}
       {line('Notifications', () => show('notifications'), 'notifications')}
       {line(dev ? 'Turn off developer mode' : 'Turn on developer mode', () => { close(); void act('dev', !dev); })}
@@ -388,6 +388,7 @@ function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { l
       {!off.includes('tabs') && line('Browser tabs', () => show('browse'))}
       <hr />
       {line('Keyboard shortcuts', () => show('shortcuts'), 'shortcuts')}
+      {!news.version && line('Check for updates', () => { void act('askNews'); go('about'); })}
       {line('About Dockyard and MLabs', () => go('about'))}
     </Panel>
   );

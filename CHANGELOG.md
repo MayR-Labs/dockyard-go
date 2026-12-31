@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Dockyard updates itself.** When there is a new version, click **Update now**, and later **Restart now**. It gets the new version while you go on working, and is closed for a few seconds only. No terminal, however you installed it. If it doesn't work, the version from before opens again. [How it works](docs/updates.md).
+- **Check for updates**, in the menu, under **⋯** and in `⌘K`.
+
+### Changed
+
+- An older `dockyard` command opens a newer app, and never replaces it with an older one.
+
 ### Fixed
 
 - `dockyard update` names a command that finds a new version right away. `scoop update dockyard` alone says that the old one is the latest for up to three hours. Now it is `scoop update scoop dockyard`, and with Homebrew `brew update && brew upgrade dockyard`.

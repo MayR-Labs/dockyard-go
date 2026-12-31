@@ -40,7 +40,12 @@ func register(string, string) error { return nil } // the Finder and Spotlight l
 func unregister() error             { return nil }
 
 // Open starts the app, or brings it to the front
-func (a *App) Open() error { return run("/usr/bin/open", a.At) }
+func (a *App) Open() error {
+	if home := os.Getenv("DOCKYARD_HOME"); home != "" { // a Mac doesn't hand it on by itself, and that is another Dockyard
+		return run("/usr/bin/open", "-n", "--env", "DOCKYARD_HOME="+home, "--env", "HOME="+os.Getenv("HOME"), a.At)
+	}
+	return run("/usr/bin/open", a.At)
+}
 
 // Trouble is what keeps the app from working, and what to do about it
 func (a *App) Trouble() []string {

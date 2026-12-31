@@ -297,6 +297,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     saveShot: (part: Part | null) => to.shots.save(w.profile, part),
     forgetShot: () => to.shots.forget(w.profile),
     news(on: boolean) { s().news = Boolean(on); to.changed(true); void to.news.ask(); },
+    askNews: () => to.news.ask(true),
+    update: () => void to.news.get(),
+    updateNow: () => to.news.restart(),
     dev(on: boolean) {
       s().dev = Boolean(on);
       const line = Menu.getApplicationMenu()?.getMenuItemById('dev');

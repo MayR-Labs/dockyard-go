@@ -46,6 +46,8 @@ After that you open it like any other app, or with this command.`,
 			return err
 		}
 		switch {
+		case a != nil && newer(a.Made, Version):
+			// The app updated itself. This command is only older, and still opens it
 		case a == nil || !a.Current(Version) && !desktop.Running():
 			if a, err = makeApp(cmd.Context()); err != nil {
 				return err

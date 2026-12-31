@@ -23,7 +23,7 @@ await step('a newer Dockyard is told of, and that can be turned off', async () =
   await until(() => ui.run(`Boolean(document.querySelector('[aria-label=More] .dot'))`), 'the dot');
   await click('More');
   await click('Dockyard 99.1.0 is out');
-  await until(async () => (await text()).includes('dockyard update'), 'how to get it');
+  await until(async () => /dockyard update|Update now/.test(await text()), 'how to get it');
   await ui.shot('news');
   await click('Tell me about new versions');
   await until(async () => !(await text()).includes('99.1.0 is out'), 'an end of it');

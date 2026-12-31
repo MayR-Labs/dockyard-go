@@ -54,6 +54,8 @@ export class Dockyard {
   readonly #asking = new Map<string, Promise<boolean>>();
   #drawing: NodeJS.Immediate | null = null;
   quitting = false;
+  /** Something keeps it open after all */
+  stay(): void { this.quitting = false; this.news.stay(); }
   /** Everything is being replaced by what is in a backup */
   restoring = false;
 

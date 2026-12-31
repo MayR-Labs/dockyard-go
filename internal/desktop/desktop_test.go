@@ -1,10 +1,12 @@
 package desktop
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/MayR-Labs/dockyard-go/internal/electron"
 )
@@ -85,5 +87,36 @@ func TestAssemble(t *testing.T) {
 				t.Error(err)
 			}
 		})
+	}
+}
+
+func TestOnlyItsOwn(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("there is one place for apps, and it may have a real one")
+	}
+	home := t.TempDir()
+	for k, v := range map[string]string{"HOME": home, "XDG_DATA_HOME": "", "DOCKYARD_HOME": filepath.Join(home, "data")} {
+		t.Setenv(k, v)
+	}
+	list, err := places()
+	if err != nil {
+		t.Fatal(err)
+	}
+	fake := func(at string) string {
+		res := filepath.Join(resources(runtime.GOOS, at), "app")
+		p := program(runtime.GOOS, at)
+		os.MkdirAll(res, 0o755)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		os.WriteFile(filepath.Join(res, "package.json"), []byte(`{"name":"dockyard","build":"x","made":"v0.1.0"}`), 0o600)
+		os.WriteFile(p, nil, 0o755)
+		return p
+	}
+	ours, other := fake(list[0]), fake(filepath.Join(home, "elsewhere", filepath.Base(list[0])))
+	if err := Stage(context.Background(), other, "v0.2.0", nil); err == nil {
+		t.Error("it would replace an app for another one")
+	}
+	a, err := Finish(context.Background(), ours, "v0.2.0", time.Second)
+	if err == nil || a == nil || a.Made != "v0.1.0" {
+		t.Errorf("with nothing to put there, the app from before has to stay: %v, %v", a, err)
 	}
 }
