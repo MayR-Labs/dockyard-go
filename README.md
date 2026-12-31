@@ -4,7 +4,7 @@
 
 <sub>Made by [MLabs](https://opensource.mlabs.ng) · free and open source</sub>
 
-**Dockyard** keeps your web apps in one window: Gmail twice, Slack, WhatsApp, GitHub and whatever else you use. Each one has its own login, and the ones you aren't using go to sleep.
+**Dockyard** keeps your web apps in one window: Gmail twice, Slack, WhatsApp, GitHub and whatever else you use. Sign in once and all of them know you, keep a second account apart with an identity of its own, and let the ones you aren't using sleep.
 
 ```bash
 dockyard          # makes the app on your computer the first time, then opens it
@@ -43,7 +43,8 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 ## ✨ What it does
 
-- **🔑 Saved logins.** Every app has a login of its own, so two accounts of the same site stay signed in side by side. An app can share a login with another one if you want that.
+- **🔑 One login for a profile.** Sign in to Gmail, and Google Docs knows you too, as in a browser.
+- **🎭 Identities.** Give an app or a whole workspace another identity, and two accounts of the same site stay signed in side by side. Each has a name and a face, and the face is on the icon. [How it works](docs/logins.md).
 - **🗂️ Workspaces** group apps for one kind of work, such as Build and Talk.
 - **👤 Profiles** are separate lives, such as Studio and Personal. Each has its own window, workspaces, logins and colour.
 - **😴 Sleep.** An app that is out of view for a while is closed, which gives its memory back. A click wakes it, still signed in. You choose after how long, or never.

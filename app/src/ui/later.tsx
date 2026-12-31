@@ -39,7 +39,7 @@ export function LaterPanel({ v, w, a, close }: { v: View; w: WorkspaceView; /** 
         {left.length ? <ul>{left.map(line)}</ul> : <div class="none_"><Drawing of="later" size={64} /><p>{read.length ? 'You have read it all.' : 'Nothing to read yet. Right-click a link in any app to keep it here.'}</p></div>}
         {read.length > 0 && <><h3>Read</h3><ul>{read.map(line)}</ul><button class="calm" onClick={() => save(tasks.filter((t) => !t.url || !t.done))}>Clear what is read</button></>}
       </section>
-      <p class="hint">A page of a site that you have as an app is opened with its login. All others share one of their own. <button class="link" onClick={() => void act('clearReads')}>Clear what they kept</button></p>
+      <p class="hint">A page of a site that you have as an app opens as the identity of that app, and any other one as that of the workspace.</p>
     </Panel>
   );
 }

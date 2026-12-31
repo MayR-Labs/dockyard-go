@@ -7,11 +7,12 @@ import type { AppView, Command, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
 import { addressFrom, hostOf } from '../shared/web.ts';
+import { AppTile } from './identity.tsx';
 import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
 const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs' };
-interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
+interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
 export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts' | 'browse') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
@@ -30,7 +31,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const go = (f: () => void) => () => { close(); f(); };
   const cmd = (name: string, run: () => void, pic: Pic, where = 'Command'): Hit => ({ key: `${where} ${name}`, name, where, pic, run: go(run) });
 
-  const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a): Hit => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, tile: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })).concat(v.off.includes('tabs') ? [] : w.tabs.map((t): Hit => ({ key: t.id, name: t.name, more: hostOf(t.address), where: `Tab in ${w.name}`, tile: t, run: go(() => doors.tab(t.id)) }))));
+  const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a): Hit => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, app: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })).concat(v.off.includes('tabs') ? [] : w.tabs.map((t): Hit => ({ key: t.id, name: t.name, more: hostOf(t.address), where: `Tab in ${w.name}`, tile: t, run: go(() => doors.tab(t.id)) }))));
   const l = v.profile.look;
   const look = (x: Partial<Look>) => () => void act('look', x);
   const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
@@ -71,7 +72,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd('Sleep apps not in view', () => void act('sleepIdle'), 'moon'),
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd), v.dnd ? 'bell' : 'quiet'),
     cmd(v.dark ? 'Use the light theme' : 'Use the dark theme', () => void act('look', { mode: v.dark ? 'light' : 'dark' }), v.dark ? 'sun' : 'moon'),
-    cmd('Theme', () => doors.show('theme'), 'palette'), cmd('Layout', () => doors.show('layout'), 'layout'), cmd('Top bar and tools', () => doors.run('bar'), 'bar'), cmd('Profiles', () => doors.show('profiles'), 'person'), cmd('Notifications', () => doors.show('notifications'), 'bell'),
+    cmd('Theme', () => doors.show('theme'), 'palette'), cmd('Layout', () => doors.show('layout'), 'layout'), cmd('Top bar and tools', () => doors.run('bar'), 'bar'), cmd('Profiles', () => doors.show('profiles'), 'person'), cmd('Identities', () => doors.run('identities'), 'person'), cmd('Notifications', () => doors.show('notifications'), 'bell'),
     ...places.filter(([, list]) => l.hidden || list !== l.list).map(([where, list]) => cmd(`App list ${where}`, look({ list, hidden: false }), list, 'Layout')),
     cmd(l.hidden ? 'Show the app list' : 'Hide the app list', look({ hidden: !l.hidden }), l.list, 'Layout'),
     cmd(l.names ? 'App list with only icons' : 'App list with names', look({ names: !l.names, hidden: false }), 'names', 'Layout'),
@@ -117,7 +118,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
       <div class="hits" id="hits" role="listbox" ref={list}>
         {hits.map((h, i) => (
           <button key={h.key} id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
-            {h.tile ? <Tile app={h.tile} size={30} /> : !h.pic ? <span class="spot"><Icon name="past" /></span> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
+            {h.app ? <AppTile app={h.app} size={30} /> : h.tile ? <Tile app={h.tile} size={30} /> : !h.pic ? <span class="spot"><Icon name="past" /></span> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
             <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}{h.more ? `, ${h.more}` : ''}{h.text && <small class="cut">{h.text}</small>}</span>
             <span class="where">{h.where}</span>
           </button>

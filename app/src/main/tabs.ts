@@ -1,16 +1,14 @@
 // Browser tabs. Each is in a workspace, under its apps, and is run as an app that nobody added
 
-import { session, type WebContents } from 'electron';
+import type { WebContents } from 'electron';
 import { linkName } from '../shared/home.ts';
 import * as m from '../shared/model.ts';
 import { isPage, isSearch, MOST_TABS, readBrowse, type SavedTab, searchFor } from '../shared/tabs.ts';
 import type { AppView, TabView } from '../shared/view.ts';
-import { sameSite, siteOf } from '../shared/web.ts';
+import { sameSite } from '../shared/web.ts';
 import type { Dockyard } from './dockyard.ts';
 import { History } from './history.ts';
-import { bringCookies } from './inside.ts';
-import { clearLogin, partition, popupsOf } from './page.ts';
-import { readLogin } from './reads.ts';
+import { clearLogin, openerOf, popupsOf } from './page.ts';
 
 interface Tab {
   profile: string;
@@ -68,11 +66,19 @@ export class Tabs {
   // ---------- which login ----------
 
   #private(profile: string): string { return `private:${profile}:${this.#n}`; }
-  /** The one of an app of the same site, if there is one. `near` is the page that the link was on: of two accounts, that one goes on */
+  /** Whether it can still be used here */
+  #is(p: m.Profile, login: string): boolean { return m.isIdentity(p, login) || login === m.searchLogin(p.id) || m.appsOf(p).some((a) => a.login === login); }
+  /**
+   * The one of an app of the same site, if there is one, and else the identity that somebody is at that moment.
+   * `near` is the page that the link was on: of two accounts, that one goes on
+   */
   #pick(p: m.Profile, w: m.Workspace, url: string, near?: { login: string; address: string }): string {
-    if (isSearch(url)) return readLogin(p.id);
+    if (isSearch(url)) return m.searchLogin(p.id);
+    if (near?.login === m.searchLogin(p.id)) near = undefined;
     if (near && sameSite(near.address, url)) return near.login;
-    return [...w.apps, ...m.appsOf(p)].find((a) => sameSite(a.url, url))?.login ?? readLogin(p.id);
+    const now = near && m.isIdentity(p, near.login) ? near.login : m.usualLogin(p, w);
+    const same = [...w.apps, ...m.appsOf(p)].filter((a) => sameSite(a.url, url));
+    return (same.find((a) => a.login === now) ?? same[0])?.login ?? now;
   }
 
   // ---------- opening ----------
@@ -83,8 +89,8 @@ export class Tabs {
     return at && (this.has(at.from ?? '') || this.#to.state.browse.links === 'here') ? at : null;
   }
   placeOf(wc: WebContents): Place | null {
-    // A window that a page opened goes with the page of the same login
-    const page = this.#to.pageOf(wc) ?? [...this.#to.pages.values()].find((p) => !p.gone && p.contents.session === wc.session);
+    // A window that a page opened goes with that page
+    const page = this.#to.pageOf(openerOf(wc)) ?? [...this.#to.pages.values()].find((p) => !p.gone && p.contents.session === wc.session);
     const at = page && this.#to.find(page.id);
     return at ? { profile: at.profile.id, workspace: at.workspace.id, login: at.app.login, secret: this.secret(page.id), from: page.id, address: page.address } : null;
   }
@@ -161,8 +167,8 @@ export class Tabs {
   as(id: string, login: string | null): void {
     const t = this.#all.get(id);
     if (!t || t.secret) return;
-    const next = login ?? readLogin(t.profile);
-    if (login && !m.appsOf(m.profileOf(this.#to.state, t.profile)!).some((a) => a.login === login)) return;
+    const next = login ?? m.mainLogin(t.profile);
+    if (!this.#is(m.profileOf(this.#to.state, t.profile)!, next)) return;
     if (next !== t.app.login) this.#anew(id, t.app.url, next);
   }
   #anew(id: string, url: string, login: string): void {
@@ -231,7 +237,7 @@ export class Tabs {
     const p = m.profileOf(this.#to.state, profile);
     if (!c || !p) return false;
     // Its login may be gone by now
-    const login = c.login === readLogin(profile) || m.appsOf(p).some((a) => a.login === c.login) ? { login: c.login } : {};
+    const login = this.#is(p, c.login) ? { login: c.login } : {};
     return this.open(profile, m.workspaceOf(p, c.workspace).id, c.url, { name: c.name, ...login }) !== null;
   }
   /** Those that nobody looked at for so long */
@@ -255,7 +261,7 @@ export class Tabs {
         this.#all.delete(id);
         this.#to.icons.forget(id);
         if (t.secret && !this.using(t.app.login).length) this.#wipe(t.app.login);
-      } else if (!t.secret && t.app.login !== readLogin(p.id) && !m.appsOf(p).some((a) => a.login === t.app.login)) {
+      } else if (!t.secret && !this.#is(p, t.app.login)) {
         some = true;
         this.#to.sleep(id);
         t.app = { ...t.app, login: this.#pick(p, w, t.app.url) };
@@ -271,18 +277,12 @@ export class Tabs {
 
   change(raw: unknown): void { this.#to.state.browse = readBrowse(raw, this.#to.state.browse); this.old(); this.#to.changed(true); }
 
-  /** Makes an app of a tab. What the site keeps comes along, so that somebody who signed in there stays signed in */
-  async keep(id: string, from: m.NewApp): Promise<string | null> {
+  /** Makes an app of a tab. It keeps the identity of the tab, unless another one was chosen, so that somebody who signed in there stays signed in */
+  keep(id: string, from: m.NewApp): string | null {
     const t = this.#all.get(id);
     const at = this.find(id);
     if (!t || !at || t.secret) return null;
-    const known = m.appsOf(at.profile).find((a) => a.login === t.app.login);
-    const made = m.addApp(at.profile, at.workspace, from);
-    if (!known && !from.login) {
-      const site = siteOf(t.app.url);
-      const all = await session.fromPartition(partition(t.app.login)).cookies.get({}).catch(() => []);
-      await bringCookies(made.login, all.filter((c) => siteOf(`https://${(c.domain ?? '').replace(/^\./, '')}`) === site)).catch(() => {});
-    }
+    const made = m.addApp(at.profile, at.workspace, { ...from, login: from.login ?? (t.app.login === m.searchLogin(t.profile) ? m.usualLogin(at.profile, at.workspace) : t.app.login) });
     this.close(id);
     return made.id;
   }

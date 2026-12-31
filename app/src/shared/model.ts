@@ -9,6 +9,7 @@ import { type Lock, readLocks } from './lock.ts';
 import { readSigns, type Signature } from './signs.ts';
 import { type Browse, readBrowse, readTabs, type SavedTab, USUAL_BROWSE } from './tabs.ts';
 import { type Days, readDays, readRules, type Rules, USUAL_RULES } from './timer.ts';
+import { samePage } from './web.ts';
 import { art, bool, cleanName, color, id, isColor, isId, list, newId, num, oneOf, rec, str, within } from './read.ts';
 
 export { cleanName, newId };
@@ -26,7 +27,7 @@ export interface SavedApp {
   label: string;
   url: string;
   color: string;
-  /** Apps with the same login share one set of cookies */
+  /** Apps with the same login share one set of cookies. It is an identity of the profile. An app from before 0.10 may still have one that is only its own */
   login: string;
   sleep: number;
   notify: Notify;
@@ -41,9 +42,14 @@ export interface SavedApp {
 /** An app that the person added to the catalogue, for themself */
 export interface Mine { id: string; name: string; url: string; category: string; color: string; art: string | null }
 
+/** Somebody that the person is on the web: a login with a name and a face. Its id is the login. The main one is the profile itself, and isn't in the list */
+export interface Identity { id: string; name: string; color: string; art: string | null }
+
 export interface Workspace {
   id: string;
   name: string;
+  /** The identity that new apps and pages get here. Null: the main one */
+  identity: string | null;
   apps: SavedApp[];
   open: string | null;
   second: string | null;
@@ -101,6 +107,9 @@ export interface Bounds { x: number; y: number; width: number; height: number; m
 export interface Profile {
   id: string;
   name: string;
+  /** A picture of it, and of its main identity */
+  art: string | null;
+  identities: Identity[];
   look: Look;
   workspaces: Workspace[];
   open: string;
@@ -202,11 +211,11 @@ export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usua
 
 export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL, pins: [...USUAL_PINS] });
 
-export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, apps: [], open: null, second: null, side: 0, ratio: 50, home: newHome(), jots: [] });
+export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, identity: null, apps: [], open: null, second: null, side: 0, ratio: 50, home: newHome(), jots: [] });
 
 export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
   const first = newWorkspace('Main');
-  return { id: newId(), name, look: defaultLook(color), workspaces: [first], open: first.id };
+  return { id: newId(), name, art: null, identities: [], look: defaultLook(color), workspaces: [first], open: first.id };
 }
 
 export function firstState(): Saved {
@@ -234,6 +243,55 @@ export function findApp(s: Saved, id: string): { profile: Profile; workspace: Wo
 
 /** The apps on screen when this workspace is */
 export const shown = (w: Workspace): string[] => [w.open, w.second].filter((id): id is string => id !== null);
+
+// ---------- identities ----------
+
+/** The login of the main identity. Tabs had this one before there were identities, so they stay signed in, and it is the same on every computer */
+export const mainLogin = (profile: string) => `read${profile}`.slice(0, 32);
+/** Searches have one of their own, so that they aren't tied to an account */
+export const searchLogin = (profile: string) => `seek${profile}`.slice(0, 32);
+export const identitiesOf = (p: Profile): string[] => [mainLogin(p.id), ...p.identities.map((x) => x.id)];
+export const isIdentity = (p: Profile, login: unknown): login is string => identitiesOf(p).includes(login as string);
+/** The one that something new in a workspace gets */
+export const usualLogin = (p: Profile, w: Workspace): string => w.identity ?? mainLogin(p.id);
+/** Every login that has something in it to keep */
+export const loginsOf = (s: Saved): Set<string> => new Set(s.profiles.flatMap((p) => [...identitiesOf(p), ...appsOf(p).map((a) => a.login)]));
+/** Apps from before there were identities, whose login is only theirs */
+/** Whether somebody has answered, in this profile, if its logins from before are to be sorted out */
+export const wasAsked = (s: Saved, profile: string): boolean => rec(s.kit.who)[profile] === true;
+export function asked(s: Saved, profile: string): void { s.kit.who = { ...Object.fromEntries(Object.entries(rec(s.kit.who)).filter(([k]) => s.profiles.some((p) => p.id === k))), [profile]: true }; }
+export const ownLogins = (p: Profile): SavedApp[] => appsOf(p).filter((a) => !isIdentity(p, a.login));
+export const MOST_IDENTITIES = 40;
+
+/** With a login, what is signed in there gets a name, and stays signed in */
+export function addIdentity(p: Profile, name: string, login = newId(), look: Partial<Pick<Identity, 'color' | 'art'>> = {}): Identity {
+  if (p.identities.length >= MOST_IDENTITIES) throw new Error('That is as many identities as a profile can have');
+  const free = COLOR_IDS.filter((c) => c !== p.look.color).map((c) => COLORS[c][1]);
+  const made: Identity = { id: login, name: cleanName(name, 'Another me'), color: isColor(look.color) ? look.color : (free.find((c) => !p.identities.some((x) => x.color === c)) ?? free[p.identities.length % free.length]!), art: art(look.art) };
+  p.identities.push(made);
+  return made;
+}
+
+/** Its apps go on as the main one. It returns which those are */
+export function removeIdentity(p: Profile, id: string): string[] {
+  const apps = appsOf(p).filter((a) => a.login === id);
+  p.identities = p.identities.filter((x) => x.id !== id);
+  for (const w of p.workspaces) if (w.identity === id) w.identity = null;
+  for (const a of apps) a.login = mainLogin(p.id);
+  return apps.map((a) => a.id);
+}
+
+/** What becomes of the logins from before: one that would be the same page twice becomes an identity, and the others can go to the main one */
+export function sorted(p: Profile): { move: SavedApp[]; name: SavedApp[] } {
+  const main = appsOf(p).filter((a) => a.login === mainLogin(p.id));
+  const [move, name]: [SavedApp[], SavedApp[]] = [[], []];
+  for (const login of new Set(ownLogins(p).map((a) => a.login))) {
+    const all = ownLogins(p).filter((a) => a.login === login);
+    if (all.some((a) => [...main, ...move].some((b) => samePage(a.url, b.url)))) name.push(all[0]!);
+    else move.push(...all);
+  }
+  return { move, name };
+}
 
 export const loginUsers = (s: Saved, login: string) => s.profiles.flatMap(appsOf).filter((a) => a.login === login);
 
@@ -285,14 +343,14 @@ export function setRatio(w: Workspace, ratio: number): void {
 export interface NewApp { name: string; label?: string; url: string; color: string; category?: string; login?: string; art?: string | null }
 
 export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
-  const shared = from.login ? appsOf(p).find((a) => a.login === from.login) : undefined;
+  const { login } = from;
   const app: SavedApp = {
     id: newId(),
     name: cleanName(from.name, 'App'),
     label: cleanName(from.label ?? '', ''),
     url: from.url,
     color: from.color,
-    login: shared ? shared.login : newId(), // a login of another profile is never shared
+    login: login && (isIdentity(p, login) || appsOf(p).some((a) => a.login === login)) ? login : usualLogin(p, w), // never one of another profile
     sleep: from.category && STAYS_AWAKE.has(from.category) ? 0 : 15,
     notify: 'on',
     sound: true,
@@ -304,12 +362,12 @@ export function addApp(p: Profile, w: Workspace, from: NewApp): SavedApp {
   return app;
 }
 
-/** Takes an app away. It returns the login if nobody uses that any more. */
+/** Takes an app away. It returns the login if nobody uses that any more. An identity stays without apps too. */
 export function removeApp(s: Saved, id: string): string | null {
   const at = findApp(s, id);
   if (!at) return null;
   leave(at.workspace, id);
-  return loginUsers(s, at.app.login).length === 0 ? at.app.login : null;
+  return loginsOf(s).has(at.app.login) ? null : at.app.login;
 }
 
 function leave(w: Workspace, id: string): void {
@@ -360,7 +418,7 @@ export function removeProfile(s: Saved, id: string): string[] {
   const free = appsOf(p).map((a) => a.id).flatMap((app) => removeApp(s, app) ?? []);
   s.profiles.splice(s.profiles.indexOf(p), 1);
   s.windows = s.windows.filter((w) => w !== id);
-  return free;
+  return [...free, ...identitiesOf(p), searchLogin(id)];
 }
 
 /** A colour that the other profiles don't have yet, if there is one */
@@ -387,8 +445,11 @@ export function readLook(raw: unknown, was: Look): Look {
 export function readState(raw: unknown): Saved {
   const from = rec(raw);
   if (num(from.version, 1) > 1) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
+  const taken = new Set<string>(); // an identity belongs to one profile
   const profiles = list(from.profiles).map((x): Profile => {
     const p = rec(x);
+    const own = id(p.id);
+    const identities = list(p.identities).map(rec).filter((y) => isId(y.id) && y.id !== mainLogin(own) && !taken.has(y.id) && taken.add(y.id)).slice(0, MOST_IDENTITIES).map((y): Identity => ({ id: y.id as string, name: cleanName(str(y.name, ''), 'Another me'), color: color(y.color), art: art(y.art) }));
     const workspaces = list(p.workspaces).map((y): Workspace => {
       const w = rec(y);
       const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
@@ -399,7 +460,7 @@ export function readState(raw: unknown): Saved {
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
       const second = has(w.second) === open ? null : has(w.second);
-      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
+      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), identity: identities.some((y) => y.id === w.identity) ? (w.identity as string) : null, apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
       setRatio(made, num(w.ratio, 50));
       return made;
     });
@@ -407,7 +468,7 @@ export function readState(raw: unknown): Saved {
     const b = rec(p.bounds);
     const sizes = [b.x, b.y, b.width, b.height].map((v) => num(v, Number.NaN));
     return {
-      id: id(p.id), name: cleanName(str(p.name, ''), 'Profile'), workspaces,
+      id: own, name: cleanName(str(p.name, ''), 'Profile'), art: art(p.art), identities, workspaces,
       look: readLook(p.look, defaultLook()),
       open: workspaces.some((w) => w.id === p.open) ? (p.open as string) : workspaces[0]!.id,
       ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]!, ...(b.max === true ? { max: true } : {}) } } : {}),
@@ -416,7 +477,7 @@ export function readState(raw: unknown): Saved {
   if (profiles.length === 0) return firstState();
   const windows = list(from.windows).filter((w): w is string => profiles.some((p) => p.id === w));
   const allowed = Object.fromEntries(Object.entries(rec(from.allowed)).filter((e): e is [string, boolean] => typeof e[1] === 'boolean'));
-  const used = new Set(profiles.flatMap(appsOf).map((a) => a.login));
+  const used = loginsOf({ profiles } as Saved);
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
   const resting = Object.fromEntries(Object.entries(rec(from.resting)).filter((e): e is [string, number] => /^[a-z0-9]{6,32}$/.test(e[0]) && num(e[1], 0) > 0 && !used.has(e[0]) && !trash.includes(e[0])));
   const kit = Object.fromEntries(Object.entries(rec(from.kit)).filter(([k, x]) => /^[a-z]{2,12}$/.test(k) && small(x)).slice(0, 40));

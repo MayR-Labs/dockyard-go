@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'preact/hooks';
-import type { Mine, NewApp } from '../shared/model.ts';
-import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
+import type { Mine } from '../shared/model.ts';
+import { addressFrom, hostOf, nameFrom, samePage, sameSite } from '../shared/web.ts';
 import type { TabView, View, WorkspaceView } from '../shared/view.ts';
 import data from '../shared/catalogue.json';
 import { useMe } from './saved.ts';
+import { Face, usualOf, type Who, WhoField } from './identity.tsx';
 import { act, focusOnce, full, Icon, Panel, Tile } from './parts.tsx';
 
 export interface Entry { name: string; url: string; category: string; color: string; icon?: string; art?: string | null; id?: string }
@@ -38,7 +39,7 @@ export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView
       <div class="top">
         <div style={{ flex: '1 1 260px' }}>
           <h1>{fresh ? `What do you open every day${me?.name ? `, ${me.name}` : ''}?` : `Add to ${w.name}`}</h1>
-          {fresh && <p>Start with one or two. Each app keeps its own login, so you can have the same one twice, and you can always add more.</p>}
+          {fresh && <p>Start with one or two. You sign in to a site once, and your other apps there know you too. You can always add more.</p>}
         </div>
         <div style={{ flex: '1 1 320px', maxWidth: '460px' }}>
           <label class="quiet" for="cat-q">Search {APPS.length + v.mine.length} apps, or paste any web address</label>
@@ -73,7 +74,7 @@ export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView
           return (
             <button key={e.id ?? e.url + e.category} aria-label={`Add ${e.name}`} onClick={() => add(e)}>
               <Tile app={{ ...e, icon: known(e) }} size={40} />
-              <span class="grow"><b class="cut">{e.name}</b><small class="cut">{n ? `${n === 1 ? 'Added' : `Added ${n} times`}. Add another login` : e.category === 'Any web address' ? hostOf(e.url) : e.category}</small></span>
+              <span class="grow"><b class="cut">{e.name}</b><small class="cut">{n ? `${n === 1 ? 'Added' : `Added ${n} times`}. Add another account` : e.category === 'Any web address' ? hostOf(e.url) : e.category}</small></span>
               <span aria-hidden="true" style={{ fontSize: '22px', color: 'var(--accentInk)' }}>+</span>
             </button>
           );
@@ -85,30 +86,33 @@ export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView
   );
 }
 
-/** Asks which login to use. Only when there is something to choose. */
+/** Asks who somebody is there. Mostly that is clear, and then it is one line */
 export function Adding({ v, w, e, keep, close, make, added }: { /** The tab that becomes an app */ keep?: TabView | undefined; v: View; w: WorkspaceView; e: Entry; close: () => void; make: (m: Partial<Mine>) => void; added: () => void }) {
   const [label, setLabel] = useState('');
-  const [login, setLogin] = useState<string | null>(() => (keep && v.workspaces.some((x) => x.apps.some((a) => a.login === keep.login)) ? keep.login : null));
-  const same = v.workspaces.flatMap((x) => x.apps).filter((a) => sameSite(a.url, e.url)).filter((a, i, all) => all.findIndex((b) => b.login === a.login) === i).slice(0, 4);
+  const usual = keep && v.identities.some((x) => x.id === keep.login) ? keep.login : usualOf(v.identities, w);
+  const apps = v.workspaces.flatMap((x) => x.apps);
+  // The same page twice is only of use with another account
+  const twin = apps.some((a) => a.login === usual && samePage(a.url, e.url));
+  const [who, setWho] = useState<Who>(twin ? { fresh: '' } : { login: usual });
+  const [asking, ask] = useState(twin || v.identities.length > 1);
+  const fallback = label.trim() || `${e.name} 2`;
+  const hints = Object.fromEntries(v.identities.flatMap((x) => {
+    const there = apps.filter((a) => a.login === x.id && sameSite(a.url, e.url)).map(full);
+    return there.length ? [[x.id, `Signed in already, if ${there.slice(0, 3).join(' or ')} is`]] : [];
+  }));
   const add = () => {
-    const from: NewApp = { name: e.name, url: e.url, color: e.color, category: e.category, ...(e.art ? { art: e.art } : {}), label, ...(login ? { login } : {}) };
+    const from = { name: e.name, url: e.url, color: e.color, category: e.category, ...(e.art ? { art: e.art } : {}), label, ...('fresh' in who ? { fresh: who.fresh.trim() || fallback } : { login: who.login }) };
     close();
     void (keep ? act('keepTab', keep.id, from) : act('addApp', from)).then(added);
   };
-  const choice = (id: string | null, name: string, text: string) => <button key={id ?? 'own'} class={`login ${login === id ? 'on' : ''}`} aria-pressed={login === id} onClick={() => setLogin(id)}><b>{name}</b><small>{text}</small></button>;
   return (
     <Panel name={`${keep ? 'Keep' : 'Add'} ${e.name}`} place="middle" close={close} dim>
       <div class="row" style={{ gap: '14px' }}><Tile app={e} size={46} /><h2 class="cut" style={{ fontSize: '24px' }}>{keep ? 'Keep' : 'Add'} {e.name}</h2></div>
       {keep && <p class="lead">The tab becomes an app of {w.name}. It stays in the list, tells you what is new, and in most cases you stay signed in.</p>}
       <label for="acct">What do you call this one? <span style={{ fontWeight: 400, color: 'var(--ink2)' }}>You can leave it empty</span></label>
       <input id="acct" data-first class="field" value={label} maxLength={40} placeholder="billing" onInput={(x) => setLabel(x.currentTarget.value)} onKeyDown={(x) => x.key === 'Enter' && add()} />
-      {same.length > 0 && (
-        <>
-          <h3>Login</h3>
-          {choice(null, 'A login of its own', 'For another account. You sign in once.')}
-          {same.map((a) => choice(a.login, `The same as ${full(a)}`, 'You are signed in already, if you are there.'))}
-        </>
-      )}
+      {asking ? <><h3>Identity</h3>{twin && <p class="hint" style={{ margin: 0 }}>You have {e.name} already. For another account, it needs another identity.</p>}<WhoField who={who} set={setWho} name={fallback} hints={hints} /></>
+        : <p class="as_"><Face of={v.identities[0]!} size={24} /><span>Signed in as <b>{v.identities[0]!.name}</b>, like the rest of this profile.</span><button class="link" onClick={() => ask(true)}>Use another identity</button></p>}
       {!keep && e.category === 'Any web address' && <button class="calm" style={{ margin: '12px 0 0 -16px' }} onClick={() => make({ url: e.url, name: e.name })}>Give it a name and an icon first</button>}
       <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={add}>{keep ? 'Keep it' : 'Add'} {keep ? 'in' : 'to'} {w.name}</button></div>
     </Panel>

@@ -10,7 +10,7 @@ Dockyard keeps your passwords only if you ask it to, locked with a key that only
 
 **Make a new one.** On a page that asks for a new password, the key has **Fill in a new password**, with 20 characters or as many as the site allows, and **Fill in five new words**, for one that you have to type somewhere. It is kept at once, before you send the form, so it can't get lost. The bar above the page then asks which name it is for.
 
-**The right login.** A password belongs to the login that it was kept in. If you have Gmail twice, each offers its own first.
+**The right identity.** A password belongs to the [identity](logins.md) that it was kept in. If you have Gmail twice, each offers its own first.
 
 **Look through them**, under **⋯ → Passwords**: search, copy, change and delete. It shows which are used more than once and which are easy to guess. That is worked out on your computer, and nobody is asked. The last five passwords of each entry stay, for when a site refused the new one.
 

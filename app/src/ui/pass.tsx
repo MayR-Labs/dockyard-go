@@ -6,7 +6,7 @@ import { act, ago, Choice, Icon, Panel } from './parts.tsx';
 import { FileButton } from './move.tsx';
 import { Alert, Hint, isKeeping, many, NewPassword, Recovery, Secret, useAsk } from './safe.tsx';
 
-interface Login { login: string; name: string; url: string }
+interface Login { login: string; name: string }
 type Sub = null | 'add' | 'more' | 'password' | 'recovery' | 'bring' | 'take' | 'wipe' | 'renew' | 'left' | { one: string } | { change: Kept } | { code: string };
 const SHOWN = 200;
 /** What was just clicked isn't there any more, so the keyboard goes on at the top of the new part */
@@ -223,7 +223,7 @@ function One({ id, here, a, nameOf, back, change, gone, close, say }: { id: stri
     <>
       <button class="calm backto_" data-first onClick={back}><Icon name="back" />Passwords</button>
       <h2 class="cut">{siteName(x.site)}</h2>
-      <p class="lead">Changed {ago(x.at)}{nameOf(x.login) && `, kept in ${nameOf(x.login)}`}.</p>
+      <p class="lead">Changed {ago(x.at)}{nameOf(x.login) && `, kept for ${nameOf(x.login)}`}.</p>
       {x.other && <p class="hint">This was changed on two computers at once. Delete the one that doesn’t work.</p>}
       <div class="items pair_">
         <div class="item"><span class="grow cut"><small>Name</small><b>{who(x)}</b></span>{x.user && <button class="calm" onClick={() => void copy('user')}>Copy the name</button>}</div>
@@ -263,7 +263,7 @@ function Edit({ old, logins, first, back, done }: { old: Kept | null; logins: Lo
       <label for="k-pass">Password</label>
       <div class="secret_"><input id="k-pass" class="field plain_" type={(seen ? 'text' : 'password') as 'password'} autocomplete="off" spellcheck={false} value={password} onInput={(e) => setPassword(e.currentTarget.value)} /><button type="button" aria-pressed={seen} onClick={() => setSeen(!seen)}>{seen ? 'Hide' : 'Show'}</button></div>
       <div class="row" style={{ marginTop: '8px' }}><button type="button" class="calm soft_" onClick={() => make('characters')}>Make a strong one</button><button type="button" class="calm soft_" onClick={() => make('words')}>Make one of words</button></div>
-      {logins.length > 1 && <><label for="k-login">For which login</label><select id="k-login" class="field" value={login} onChange={(e) => setLogin(e.currentTarget.value)}><option value="">Any</option>{logins.map((l) => <option key={l.login} value={l.login}>{l.name}</option>)}</select><p class="hint">It is offered there first.</p></>}
+      {logins.length > 1 && <><label for="k-login">For which identity</label><select id="k-login" class="field" value={login} onChange={(e) => setLogin(e.currentTarget.value)}><option value="">Any</option>{logins.map((l) => <option key={l.login} value={l.login}>{l.name}</option>)}</select><p class="hint">It is offered there first.</p></>}
       <label for="k-note">Note</label>
       <textarea id="k-note" class="field" rows={2} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
       {bad && <Alert>{bad}</Alert>}

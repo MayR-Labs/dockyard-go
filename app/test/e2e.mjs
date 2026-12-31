@@ -30,7 +30,7 @@ await step('its icon and its count show', async () => {
   await until(() => ui.run(`document.querySelector('.app .badge')?.textContent === '3'`), 'the badge');
 });
 let a, b;
-await step('a second one of the same site has its own login', async () => {
+await step('a second one of the same page gets another identity', async () => {
   a = await Line.to(at(one.url));
   await a.ready();
   await a.run(`document.cookie='login=first;max-age=9999'; localStorage.setItem('who','first')`);
@@ -46,12 +46,13 @@ await step('a second one of the same site has its own login', async () => {
   await b.run(`document.cookie='login=second;max-age=9999'`);
   assert.equal(await a.run('document.cookie'), 'login=first');
 });
-await step('a third one shares the first login', async () => {
-  await add(one.url, 'shared', `The same as ${new URL(one.url).host}, first`);
+await step('a third one is signed in as the first, if that is chosen', async () => {
+  await add(one.url, 'shared', 'Personal');
   const s = await saved((x) => apps(x).length === 3 && x, 'three apps');
   const [x, , z] = apps(s);
   assert.equal(x.login, z.login);
   assert.notEqual(x.login, apps(s)[1].login);
+  assert.deepEqual([x.login, s.profiles[0].identities.map((y) => [y.id, y.name])], [`read${s.profiles[0].id}`, [[apps(s)[1].login, 'second']]]);
   await ui.shot('three');
 });
 await step('split view shows two, and the divider answers the keyboard', async () => {

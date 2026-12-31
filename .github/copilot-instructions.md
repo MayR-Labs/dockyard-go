@@ -2,7 +2,8 @@
 
 ## Project overview
 
-Dockyard shows web apps in one desktop window, each with its own login. It has
+Dockyard shows web apps in one desktop window. The apps of a profile share the
+login of its main identity, and an app or a workspace can have another one. It has
 two parts: the window (`app/`, TypeScript inside Electron) and the command
 (`cmd/`, `internal/`, Go), which has the window embedded and makes the app on the
 person's computer from the official Electron. See README.md and docs/.

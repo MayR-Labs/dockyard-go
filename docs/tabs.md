@@ -13,9 +13,9 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 
 ## Which login a tab has
 
-- A page of a site that you have as an app opens with the login of that app. If you have two accounts there, it is the one that the link was in, and else the first one. A right-click and **Use the login of** changes it.
-- All other pages of a profile share one login of their own. It is the same as for pages that you read later. **Clear what they kept**, under **More → Browser tabs**, signs you out of all of them.
-- A search is always done with that login, so Google doesn't tie it to your work account.
+- A tab is signed in as the [identity](logins.md) of the app or the tab that the link was in. If you have that site only as another identity, it opens as that one. A right-click and **Switch identity** changes it.
+- An address that you type opens as the identity of the workspace.
+- A search has a login of its own, so Google doesn't tie it to your account. What you click in the results opens in a new tab, as the identity of the workspace. **Clear what searches kept** is under **More → Browser tabs**.
 
 ## Private tabs
 

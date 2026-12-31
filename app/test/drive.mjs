@@ -114,7 +114,9 @@ export const use = (l) => { ui = l; };
 export const press = async (name) => {
   const [x, y] = await ui.run(`(async () => {
     const all = [...document.querySelectorAll('button')];
-    const b = all.find((x) => (x.getAttribute('aria-label') ?? x.textContent).trim().startsWith(${JSON.stringify(name)}));
+    // What is only drawn, such as the first letter in a round picture, isn't part of the name
+    const said = (x) => { const y = x.cloneNode(true); for (const e of y.querySelectorAll('[aria-hidden=true]')) e.remove(); return y.textContent; };
+    const b = all.find((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].some((y) => y.trim().startsWith(${JSON.stringify(name)})));
     if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | '));
     b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     // A hand waits until it has come to rest
@@ -183,7 +185,7 @@ export async function finish() {
   process.exit(failed ? 1 : 0);
 }
 /** A file that was there from before, so that nobody is asked who they are */
-export const begin = (what) => fs.writeFileSync(path.join(home, 'dockyard.json'), JSON.stringify(what));
+export const begin = (what, asked = true) => fs.writeFileSync(path.join(home, 'dockyard.json'), JSON.stringify(asked ? { ...what, kit: { who: Object.fromEntries((what.profiles ?? []).map((p) => [p.id, true])), ...what.kit } } : what)); // the apps of the tests have logins from before there were identities, and nobody is asked about that
 
 const sitePage = (name) => `<!doctype html><title>(3) ${name}</title><link rel="icon" href="/icon.svg"><body style="font:20px system-ui;padding:30px"><h1>${name}</h1><p>needle one, needle two</p><button id="n" onclick="window.note=new Notification('Hello from ${name}',{body:'A message'});note.onclick=()=>document.title='clicked'">notify</button><a id="out" href="https://example.org/" target="_blank">out</a>`;
 /** A small site on this computer */

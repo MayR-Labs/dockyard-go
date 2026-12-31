@@ -122,7 +122,7 @@ export class Replica {
   }
 
   /** Something came that an older Dockyard here didn't know, and kept for this one */
-  get unknown(): boolean { return Object.keys(this.kept.records).some((key) => /^(doc|pic):/.test(key) && !this.kept.base[key] && alive(this.kept.records[key])); }
+  get unknown(): boolean { return Object.entries(this.kept.records).some(([key, r]) => alive(r) && ((/^(doc|pic|identity):/.test(key) && !this.kept.base[key]) || (key.startsWith('profile:') && r.f.art?.[0] && this.kept.base[key] && !this.kept.base[key]!.art))); }
 
   /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
   apply(state: Saved): Saved {

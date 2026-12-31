@@ -37,14 +37,14 @@ export class Page {
     this.#to = to;
     this.id = saved.id;
     this.address = address;
-    const own = prepare(to, saved.login);
-    if (sameSite(saved.url, 'https://whatsapp.com/')) own.setUserAgent(withoutName(own.getUserAgent()));
+    prepare(to, saved.login);
     this.view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: preferences(saved.login) });
     this.view.setBackgroundColor('#ffffff');
     this.view.setVisible(false);
     const wc = this.contents;
     this.number = wc.id;
     wc.setAudioMuted(!saved.sound);
+    if (sameSite(saved.url, 'https://whatsapp.com/')) wc.setUserAgent(withoutName(wc.getUserAgent())); // only here, because its login has other sites in it too
     const changed = () => to.changed();
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
     wc.on('did-stop-loading', () => { this.loading = false; changed(); });
@@ -144,6 +144,13 @@ export const partition = (login: string) => (isPrivate(login) ? login : `persist
 const inPage = { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false };
 const preferences = (login: string) => ({ partition: partition(login), ...inPage });
 
+const openers = new WeakMap<WebContents, WebContents>();
+/** The page that a window was opened from, also through others. A page of an app is its own */
+export function openerOf(wc: WebContents): WebContents {
+  for (let from = openers.get(wc); from; from = openers.get(wc)) wc = from;
+  return wc;
+}
+
 /** Decides where links go: into a tab, or to the browser if that is what somebody wants */
 function guard(to: Dockyard, wc: WebContents, home: () => string): void {
   wc.setWindowOpenHandler(({ url, disposition, postBody }) => {
@@ -161,6 +168,7 @@ function guard(to: Dockyard, wc: WebContents, home: () => string): void {
     return { action: 'deny' };
   });
   wc.on('did-create-window', (child) => {
+    openers.set(child.webContents, wc);
     child.webContents.on('context-menu', (_, p) => void contextMenu(to, child.webContents, p));
     guard(to, child.webContents, home);
   });

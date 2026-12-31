@@ -3,11 +3,12 @@ import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { KEYS, type KeyId } from '../shared/keys.ts';
-import { act, ago, ArtField, Choice, full, Icon, type Item, Keys, keysFor, Menu, NameField, Panel, type Point, Tile } from './parts.tsx';
+import { AppTile, Face, FaceField, usualOf, type Who, WhoField, WhoSelect } from './identity.tsx';
+import { act, ago, ArtField, Choice, full, Icon, type Item, Keys, keysFor, Menu, NameField, Panel, type Point } from './parts.tsx';
 
 type Close = { close: () => void };
 
-export function Profiles({ v, close, lock }: { v: View; lock: () => void } & Close) {
+export function Profiles({ v, close, lock, identities }: { v: View; lock: () => void; identities: () => void } & Close) {
   const [name, setName] = useState('');
   const [editing, edit] = useState<string | null>(null);
   const create = () => {
@@ -19,26 +20,28 @@ export function Profiles({ v, close, lock }: { v: View; lock: () => void } & Clo
     <div key={p.id}>
       <div class="profile" style={{ background: p.paint, color: p.on }}>
         <button class="go" onClick={() => { close(); void act('openProfile', p.id); }}>
-          <span aria-hidden="true" class="round" style={{ width: '40px', height: '40px', background: '#fff', color: p.solid, fontSize: '18px' }}>{[...p.name][0]?.toUpperCase()}</span>
+          <Face of={{ name: p.name, color: '#fff', art: p.art }} on={p.solid} size={40} />
           <span class="grow"><b class="cut">{p.name}</b><small class="cut">{p.locked ? 'Locked' : p.workspaces.join(', ')}</small></span>
           <small>{p.badge ? `${p.badge} new` : p.id === v.profile.id ? 'This window' : p.isOpen ? 'Open' : ''}</small>
         </button>
         <button class="edit" aria-label={`Change ${p.name}`} aria-expanded={editing === p.id} onClick={() => edit(editing === p.id ? null : p.id)}><Icon name="edit" /></button>
       </div>
       {editing === p.id && p.locked && <p class="hint">Open its window and unlock it first.</p>}
-      {editing === p.id && !p.locked && (
+      {editing === p.id && !p.locked && (<>
         <div class="row" style={{ marginTop: '8px' }}>
           <span class="grow"><label class="gone" for={`p-${p.id}`}>Name of the profile</label><NameField id={`p-${p.id}`} value={p.name} save={(n) => void act('renameProfile', p.id, n)} /></span>
           <button class="stop" disabled={v.profiles.length === 1} onClick={() => void act('removeProfile', p.id)}>Delete</button>
         </div>
-      )}
+        <FaceField of={{ name: p.name, color: p.solid, art: p.art }} set={(art) => void act('faceOf', p.id, art)} />
+      </>)}
     </div>
   );
   return (
     <Panel name="Profiles" place="left" close={close}>
       <h2>Profiles</h2>
-      <p class="lead">Each has its own window, workspaces, logins and colour.</p>
+      <p class="lead">Each has its own window, workspaces, logins and colour. Within a profile, your apps share one login.</p>
       <div style={{ marginTop: '14px' }}>{v.profiles.map(line)}</div>
+      <button class="calm soft_ lock_" onClick={identities}><Face of={v.identities[0]!} size={22} />{v.identities.length > 1 ? `The ${v.identities.length} identities of ${v.profile.name}` : `Identities of ${v.profile.name}`}</button>
       <button class="calm soft_ lock_" onClick={lock}><Icon name="lock" />{v.lock.on ? `The lock of ${v.profile.name}` : `Lock ${v.profile.name} with a PIN`}</button>
       <label for="new-profile">New profile</label>
       <div class="row">
@@ -56,6 +59,9 @@ export function WorkspacePanel({ v, w, at, share, close }: { v: View; w: Workspa
       <h2>Workspace</h2>
       <label for="ws-name">Name</label>
       <NameField id="ws-name" value={w.name} save={(n) => void act('renameWorkspace', w.id, n)} />
+      <label for="ws-who">Identity</label>
+      <WhoSelect id="ws-who" value={usualOf(v.identities, w)} name={w.name} change={(login, name) => act('workspaceAs', w.id, login, name)} />
+      <p class="hint">New apps and tabs in this workspace are signed in as this one.</p>
       <div class="row wrap">
         <button class="calm" disabled={i === 0} onClick={() => void act('moveWorkspace', w.id, -1)}>Move left</button>
         <button class="calm" disabled={i === v.workspaces.length - 1} onClick={() => void act('moveWorkspace', w.id, 1)}>Move right</button>
@@ -67,11 +73,15 @@ export function WorkspacePanel({ v, w, at, share, close }: { v: View; w: Workspa
   );
 }
 
-export function NewWorkspace({ close, made }: { made: () => void } & Close) {
+export function NewWorkspace({ v, close, made }: { v: View; made: () => void } & Close) {
   const [name, setName] = useState('');
+  const main = v.identities[0]!;
+  const [who, setWho] = useState<Who>({ login: main.id });
+  const [asking, ask] = useState(false);
+  const fallback = name.trim() || 'New workspace';
   const create = () => {
     close();
-    void act('addWorkspace', name).then(made);
+    void act('addWorkspace', name, 'fresh' in who ? null : who.login, 'fresh' in who ? who.fresh.trim() || fallback : '').then(made);
   };
   return (
     <Panel name="New workspace" place="middle" close={close} dim>
@@ -79,6 +89,7 @@ export function NewWorkspace({ close, made }: { made: () => void } & Close) {
       <p class="lead">A group of apps for one kind of work.</p>
       <label for="new-ws">Name</label>
       <input id="new-ws" data-first class="field" value={name} maxLength={40} placeholder="Build, Talk, Grow" onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
+      {asking ? <><h3>Identity</h3><WhoField who={who} set={setWho} name={fallback} /></> : <p class="as_"><Face of={main} size={24} /><span>Its apps are signed in as <b>{main.name}</b>.</span><button class="link" onClick={() => ask(true)}>Use another identity</button></p>}
       <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={create}>Create</button></div>
     </Panel>
   );
@@ -90,7 +101,7 @@ export function Notifications({ v, close }: { v: View } & Close) {
     const a = apps.get(n.app);
     return a && (
       <button key={n.id} class="note" onClick={() => { close(); void act('openApp', a.id); }}>
-        <Tile app={a} size={34} />
+        <AppTile app={a} size={34} />
         <span class="grow"><b class="cut">{n.title}</b><span class="text">{n.text}</span><small>{full(a)}, {ago(n.at)}</small></span>
       </button>
     );
@@ -200,11 +211,13 @@ export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined 
 export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; at?: Point | undefined } & Close) {
   const at = v.workspaces.find((w) => w.apps.some((x) => x.id === a.id))!;
   const set = (x: Partial<SavedApp>) => void act('changeApp', a.id, x);
-  const others = v.workspaces.flatMap((w) => w.apps).filter((x) => x.login === a.login && x.id !== a.id);
+  const who = v.identities.find((x) => x.id === a.login);
   return (
     <Panel name="App settings" place="right" at={point} close={close}>
       <h2 class="cut">{full(a)}</h2>
-      <p class="lead">{others.length ? `Shares its login with ${others.map(full).join('; ')}` : 'Has a login of its own'}</p>
+      <label for="app-who">Identity</label>
+      <WhoSelect id="app-who" value={a.login} alone={!who} name={a.label || `${a.name} 2`} change={(login, name) => act('appAs', a.id, login, name)} />
+      <p class="hint">{!who ? 'It is from before there were identities, and shares its login with nothing.' : who.main ? `It is signed in to whatever ${who.name} is, like most of this profile.` : `It shares its login only with what is ${who.name} too.`}</p>
       <Choice title="Sleep when out of view for" value={a.sleep} options={[['5 min', 5], ['15 min', 15], ['1 hour', 60], ['Never', 0]]} pick={(sleep) => set({ sleep })} hint={a.sleep === 0 ? 'It stays awake, so it can notify you at any time.' : 'A sleeping app can’t notify you. Choose Never for chat and email.'} />
       <Choice<Notify> title="Notifications" value={a.notify} options={[['On', 'on'], ['Badge only', 'badge'], ['Off', 'off']]} pick={(notify) => set({ notify })} />
       <Choice title="Sound" value={a.sound} options={[['On', true], ['Off', false]]} pick={(sound) => set({ sound })} />
@@ -231,21 +244,25 @@ export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; a
 export function AppMenu({ v, a, at, close, open, beside, settings, source }: { v: View; a: AppView; at: Point; open: () => void; beside: () => void; settings: () => void; source: () => void } & Close) {
   const w = v.workspaces.find((x) => x.apps.some((y) => y.id === a.id))!;
   const shown = a.id === w.open || a.id === w.second;
-  const [moving, move] = useState(false);
+  const [sub, show] = useState<'move' | 'who' | null>(null);
   const others = v.workspaces.filter((x) => x.id !== w.id);
-  const items: Item[] = moving ? [
-    { name: 'Back', run: () => move(false), keep: true }, null,
+  const items: Item[] = sub === 'who' ? [
+    { name: 'Back', run: () => show(null), keep: true }, null,
+    ...v.identities.map((x): Item => ({ name: x.name, note: x.id === a.login ? '✓' : '', run: () => { if (x.id !== a.login) void act('appAs', a.id, x.id); } })),
+    { name: 'Another one', run: settings, note: '…' },
+  ] : sub === 'move' ? [
+    { name: 'Back', run: () => show(null), keep: true }, null,
     ...others.map((x): Item => ({ name: x.name, run: () => void act('moveApp', a.id, x.id) })),
   ] : [
     { name: 'Open', run: open }, { name: 'Open beside', run: beside, off: shown || w.apps.length < 2 }, { name: 'Open in browser', run: () => void act('outside', a.id) }, { name: 'Copy address', run: () => void act('copyAddress', a.id) }, ...(v.off.includes('later') ? [] : [{ name: 'Read this page later', run: () => void act('readLater', a.id), off: !a.awake }]), ...(v.off.includes('source') ? [] : [{ name: 'View source', run: source, off: !a.awake || Boolean(a.failed) }]),
     null,
     { name: 'Reload', run: () => void act('reload', a.id), off: !a.awake }, { name: a.awake ? 'Sleep now' : 'Wake', run: () => void act(a.awake ? 'sleep' : 'wake', a.id) }, { name: a.sound ? 'Mute' : 'Turn the sound on', run: () => void act('changeApp', a.id, { sound: !a.sound }) },
     null,
-    { name: 'Move to another workspace', run: () => move(true), off: !others.length, note: '›', keep: true }, { name: 'Settings', run: settings, note: '…' },
+    { name: 'Move to another workspace', run: () => show('move'), off: !others.length, note: '›', keep: true }, { name: 'Switch identity', run: () => show('who'), note: '›', keep: true }, { name: 'Settings', run: settings, note: '…' },
     null,
     { name: 'Sign out', run: () => void act('signOut', a.id), stop: true }, { name: 'Remove', run: () => void act('removeApp', a.id), stop: true },
   ];
-  return <Menu key={String(moving)} name={`Menu of ${full(a)}`} title={<><Tile app={a} size={26} /><b class="cut">{moving ? 'Move to' : full(a)}</b></>} at={at} items={items} close={close} />;
+  return <Menu key={String(sub)} name={`Menu of ${full(a)}`} title={<><AppTile app={a} size={26} /><b class="cut">{sub === 'move' ? 'Move to' : sub === 'who' ? 'Use it as' : full(a)}</b></>} at={at} items={items} close={close} />;
 }
 
 /** What a right-click on a workspace offers, also on one that isn't open */

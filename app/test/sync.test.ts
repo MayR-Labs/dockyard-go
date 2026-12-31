@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addApp, defaultLook, firstState, moveApp, newProfile, newWorkspace, placeWorkspace, readState, removeApp, removeProfile, removeWorkspace, type Saved } from '../src/shared/model.ts';
+import { addApp, addIdentity, defaultLook, firstState, mainLogin, moveApp, newProfile, newWorkspace, placeWorkspace, readState, removeApp, removeIdentity, removeProfile, removeWorkspace, type Saved } from '../src/shared/model.ts';
 import { between, words } from '../src/shared/sync/order.ts';
 import { bothTexts, Clock, followed, type Rec, worthKeeping } from '../src/shared/sync/records.ts';
 import { type Kept, newKept, readKept, Replica } from '../src/shared/sync/replica.ts';
@@ -38,7 +38,7 @@ class Computer {
   }
   join(s: Shelf, how: 'joined' | 'replaced') { this.pull(s); this.state = this.r[how](this.state); this.sync(s); }
 }
-const plain = (s: Saved) => ({ profiles: s.profiles.map((p) => ({ id: p.id, name: p.name, look: p.look, workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(({ zoom: _, ...a }) => a), home: w.home, jots: w.jots })) })), mine: s.mine, me: s.me, off: s.off, pomodoro: s.pomodoro, days: s.days });
+const plain = (s: Saved) => ({ profiles: s.profiles.map((p) => ({ id: p.id, name: p.name, look: p.look, art: p.art, identities: p.identities, workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, identity: w.identity, apps: w.apps.map(({ zoom: _, ...a }) => a), home: w.home, jots: w.jots })) })), mine: s.mine, me: s.me, off: s.off, pomodoro: s.pomodoro, days: s.days });
 const usual = (): Saved => {
   const s = firstState();
   const [p] = s.profiles;
@@ -218,6 +218,8 @@ test('a Dockyard that had something joins, and nothing of either is lost', () =>
   own.profiles.push(newProfile('Empty'), { ...newProfile('Studio'), workspaces: [{ ...newWorkspace('Film'), jots: [{ id: 'notenote8', title: 'Cut', text: 'x', at: 1 }] }] });
   own.days = { '2026-12-01': 5 };
   own.me.name = 'Laptop name';
+  const client = addIdentity(own.profiles[0]!, 'Client');
+  own.profiles[0]!.workspaces[0]!.apps[1]!.login = client.id;
   a.state.me.name = 'Ada';
   a.sync(s);
   const b = new Computer(readState(own), 'Laptop');
@@ -228,6 +230,8 @@ test('a Dockyard that had something joins, and nothing of either is lost', () =>
   assert.deepEqual(a.state.profiles.map((p) => [p.name, p.workspaces.map((w) => w.name)]), [['Personal', ['Main', 'Main, Laptop']], ['Studio', ['Film']]]);
   assert.equal(b.state.me.name, 'Ada');
   assert.equal(a.state.days['2026-12-01'], 5);
+  const [one] = a.state.profiles;
+  assert.deepEqual([one!.identities, one!.workspaces[1]!.apps.map((x) => x.login)], [[client], [mainLogin(one!.id), client.id]], 'its main identity goes on as the one that is there');
 });
 
 /** Reads all that is in the database, as somebody does who knocks at the door */
@@ -443,4 +447,35 @@ test('a record can’t be read, moved, brought back from before, or be told by i
   assert.throws(() => new Box(newKey(), 'vault1', 1).open(a, 3, body), WrongKey);
   assert.ok(!body.includes('secret') && !a.includes('jot'));
   assert.equal(box.seal(a, 1, 'x').length, box.seal(a, 1, 'x'.repeat(90)).length);
+});
+
+test('identities go to the other computer, and so does who an app is', () => {
+  const { a, b, both } = pair();
+  const p = a.state.profiles[0]!;
+  const work = addIdentity(p, 'Work');
+  p.workspaces[0]!.identity = work.id;
+  p.art = 'data:image/webp;base64,AAAA';
+  const app = addApp(p, p.workspaces[0]!, { name: 'Gmail', url: 'https://mail.google.com', color: '#112233' });
+  both();
+  const there = b.state.profiles[0]!;
+  assert.deepEqual([there.identities, there.workspaces[0]!.identity, there.art], [[work], work.id, p.art]);
+  assert.equal(there.workspaces[0]!.apps.find((x) => x.id === app.id)!.login, work.id);
+  there.workspaces[0]!.identity = null;
+  removeIdentity(there, work.id);
+  both();
+  assert.deepEqual([a.state.profiles[0]!.identities, a.state.profiles[0]!.workspaces[0]!.identity], [[], null]);
+  assert.equal(a.state.profiles[0]!.workspaces[0]!.apps.find((x) => x.id === app.id)!.login, mainLogin(p.id));
+});
+
+test('a computer that was too old to know identities doesn’t undo them when it is updated', () => {
+  const { a, b, both } = pair();
+  both();
+  // What the old one had written down of itself, without a word about them
+  for (const [key, f] of Object.entries(b.r.kept.base)) { if (key.startsWith('workspace:')) delete f.identity; if (key.startsWith('profile:')) delete f.art; }
+  const p = a.state.profiles[0]!;
+  const work = addIdentity(p, 'Work');
+  p.workspaces[0]!.identity = work.id;
+  both();
+  both();
+  for (const c of [a, b]) assert.deepEqual([c.state.profiles[0]!.identities.map((x) => x.name), c.state.profiles[0]!.workspaces[0]!.identity], [['Work'], work.id]);
 });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addApp, firstState } from '../src/shared/model.ts';
+import { addApp, addIdentity, firstState } from '../src/shared/model.ts';
 import { readShared, share } from '../src/shared/share.ts';
 import { NotABackup, seal, unseal, WrongPassword } from '../src/main/backup.ts';
 
@@ -10,7 +10,7 @@ const made = () => {
   w.name = 'Build';
   const a = addApp(p, w, { name: 'Mail', label: 'work', url: 'https://ada:secret@mail.example/in', color: '#112233' });
   addApp(p, w, { name: 'Files', url: 'https://files.example/', color: '#112233', login: a.login });
-  addApp(p, w, { name: 'Other', url: 'https://other.example/', color: '#112233' });
+  addApp(p, w, { name: 'Other', url: 'https://other.example/', color: '#112233', login: addIdentity(p, 'Client').id });
   w.jots.push({ id: 'jot000001', text: 'a private note', at: 1 } as never);
   w.home.tasks.push({ id: 'task00001', text: 'a private task', done: false });
   return w;

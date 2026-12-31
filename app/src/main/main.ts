@@ -55,7 +55,7 @@ function start(): void {
     applicationVersion: app.getVersion(),
     version: `Chromium ${process.versions.chrome}`,
     copyright: `${COPYRIGHT}. MIT licence.`,
-    credits: `Your web apps in workspaces, each with its own login.\n\nMade by ${MLABS.name}, a Nigerian technology group.\n${MLABS.url.replace('https://', '')}   ${LINKS.site.replace('https://', '')}\n${MLABS.email}`,
+    credits: `Your web apps in workspaces, signed in as whoever you are there.\n\nMade by ${MLABS.name}, a Nigerian technology group.\n${MLABS.url.replace('https://', '')}   ${LINKS.site.replace('https://', '')}\n${MLABS.email}`,
     website: LINKS.site,
     authors: [MLABS.name],
     iconPath: path.join(import.meta.dirname, 'icon.png'),

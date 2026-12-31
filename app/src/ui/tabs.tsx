@@ -5,6 +5,7 @@ import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
 import { Drawing } from './art.tsx';
 import { APPS, type Entry } from './catalogue.tsx';
 import { act, Choice, full, Icon, type Item, keysFor, Menu, Panel, type Point, Switch, Tile } from './parts.tsx';
+import { AppTile } from './identity.tsx';
 
 /** What a tab becomes when it stays: the app of the catalogue, or one of that name */
 export function entryOf(t: TabView): Entry {
@@ -67,7 +68,7 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
             {h.forget && <button class="take" tabIndex={-1} aria-label={`Forget ${h.name}`} title="Don’t suggest it again" onClick={h.forget}><Icon name="close" /></button>}
           </div>
         ))}
-        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps. A site that you have as an app keeps its login.'}</p></div>}
+        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps, and you are signed in there as in the rest of the profile.'}</p></div>}
       </div>
       <div class="keys"><span>↵ {tab && !secret ? 'in this tab' : 'in a new tab'}</span>{tab && !secret && <span>{mod}↵ in a new tab</span>}<span class="grow" /><button aria-pressed={secret} onClick={() => { setSecret(!secret); field.current?.focus(); }}>{secret ? '✓ Private' : 'Private'}</button><button onClick={settings}>Settings</button></div>
     </Panel>
@@ -77,21 +78,21 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
 /** What a right-click on a tab offers */
 export function TabMenu({ v, w, t, at, close, open, keep }: { v: View; w: WorkspaceView; t: TabView; at: Point; close: () => void; open: () => void; keep: () => void }) {
   const [who, choose] = useState(false);
-  // Only when there is a choice: somebody has two accounts at the same site
-  const logins = v.workspaces.flatMap((x) => x.apps).filter((a) => sameSite(a.url, t.address)).filter((a, i, all) => all.findIndex((b) => b.login === a.login) === i);
+  // Apps from before there were identities can have a login of their own
+  const known = new Set(v.identities.map((x) => x.id));
+  const own = v.workspaces.flatMap((x) => x.apps).filter((a) => !known.has(a.login) && sameSite(a.url, t.address)).filter((a, i, all) => all.findIndex((b) => b.login === a.login) === i);
   const items: Item[] = who ? [
     { name: 'Back', run: () => choose(false), keep: true }, null,
-    ...logins.map((a): Item => ({ name: full(a), note: a.login === t.login ? '✓' : '', run: () => void act('tabAs', t.id, a.login) })),
-    { name: 'None of my apps', note: logins.some((a) => a.login === t.login) ? '' : '✓', run: () => void act('tabAs', t.id, null) },
+    ...[...v.identities.map((x) => ({ login: x.id, name: x.name })), ...own.map((a) => ({ login: a.login, name: full(a) }))].map((x): Item => ({ name: x.name, note: x.login === t.login ? '✓' : '', run: () => void act('tabAs', t.id, x.login) })),
   ] : [
     { name: 'Open', run: open }, ...(t.secret ? [] : [{ name: 'Keep as app', run: keep, note: '…' }, ...(v.off.includes('later') ? [] : [{ name: 'Read later', run: () => void act('readLater', t.id).then(() => act('closeTab', t.id)) }])]),
     null,
     { name: 'Copy address', run: () => void act('copyAddress', t.id) }, { name: 'Open in browser', run: () => void act('outside', t.id) }, { name: 'Reload', run: () => void act('reload', t.id), off: !t.awake },
-    ...(!t.secret && logins.length ? [{ name: 'Use the login of', run: () => choose(true), note: '›', keep: true }] : []),
+    ...(!t.secret && v.identities.length + own.length > 1 ? [{ name: 'Switch identity', run: () => choose(true), note: '›', keep: true }] : []),
     null,
     { name: 'Close', run: () => void act('closeTab', t.id), key: 'closeTab' }, { name: 'Close the others', run: () => void act('closeTabs', t.id), off: w.tabs.length < 2 }, { name: 'Close all tabs', run: () => void act('closeTabs') },
   ];
-  return <Menu key={String(who)} name={`Menu of ${t.name}`} title={<><Tile app={t} size={26} /><b class="cut">{who ? 'Use the login of' : t.name}</b></>} at={at} items={items} close={close} />;
+  return <Menu key={String(who)} name={`Menu of ${t.name}`} title={<><AppTile app={t} size={26} /><b class="cut">{who ? 'Open it as' : t.name}</b></>} at={at} items={items} close={close} />;
 }
 
 /** How tabs behave */
@@ -109,7 +110,7 @@ export function BrowsePanel({ v, close }: { v: View; close: () => void }) {
       <p class="hint">What you type goes there only when you press Enter.</p>
       <Switch title="Remember the pages of tabs" text="For suggestions, for three months, on this computer only. Not those of private tabs, and not your apps." on={b.history} set={(history) => set({ history })} />
       <div class="row"><button class="calm soft_" onClick={() => void act('clearVisits')}>Forget them now</button></div>
-      <p class="hint">Sites that you don’t have as an app share one login of their own, the same as for reading later. <button class="link" onClick={() => void act('clearReads')}>Clear what they kept</button></p>
+      <p class="hint">A tab opens as the identity of the app or the workspace that it comes from. Only searches have a login of their own, so that they aren’t tied to your accounts. <button class="link" onClick={() => void act('clearSearches')}>Clear what searches kept</button></p>
       <p class="hint">Films of Netflix and others like it don’t play here, because they need a part that only the large browsers get. Open those in your browser.</p>
     </Panel>
   );

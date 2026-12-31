@@ -27,7 +27,7 @@ One database holds one Dockyard. It makes three tables whose names begin with `d
 
 | Goes along | Stays on each computer |
 | :-- | :-- |
-| Profiles, workspaces and apps, with names, icons, colours and settings | Your logins. You sign in to an app once on each computer |
+| Profiles, identities, workspaces and apps, with names, pictures, icons, colours and settings | Your logins. You sign in once on each computer |
 | Tasks, aims, notes, and Markdown documents with their pictures | What is open or asleep, and the size of the windows |
 | Themes, and the layout, unless a computer has its own | Your own photos behind Home, and results of games |
 | Your name, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Downloads, zoom, permissions of sites, backups |

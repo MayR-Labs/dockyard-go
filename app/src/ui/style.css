@@ -1202,3 +1202,32 @@ button.item > svg { flex: none; color: var(--ink2); }
 .locked_ nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 24px 26px; }
 .locked_ nav button { display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 16px 0 9px; border-radius: 21px; background: var(--active); font-weight: 600; }
 .lock_ { display: flex; align-items: center; gap: 9px; margin-top: 16px; }
+
+/* ---------- identities ---------- */
+.face { overflow: hidden; line-height: 1; }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+/* The face of who an app is signed in as. The number of what is new is at the top, so it is at the bottom */
+.worn { position: relative; flex: none; display: grid; isolation: isolate; }
+.worn .face { position: absolute; right: -5px; bottom: -5px; z-index: 1; box-shadow: 0 0 0 2px var(--surface); }
+.apps .worn .face { box-shadow: 0 0 0 2px var(--frame); }
+.login { display: flex; align-items: center; gap: 12px; }
+.login .plus { width: 30px; height: 30px; }
+.as_ { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 16px; font-size: 14px; }
+.facefield .row { flex-wrap: wrap; margin-top: 8px; }
+.facefield .soft_ { align-self: center; margin-top: 0; padding: 0 16px; }
+.faces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-top: 12px; }
+.faces button { border-radius: 50%; overflow: hidden; aspect-ratio: 1; }
+.faces button:hover { box-shadow: 0 0 0 3px var(--accentInk); }
+.faces img { display: block; width: 100%; height: 100%; }
+.identity { margin-top: 8px; border-radius: 12px; background: var(--soft); }
+.identity .line_ { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 62px; padding: 10px 16px; border-radius: 12px; text-align: left; }
+.identity b { display: block; font-size: 16px; }
+.identity small { display: block; font-size: 13px; color: var(--ink2); }
+.identity .more_ { padding: 0 16px 14px; }
+.identity .more_ .wrap > * { flex: 1 1 auto; }
+.identity .more_ label:first-child { margin-top: 4px; }
+.wears { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+.wears > span { display: flex; align-items: center; gap: 9px; }
+.alone_ { margin-top: 22px; }
+.alone_ .wears { margin-top: 12px; }
+.panel form.row { margin-top: 8px; }

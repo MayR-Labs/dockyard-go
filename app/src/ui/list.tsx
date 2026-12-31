@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import { type Edge, ICON, iconSize, type Look, ROOM, WIDTH, widthFor } from '../shared/model.ts';
 import type { Held } from '../shared/held.ts';
 import type { AppView, TabView, View, WorkspaceView } from '../shared/view.ts';
-import { act, beside as besideOf, full, Icon, keysFor, Moon, Nth, type Point, Tile } from './parts.tsx';
+import { act, beside as besideOf, full, Icon, keysFor, Moon, Nth, type Point } from './parts.tsx';
+import { AppTile, Identities } from './identity.tsx';
 import { put, useSort } from './sort.ts';
 
 /** Follows the pointer from where it went down, until it is let go or Escape puts everything back */
@@ -151,13 +152,15 @@ export function AppList({ v, w, catalogue, covered, home, tab, tabs, goHome, nar
     e.preventDefault();
     void act('moveApp', id, w.id, i + by);
   };
+  const people = useContext(Identities);
+  const as = (a: AppView) => { const x = people.find((y) => !y.main && y.id === a.login); return x ? `, as ${x.name}` : ''; };
   /** A tab is smaller than an app, and has its own way to close */
   const small = Math.max(16, Math.round(tile * 0.7));
   const page = (t: TabView) => {
-    const tip = `${t.name}${t.secret ? ', private' : ''}`;
+    const tip = `${t.name}${t.secret ? ', private' : ''}${as(t)}`;
     return (
       <span key={t.id} class={`app page ${t.id === tab ? 'on' : ''}`} onAuxClick={(e) => { if (e.button === 1) void act('closeTab', t.id); }} onContextMenu={(e) => tabs.menu(t.id, besideOf(e, look.list))}>
-        <button class="open_" aria-label={`Tab ${tip}`} aria-current={t.id === tab} title={tip} onClick={() => tabs.open(t.id)}><Tile app={t} size={small} />{names && <span class="name cut">{t.name}</span>}{t.secret && <i class="mask" title="Private"><Icon name="lock" /></i>}</button>
+        <button class="open_" aria-label={`Tab ${tip}`} aria-current={t.id === tab} title={tip} onClick={() => tabs.open(t.id)}><AppTile app={t} size={small} />{names && <span class="name cut">{t.name}</span>}{t.secret && <i class="mask" title="Private"><Icon name="lock" /></i>}</button>
         {names && <button class="shut_" aria-label={`Close the tab ${t.name}`} title={`Close ${keysFor('closeTab')}`} onClick={() => void act('closeTab', t.id)}><Icon name="close" /></button>}
       </span>
     );
@@ -172,11 +175,11 @@ export function AppList({ v, w, catalogue, covered, home, tab, tabs, goHome, nar
         {w.apps.map((a: AppView, i) => {
           if (v.focusing && a.away) return null;
           const on = !covered && (a.id === w.open || a.id === w.second);
-          const tip = `${full(a)}${a.awake ? '' : ', asleep'}${a.badge ? `, ${a.badge} new` : ''}`;
+          const tip = `${full(a)}${as(a)}${a.awake ? '' : ', asleep'}${a.badge ? `, ${a.badge} new` : ''}`;
           return (
             <button key={a.id} class={`app ${on ? 'on' : ''}`} aria-label={tip} aria-current={on} title={names ? '' : tip} {...grab(a.id)} onKeyDown={(e) => reorder(e, i, a.id)}
               onClick={(e) => (e.metaKey || e.ctrlKey ? beside(a.id) : open(a.id))} onContextMenu={(e) => menu(a.id, besideOf(e, look.list))}>
-              <Tile app={a} size={tile} />
+              <AppTile app={a} size={tile} />
               {names && <span class="grow"><span class="name cut">{a.name}</span>{a.label && <span class="sub cut">{a.label}</span>}</span>}
               {names && !a.awake && <Moon />}
               {a.badge > 0 && <span class="badge">{a.badge > 999 ? '999+' : a.badge}</span>}

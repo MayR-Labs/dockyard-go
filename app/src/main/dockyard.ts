@@ -4,12 +4,13 @@ import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTh
 import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
+import { sameSite } from '../shared/web.ts';
 import { Icons } from './icons.ts';
 import { Online } from './online.ts';
 import { Rooms } from './pdf.ts';
 import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
-import { bringCookies, type Inside } from './inside.ts';
+import { bringCookies, carry, forgetSite, type Inside } from './inside.ts';
 import { Ads } from './ads.ts';
 import { News } from './news.ts';
 import { Keeper } from './passwords/keeper.ts';
@@ -123,9 +124,15 @@ export class Dockyard {
       if (!is || is.profile !== was?.profile || is.app.login !== was.app.login) this.sleep(id);
       else if (is.app.sound !== was.app.sound) page.contents.setAudioMuted(!is.app.sound);
     }
-    const used = new Set([...after.values()].map((x) => x.app.login));
-    // An app that was deleted at another computer is gone here too, but its login stays for a while
-    for (const { app } of before.values()) if (!used.has(app.login)) next.resting[app.login] ??= Date.now();
+    const used = m.loginsOf(next);
+    // An app or an identity that was deleted at another computer is gone here too, but its login stays for a while
+    for (const login of m.loginsOf(old)) if (!used.has(login)) next.resting[login] ??= Date.now();
+    // Somebody gave an app one of the identities there, or two profiles became one. It stays signed in here too
+    const moved = [...after].flatMap(([id, { app }]) => {
+      const was = before.get(id);
+      const named = old.profiles.some((p) => p.identities.some((x) => x.id === was?.app.login));
+      return was && was.app.login !== app.login && !named && !used.has(was.app.login) ? [{ id, url: app.url, from: was.app.login, into: app.login }] : [];
+    });
     for (const l of Object.keys(next.resting)) if (used.has(l)) delete next.resting[l];
     this.store.state = next;
     this.tabs.tidy();
@@ -150,8 +157,20 @@ export class Dockyard {
       this.wakeShown(id);
       w.fresh();
     }
+    if (moved.length) void this.#follow(moved, next);
     this.changed(true);
     if (JSON.stringify([old.docs, old.pics.length, old.bills, old.brands]) !== JSON.stringify([next.docs, next.pics.length, next.bills, next.brands])) this.rooms.arrived();
+  }
+
+  async #follow(moved: { id: string; url: string; from: string; into: string }[], next: m.Saved): Promise<void> {
+    const taken = new Map<string, string[]>();
+    const all = new Set(moved.map((x) => x.id));
+    for (const { url, from, into } of moved) {
+      const there = taken.get(into) ?? m.loginUsers(next, into).filter((a) => !all.has(a.id)).map((a) => a.url);
+      await carry(from, into, url, there).catch(console.error);
+      taken.set(into, [...there, url]);
+    }
+    for (const { id } of moved) this.pages.get(id)?.again();
   }
 
   // ---------- windows ----------
@@ -385,9 +404,10 @@ export class Dockyard {
     return answer;
   }
 
-  forgetAnswers(login: string): void {
+  /** Of a login, or only of one site under it */
+  forgetAnswers(login: string, site?: string): void {
     const book = this.answers(login);
-    for (const k of Object.keys(book)) if (k.startsWith(`${login} `)) delete book[k];
+    for (const k of Object.keys(book)) if (k.startsWith(`${login} `) && (!site || sameSite(k.split(' ')[1] ?? '', site))) delete book[k];
   }
 
   // ---------- logins ----------
@@ -399,6 +419,44 @@ export class Dockyard {
     for (const w of popupsOf(login)) w.destroy();
     await clearLogin(login);
     this.forgetAnswers(login);
+    for (const p of this.windows.keys()) this.wakeShown(p);
+    this.changed(true);
+  }
+
+  /** Signs out of one site of a login. Whatever else is signed in under it stays */
+  async leaveSite(login: string, url: string): Promise<void> {
+    const here = (id: string) => { const app = this.find(id)?.app; return app && [app.url, this.pages.get(id)?.address ?? ''].some((x) => sameSite(x, url)); };
+    const users = [...m.loginUsers(this.state, login).map((a) => a.id), ...this.reads.using(login), ...this.tabs.using(login)].filter(here);
+    const known = users.flatMap((id) => [this.find(id)!.app.url, this.pages.get(id)?.address ?? '']);
+    for (const id of users) this.sleep(id);
+    for (const w of popupsOf(login)) if (sameSite(w.webContents.getURL(), url)) w.destroy();
+    await forgetSite(login, url, known);
+    this.forgetAnswers(login, url);
+    for (const p of this.windows.keys()) this.wakeShown(p);
+    this.changed(true);
+  }
+
+  /**
+   * Gives apps another identity. What only they had kept goes along as far as it can, and is then forgotten.
+   * It is read while their pages are still open, and they change all at once
+   */
+  async become(ids: string[], login: string): Promise<void> {
+    const all = ids.flatMap((id) => { const at = m.findApp(this.state, id); return at && at.app.login !== login ? [at] : []; });
+    const going = new Set(all.map((x) => x.app));
+    const taken = m.loginUsers(this.state, login).map((a) => a.url);
+    for (const { profile, app } of all) {
+      if (!m.isIdentity(profile, app.login) && m.loginUsers(this.state, app.login).every((a) => going.has(a))) await carry(app.login, login, app.url, taken).catch(console.error);
+      taken.push(app.url);
+    }
+    const was = new Set<string>();
+    for (const { app } of all) {
+      if (!m.findApp(this.state, app.id)) continue; // it went in the meantime
+      this.sleep(app.id);
+      was.add(app.login);
+      app.login = login;
+    }
+    const used = m.loginsOf(this.state);
+    await this.drop([...was].filter((l) => !used.has(l)), []);
     for (const p of this.windows.keys()) this.wakeShown(p);
     this.changed(true);
   }
@@ -430,9 +488,9 @@ export class Dockyard {
     // Only now, because something may have come in until here
     const old = this.state;
     const apps = old.profiles.flatMap(m.appsOf);
-    const logins = [...new Set(apps.map((a) => a.login))];
+    const logins = [...m.loginsOf(old)];
     const next = b.state;
-    const used = new Set(next.profiles.flatMap(m.appsOf).map((a) => a.login));
+    const used = m.loginsOf(next);
     try {
       this.timer.stop();
       for (const id of [...this.pages.keys()]) this.sleep(id);
@@ -483,11 +541,13 @@ export class Dockyard {
     return {
       platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
-      profile: { id: p.id, name: p.name, look: p.look },
-      workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),
+      profile: { id: p.id, name: p.name, look: p.look, art: p.art },
+      identities: lock.locked ? [] : [{ id: m.mainLogin(p.id), name: p.name, color: card(p.look).solid, art: p.art, main: true }, ...p.identities.map((x) => ({ ...x, main: false }))],
+      sort: !lock.locked && !m.wasAsked(this.state, p.id) && m.ownLogins(p).length > 0,
+      workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),
       reads: lock.locked ? [] : this.reads.view(p.id, app),
       open: m.workspaceOf(p).id,
-      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
+      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
       mine: this.state.mine,
       dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, lock, weekly: this.weekly.view(),

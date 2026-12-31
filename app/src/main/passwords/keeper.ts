@@ -6,7 +6,7 @@ import { type Listed, offered, type Secret, siteName, siteOf } from '../../share
 import type { SignPlace, Signed, SignWish } from '../../shared/sign.ts';
 import type { PassAsk, PassView } from '../../shared/view.ts';
 import type { Dockyard } from '../dockyard.ts';
-import { isPrivate, popupsOf } from '../page.ts';
+import { isPrivate, openerOf } from '../page.ts';
 import { newRecovery, readRecovery } from '../sync/crypto.ts';
 import { bring, type Brought, takeOut } from './bring.ts';
 import { characters, sentence } from './make.ts';
@@ -243,7 +243,7 @@ export class Keeper {
     const place = await this.#look(wc);
     const safe = (f: Promise<void>) => void f.catch((e: unknown) => this.#to.toast(wc, { text: e instanceof Error ? e.message : 'That didn’t work' }));
     return [
-      ...mine.slice(0, 20).map((x): MenuItemConstructorOptions => ({ id: 'fill', label: `Sign in as ${(x.user || 'the one without a name').replaceAll('&', '&&')}${x.login !== login && mine.some((y) => y.user === x.user && y !== x) ? ' (other login)' : ''}`, click: () => safe(this.fill(wc, x.id)) })),
+      ...mine.slice(0, 20).map((x): MenuItemConstructorOptions => ({ id: 'fill', label: `Sign in as ${(x.user || 'the one without a name').replaceAll('&', '&&')}${x.login !== login && mine.some((y) => y.user === x.user && y !== x) ? ' (another identity)' : ''}`, click: () => safe(this.fill(wc, x.id)) })),
       ...(place?.is.fresh ? [{ id: 'make', label: 'Fill in a new password', click: () => safe(this.fresh(wc, app, login, 'characters')) }, { id: 'make', label: 'Fill in five new words', click: () => safe(this.fresh(wc, app, login, 'words')) }] : []),
     ];
   }
@@ -254,13 +254,9 @@ export class Keeper {
   #asks_(wc: WebContents): { app: string; login: string } | null { const w = this.#whose(wc); return w && !isPrivate(w.login) ? w : null; }
   /** The app that a page, or a window that it opened, belongs to */
   #whose(wc: WebContents): { app: string; login: string } | null {
-    const page = this.#to.pageOf(wc);
-    if (page) { const a = this.#to.find(page.id)?.app; return a ? { app: a.id, login: a.login } : null; }
-    for (const [id] of this.#to.pages) {
-      const a = this.#to.find(id)?.app;
-      if (a && this.#to.inView(id) && popupsOf(a.login).some((w) => w.webContents === wc)) return { app: id, login: a.login };
-    }
-    return null;
+    const page = this.#to.pageOf(wc) ?? this.#to.pageOf(openerOf(wc));
+    const a = page && (page.contents === wc || this.#to.inView(page.id)) ? this.#to.find(page.id)?.app : undefined;
+    return a ? { app: a.id, login: a.login } : null;
   }
 
   #listen(): void {

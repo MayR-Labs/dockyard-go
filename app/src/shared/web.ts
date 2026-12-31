@@ -20,6 +20,13 @@ export function siteOf(address: string): string {
 
 export const sameSite = (a: string, b: string) => siteOf(a) !== '' && siteOf(a) === siteOf(b);
 
+/** The same page and not only the same site: Gmail twice, but not Gmail and Google Docs */
+export function samePage(a: string, b: string): boolean {
+  const [x, y] = [URL.parse(a), URL.parse(b)];
+  const way = (u: URL) => u.host.replace(/^www\./, '') + u.pathname.replace(/\/+$/, '');
+  return x !== null && y !== null && way(x) === way(y);
+}
+
 export function hostOf(address: string): string {
   try {
     return new URL(address).host.replace(/^www\./, '');

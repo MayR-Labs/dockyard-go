@@ -11,18 +11,66 @@ function start() {
   return { s, p, w, add };
 }
 
-test('two apps of one site have their own logins', () => {
-  const { add } = start();
-  assert.notEqual(add('a').login, add('b').login);
+test('the apps of a profile share the login of its main identity', () => {
+  const { p, add } = start();
+  assert.deepEqual([add('a').login, add('b').login], [m.mainLogin(p.id), m.mainLogin(p.id)]);
 });
 
-test('a login is shared when asked, and only inside the profile', () => {
-  const { s, add } = start();
-  const a = add('a');
-  assert.equal(add('b', a.login).login, a.login);
+test('an app or a workspace can have another identity, and only one of its profile', () => {
+  const { s, p, w, add } = start();
+  const work = m.addIdentity(p, ' Work ');
+  assert.equal(work.name, 'Work');
+  assert.notEqual(work.color, m.addIdentity(p, 'Client').color);
+  const a = add('a', work.id);
+  assert.equal(a.login, work.id);
+  assert.equal(add('b').login, m.mainLogin(p.id));
+  w.identity = work.id;
+  assert.equal(add('c').login, work.id);
   const other = m.newProfile('Work');
   s.profiles.push(other);
-  assert.notEqual(m.addApp(other, other.workspaces[0]!, { ...gmail, login: a.login }).login, a.login);
+  assert.equal(m.addApp(other, other.workspaces[0]!, { ...gmail, login: a.login }).login, m.mainLogin(other.id));
+});
+
+test('an identity that goes leaves its apps to the main one', () => {
+  const { s, p, w, add } = start();
+  const work = m.addIdentity(p, 'Work');
+  const a = add('a', work.id);
+  const b = add('b');
+  w.identity = work.id;
+  assert.deepEqual(m.removeIdentity(p, work.id), [a.id]);
+  assert.deepEqual([a.login, b.login, w.identity, p.identities], [m.mainLogin(p.id), m.mainLogin(p.id), null, []]);
+  assert.ok(!m.loginsOf(s).has(work.id));
+});
+
+test('logins from before: a second account becomes an identity, and the rest can go together', () => {
+  const { p, w } = start();
+  const old = (name: string, url: string, login: string) => { const a = m.addApp(p, w, { name, url, color: '#112233' }); a.login = login; return a; };
+  const gmail1 = old('Gmail', 'https://mail.google.com', 'aaaaaa');
+  const docs = old('Docs', 'https://docs.google.com/document', 'bbbbbb');
+  const gmail2 = old('Gmail', 'https://mail.google.com/', 'cccccc');
+  assert.deepEqual(m.sorted(p), { move: [gmail1, docs], name: [gmail2] });
+  assert.equal(m.addIdentity(p, 'Work', gmail2.login).id, 'cccccc');
+  assert.deepEqual(m.ownLogins(p), [gmail1, docs]);
+});
+
+test('who doesn’t want the logins from before sorted out is asked once in each profile, also after a restart', () => {
+  const { s, p } = start();
+  m.asked(s, p.id);
+  const back = m.readState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual([m.wasAsked(back, p.id), m.wasAsked(back, 'another1')], [true, false]);
+});
+
+test('identities come back from a file, and what is wrong with them doesn’t', () => {
+  const { s, p, w } = start();
+  const work = m.addIdentity(p, 'Work');
+  w.identity = work.id;
+  assert.deepEqual(m.readState(JSON.parse(JSON.stringify(s))), s);
+  const other = m.newProfile('Other');
+  const bad = JSON.parse(JSON.stringify({ ...s, profiles: [{ ...p, identities: [work, work, { id: '../x', name: 'A' }, { id: m.mainLogin(p.id), name: 'B' }, { id: 'zzzzzz', color: 'red', art: 'https://x.example/a.png' }] }, { ...other, identities: [work], workspaces: [{ ...other.workspaces[0], identity: work.id }] }] }));
+  const back = m.readState(bad);
+  assert.deepEqual(back.profiles[0]!.identities, [work, { id: 'zzzzzz', name: 'Another me', color: '#26323a', art: null }]);
+  assert.deepEqual([back.profiles[1]!.identities, back.profiles[1]!.workspaces[0]!.identity], [[], null]);
+  assert.deepEqual(m.readState({ ...s, trash: [work.id, m.mainLogin(p.id)] }).trash, [], 'neither is ever deleted from the disk');
 });
 
 test('email never sleeps by itself, and the rest does', () => {
@@ -31,12 +79,15 @@ test('email never sleeps by itself, and the rest does', () => {
   assert.equal(m.addApp(p, w, { ...gmail, category: 'Design' }).sleep, 15);
 });
 
-test('a login is only given up with the last app that uses it', () => {
-  const { s, add } = start();
-  const a = add('a');
-  const b = add('b', a.login);
+test('a login from before is given up with the last app that uses it, and an identity never', () => {
+  const { s, p, add } = start();
+  const [a, b, c, d] = [add('a'), add('b'), add('c'), add('d', m.addIdentity(p, 'Work').id)];
+  a.login = b.login = 'aaaaaa';
   assert.equal(m.removeApp(s, a.id), null);
-  assert.equal(m.removeApp(s, b.id), a.login);
+  assert.equal(m.removeApp(s, b.id), 'aaaaaa');
+  assert.deepEqual([m.removeApp(s, c.id), m.removeApp(s, d.id)], [null, null]);
+  s.profiles.push(m.newProfile('Other'));
+  assert.deepEqual(m.removeProfile(s, p.id), [m.mainLogin(p.id), d.login, m.searchLogin(p.id)]);
 });
 
 test('the list opens apps in the pane with the focus', () => {
@@ -104,6 +155,7 @@ test('deleting a workspace gives up the logins of its apps, and not of others', 
   p.workspaces.push(to);
   m.addApp(p, to, { ...gmail, login: a.login });
   const own = m.addApp(p, to, gmail);
+  own.login = 'aaaaaa';
   p.open = to.id;
   assert.deepEqual(m.removeWorkspace(s, p, to.id), [own.login]);
   assert.equal(p.open, w.id);

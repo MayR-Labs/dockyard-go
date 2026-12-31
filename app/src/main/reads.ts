@@ -13,8 +13,6 @@ import type { ProfileWindow } from './window.ts';
 interface Read { profile: string; workspace: string; task: string; app: m.SavedApp }
 /** More tabs than this are too many to find anything in, and each needs memory */
 const MOST = 8;
-/** Sites that no app belongs to have a login of their own, one for each profile */
-export const readLogin = (profile: string) => `read${profile}`.slice(0, 32);
 
 export class Reads {
   readonly #to: Dockyard;
@@ -69,8 +67,9 @@ export class Reads {
     if (this.#open.has(id)) return id;
     const { url } = t;
     // Somebody who is signed in to a site can read it as they do there
-    const same = [...w.apps, ...m.appsOf(p)].find((a) => sameSite(a.url, url));
-    this.#open.set(id, { profile, workspace, task, app: { id, name: t.text, label: '', url, color: '#26323a', login: same?.login ?? readLogin(profile), sleep: 0, notify: 'off', sound: true, zoom: 0, away: false, art: null } });
+    const there = [...w.apps, ...m.appsOf(p)].filter((a) => sameSite(a.url, url));
+    const same = there.find((a) => a.login === m.usualLogin(p, w)) ?? there[0];
+    this.#open.set(id, { profile, workspace, task, app: { id, name: t.text, label: '', url, color: '#26323a', login: same?.login ?? m.usualLogin(p, w), sleep: 0, notify: 'off', sound: true, zoom: 0, away: false, art: null } });
     const all = this.of(profile);
     if (all.length > MOST) { const old = all.find((x) => x !== id && !this.#to.inView(x)); if (old) this.#to.sleep(old); }
     if (!this.#to.wake(id)) { this.gone(id); return null; }
@@ -101,10 +100,10 @@ export class Reads {
     this.#to.changed();
   }
 
-  /** Forgets what sites kept that were only read */
+  /** Forgets what sites kept while somebody searched, and on the pages of results */
   async clear(profile: string): Promise<void> {
-    const login = readLogin(profile);
-    for (const id of this.using(login)) this.#to.sleep(id);
+    const login = m.searchLogin(profile);
+    for (const id of this.#to.tabs.using(login)) this.#to.sleep(id);
     for (const w of popupsOf(login)) w.destroy();
     this.#to.forgetAnswers(login);
     await clearLogin(login);

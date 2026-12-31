@@ -10,7 +10,7 @@
 
 import type { Doc } from '../docs.ts';
 import type { Home, Jot, Me } from '../home.ts';
-import { type Look, type Mine, type Profile, readState, type Saved, type SavedApp, type Workspace } from '../model.ts';
+import { type Look, mainLogin, type Mine, type Profile, readState, type Saved, type SavedApp, type Workspace } from '../model.ts';
 import { cleanName, newId, num, rec, str } from '../read.ts';
 import type { Days } from '../timer.ts';
 import { words } from './order.ts';
@@ -124,9 +124,12 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
     const order = words(all.map((x) => x.id), (id) => str(before[`${kind}:${id}`]?.order, '') || undefined);
     all.forEach((x, i) => { out[`${kind}:${x.id}`] = { ...fields(x), order: order[i] }; });
   };
-  lists('profile', s.profiles, (p) => ({ name: p.name, ...pick(p.look, THEME, 'look.'), ...(how.ownLayout ? {} : pick(p.look, LAYOUT, 'look.')) }));
+  // A Dockyard from before 0.10 knows nothing of these. What it left empty is no news, or it would undo what another computer chose
+  const since = (key: string, name: string, value: Value): Fields => (value !== null || before[key]?.[name] !== undefined ? { [name]: value } : {});
+  lists('profile', s.profiles, (p) => ({ name: p.name, ...since(`profile:${p.id}`, 'art', p.art), ...pick(p.look, THEME, 'look.'), ...(how.ownLayout ? {} : pick(p.look, LAYOUT, 'look.')) }));
   for (const p of s.profiles) {
-    lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...pick(w.home.show, Object.keys(w.home.show), 'show.') }));
+    lists('identity', p.identities, (x) => ({ profile: p.id, name: x.name, color: x.color, art: x.art }));
+    lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, ...since(`workspace:${w.id}`, 'identity', w.identity), first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...pick(w.home.show, Object.keys(w.home.show), 'show.') }));
     for (const w of p.workspaces) {
       lists('app', w.apps, (a) => ({ workspace: w.id, ...pick(a, APP) }));
       lists('task', w.home.tasks, (t) => ({ workspace: w.id, text: t.text, done: t.done, ...(t.url ? { url: t.url } : {}) }));
@@ -225,6 +228,7 @@ export function compose(all: Records, old: Saved, how: How): Saved {
   // A workspace of a deleted profile that still has something goes along too
   spacesOf.get(profiles[0]!.id)!.push(...lost.filter((w) => [apps, tasks, jots].some((x) => x.has(w.id))));
 
+  const people = of('identity');
   const me = kinds.get('me')?.[0]?.f ?? {};
   const made = {
     ...old,
@@ -232,12 +236,12 @@ export function compose(all: Records, old: Saved, how: How): Saved {
       const was: Profile | undefined = wasProfile.get(p.id);
       const look = under(p.f, 'look.');
       return {
-        id: p.id, name: p.f.name, open: was?.open, bounds: was?.bounds,
+        id: p.id, name: p.f.name, art: p.f.art, identities: people.filter((x) => x.f.profile === p.id).map((x) => ({ ...x.f, id: x.id })), open: was?.open, bounds: was?.bounds,
         look: { ...was?.look, ...look, ...(was && how.ownLayout ? pick(was.look, LAYOUT) : {}) },
         workspaces: spacesOf.get(p.id)!.map((w) => {
           const at: Workspace | undefined = wasSpace.get(w.id);
           return {
-            id: w.id, name: w.f.name, open: at?.open, second: at?.second, side: at?.side, ratio: at?.ratio,
+            id: w.id, name: w.f.name, identity: w.f.identity, open: at?.open, second: at?.second, side: at?.side, ratio: at?.ratio,
             apps: (apps.get(w.id) ?? []).map((a) => ({ ...a.f, id: a.id, zoom: wasApp.get(a.id)?.zoom ?? 0 })),
             home: { first: w.f.first, aim: w.f.aim ?? {}, skip: w.f.skip, show: under(w.f, 'show.'), tasks: (tasks.get(w.id) ?? []).map((t) => ({ ...t.f, id: t.id })) } satisfies Record<keyof Home, unknown>,
             jots: (jots.get(w.id) ?? []).map((j) => ({ ...j.f, id: j.id })),
@@ -280,7 +284,13 @@ export function joining(mine: Saved, there: Saved, computer: string): Saved {
     const same = there.profiles.find((x) => low(x.name) === low(p.name));
     const taken = new Set((same?.workspaces ?? []).map((w) => low(w.name)));
     const workspaces = p.workspaces.filter((w) => w.apps.length || w.home.tasks.length || w.jots.length).map((w) => (taken.has(low(w.name)) ? { ...w, name: cleanName(`${w.name}, ${computer}`, w.name) } : w));
-    return workspaces.length ? [{ ...p, id: same?.id ?? p.id, workspaces }] : [];
+    if (!workspaces.length) return [];
+    if (!same) return [{ ...p, workspaces }];
+    // Its main identity goes on as the one that is there. The others stay who they are
+    for (const a of workspaces.flatMap((w) => w.apps)) if (a.login === mainLogin(p.id)) a.login = mainLogin(same.id);
+    const names = new Set(same.identities.map((x) => low(x.name)));
+    const identities = p.identities.map((x) => (names.has(low(x.name)) ? { ...x, name: cleanName(`${x.name}, ${computer}`, x.name) } : x));
+    return [{ ...p, id: same.id, identities, workspaces }];
   });
   return s;
 }

@@ -7,12 +7,11 @@ import { readHome, readJots, readMe } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
-import { isArt } from '../shared/read.ts';
+import { isArt, isColor } from '../shared/read.ts';
 import { formatOf } from '../shared/data.ts';
-import { addressFrom, hostOf, onTheWeb } from '../shared/web.ts';
+import { addressFrom, hostOf, onTheWeb, samePage, sameSite } from '../shared/web.ts';
 import type { Layout, Part } from '../shared/view.ts';
 import { sourceOf } from './source.ts';
-import { readLogin } from './reads.ts';
 import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
@@ -53,6 +52,19 @@ export function actions(to: Dockyard, w: ProfileWindow) {
   const page = (id: unknown) => to.pages.get(own(id).app.id);
   const sure = async (message: string, detail: string, yes: string) =>
     (await dialog.showMessageBox(w.win, { type: 'warning', message, detail, buttons: [yes, 'Cancel'], defaultId: 1, cancelId: 1 })).response === 0;
+  /** One of several answers, or null if they would rather not */
+  const which = async (message: string, detail: string, buttons: string[]): Promise<number | null> => {
+    const { response } = await dialog.showMessageBox(w.win, { type: 'question', message, detail, buttons: [...buttons, 'Cancel'], defaultId: 0, cancelId: buttons.length });
+    return response < buttons.length ? response : null;
+  };
+  /** An identity of this profile, or a new one with that name. Null is for a new one */
+  const who = (login: unknown, name: unknown): string => {
+    if (login === null) return m.addIdentity(p(), String(name ?? '')).id;
+    if (!m.isIdentity(p(), login)) throw new Error('There is no such identity in this profile');
+    return login;
+  };
+  const nameOf = (login: string) => (login === m.mainLogin(w.profile) ? p().name : (p().identities.find((x) => x.id === login)?.name ?? ''));
+  const called = (a: m.SavedApp) => a.name + (a.label ? `, ${a.label}` : '');
   const count = (n: number) => (n === 1 ? '1 app' : `${n} apps`);
   /** What has all profiles in it has to wait for those that are locked */
   const allOpen = () => { const name = to.locks.other(w.profile); if (name) throw new Error(`${name} is locked. Unlock it first, because this has every profile in it.`); };
@@ -64,6 +76,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     to.keeper.wipe();
     return true;
   };
+
+  type Adding = m.NewApp & { /** The name of a new identity for it */ fresh?: string };
+  const as = ({ fresh, ...from }: Adding): m.NewApp => (typeof fresh === 'string' ? { ...from, login: who(null, fresh) } : from);
 
   return {
     ready: () => w.ready(),
@@ -111,11 +126,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
 
     // ---------- apps ----------
-    addApp(from: m.NewApp) {
+    addApp(from: Adding) {
       const url = addressFrom(String(from.url));
       if (!url) throw new Error('That is not a web address');
       const x = m.workspaceOf(p());
-      const a = m.addApp(p(), x, { ...from, url, color: /^#[0-9a-f]{6}$/i.test(from.color) ? from.color : '#26323a' });
+      const a = m.addApp(p(), x, { ...as(from), url, color: /^#[0-9a-f]{6}$/i.test(from.color) ? from.color : '#26323a' });
       m.openApp(x, a.id);
       done();
       return a.id;
@@ -150,22 +165,111 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     async removeApp(id: string) {
       const { app } = own(id);
-      const alone = m.loginUsers(s(), app.login).length === 1;
-      if (!(await sure(`Remove ${app.name}${app.label ? `, ${app.label}` : ''}?`, alone ? 'You are signed out of it on this computer. The account itself is not touched.' : 'Another app uses the same login, so that stays signed in.', alone ? 'Sign out and remove' : 'Remove'))) return false;
+      const others = m.loginUsers(s(), app.login).filter((a) => a.id !== id);
+      let leave = false;
+      if (m.isIdentity(p(), app.login)) {
+        const same = others.some((a) => sameSite(a.url, app.url));
+        const said = await which(`Remove ${called(app)}?`, `You stay signed in there as ${nameOf(app.login)}${same ? ', and so do the other apps of that site' : ', so you can add it again without signing in'}.`, same ? ['Remove'] : ['Remove', 'Remove and sign out']);
+        if (said === null) return false;
+        leave = said === 1;
+      } else if (!(await sure(`Remove ${called(app)}?`, others.length ? 'Another app uses the same login, so that stays signed in.' : 'You are signed out of it on this computer. The account itself is not touched.', others.length ? 'Remove' : 'Sign out and remove'))) return false;
       to.sleep(id);
       const free = m.removeApp(s(), id);
       done();
       await to.drop(free ? [free] : [], [id]);
+      if (leave) await to.leaveSite(app.login, app.url);
       return true;
     },
+    /** Of the site, and not of whatever else the identity is signed in to */
     async signOut(id: string) {
       const { app } = own(id);
-      const users = m.loginUsers(s(), app.login);
-      const others = users.filter((a) => a.id !== id).map((a) => a.name + (a.label ? `, ${a.label}` : ''));
-      if (!(await sure(`Sign out of ${app.name}${app.label ? `, ${app.label}` : ''}?`, `Everything the site kept on this computer is deleted.${others.length ? ` These use the same login and are signed out too: ${others.join('; ')}.` : ''}`, 'Sign out'))) return false;
-      await to.signOut(app.login);
+      const all = m.loginUsers(s(), app.login).filter((a) => a.id !== id);
+      const named = m.isIdentity(p(), app.login);
+      const others = (named ? all.filter((a) => sameSite(a.url, app.url)) : all).map(called);
+      const too = others.length ? ` ${others.length === 1 ? 'This one is' : 'These are'} signed out too: ${others.join('; ')}.` : '';
+      if (!(await sure(`Sign out of ${called(app)}?`, named ? `What ${hostOf(app.url)} kept on this computer for ${nameOf(app.login)} is deleted.${too} Other sites stay signed in, also an account of theirs that you signed in with.` : `Everything the site kept on this computer is deleted.${too}`, 'Sign out'))) return false;
+      await (named ? to.leaveSite(app.login, app.url) : to.signOut(app.login));
       return true;
     },
+
+    // ---------- identities ----------
+    addIdentity(name: string, look: Partial<m.Identity> = {}) {
+      const made = m.addIdentity(p(), String(name ?? ''), undefined, look);
+      to.changed(true);
+      return made.id;
+    },
+    /** The main one is the profile itself */
+    changeIdentity(id: string, x: Partial<m.Identity>) {
+      const it = id === m.mainLogin(w.profile) ? p() : p().identities.find((y) => y.id === id);
+      if (!it) return;
+      if (x.name !== undefined) it.name = m.cleanName(String(x.name), it.name);
+      if (x.art === null || isArt(x.art)) it.art = x.art;
+      if ('color' in it && isColor(x.color)) it.color = x.color;
+      to.changed(true);
+    },
+    async removeIdentity(id: string) {
+      const it = p().identities.find((y) => y.id === id);
+      if (!it) return false;
+      const n = m.loginUsers(s(), id).length;
+      if (!(await sure(`Delete the identity ${it.name}?`, `It is signed out everywhere on this computer.${n ? ` Its ${count(n)} ${n === 1 ? 'stays and goes' : 'stay and go'} on as ${p().name}.` : ''} Your accounts aren’t touched.`, 'Delete identity'))) return false;
+      for (const a of m.loginUsers(s(), id)) to.sleep(a.id);
+      m.removeIdentity(p(), id);
+      done();
+      await to.drop([id], []);
+      return true;
+    },
+    async leaveIdentity(id: string) {
+      if (!m.isIdentity(p(), id)) return false;
+      if (!(await sure(`Sign ${nameOf(id)} out of everything?`, `All that sites kept for this identity on this computer is deleted, also for the pages of tabs. ${m.loginUsers(s(), id).length ? 'Its apps stay, and ask you to sign in again.' : ''}`, 'Sign out everywhere'))) return false;
+      await to.signOut(id);
+      return true;
+    },
+    /** Gives an app another identity. With null it is a new one with that name */
+    async appAs(id: string, login: string | null, name = '') {
+      const { app } = own(id);
+      if (to.isApart(id)) throw new Error('That isn’t an app');
+      const alone = !m.isIdentity(p(), app.login);
+      if (login === null && alone) {
+        // What it has already gets a name, and nothing is lost
+        m.addIdentity(p(), String(name) || app.label || app.name, app.login);
+        to.changed(true);
+        return true;
+      }
+      if (login !== null) who(login, '');
+      if (login !== null && alone && m.loginUsers(s(), app.login).length === 1) {
+        const there = m.loginUsers(s(), login).some((a) => sameSite(a.url, app.url));
+        if (!(await sure(`Use ${called(app)} as ${nameOf(login)}?`, there ? `It then has the account that ${nameOf(login)} has on that site, and the login that is only its own is deleted. If this is another account, make it an identity instead.` : `Most sites stay signed in. Some, such as WhatsApp, ask you to sign in again. The login that is only its own is deleted.`, 'Use it'))) return false;
+      }
+      await to.become([id], who(login, String(name) || app.label || app.name));
+      return true;
+    },
+    /** The identity that a workspace gives to what is new in it */
+    async workspaceAs(id: string, login: string | null, name = '') {
+      const x = place(id);
+      if (login !== null) who(login, '');
+      const now = login ?? m.usualLogin(p(), x);
+      const others = x.apps.filter((a) => login === null || a.login !== now);
+      const said = others.length ? await which(`Switch the apps in ${x.name} too?`, `${count(others.length)} there ${others.length === 1 ? 'has' : 'have'} another identity. Switched, ${others.length === 1 ? 'it is' : 'they are'} signed in to whatever the new one is signed in to.`, ['Switch them too', 'Only new apps']) : 1;
+      if (said === null) return false;
+      const next = who(login, String(name) || x.name);
+      x.identity = next === m.mainLogin(w.profile) ? null : next;
+      to.changed(true);
+      if (said === 0) await to.become(others.map((a) => a.id), next);
+      return true;
+    },
+    /** Puts the logins from before 0.10 where they belong: the main identity, or one of their own if there are two accounts */
+    async sortLogins() {
+      const { move, name } = m.sorted(p());
+      if (!move.length && !name.length) return false;
+      const detail = [move.length ? `${move.map(called).join('; ')}: ${move.length === 1 ? 'goes' : 'go'} to ${p().name}, and ${move.length === 1 ? 'shares' : 'share'} one login. Most sites stay signed in. Some, such as WhatsApp, ask you to sign in again.` : '', name.length ? `${name.map(called).join('; ')}: ${name.length === 1 ? 'is a second account, so it becomes an identity and stays' : 'are second accounts, so each becomes an identity and stays'} signed in.` : ''].filter(Boolean).join('\n\n');
+      if (!(await sure('Let your apps share one login?', detail, 'Sort them out'))) return false;
+      for (const a of name) m.addIdentity(p(), a.label || a.name, a.login);
+      m.asked(s(), w.profile);
+      await to.become(move.map((a) => a.id), m.mainLogin(w.profile));
+      w.tell('toast', { text: 'Your apps are sorted out', detail: 'You find them under Identities' });
+      return true;
+    },
+    sortLater() { m.asked(s(), w.profile); to.changed(true); },
 
     /** Keeps an app of the person's own in the catalogue. The apps that were added from it stay as they are. */
     saveMine(what: Partial<m.Mine>) {
@@ -235,11 +339,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     /** All but one, or all, of the workspace that is open */
     closeTabs(but: string | null = null) { for (const id of to.tabs.of(w.profile, m.workspaceOf(p()).id)) if (id !== but) to.tabs.close(id); },
     reopenTab() { if (!to.tabs.again(w.profile)) w.tell('toast', { text: 'There is no closed tab to bring back' }); },
-    async keepTab(id: string, from: m.NewApp) {
+    keepTab(id: string, from: Adding) {
       const url = addressFrom(String(from.url));
       if (!url) throw new Error('That is not a web address');
       const { workspace } = own(tab(id));
-      const made = await to.tabs.keep(id, { ...from, url, color: /^#[0-9a-f]{6}$/i.test(from.color) ? from.color : '#26323a' });
+      const made = to.tabs.keep(id, { ...as(from), url, color: /^#[0-9a-f]{6}$/i.test(from.color) ? from.color : '#26323a' });
       if (made) { m.openApp(workspace, made); done(); }
       return made;
     },
@@ -279,8 +383,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     read: (workspace: string, task: string) => to.reads.open(w.profile, place(workspace).id, String(task)),
     readDone(id: string, done: boolean) { own(id); to.reads.done(id, done === true); },
     closeRead(id: string) { own(id); if (to.reads.has(id)) to.sleep(id); },
-    clearReads: async () => {
-      if (!(await sure('Clear what these pages kept?', 'The cookies and storage of pages that aren’t apps are deleted on this computer, and you are signed out there. It is one login for your tabs and for what you read later. Your list, your tabs and your apps stay.', 'Clear'))) return false;
+    clearSearches: async () => {
+      if (!(await sure('Clear what searches kept?', 'Searches have a login of their own, so that they aren’t tied to your accounts. Its cookies and storage are deleted on this computer. Your tabs, your apps and your identities stay.', 'Clear'))) return false;
       await to.reads.clear(w.profile);
       return true;
     },
@@ -405,8 +509,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
 
     // ---------- workspaces ----------
-    addWorkspace(name: string) {
+    /** With an identity, or null and the name of a new one */
+    addWorkspace(name: string, login: string | null = m.mainLogin(w.profile), fresh = '') {
       const x = m.newWorkspace(m.cleanName(String(name ?? ''), 'New workspace'));
+      const as_ = who(login, String(fresh) || x.name);
+      x.identity = as_ === m.mainLogin(w.profile) ? null : as_;
       p().workspaces.push(x);
       p().open = x.id;
       done();
@@ -428,7 +535,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     async removeWorkspace(id: string) {
       const x = p().workspaces.find((y) => y.id === id);
       if (!x || p().workspaces.length === 1) return false;
-      if (x.apps.length && !(await sure(`Delete ${x.name}?`, `Its ${count(x.apps.length)} go with it, and you are signed out of them on this computer.`, 'Delete workspace'))) return false;
+      if (x.apps.length && !(await sure(`Delete ${x.name}?`, `Its ${count(x.apps.length)} ${x.apps.length === 1 ? 'goes' : 'go'} with it. Your identities stay signed in where they are.`, 'Delete workspace'))) return false;
       const apps = x.apps.map((a) => a.id);
       for (const a of [...apps, ...to.tabs.of(w.profile, id)]) to.sleep(a);
       const free = m.removeWorkspace(s(), p(), id);
@@ -450,10 +557,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!from) throw new Error('That is not a workspace');
       const x = m.newWorkspace(from.name);
       p().workspaces.push(x);
+      const main = m.mainLogin(w.profile);
       const logins = new Map<number, string>();
       for (const a of from.apps) {
-        const made = m.addApp(p(), x, { name: a.name, label: a.label, url: a.url, color: a.color, art: a.art, ...(logins.has(a.login) ? { login: logins.get(a.login)! } : {}) });
-        logins.set(a.login, made.login);
+        // Twice the same page means two accounts, and the second one is somebody else
+        const twice = from.apps.some((b) => b.login !== a.login && logins.get(b.login) === main && samePage(a.url, b.url));
+        const login = logins.get(a.login) ?? (twice && p().identities.length < m.MOST_IDENTITIES ? m.addIdentity(p(), a.label || a.name).id : main);
+        const made = m.addApp(p(), x, { name: a.name, label: a.label, url: a.url, color: a.color, art: a.art, login });
+        logins.set(a.login, login);
         Object.assign(made, { sleep: a.sleep, notify: a.notify, away: a.away });
       }
       x.open = x.apps[0]!.id;
@@ -509,6 +620,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       s().profiles.push(x);
       to.openProfile(x.id);
     },
+    /** Its picture, or null for the first letter of its name */
+    faceOf(id: string, art: string | null) {
+      const x = to.locks.is(id) ? undefined : m.profileOf(s(), id);
+      if (x && (art === null || isArt(art))) x.art = art;
+      to.changed(true);
+    },
     renameProfile(id: string, name: string) {
       const x = to.locks.is(id) ? undefined : m.profileOf(s(), id);
       if (x) x.name = m.cleanName(String(name), x.name);
@@ -522,7 +639,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!(await sure(`Delete the profile ${x.name}?`, `${apps.length ? `Its ${count(apps.length)} go with it, and you are signed out of them on this computer.` : 'It has no apps.'}`, 'Delete profile'))) return false;
       for (const a of apps) to.sleep(a);
       const open = to.windows.get(id);
-      const free = [...m.removeProfile(s(), id), readLogin(id)];
+      const free = m.removeProfile(s(), id);
       if (to.windows.size === (open ? 1 : 0)) to.openProfile(s().profiles[0]!.id);
       open?.win.destroy();
       to.tabs.history.clear(id);
@@ -689,7 +806,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     /** The names of the logins, to say which one a password belongs to */
-    passLogins: () => [...new Map(s().profiles.flatMap(m.appsOf).map((a) => [a.login, { login: a.login, name: a.label ? `${a.name}, ${a.label}` : a.name, url: a.url }])).values()],
+    passLogins: () => s().profiles.flatMap((x) => {
+      const many = s().profiles.length > 1;
+      const own = new Map(m.ownLogins(x).map((a) => [a.login, { login: a.login, name: called(a) }]));
+      return [{ login: m.mainLogin(x.id), name: x.name }, ...x.identities.map((y) => ({ login: y.id, name: many ? `${y.name}, ${x.name}` : y.name })), ...own.values()];
+    }),
 
     // ---------- the rest ----------
     tool(id: string, on: boolean) {

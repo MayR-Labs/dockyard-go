@@ -1,6 +1,6 @@
 // What the window is told, and what it can ask for
 
-import type { Look, Mine, SavedApp, Tool } from './model.ts';
+import type { Identity, Look, Mine, SavedApp, Tool } from './model.ts';
 import type { Browse } from './tabs.ts';
 import type { Held } from './held.ts';
 import type { Rules, Run } from './timer.ts';
@@ -26,9 +26,14 @@ export interface ReadView extends AppView { task: string; workspace: string; don
 /** A browser tab. It is under the apps of its workspace */
 export interface TabView extends AppView { secret: boolean }
 
+/** The main one has the name and the picture of the profile */
+export interface IdentityView extends Identity { main: boolean }
+
 export interface WorkspaceView {
   id: string;
   name: string;
+  /** What new apps get here. Null: the main one */
+  identity: string | null;
   apps: AppView[];
   tabs: TabView[];
   open: string | null;
@@ -40,7 +45,7 @@ export interface WorkspaceView {
   homeFirst: boolean;
 }
 
-export interface ProfileLine { id: string; name: string; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number; locked: boolean }
+export interface ProfileLine { id: string; name: string; art: string | null; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number; locked: boolean }
 
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
@@ -53,7 +58,11 @@ export interface View {
   /** Notifications wait, and some apps are out of sight */
   focusing: boolean;
   timer: Run | null;
-  profile: { id: string; name: string; look: Look };
+  profile: { id: string; name: string; look: Look; art: string | null };
+  /** Who the person is in this profile. The main one is first */
+  identities: IdentityView[];
+  /** There are apps from before there were identities, and nobody said yet what to do with them */
+  sort: boolean;
   workspaces: WorkspaceView[];
   reads: ReadView[];
   open: string;
@@ -133,7 +142,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'fresh';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

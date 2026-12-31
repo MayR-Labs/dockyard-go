@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { net, type Session, type WebContents } from 'electron';
+import { net, type Session, type WebContents, webContents } from 'electron';
 import { isOwnSite } from '../shared/fake.ts';
 import type { AdsView } from '../shared/view.ts';
+import { sameSite } from '../shared/web.ts';
 import type { Engine } from './adengine.ts';
 import type { Dockyard } from './dockyard.ts';
-import { hushed } from './page.ts';
+import { hushed, openerOf } from './page.ts';
 
 const need = createRequire(import.meta.url);
 const TEST = process.env.DOCKYARD_TEST_ADS;
@@ -97,12 +98,13 @@ export class Ads {
   async fresh(): Promise<void> { if (!this.#on) return; this.#ready(true); await this.#work; }
 
   /** The app that a page belongs to, or null if it may show ads */
-  #appOf(id: number | undefined, login: string): string | null {
+  #appOf(id: number | undefined, login: string, from: string): string | null {
     const { except } = this.#to.state.ads;
-    const page = id === undefined ? undefined : [...this.#to.pages.values()].find((p) => !p.gone && p.contents.id === id);
+    const wc = id === undefined ? undefined : webContents.fromId(id);
+    const page = wc && !wc.isDestroyed() ? this.#to.pageOf(openerOf(wc)) : undefined;
     if (page) return except.includes(page.id) ? null : page.id;
-    // A window that a page opened, or work in the background. It goes with the apps of the same login
-    return except.some((x) => this.#to.find(x)?.app.login === login) ? null : '';
+    // Work in the background. It goes with the apps of the same site and login
+    return except.some((x) => { const app = this.#to.find(x)?.app; return app?.login === login && sameSite(app.url, from); }) ? null : '';
   }
 
   #watch(login: string, s: Session): void {
@@ -112,8 +114,8 @@ export class Ads {
       try {
         if (this.#opening && d.resourceType !== 'mainFrame') await this.#opening;
         if (this.#engine && d.resourceType !== 'mainFrame' && !(d.webContentsId !== undefined && hushed.has(d.webContentsId))) {
-          const app = this.#appOf(d.webContentsId, login);
           const from = d.frame?.url || d.webContents?.getURL() || d.referrer || '';
+          const app = this.#appOf(d.webContentsId, login, from);
           const top = d.webContents?.getURL() || from;
           if (app !== null && from && !isOwnSite(URL.parse(top)?.hostname ?? '')) {
             stop = this.#engine.stops(d.url, /^https?:/.test(from) ? from : top, d.resourceType);

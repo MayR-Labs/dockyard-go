@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Identities.** An app or a whole workspace can be somebody else than the rest of the profile: a second Gmail, a client, a test account. Choose it when you add one, and switch it later with a right-click. A small face on the icon shows which apps are not the main identity. [How it works](docs/logins.md).
+- **A screen for identities**, under **More → Identities**: names, pictures, which apps use them, and signing out of everything at once.
+- **Pictures for profiles and identities.** Your own, or a face that Dockyard draws. They are made on your computer.
+
+### Changed
+
+- **The apps of a profile share one login**, as in a browser. Sign in to Gmail, and Google Docs knows you too. Apps that you have already keep the login they have. Dockyard offers to sort them out, and then most sites stay signed in.
+- **Sign out** clears only the site of that app, and not all that shares its login.
+- Removing an app leaves you signed in to its site. **Remove and sign out** does both.
+- Tabs and pages for later are signed in as the app or the workspace that they come from. Searches still have a login of their own, so what you click in the results opens in a new tab.
+
+## [0.9.0] - 2026-12-31
+
+### Added
+
 - **Dockyard updates itself.** When there is a new version, click **Update now**, and later **Restart now**. It gets the new version while you go on working, and is closed for a few seconds only. No terminal, however you installed it. If it doesn't work, the version from before opens again. [How it works](docs/updates.md).
 - **Check for updates**, in the menu, under **⋯** and in `⌘K`.
 
