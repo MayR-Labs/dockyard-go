@@ -35,7 +35,7 @@ export const FEATURES: readonly (readonly [string, string, readonly Feature[]])[
     { name: 'Data viewer', art: 'json', tool: 'json', what: 'CSV, JSON, XML, YAML and more, as tables and trees.', open: 'json' },
     { name: 'Calculator', art: 'calc', tool: 'calc', what: 'Basic, scientific, for programmers and for money.', open: 'calc' },
     { name: 'Converter', art: 'convert', tool: 'convert', what: 'Units, 160 currencies, and what time it is elsewhere.', open: 'convert' },
-    { name: 'Invoice maker', art: 'bills', tool: 'bills', what: 'Invoices, quotes and receipts, with your logo, as a PDF.', open: 'bills' },
+    { name: 'Business', art: 'bills', tool: 'bills', what: 'Invoices, quotes and receipts with your logo, customers, stock, payments and expenses.', open: 'bills' },
     { name: 'Image tools', art: 'image', tool: 'image', what: 'Smaller, cut, turned or converted, many at once.', open: 'image' },
     { name: 'Drawing board', art: 'draw', tool: 'draw', what: 'A quick sketch on a board without an edge.', open: 'draw' },
     { name: 'Screenshots', art: 'shot', tool: 'shot', what: 'What you see, a part of it, or the whole page.' },

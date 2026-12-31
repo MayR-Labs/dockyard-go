@@ -118,7 +118,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Image tools', click: say('image') },
       { label: 'Markdown editor', click: say('docs') },
       { label: 'Drawing board', click: say('draw') },
-      { label: 'Invoices', click: say('bills') },
+      { label: 'Business', click: say('bills') },
       line,
       tell('calc', 'calc'),
       { label: 'Converter', click: say('convert') },

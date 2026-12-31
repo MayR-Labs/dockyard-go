@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, BaseWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents, WebContentsView } from 'electron';
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
-import { MOST_BILLS, readBill, readBrand } from '../shared/bills.ts';
+import { isShopKind, putIn, shopOf, takeOut } from '../shared/shop.ts';
 import { small } from '../shared/games/index.ts';
 import * as m from '../shared/model.ts';
 import { PAPERS, readPrint, readPrinters, toPaper, toPdf } from '../shared/print.ts';
@@ -34,7 +34,7 @@ const ROOMS = {
   seo: { title: 'SEO audit', width: 1240, height: 860 },
   preview: { title: 'Link preview', width: 1180, height: 860 },
   image: { title: 'Image tools', width: 1140, height: 780 },
-  bills: { title: 'Invoices', width: 1320, height: 880 },
+  bills: { title: 'Business', width: 1320, height: 880 },
   devkit: { title: 'Developer kit', width: 1120, height: 780 },
 } as const satisfies Record<m.RoomId | 'print', unknown>;
 export type Room = m.RoomId | 'print';
@@ -227,14 +227,13 @@ export class Rooms {
       of(e, 'seo', 'data');
       this.write(String(title), String(text));
     });
-    // ---------- invoices ----------
-    const bills = () => ({ bills: state().bills, brands: state().brands });
-    const putIn = <T extends { id: string }>(all: T[], x: T, most: number): T[] => { const next = all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x]; if (next.length > most) throw new Error('There are too many'); return next; };
-    ipcMain.handle('bills:load', (e) => { of(e, 'bills'); return bills(); });
-    ipcMain.handle('bills:save', (e, raw: unknown) => { of(e, 'bills'); state().bills = putIn(state().bills, readBill(raw), MOST_BILLS.bills); this.#to.store.save(); });
-    ipcMain.handle('bills:brand', (e, raw: unknown) => { of(e, 'bills'); state().brands = putIn(state().brands, readBrand(raw), MOST_BILLS.brands); this.#to.store.save(); });
-    ipcMain.handle('bills:remove', (e, id: unknown) => { of(e, 'bills'); state().bills = state().bills.filter((x) => x.id !== id); this.#to.store.save(); return bills(); });
-    ipcMain.handle('bills:unbrand', (e, id: unknown) => { of(e, 'bills'); if (state().bills.some((x) => x.brand === id)) throw new Error('It has invoices'); state().brands = state().brands.filter((x) => x.id !== id); this.#to.store.save(); return bills(); });
+    // ---------- the business ----------
+    const shop = () => ({ ...shopOf(state()), sync: this.#to.sync.on });
+    ipcMain.handle('bills:load', (e) => { of(e, 'bills'); return shop(); });
+    ipcMain.handle('bills:put', (e, kind: unknown, raw: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), { [kind]: putIn(state(), kind, raw) }); this.#to.store.save(); });
+    ipcMain.handle('bills:drop', (e, kind: unknown, id: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), takeOut(shopOf(state()), kind, String(id))); this.#to.store.save(); return shop(); });
+    /** What is set up in the window itself */
+    ipcMain.handle('bills:go', (e, where: unknown) => { const o = of(e, 'bills'); const w = this.#to.windows.get(o.profile); if (!w || where !== 'sync') return; if (o.own) w.show(); w.tell('command', where); });
     // ---------- pictures ----------
     ipcMain.handle('image:wanted', (e) => { of(e, 'image'); return this.#pictures.splice(0); });
     /** One goes to the Downloads. Many go into a folder of their own there */

@@ -2,7 +2,7 @@
 
 ## Where tools open
 
-What you stay with for a while is a **screen** of the window, in place of the apps: PDF, Image tools, Markdown, the drawing board, invoices, the data viewer, the SEO audit, the link preview, the developer kit and your passwords.
+What you stay with for a while is a **screen** of the window, in place of the apps: PDF, Image tools, Markdown, the drawing board, your business, the data viewer, the SEO audit, the link preview, the developer kit and your passwords.
 
 What you need **over** an app floats: the calculator, the converter, notes, tasks, the timer, QR codes and games.
 

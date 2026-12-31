@@ -89,9 +89,9 @@ If you keep [passwords](passwords.md) in Dockyard, they go along, locked twice: 
 
 A Dockyard before 0.4 carries them too and doesn't show them. If you use **I lost a computer** on such an old one, the passwords don't get their new key there. A newer Dockyard notices, and asks you to lock them again.
 
-## Signatures and invoices
+## Signatures and your business
 
-The [signatures](signatures.md) that you keep go along, still locked with their own password. So do your [invoices](invoices.md) and your businesses with their logos. A Dockyard from before these tools carries them and doesn't show them.
+The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses. A Dockyard from before these tools carries them and doesn't show them.
 
 A backup is still a good idea: what you delete on one computer is deleted on all of them.
 

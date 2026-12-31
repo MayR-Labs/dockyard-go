@@ -18,13 +18,14 @@ export interface BillLook {
   logo: number; /** Its own word in place of “Invoice” */ title: string; /** At the very bottom */ footer: string;
   /** A large “Paid” over one that is */ stamp: boolean; qty: boolean;
 }
-export interface Brand { id: string; name: string; lines: string; email: string; phone: string; web: string; taxId: string; /** A small picture, or nothing */ logo: string; /** Where the money goes */ pay: string; at: number }
-export interface Line { id: string; text: string; qty: number; price: number }
+export interface Brand { id: string; name: string; lines: string; email: string; phone: string; web: string; taxId: string; /** A small picture, or nothing */ logo: string; /** Where the money goes */ pay: string; /** That it mostly works in. Empty for one from before */ currency: string; at: number }
+export interface Line { id: string; text: string; qty: number; price: number; /** What of the stock it is */ good?: string }
 export interface Bill {
   id: string; brand: string; kind: BillKind; number: string; state: BillState; /** 2027-01-31 */ date: string; due: string;
   to: { name: string; lines: string; email: string; taxId: string };
   items: Line[]; currency: string; off: { is: 'percent' | 'amount'; n: number }; taxes: { name: string; rate: number }[]; delivery: number; paid: number;
   notes: string; look: BillLook; at: number;
+  /** Among the customers, if it is one of them */ client: string; /** A receipt for something that was sold at once, without an invoice */ sale: boolean;
 }
 export const MOST_BILLS = { bills: 3000, brands: 20, items: 200, taxes: 4, logo: 450_000 } as const;
 
@@ -39,8 +40,9 @@ const isLogo = (x: unknown): x is string => typeof x === 'string' && x.length <=
 const words = (x: unknown, most: number) => str(x, '').slice(0, most);
 export function readBrand(raw: unknown): Brand {
   const b = rec(raw);
-  return { id: id(b.id), name: words(b.name, 120), lines: words(b.lines, 600), email: words(b.email, 200), phone: words(b.phone, 80), web: words(b.web, 200), taxId: words(b.taxId, 80), logo: isLogo(b.logo) ? b.logo : '', pay: words(b.pay, 1000), at: num(b.at, 0) };
+  return { id: id(b.id), name: words(b.name, 120), lines: words(b.lines, 600), email: words(b.email, 200), phone: words(b.phone, 80), web: words(b.web, 200), taxId: words(b.taxId, 80), logo: isLogo(b.logo) ? b.logo : '', pay: words(b.pay, 1000), currency: isCoin(b.currency) ? b.currency : '', at: num(b.at, 0) };
 }
+const isCoin = (x: unknown): x is string => typeof x === 'string' && /^[A-Z]{3}$/.test(x);
 const isDay = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
 /** Large enough for any currency, and small enough to be added up exactly */
 const money = (x: unknown) => within(x, -1e12, 1e12, 0);
@@ -50,15 +52,12 @@ export function readBill(raw: unknown): Bill {
   return {
     id: id(b.id), brand: isId(b.brand) ? b.brand : '', kind: oneOf(b.kind, Object.keys(BILL_KINDS) as BillKind[], 'invoice'), number: words(b.number, 40), state: oneOf(b.state, Object.keys(BILL_STATES) as BillState[], 'draft'),
     date: isDay(b.date) ? b.date : '', due: isDay(b.due) ? b.due : '', to: { name: words(to.name, 120), lines: words(to.lines, 600), email: words(to.email, 200), taxId: words(to.taxId, 80) },
-    items: list(b.items).slice(0, MOST_BILLS.items).map(rec).map((x) => ({ id: id(x.id), text: words(x.text, 1000), qty: within(x.qty, -1e6, 1e6, 1), price: money(x.price) })),
-    currency: /^[A-Z]{3}$/.test(str(b.currency, '')) ? (b.currency as string) : 'USD', off: { is: off.is === 'amount' ? 'amount' : 'percent', n: Math.max(0, money(off.n)) },
+    items: list(b.items).slice(0, MOST_BILLS.items).map(rec).map((x) => ({ id: id(x.id), text: words(x.text, 1000), qty: within(x.qty, -1e6, 1e6, 1), price: money(x.price), ...(isId(x.good) ? { good: x.good } : {}) })),
+    currency: isCoin(b.currency) ? b.currency : 'USD', off: { is: off.is === 'amount' ? 'amount' : 'percent', n: Math.max(0, money(off.n)) },
     taxes: list(b.taxes).slice(0, MOST_BILLS.taxes).map(rec).map((x) => ({ name: words(x.name, 40), rate: within(x.rate, -100, 100, 0) })), delivery: money(b.delivery), paid: Math.max(0, money(b.paid)),
-    notes: words(b.notes, 2000), look: readBillLook(b.look), at: num(b.at, 0),
+    notes: words(b.notes, 2000), look: readBillLook(b.look), at: num(b.at, 0), client: isId(b.client) ? b.client : '', sale: b.sale === true,
   };
 }
-const unique = <T extends { id: string }>(all: T[], most: number) => [...new Map(all.map((x) => [x.id, x])).values()].slice(0, most);
-export const readBills = (raw: unknown): Bill[] => unique(list(raw).filter((x) => isId(rec(x).id)).map(readBill), MOST_BILLS.bills);
-export const readBrands = (raw: unknown): Brand[] => unique(list(raw).filter((x) => isId(rec(x).id)).map(readBrand), MOST_BILLS.brands);
 
 // ---------- adding up ----------
 
@@ -103,13 +102,13 @@ export function nextNumber(all: Bill[], brand: string, kind: BillKind): string {
   return `${head}${String(BigInt(high) + 1n).padStart(high.length, '0')}${tail}`;
 }
 /** A new one goes on from the last: the same look, currency, taxes and days to pay */
-export function newBill(all: Bill[], brand: string, today: string, kind: BillKind = 'invoice', now = Date.now()): Bill {
+export function newBill(all: Bill[], brand: string, today: string, kind: BillKind = 'invoice', now = Date.now(), currency = ''): Bill {
   const last = all.filter((b) => b.brand === brand).sort((a, b) => b.at - a.at)[0];
   const days = last?.date && last.due ? Math.round((Date.parse(last.due) - Date.parse(last.date)) / 86_400_000) : 14;
-  return readBill({ id: newId(), brand, kind, number: nextNumber(all, brand, kind), date: today, due: plusDays(today, Math.max(0, days)), items: [{ id: newId(), text: '', qty: 1, price: 0 }], currency: last?.currency ?? 'USD', taxes: last?.taxes ?? [], notes: last?.notes ?? '', look: last?.look ?? {}, at: now });
+  return readBill({ id: newId(), brand, kind, number: nextNumber(all, brand, kind), date: today, due: plusDays(today, Math.max(0, days)), items: [{ id: newId(), text: '', qty: 1, price: 0 }], currency: last?.currency ?? (currency || 'USD'), sale: kind === 'receipt', taxes: last?.taxes ?? [], notes: last?.notes ?? '', look: last?.look ?? {}, at: now });
 }
 /** The same work again, or a receipt for an invoice */
-export const again = (b: Bill, all: Bill[], today: string, kind = b.kind, now = Date.now()): Bill => ({ ...structuredClone(b), id: newId(), kind, number: nextNumber(all, b.brand, kind), state: kind === 'receipt' ? 'paid' : 'draft', date: today, due: kind === 'receipt' ? '' : newBill(all, b.brand, today).due, paid: 0, look: { ...b.look, title: kind === b.kind ? b.look.title : '' }, at: now });
+export const again = (b: Bill, all: Bill[], today: string, kind = b.kind, now = Date.now()): Bill => ({ ...structuredClone(b), id: newId(), kind, number: nextNumber(all, b.brand, kind), state: kind === 'receipt' ? 'paid' : 'draft', date: today, due: kind === 'receipt' ? '' : newBill(all, b.brand, today).due, paid: 0, sale: false, look: { ...b.look, title: kind === b.kind ? b.look.title : '' }, at: now });
 export const isLate = (b: Bill, today: string): boolean => b.state === 'sent' && b.kind === 'invoice' && b.due !== '' && b.due < today;
 export const billName = (b: Bill): string => cleanName([b.look.title || BILL_KINDS[b.kind], b.number, b.to.name].filter(Boolean).join(' '), 'Invoice', 120);
 /** What is still to come, in each currency */

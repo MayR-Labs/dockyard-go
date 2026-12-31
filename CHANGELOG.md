@@ -18,14 +18,17 @@ All notable changes to this project are documented here. The format follows
 
 - **A new profile is set up step by step**, in a window of its own: a name and a picture, colours, the first apps and a lock. Nothing is kept until you are done. [Profiles](docs/profiles.md).
 - **A screen to manage your profiles**, and one for **you and your connections**, with what belongs to you and not to one profile.
+- **Business**, in place of the invoice maker: customers, products with their stock, payments in parts, expenses, and a page with who owes you what, what is running low and what is left each month. Your invoices are in it already. It belongs to you, so all your profiles have it, and you can have several. [Your business](docs/business.md).
+- **Two invoices with the same number** are noticed, with a button to give one the next.
 - **Several PDFs at once**, beside each other in one window. So can Image tools, the data viewer, the SEO audit and the link preview.
 - **A dot under each tool that is open**, in the top bar. It is there until you close the tool, also if you never put it in the bar. Right-click it to close it or move it.
 - **The top bar puts itself in order.** A tool that you haven't used for 5 days fades, and after 10 it leaves the bar, with a button to put it back. Only days on which you use Dockyard count. [How it works](docs/tools.md#a-bar-that-puts-itself-in-order).
 
 ### Changed
 
-- **Tools open in the window that you are in**, and no longer each in a window of its own: PDF, Image tools, Markdown, the drawing board, invoices, the data viewer, the SEO audit, the link preview, the developer kit and your passwords. A button moves one into its own window. [Where tools open](docs/tools.md).
+- **Tools open in the window that you are in**, and no longer each in a window of its own: PDF, Image tools, Markdown, the drawing board, your business, the data viewer, the SEO audit, the link preview, the developer kit and your passwords. A button moves one into its own window. [Where tools open](docs/tools.md).
 - **Sync wakes your database far less.** Changes wait for each other and go together, and it looks for news less often while nothing comes, or if you have one computer. What waits still goes when you leave, lock the computer or quit. [When it talks to the database](docs/sync.md#when-it-talks-to-the-database).
+- **Businesses have a file of their own**, `business.json`. Once you have one, a Dockyard from before this one doesn't open your data on that computer, so go back only with a backup from before.
 
 ### Fixed
 

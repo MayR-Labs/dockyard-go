@@ -56,7 +56,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('preview', cmd('Preview the link to this page', () => doors.run('preview'), { art: 'preview' })),
     ...has('convert', cmd('Converter: units, currencies and time zones', () => doors.run('convert'), { art: 'convert' })),
     ...has('image', cmd('Image tools: resize, compress, convert', () => doors.run('image'), { art: 'image' })),
-    ...has('bills', cmd('Invoices', () => doors.run('bills'), { art: 'bills' })),
+    ...has('bills', cmd('Business', () => doors.run('bills'), { art: 'bills' })),
     ...has('devkit', cmd('Developer kit', () => doors.run('devkit'), { art: 'devkit' })),
     ...has('draw', cmd('Drawing board', () => doors.run('draw'), { art: 'draw' })),
     ...has('calc', cmd('Calculator', () => doors.run('calc'), { art: 'calc' }, 'calc')),

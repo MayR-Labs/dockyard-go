@@ -1,8 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { firstState, readState, type Saved } from '../shared/model.ts';
+import { newId, rec, str } from '../shared/read.ts';
+import { emptyShop, KINDS, type Shop, shopOf } from '../shared/shop.ts';
 
-/** Keeps the state in a file. There is never half a file, and one from before is kept beside it. */
+/**
+ * Keeps the state in a file. There is never half a file, and one from before is kept beside it.
+ *
+ * The businesses are in a second one. They may be large, and most of what is saved has nothing to do with them.
+ * Both have the same `pair`, so one that is older than the other is noticed: then the sync, which would take
+ * what is missing for deleted, begins anew with what it has.
+ */
 export class Store {
   state: Saved;
   /** Set when the file could not be read, with where it was put */
@@ -12,6 +20,10 @@ export class Store {
   #told = false;
   readonly #file: string;
   #timer: NodeJS.Timeout | null = null;
+  readonly #shop: string;
+  /** What is in that file now */
+  #kept: Shop = emptyShop();
+  #pair = '';
 
   /** The folder of everything that is kept */
   readonly dir: string;
@@ -19,6 +31,7 @@ export class Store {
   constructor(dir: string) {
     this.dir = dir;
     this.#file = path.join(dir, 'dockyard.json');
+    this.#shop = path.join(dir, 'business.json');
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.state = this.#read();
   }
@@ -27,7 +40,7 @@ export class Store {
     const spare = `${this.#file}.bak`;
     if (!fs.existsSync(this.#file)) return firstState();
     try {
-      const s = readState(JSON.parse(fs.readFileSync(this.#file, 'utf8')));
+      const s = this.#whole(JSON.parse(fs.readFileSync(this.#file, 'utf8')));
       fs.copyFileSync(this.#file, spare);
       return s;
     } catch (e) {
@@ -35,17 +48,37 @@ export class Store {
       this.broken = `${this.#file}.broken-${Date.now()}`;
       fs.copyFileSync(this.#file, this.broken);
       try {
-        return readState(JSON.parse(fs.readFileSync(spare, 'utf8')));
+        return this.#whole(JSON.parse(fs.readFileSync(spare, 'utf8')), true);
       } catch {
         return firstState();
       }
     }
   }
 
-  /** The file as it is now stays, under another name */
+  /** Puts the two together. The spare one may be from before there was a second file, and that has more in it by now */
+  #whole(raw: unknown, spared = false): Saved {
+    const from = rec(raw);
+    const pair = str(from.pair, '');
+    if (!pair && !(spared && fs.existsSync(this.#shop))) return readState(from); // from before there were two, or there is no business
+    let shop: Record<string, unknown> | null = null;
+    const spare = `${this.#shop}.bak`;
+    try {
+      shop = rec(JSON.parse(fs.readFileSync(this.#shop, 'utf8')));
+      fs.copyFileSync(this.#shop, spare);
+    } catch {
+      if (fs.existsSync(this.#shop)) { this.broken = `${this.#shop}.broken-${Date.now()}`; fs.copyFileSync(this.#shop, this.broken); }
+      try { shop = rec(JSON.parse(fs.readFileSync(spare, 'utf8'))); } catch { /* nothing is left of it */ }
+    }
+    if (!shop && !pair) return readState(from);
+    const s = readState({ ...from, ...Object.fromEntries(KINDS.map((k) => [k, shop?.[k]])) });
+    if (pair && shop?.pair === pair) { this.#pair = pair; this.#kept = shopOf(s); } else s.mark = 0;
+    return s;
+  }
+
+  /** The files as they are now stay, under another name */
   copy(why: string): void {
     this.flush();
-    fs.copyFileSync(this.#file, `${this.#file}.${why}-${Date.now()}`);
+    for (const f of [this.#file, this.#shop]) if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.${why}-${Date.now()}`);
   }
 
   /** Takes another state */
@@ -78,7 +111,17 @@ export class Store {
   flush(): void {
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = null;
-    writeSafely(this.#file, `${JSON.stringify(this.state, null, 1)}\n`);
+    const { bills, brands, clients, goods, moves, pays, costs, ...rest } = this.state;
+    const shop: Shop = { bills, brands, clients, goods, moves, pays, costs };
+    // A list is never changed in its place, so the same list is the same business
+    if (KINDS.some((k) => shop[k] !== this.#kept[k] && (shop[k].length > 0 || this.#pair))) {
+      const pair = newId();
+      writeSafely(this.#shop, `${JSON.stringify({ version: 1, pair, ...shop })}\n`);
+      this.#pair = pair;
+      this.#kept = shop;
+    }
+    // An older Dockyard would open it without the business, and take all of it for deleted. It leaves alone what has a higher number
+    writeSafely(this.#file, `${JSON.stringify(this.#pair ? { ...rest, version: 2, pair: this.#pair } : rest, null, 1)}\n`);
   }
 }
 

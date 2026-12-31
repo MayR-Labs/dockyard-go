@@ -89,7 +89,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
 - **🌍 A converter** for units, currencies and time zones, with the hours of all your places side by side.
-- **💼 An invoice maker**: invoices, quotes and receipts from eight templates, with your logo and colours, in any currency, as a PDF. [docs/invoices.md](docs/invoices.md).
+- **💼 Your business**: invoices, quotes and receipts with your logo, customers, stock, part payments and expenses, and who owes you what. For as many businesses as you have. [docs/business.md](docs/business.md).
 - **🖼️ Image tools**: make pictures smaller, cut, turn and convert them, many at once, and take out where they were made.
 - **🛠️ A developer kit**: tokens, Base64, JSON, patterns, hashes, IDs, times, cron, colours and comparing. It all stays on your computer.
 - **🔗 A link preview**: how a link looks on WhatsApp, X, LinkedIn, Slack and others, and which tags are missing.

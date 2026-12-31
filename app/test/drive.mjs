@@ -145,7 +145,8 @@ export const give = async (field, name, file) => {
   await until(() => ui.run(`Boolean(document.querySelector(${JSON.stringify(field)}))`), 'the field for a file');
   await ui.run(`(() => { const all = new DataTransfer(); all.items.add(new File([Uint8Array.from(atob(${JSON.stringify(fs.readFileSync(file).toString('base64'))}), (c) => c.charCodeAt(0))], ${JSON.stringify(name)})); const x = document.querySelector(${JSON.stringify(field)}); x.files = all.files; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 };
-export const state = () => JSON.parse(fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8'));
+/** With the businesses, which have a file of their own */
+export const state = () => { const read = (f) => JSON.parse(fs.readFileSync(path.join(home, f), 'utf8')); const s = read('dockyard.json'); return s.pair ? { ...read('business.json'), ...s } : { bills: [], brands: [], clients: [], goods: [], moves: [], pays: [], costs: [], ...s }; };
 export const saved = (f, what) => until(async () => f(state()), what);
 export const apps = (s) => s.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps));
 export const add = async (url, label, login) => {

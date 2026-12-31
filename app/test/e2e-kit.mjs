@@ -58,15 +58,20 @@ await step('a picture is made smaller, and the file is what it says', async () =
   await says('Downloads');
 });
 await step('an invoice is written, adds up, and is a PDF with words in it', async () => {
-  await open('Invoices');
+  await open('Business');
   await ui.shot('kit-bills-0');
-  await click('New invoice');
-  await fill('Name', 'Lampery Ltd');
-  await fill('Address', '1 Marina Road\nLagos');
-  await fill('How to pay you', 'First Bank\n0123456789');
+  await fill('What is it called?', 'Lampery Ltd');
   await give('#logo-file', 'logo.png', icon);
-  await until(() => ui.run(`Boolean(document.querySelector('.sheet_ .logo'))`), 'the logo');
-  await click('What’s on it');
+  await until(() => ui.run(`Boolean(document.querySelector('.logo_ img'))`), 'the logo');
+  await click('Next');
+  await fill('Address', '1 Marina Road\nLagos');
+  await click('Next');
+  await fill('How to pay you', 'First Bank\n0123456789');
+  await click('Next');
+  await says('Don’t lose it');
+  await click('Maybe later');
+  await click('New invoice');
+  await until(() => ui.run(`Boolean(document.querySelector('.sheet_ .logo'))`), 'the logo on the paper');
   await fill('Name', 'Ada Obi');
   await fill('Currency', 'NGN');
   await fill('Description', 'Solar lamps, with fitting');

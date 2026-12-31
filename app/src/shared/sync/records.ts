@@ -11,6 +11,7 @@
 import type { Doc } from '../docs.ts';
 import { type Home, type Jot, type Me, newMe } from '../home.ts';
 import { type Look, mainLogin, type Mine, type Profile, readState, type Saved, type SavedApp, type Workspace } from '../model.ts';
+import { KINDS, type ShopKind } from '../shop.ts';
 import { cleanName, newId, num, rec, str } from '../read.ts';
 import type { Days } from '../timer.ts';
 import { words } from './order.ts';
@@ -107,12 +108,16 @@ const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound
 const MINE = ['name', 'url', 'category', 'color', 'art'] as const satisfies readonly (keyof Mine)[];
 const DOC = ['title', 'text', 'at', 'style'] as const satisfies readonly (keyof Doc)[];
 const JOT = ['title', 'text', 'at'] as const satisfies readonly (keyof Jot)[];
+/** What is in a business, and what each is called among the records */
+const SHOPS = [['bills', 'bill'], ['brands', 'brand'], ['clients', 'client'], ['goods', 'good'], ['moves', 'move'], ['pays', 'pay'], ['costs', 'cost']] as const satisfies readonly (readonly [ShopKind, string])[];
 const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.fromEntries(keys.map((k) => [as + k, (from as Fields)[k]]));
 
 /** What came with 0.10, and how it is until somebody changes it. That is no news to other computers, and what they say about it is new here after an update */
 export const NEWER: Record<string, Fields> = {
   profile: { 'look.tidy': true },
   workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
+  bill: { client: '', sale: false },
+  brand: { currency: '' },
   me: { clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
 };
 
@@ -146,8 +151,7 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
   }
   lists('mine', s.mine, (x) => pick(x, MINE));
   lists('doc', s.docs, (d) => pick(d, DOC));
-  for (const { id, ...x } of s.bills) out[`bill:${id}`] = { ...x };
-  for (const { id, ...x } of s.brands) out[`brand:${id}`] = { ...x };
+  for (const [list, kind] of SHOPS) for (const { id, ...x } of s[list]) out[`${kind}:${id}`] = usual(kind, id, { ...x });
   for (const x of s.signs) out[`sign:${x.id}`] = { name: x.name, at: x.at, safe: x.safe };
   for (const p of s.pics) out[`pic:${p.id}`] = { src: p.src, at: p.at };
   const me = usual('me', 'me', pick(s.me, ME));
@@ -261,8 +265,7 @@ export function compose(all: Records, old: Saved, how: How): Saved {
     mine: of('mine').map((x) => ({ ...x.f, id: x.id })),
     docs: of('doc').map((x) => ({ ...x.f, id: x.id })),
     pics: of('pic').map((x) => ({ ...x.f, id: x.id })),
-    bills: of('bill').map((x) => ({ ...x.f, id: x.id })),
-    brands: of('brand').map((x) => ({ ...x.f, id: x.id })),
+    ...Object.fromEntries(SHOPS.map(([list, kind]) => [list, of(kind).map((x) => ({ ...x.f, id: x.id }))])),
     signs: of('sign').map((x) => ({ ...x.f, id: x.id })),
     me: { ...old.me, ...Object.fromEntries(ME.filter((k) => k in me).map((k) => [k, me[k]])) },
     off: me.off ?? old.off,
@@ -280,7 +283,7 @@ function sum(now: Days, before: Days, after: Days): Days {
 // ---------- two Dockyards that become one ----------
 
 /** Whether there is anything here that somebody would miss */
-export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.signs.length > 0 || s.bills.length > 0 || s.brands.length > 0 || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
+export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.signs.length > 0 || KINDS.some((k) => s[k].length > 0) || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
 
 /**
  * Gets what is here ready to go to a Dockyard that is there already: a profile of the same name becomes

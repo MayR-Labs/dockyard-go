@@ -3,6 +3,7 @@ import path from 'node:path';
 import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
 import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
+import { shopOf } from '../shared/shop.ts';
 import { Fresh } from './fresh.ts';
 import { dayNumber, hereToday, idles, tidied } from '../shared/bar.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
@@ -176,7 +177,7 @@ export class Dockyard {
     }
     if (moved.length) void this.#follow(moved, next);
     this.changed(true);
-    if (JSON.stringify([old.docs, old.pics.length, old.bills, old.brands]) !== JSON.stringify([next.docs, next.pics.length, next.bills, next.brands])) this.rooms.arrived();
+    if (JSON.stringify([old.docs, old.pics.length, shopOf(old)]) !== JSON.stringify([next.docs, next.pics.length, shopOf(next)])) this.rooms.arrived();
   }
 
   async #follow(moved: { id: string; url: string; from: string; into: string }[], next: m.Saved): Promise<void> {

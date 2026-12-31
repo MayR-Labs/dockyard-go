@@ -26,7 +26,7 @@ const KIT: [Tool, string, string][] = [
   ['calc', 'Calculator', 'Sums, bits, loans, units and currencies'],
   ['convert', 'Converter', 'Units, currencies and time zones'],
   ['image', 'Image tools', 'Smaller, cropped, or another kind of file'],
-  ['bills', 'Invoices', 'With your logo, in a look that you choose'],
+  ['bills', 'Business', 'Invoices, customers, stock, and who owes you'],
   ['docs', 'Markdown', 'Documents with maths and diagrams, as PDF'],
   ['seo', 'SEO audit', 'How well a page is found, and what to mend'],
   ['preview', 'Link preview', 'How a page looks when somebody shares it'],
