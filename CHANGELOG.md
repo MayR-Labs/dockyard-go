@@ -29,6 +29,8 @@ All notable changes to this project are documented here. The format follows
 
 - The button of a tall dialog could be out of reach in a low window, such as when you keep a signature. The dialog scrolls now.
 - **Fake fill** stays with the form that you asked for. It could put made-up data into another one, if you clicked there within about a second.
+- The last change on the **drawing board** is kept, also if you close it at once.
+- A drawing with words is saved as a picture with all its letters. Now and then they were missing.
 
 ## [0.13.0] - 2026-12-31
 

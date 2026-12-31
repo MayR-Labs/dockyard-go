@@ -39,7 +39,11 @@ function Shopkeeper() {
   const [letter, setLetter] = useState<{ b: Bill; files: FileOut[] } | null>(null);
   const take = ({ sync, mail, ...x }: Loaded) => { setAll(x); setSynced(sync); setMails(mail); };
 
-  const flush = async (): Promise<boolean> => {
+  const turn = useRef(0); // goes up with each change
+  const line = useRef<Promise<unknown>>(Promise.resolve());
+  /** One after the other, so that what is read afterwards has all of it */
+  const flush = (): Promise<boolean> => { const x = line.current.then(write); line.current = x; return x; };
+  const write = async (): Promise<boolean> => {
     clearTimeout(later.current);
     const now = [...waits.current];
     waits.current.clear();
@@ -48,11 +52,19 @@ function Shopkeeper() {
     if (!good) say({ text: 'It couldn’t be kept. Is the disk full?' });
     return good;
   };
+  /** What is on the way is older than what somebody changes in the meantime, so then it is read again */
+  const fresh = async (): Promise<void> => {
+    while (await flush()) {
+      const now = turn.current;
+      const x = await w.bills.load();
+      if (now === turn.current) return take(x);
+    }
+  };
   useEffect(() => {
     void w.bills.load().then((x) => { take(x); setLoaded(true); });
     w.leave = flush;
-    w.docs.on((what) => { if (what === 'changed') void flush().then(() => w.bills.load()).then(take); else if (what === 'print') print(); });
-    const back = () => { if (!waits.current.size) void w.bills.load().then(take); }; // the sync may have been set up in the meantime
+    w.docs.on((what) => { if (what === 'changed') void fresh(); else if (what === 'print') print(); });
+    const back = () => void fresh(); // the sync may have been set up in the meantime
     window.addEventListener('focus', back);
     return () => window.removeEventListener('focus', back);
   }, []);
@@ -80,11 +92,12 @@ function Shopkeeper() {
     put: (kind, x) => {
       const good = { ...x, id: x.id };
       setAll((y) => { try { return { ...y, [kind]: putIn(y, kind, good) }; } catch { return y; } });
+      turn.current++;
       waits.current.set(x.id, () => w.bills.put(kind, good));
       clearTimeout(later.current);
       later.current = setTimeout(() => void flush(), 500);
     },
-    drop: async (kind, id) => { waits.current.delete(id); await flush(); try { take(await w.bills.drop(kind, id)); return true; } catch (e) { console.error(e); say({ text: 'It couldn’t be deleted.' }); return false; } },
+    drop: async (kind, id) => { waits.current.delete(id); await flush(); try { const now = turn.current; const x = await w.bills.drop(kind, id); if (now === turn.current) take(x); else await fresh(); return true; } catch (e) { console.error(e); say({ text: 'It couldn’t be deleted.' }); return false; } },
     say: (text) => say({ text }),
     open: (b) => { if (JSON.stringify(all.bills.find((x) => x.id === b.id)) !== JSON.stringify(b)) does.put('bills', b); setPlace('bills'); setAt(b.id); },
   };

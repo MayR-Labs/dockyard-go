@@ -64,7 +64,13 @@ export const pictured: Pictured = async (t) => {
   p.scale(k, k);
   p.font = fontOf(t, t.size);
   p.fillStyle = t.color;
-  t.text.split('\n').forEach((l, n) => p.fillText(l, 0, (n * LINE + faceOf(t).base) * t.size));
+  // Now and then the typeface isn't there yet, whatever the browser says, and then nothing is drawn
+  const drawn = () => p.getImageData(0, 0, c.width, c.height).data.some((x, n) => n % 4 === 3 && x > 0);
+  for (let round = 0; round < 20; round++) {
+    t.text.split('\n').forEach((l, n) => p.fillText(l, 0, (n * LINE + faceOf(t).base) * t.size));
+    if (!t.text.trim() || drawn()) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
   for (const { y, h: thick } of rules(t)) widths(t).forEach((x, n) => p.fillRect(0, (n * LINE + y) * t.size, x, thick * t.size));
   return { src: c.toDataURL('image/png'), w: c.width / k, h: c.height / k };
 };

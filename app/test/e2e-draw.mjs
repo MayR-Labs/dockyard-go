@@ -89,8 +89,10 @@ await step('there is one board, and it is as it was left', async () => {
   await main.run(`dockyard.act('board')`);
   use(await Line.to(at('dockyard-pdf:')));
   await until(async () => (await things()) === 6, 'everything again');
-  await click('New');
-  void ui.run('pdf.close()').catch(() => {}); // right away
+  await wait(900);
+  // It is closed right away, before the screen has shown it
+  assert.equal(await ui.run(`(async () => { [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'New').click(); for (let i = 0; i < 20; i++) await null; return window.leave(); })()`), true);
+  void ui.run('pdf.close()').catch(() => {});
   await until(async () => kept().length === 0, 'an empty board');
 });
 one.close(); two.close();

@@ -99,7 +99,8 @@ function Board() {
   useEffect(() => { void Promise.all([room.ready(), board.load()]).then(([r, s]) => { const all = readScene(s); setReady(r); setScene(all); loaded.current = true; if (all.items.length) requestAnimationFrame(() => fit(all.items)); }); }, []);
   // It is kept by itself, and is there again the next time
   const keep = (): Promise<boolean> => { clearTimeout(later.current); later.current = undefined; return board.keep(now.current).then(() => true, (e: unknown) => { console.error(e); later.current = setTimeout(keep, 20_000); say({ text: 'The drawing couldn’t be saved. Is the disk full, or are there very many pictures in it?' }); return false; }); };
-  useEffect(() => { if (!loaded.current) return; clearTimeout(later.current); later.current = setTimeout(keep, 600); }, [scene]);
+  // At once, and not after the next picture of the screen: somebody may close it before that
+  useLayoutEffect(() => { if (!loaded.current) return; clearTimeout(later.current); later.current = setTimeout(keep, 600); }, [scene]);
   useEffect(() => { const f = () => { if (later.current) void keep(); }; Object.assign(window, { leave: () => (later.current ? keep() : undefined) }); window.addEventListener('blur', f); return () => { window.removeEventListener('blur', f); }; }, []);
   useEffect(() => { if (!says || says.file) return; const t = setTimeout(() => say(null), 6000); return () => clearTimeout(t); }, [says]);
 

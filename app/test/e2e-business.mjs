@@ -55,7 +55,9 @@ await step('a product with stock', async () => {
   await fill('Tell me when only', '3');
   await click('Change how many there are');
   await fill('How many', '10');
-  await click('Keep it');
+  // Right when the window gets the focus, and reads everything again
+  await wait(900);
+  await ui.run(`(dispatchEvent(new Event('focus')), [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Keep it').click(), true)`);
   await until(() => ui.run(`document.querySelector('.owes_').textContent.startsWith('10')`), 'ten');
   await saved((s) => s.moves[0]?.n === 10 && s.costs[0]?.much === 90_000, 'the stock and what it cost');
   await ui.shot('business-goods');
