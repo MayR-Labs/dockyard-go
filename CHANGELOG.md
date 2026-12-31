@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
 - **The whole address of an app.** Click its name above the page to read and copy it. In an app it can't be changed, and in a tab you type another one there, as before.
 - **Swipe to go back and forward**, with two fingers on a trackpad. A bubble follows your fingers, and the page turns only when you let go. Move back first, and you stay. The first steps ask whether you want it, and it can be turned off under **More → Browser tabs**. It is on for those who have Dockyard already.
 
+### Changed
+
+- **Sync wakes your database far less.** Changes wait for each other and go together, and it looks for news less often while nothing comes, or if you have one computer. What waits still goes when you leave, lock the computer or quit. [When it talks to the database](docs/sync.md#when-it-talks-to-the-database).
+
 ### Fixed
 
 - JSON, CSV, YAML, TOML, XML and Markdown stayed plain text when a link opened them in a new tab of the same site, as with a ⌘-click. What else Dockyard adds to a page was missing in those tabs too, such as **Fake fill** beside a field and a look at a link with `⇧`.

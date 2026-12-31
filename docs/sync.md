@@ -34,6 +34,22 @@ One database holds one Dockyard. It makes three tables whose names begin with `d
 
 Each computer has a full copy, so everything works without the internet, and what you did meanwhile goes along later. If two computers changed the same thing, the last change counts, for each detail by itself. If both wrote in the same note, you get both, and nothing that you wrote is lost.
 
+### When it talks to the database
+
+Many databases sleep when nobody asks them anything, and count the hours that they are awake. One short question keeps them up for about five minutes. So Dockyard asks seldom:
+
+| What happens | When it goes |
+| :-- | :-- |
+| You change something | After a minute's pause, and not more than once in 15 minutes |
+| You go to another program | What waits goes a minute later |
+| You lock or close the computer, or quit Dockyard | What waits goes at once, if there is internet |
+| You save or change a password | Within seconds |
+| You come back | It looks for news if the last time was more than 10 minutes ago |
+| You stay | It looks after 15 minutes, then 30, then every hour while nothing new comes |
+| You have only one computer connected | It doesn't look while you stay, and once an hour at most when you come back |
+
+**Sync now**, under **⋯ → Sync**, never waits. Use it on both computers if you want something there this minute.
+
 An app that you delete on one computer goes on the others. Its login stays there for 30 days, in case it was a mistake.
 
 ## What is locked, and with what

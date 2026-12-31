@@ -43,7 +43,7 @@ export class Keeper {
 
   constructor(to: Dockyard, dir: string) {
     this.#to = to;
-    this.vault = new Vault(dir, () => { this.#list = null; if (this.vault.state !== 'open') this.#shut(); to.changed(); to.sync?.saved(); });
+    this.vault = new Vault(dir, () => { this.#list = null; if (this.vault.state !== 'open') this.#shut(); to.changed(); to.sync?.saved(true); });
     for (const what of ['suspend', 'lock-screen', 'shutdown'] as const) powerMonitor.on(what as 'suspend', () => this.vault.lock());
     this.#listen();
   }

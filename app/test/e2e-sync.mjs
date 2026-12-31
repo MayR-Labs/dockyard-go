@@ -99,6 +99,7 @@ await step('what is done at one is soon at the other, while its pages stay open'
   await act(desk, 'saveHome', w, { tasks: [{ id: 'tasktask1', text: 'Buy rope', done: false }] });
   await act(desk, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one', at: 1 }], []);
   await wait(300);
+  await act(desk, 'syncNow');
   await act(lap, 'syncNow');
   await both((x) => x.name === 'Morning' && x.home.tasks.length === 1 && x.jots.length === 1, 'the name, the task and the note');
   await until(async () => (await lap.text()).includes('Morning'), 'the name in the window');
@@ -109,6 +110,7 @@ await step('notes that are written on at both ends stay, also with an old list i
   const had = first(lap).jots;
   await act(desk, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one, desk', at: 2 }, { id: 'notenote2', title: 'New', text: 'from the desk', at: 2 }], had);
   await wait(200);
+  await act(desk, 'syncNow');
   await act(lap, 'syncNow');
   // The window of the laptop hasn't asked again, and saves the list that it had
   await act(lap, 'saveJots', w, [{ id: 'notenote1', title: 'Plan', text: 'one, laptop', at: 3 }], had);
@@ -147,6 +149,7 @@ await step('a new password doesn’t disturb the others, and a new key asks them
   await good(act(lap, 'passUnlock', 'another good one'));
   await act(desk, 'renameWorkspace', first(desk).id, 'Noon');
   await wait(200);
+  await act(desk, 'syncNow');
   await act(lap, 'syncNow');
   await both((x) => x.name === 'Noon', 'the new name');
   const { recovery } = await good(act(lap, 'syncRenew', 'a third good one', ''));

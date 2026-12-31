@@ -75,7 +75,7 @@ export class ProfileWindow {
       this.#focusRight();
       to.sync.looked();
     });
-    this.win.on('blur', () => this.#holding.end());
+    this.win.on('blur', () => { this.#holding.end(); setTimeout(() => to.sync.left(), 200); }); // another window of ours may have it by then
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
     // Windows shuts down without asking the app to quit

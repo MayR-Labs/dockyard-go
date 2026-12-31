@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { powerMonitor, safeStorage } from 'electron';
 import { alive, readRec, worthKeeping } from '../../shared/sync/records.ts';
+import { Pace } from '../../shared/sync/pace.ts';
 import { type Kept, newKept, readKept, Replica } from '../../shared/sync/replica.ts';
 import { cleanName, num, rec, str } from '../../shared/read.ts';
 import type { SyncDevice, SyncLook, SyncState, SyncThere, SyncView } from '../../shared/view.ts';
@@ -39,7 +40,7 @@ const rowOf = (v: Pick<Vault, 'salt' | 'recovery'>): string => createHash('sha25
 interface Door { url: string; address: Address; trust: Trust | null; vault: Vault | null; key: Buffer | null; replica: Replica | null; /** What was typed, for the passwords that are there too */ text: string; /** That was the recovery key */ recovery: boolean }
 
 const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
-const [SOON, REST, OFTEN] = [Math.max(40, MINUTE / 15), MINUTE, 15 * MINUTE];
+const SOON = Math.max(40, MINUTE / 15);
 /** After it didn't work, it waits longer and longer */
 const AGAIN = [0.5, 1, 3, 10, 20].map((n) => n * MINUTE);
 const DRIVERS = { postgres: 'postgres.cjs', mysql: 'mysql.cjs', mongo: 'mongo.cjs' } as const;
@@ -68,7 +69,7 @@ export class Sync {
   #timer: NodeJS.Timeout | null = null;
   #work: Promise<void> | null = null;
   #failed = 0;
-  #looked = 0;
+  readonly #pace = new Pace(MINUTE);
   /** The passwords haven't heard yet what the sync knows, such as after a start */
   #owed = true;
 
@@ -104,6 +105,8 @@ export class Sync {
     if (this.#replica.unknown) { this.#replica.collect(store.state); store.state = this.#replica.apply(store.state); this.#keep(); }
     this.#rest(this.#secret.key ? 'idle' : 'password', '');
     powerMonitor.on('resume', () => this.looked(true));
+    // Whoever closes the lid may go on at another computer
+    for (const what of ['suspend', 'lock-screen', 'shutdown'] as const) powerMonitor.on(what as 'suspend', () => void this.last());
     this.#soon(SOON / 4);
   }
 
@@ -126,23 +129,49 @@ export class Sync {
 
   // ---------- when ----------
 
-  /** Something was saved here */
-  saved(): void { if (this.#secret?.key && !this.#work) this.#soon(SOON); }
+  /** Something was saved here. A new password doesn't wait for more, because it may be nowhere else */
+  saved(dear = false): void {
+    if (!this.#secret?.key || this.#work) return;
+    if (dear) { const n = this.#to.keeper.vault.news(); if (n.lock || Object.keys(n.secrets).length) return this.#soon(SOON); }
+    this.#pace.saved(Date.now());
+    this.#plan();
+  }
   /** Somebody is back at this computer, so what others did should be here */
-  looked(now = false): void { if (this.#secret?.key && (now || Date.now() - this.#looked > REST)) { this.#looked = Date.now(); this.#soon(0, true); } }
+  looked(now = false): void {
+    if (!this.#secret?.key) return;
+    if (this.#pace.back(Date.now()) || now) this.#soon(0, true); else this.#plan();
+  }
+  /** Another program is in front now */
+  left(): void {
+    if ([...this.#to.windows.values()].some((w) => w.focused)) return;
+    this.#pace.left(Date.now());
+    this.#plan();
+  }
 
   #forced = true;
   #soon(ms: number, look = false): void {
     this.#forced ||= look;
     if (this.#timer) clearTimeout(this.#timer);
-    this.#timer = setTimeout(() => { this.#timer = null; void this.run(this.#forced); }, ms);
+    this.#hurry = true;
+    this.#timer = setTimeout(() => { this.#timer = null; this.#hurry = false; void this.run(this.#forced); }, ms);
+    this.#timer.unref?.();
+  }
+  /** The timer is for something that was asked for, or for another try. What can wait doesn't move it */
+  #hurry = false;
+  #plan(): void {
+    if (this.#hurry || this.#work) return;
+    if (this.#timer) clearTimeout(this.#timer);
+    this.#timer = null;
+    const next = this.#pace.next(Date.now());
+    if (!next) return;
+    this.#timer = setTimeout(() => { this.#timer = null; void this.run(next.look); }, next.at - Date.now());
     this.#timer.unref?.();
   }
 
   /** One round. With nothing to send and nobody asking, the database is left asleep */
   run(look = true): Promise<void> {
     if (!this.#secret?.key || !this.#replica || ['password', 'removed', 'older', 'newer', 'gone'].includes(this.#state)) return Promise.resolve();
-    this.#work ??= this.#round(look).finally(() => { this.#work = null; });
+    this.#work ??= this.#round(look).finally(() => { this.#work = null; this.#plan(); });
     return this.#work;
   }
   /** What changes the key or the database itself. No round may be under way then, because it would go on with the old key */
@@ -159,38 +188,29 @@ export class Sync {
     try {
       const mine = r.collect(this.#to.state);
       if (this.#secretsOut() || mine) this.#keep();
-      if (!look && !r.waiting) { this.#later(OFTEN); return; }
+      if (!look && !r.waiting) { this.#pace.nothing(); return; }
       this.#forced = false;
       this.#rest('working', '');
-      await this.#through((shelf) => this.#exchange(shelf));
+      const news = await this.#through((shelf) => this.#exchange(shelf));
       this.#failed = 0;
-      this.#looked = Date.now();
+      this.#pace.met(Date.now(), news, this.#devices.filter((d) => !d.here).map((d) => d.seen));
       this.#secret!.last = Date.now();
       this.#writeSecret();
       this.#rest('idle', this.#message);
-      if (r.collect(this.#to.state) || this.#secretsOut() || r.waiting) this.#soon(SOON);
-      else this.#later(OFTEN);
+      if (this.#secretsOut()) this.#soon(SOON);
+      else if (r.collect(this.#to.state) || r.waiting) this.#pace.saved(Date.now());
     } catch (e) {
       if (e instanceof Paused) { this.#rest(e.state, e.message); return; }
       const t = this.#explained(e);
       this.#rest(t.code === 'offline' ? 'offline' : 'problem', t.message);
-      this.#later(AGAIN[Math.min(this.#failed++, AGAIN.length - 1)]!);
+      this.#soon(AGAIN[Math.min(this.#failed++, AGAIN.length - 1)]!, look);
     }
   }
-  /** After a while, if somebody is there */
-  #later(ms: number): void {
-    if (this.#timer) return;
-    this.#timer = setTimeout(() => {
-      this.#timer = null;
-      if (this.#failed || [...this.#to.windows.values()].some((w) => w.focused)) void this.run();
-      else this.#later(ms);
-    }, ms);
-    this.#timer.unref?.();
-  }
-  /** Before Dockyard ends. What was done in the last moments should be there for the next computer */
+  /** Before Dockyard ends, or the computer sleeps. What was done in the last moments should be there for the next computer */
   async last(): Promise<void> {
-    if (this.#timer) clearTimeout(this.#timer);
     if (this.#state !== 'idle' && this.#state !== 'working') return;
+    if (this.#timer) clearTimeout(this.#timer);
+    [this.#timer, this.#hurry] = [null, false];
     const all = async () => { while (this.#work) await this.#work; await this.run(false); };
     await within(5000, all()).catch(() => {});
   }
@@ -279,12 +299,14 @@ export class Sync {
   }
 
   /** Takes in what is new there, and gives what is new here */
-  async #exchange(shelf: Shelf): Promise<void> {
+  /** It says whether anything came from another computer */
+  async #exchange(shelf: Shelf): Promise<boolean> {
+    let news = false;
     const r = this.#replica!;
     const box = this.#box();
     for (let left = 10; ; left--) {
       const v = await this.#ours(shelf);
-      await this.#read(shelf, box, v);
+      news = (await this.#read(shelf, box, v)) || news;
       const out = r.outgoing();
       if (!out.length) break;
       if (!left) throw new Trouble('offline', 'Other computers are writing a lot at the moment. Dockyard tries again by itself.');
@@ -299,6 +321,7 @@ export class Sync {
       // And once more, to know the database as it is now. Otherwise nobody would notice if it were put back to right before this
     }
     await this.#computers(shelf, box);
+    return news;
   }
 
   /** Opens what came, and says whether anything is different now */
