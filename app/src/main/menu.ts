@@ -1,7 +1,7 @@
 import { app as electron, BrowserWindow, Menu, type MenuItemConstructorOptions, shell } from 'electron';
 import * as m from '../shared/model.ts';
 import type { Command } from '../shared/view.ts';
-import { type KeyId, KEYS, keyOf } from '../shared/keys.ts';
+import { type KeyId, KEYS, keyOf, keyText } from '../shared/keys.ts';
 import { actions, type Actions } from './actions.ts';
 import type { Dockyard } from './dockyard.ts';
 
@@ -10,38 +10,40 @@ export function setMenu(to: Dockyard): void {
   const mac = process.platform === 'darwin';
   /** The label and the keys of a shortcut, from the one list of them */
   const k = (id: KeyId, more = '') => ({ label: KEYS[id][1] + more, accelerator: keyOf(id, mac) });
+  /** The window in front, unless its profile is locked */
+  const here = () => { const w = to.front(); return w && !to.locks.is(w.profile) ? w : undefined; };
   const tell = (id: KeyId, c: Command, more = ''): MenuItemConstructorOptions => ({ ...k(id, more), click: say(c) });
   /** With the page that is in front. That may be one to read, and `apps` leaves those out */
   const run = (f: (a: Actions, app: string | null, w: m.Workspace) => unknown, apps = false) => () => {
-    const w = to.front();
+    const w = here();
     const p = w && m.profileOf(to.state, w.profile);
     if (!w || !p) return;
     const x = m.workspaceOf(p);
-    void f(actions(to, w), (!apps && w.reading) || (x.side === 1 && x.second ? x.second : x.open), x);
+    void f(actions(to, w), (!apps && w.apart) || (x.side === 1 && x.second ? x.second : x.open), x);
   };
   /** The same, for something that shows an app: whatever is in front of the apps goes away */
   const go = (f: (a: Actions, app: string | null, w: m.Workspace) => unknown) => {
     const click = run(f, true);
     return () => {
       click();
-      to.front()?.tell('command', 'close');
+      here()?.tell('command', 'close');
     };
   };
   const onApp = (id: KeyId, f: (a: Actions, app: string) => unknown, more: MenuItemConstructorOptions = {}): MenuItemConstructorOptions => ({ ...k(id), click: run((a, app) => app && f(a, app)), ...more });
   const nine = (id: 'workspaceN' | 'appN', name: string, click: (i: number) => () => void) => Array.from({ length: 9 }, (_, i): MenuItemConstructorOptions => ({ label: `${name} ${i + 1}`, accelerator: keyOf(id, mac).replace('1…9', String(i + 1)), click: click(i) }));
   const profile = () => {
-    const w = to.front();
+    const w = here();
     return w && m.profileOf(to.state, w.profile);
   };
   const look = (label: string, change: (l: m.Look) => Partial<m.Look>, accelerator?: string): MenuItemConstructorOptions => ({ label, ...(accelerator ? { accelerator } : {}), click: () => {
-    const w = to.front();
+    const w = here();
     const p = w && m.profileOf(to.state, w.profile);
     if (w && p) actions(to, w).look(change(p.look));
   } });
   const line: MenuItemConstructorOptions = { type: 'separator' };
   const say = (c: Command) => () => (to.front() ?? to.openProfile(to.state.windows[0] ?? to.state.profiles[0]!.id))?.tell('command', c);
   const open = (x: m.Workspace | undefined) => {
-    const w = to.front();
+    const w = here();
     if (!w || !x) return;
     actions(to, w).openWorkspace(x.id);
     w.tell('command', 'enter');
@@ -49,6 +51,31 @@ export function setMenu(to: Dockyard): void {
   const beside = (by: number) => {
     const p = profile();
     if (p) open(p.workspaces[(p.workspaces.indexOf(m.workspaceOf(p)) + by + p.workspaces.length) % p.workspaces.length]);
+  };
+
+  /** Through the apps, and then the tabs that are under them */
+  const step = (by: number) => {
+    const w = here();
+    const p = profile();
+    if (!w || !p) return;
+    const x = m.workspaceOf(p);
+    const all = [...x.apps.filter((a) => !to.hides(a)).map((a) => a.id), ...to.tabs.of(p.id, x.id)];
+    const now = w.apart ?? (x.side === 1 && x.second ? x.second : x.open);
+    const next = all[(Math.max(0, all.indexOf(now ?? '')) + by + all.length) % all.length];
+    if (!next) return;
+    w.tell('command', 'close');
+    if (to.tabs.has(next)) to.tabs.show(next);
+    else actions(to, w).openApp(next);
+  };
+  /** What people press without a thought. It never closes the window */
+  const closeTab = () => {
+    const win = BrowserWindow.getFocusedWindow(); // a tool, or one that a page opened
+    if (win) return win.close();
+    const w = here();
+    if (!w) return;
+    if (!w.apart) w.tell('toast', { text: 'There is no tab to close', detail: `${keyText('closeWindow', mac)} closes the window` });
+    else if (to.tabs.has(w.apart)) to.tabs.close(w.apart);
+    else to.sleep(w.apart);
   };
 
   Menu.setApplicationMenu(Menu.buildFromTemplate([
@@ -85,12 +112,16 @@ export function setMenu(to: Dockyard): void {
       { label: 'Fake fill the form', click: say('fill') },
       { label: 'QR code…', click: say('qr') },
       line,
+      { ...k('closeTab'), click: closeTab },
       { ...k('closeWindow'), click: () => (BrowserWindow.getFocusedWindow() ?? to.front()?.win)?.close() },
       ...(mac ? [] : [line, { role: 'quit' as const }]),
     ] },
     { role: 'editMenu' },
     { label: 'Go', submenu: [
       tell('palette', 'palette', '…'),
+      tell('address', 'address', '…'),
+      { label: 'New private tab…', click: say('private') },
+      { ...k('reopen'), click: run((a) => a.reopenTab()) },
       tell('home', 'home'),
       tell('games', 'games'),
       tell('calc', 'calc'),
@@ -100,8 +131,8 @@ export function setMenu(to: Dockyard): void {
       onApp('forward', (a, id) => a.forward(id)),
       onApp('start', (a, id) => a.home(id)),
       line,
-      { ...k('nextApp'), click: go((a, app, w) => step(a, app, w.apps.filter((x) => !to.hides(x)), 1)) },
-      { ...k('previousApp'), click: go((a, app, w) => step(a, app, w.apps.filter((x) => !to.hides(x)), -1)) },
+      { ...k('nextApp'), click: () => step(1) },
+      { ...k('previousApp'), click: () => step(-1) },
       { ...k('lastApp'), click: go((a) => a.lastApp()) },
       { label: 'Apps', submenu: nine('appN', 'App', (i) => go((a, _, w) => { const x = w.apps.filter((y) => !to.hides(y))[i]; if (x) a.openApp(x.id); })) },
       line,
@@ -143,6 +174,7 @@ export function setMenu(to: Dockyard): void {
       ] },
       look('Bar above the page', (l) => ({ bar: !l.bar })),
       tell('layout', 'layout'),
+      tell('lock', 'lock'),
       { label: 'Top bar…', click: say('bar') },
       line,
       onApp('sleep', (a, id) => a.sleep(id)),
@@ -163,7 +195,8 @@ export function setMenu(to: Dockyard): void {
       line,
       { label: 'Pomodoro and focus mode…', click: say('timer') },
     ] },
-    { role: 'windowMenu' },
+    // Not the one of the system on the others: there Ctrl+W would close the whole window
+    mac ? { role: 'windowMenu' } : { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },
     { role: 'help', submenu: [
       { ...tell('shortcuts', 'shortcuts'), label: 'Keyboard shortcuts' },
       line,
@@ -174,10 +207,4 @@ export function setMenu(to: Dockyard): void {
       { label: 'About Dockyard and MLabs', click: say('about') },
     ] },
   ]));
-}
-
-function step(a: Actions, app: string | null, apps: m.SavedApp[], by: number): void {
-  const i = apps.findIndex((x) => x.id === app);
-  const next = apps[(i + by + apps.length) % apps.length];
-  if (next) a.openApp(next.id);
 }

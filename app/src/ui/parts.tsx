@@ -67,6 +67,7 @@ const PATHS = {
   game: 'M5.6 5h6.800a3.600 3.600 0 0 1 3.500 3l.7 4a1.900 1.900 0 0 1-3.300 1.500L11.600 11.500H6.400L4.700 13.500A1.900 1.900 0 0 1 1.400 12l.7-4a3.600 3.600 0 0 1 3.500-3ZM6.300 6.800v2.600M5 8.100h2.600M11.800 7.400h.01M13 9h.01',
   loud: 'M3 7h2.500L9 4v10L5.500 11H3zM11.500 6.500a3.500 3.500 0 0 1 0 5M13.500 4.500a6.400 6.400 0 0 1 0 9', mute: 'M3 7h2.500L9 4v10L5.500 11H3zM12 7l4 4m0-4-4 4', bin: 'M3.500 5h11M7 5V3.200h4V5M5 5l.7 9.800h6.600L13 5', find: 'M8 3.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9ZM11.300 11.300l3.500 3.500', photo: 'M2.500 4h13v10h-13zM2.700 12.500l3.800-4 3 3 2-2 3.800 3.500M11.800 7h.01',
   key: 'M3 12.200a3.200 3.200 0 1 0 6.400 0a3.200 3.200 0 1 0-6.400 0M8.500 10 15 3.500M12 6.500l2.200 2.200M14 4.500l1.300 1.300',
+  past: 'M9 5v4.2l2.800 1.700M2.600 9a6.400 6.400 0 1 0 12.800 0a6.400 6.400 0 1 0-12.800 0', web: 'M2.600 9a6.400 6.400 0 1 0 12.800 0a6.400 6.400 0 1 0-12.800 0M2.800 9h12.400M9 2.600c4 4 4 8.800 0 12.800M9 2.600c-4 4-4 8.800 0 12.800', lock: 'M4.500 8.200h9v6.500h-9zM6.300 8V6a2.700 2.700 0 0 1 5.400 0v2',
   home: 'M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4',
   out: 'M7.5 4H4v10h10v-3.5M10 3.5h4.500V8M14.500 3.5l-6 6',
   info: 'M9 8.2v4.6M9 5.2v.9M2.4 9a6.6 6.6 0 1 0 13.2 0a6.6 6.6 0 1 0-13.2 0',
@@ -168,10 +169,11 @@ export function Float({ name, width, height, close, children }: { name: string; 
   const shut = useRef(close);
   shut.current = close;
   useLayoutEffect(() => {
+    let gone = false;
     if (!box.current!.contains(document.activeElement)) box.current!.focus();
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented) shut.current(); }); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented && !gone) shut.current(); }); };
     window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
+    return () => { gone = true; window.removeEventListener('keydown', key); };
   }, []);
   const hold = (e: PointerEvent) => {
     const on = e.target as HTMLElement;

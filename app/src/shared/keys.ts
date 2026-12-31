@@ -5,7 +5,8 @@ type Key = string | { mac: string; other: string };
 const alt = (mac: string, other: string): Key => ({ mac: `Cmd+Alt+${mac}`, other });
 
 export const KEYS = {
-  palette: ['Go', 'Go to or do anything', 'CmdOrCtrl+K'],
+  palette: ['Go', 'Go to, find or do anything', 'CmdOrCtrl+K'],
+  address: ['Go', 'Go to an address, or search the web', 'CmdOrCtrl+L'],
   // shared/held.ts shows their numbers while the keys are held down
   appN: ['Go', 'App 1 to 9 of this workspace', 'CmdOrCtrl+1…9'],
   workspaceN: ['Go', 'Workspace 1 to 9', alt('1…9', 'Alt+1…9')],
@@ -13,12 +14,14 @@ export const KEYS = {
   games: ['Go', 'Games', alt('G', 'Ctrl+Shift+G')],
   calc: ['Go', 'Calculator', alt('C', 'Ctrl+Shift+U')],
   typing: ['Go', 'Typing Test', alt('Y', 'Ctrl+Shift+Y')],
-  nextApp: ['Go', 'Next app', 'Ctrl+Tab'],
-  previousApp: ['Go', 'Previous app', 'Ctrl+Shift+Tab'],
+  nextApp: ['Go', 'Next app or tab', 'Ctrl+Tab'],
+  previousApp: ['Go', 'Previous app or tab', 'Ctrl+Shift+Tab'],
   lastApp: ['Go', 'The app you were in before', 'CmdOrCtrl+J'],
   nextWorkspace: ['Go', 'Next workspace', 'CmdOrCtrl+Shift+]'],
   previousWorkspace: ['Go', 'Previous workspace', 'CmdOrCtrl+Shift+['],
 
+  closeTab: ['Page', 'Close the tab', 'CmdOrCtrl+W'],
+  reopen: ['Page', 'Bring back the last closed tab', 'CmdOrCtrl+Shift+T'],
   back: ['Page', 'Back', 'CmdOrCtrl+['],
   forward: ['Page', 'Forward', 'CmdOrCtrl+]'],
   start: ['Page', 'Start page of the app', 'CmdOrCtrl+Shift+H'],
@@ -43,11 +46,12 @@ export const KEYS = {
   layout: ['Window', 'Layout', 'CmdOrCtrl+Shift+L'],
   settings: ['Window', 'App settings', 'CmdOrCtrl+Shift+,'],
   shortcuts: ['Window', 'This list', 'CmdOrCtrl+/'],
+  lock: ['Window', 'Lock this profile', alt('X', 'Alt+X')],
   closeWindow: ['Window', 'Close window', 'CmdOrCtrl+Shift+W'],
 
   tasks: ['Make', 'Tasks', alt('K', 'Ctrl+Shift+K')],
   jots: ['Make', 'Notes', alt('N', 'Ctrl+Shift+J')],
-  timer: ['Make', 'Start or pause the Pomodoro', alt('T', 'Ctrl+Shift+T')],
+  timer: ['Make', 'Start or pause the Pomodoro', alt('T', 'Alt+T')],
   focus: ['Make', 'Focus mode on or off', alt('F', 'Ctrl+Shift+F')],
   catalogue: ['Make', 'Add an app', 'CmdOrCtrl+T'],
   workspace: ['Make', 'New workspace', 'CmdOrCtrl+N'],

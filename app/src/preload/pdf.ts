@@ -5,7 +5,7 @@ const ask = (what: string) => (...all: unknown[]) => ipcRenderer.invoke(what, ..
 contextBridge.exposeInMainWorld('pdf', { ready: ask('pdf:ready'), name: ask('pdf:name'), dirty: ask('pdf:dirty'), save: ask('pdf:save'), show: ask('pdf:show'), close: ask('room:close') });
 contextBridge.exposeInMainWorld('board', { load: ask('board:load'), keep: ask('board:keep'), save: ask('board:save'), copy: ask('board:copy') });
 contextBridge.exposeInMainWorld('docs', {
-  ...Object.fromEntries(['load', 'save', 'remove', 'picture', 'mode', 'pdf', 'paper', 'file', 'copy', 'link'].map((x) => [x, ask(`docs:${x}`)])),
+  ...Object.fromEntries(['load', 'save', 'remove', 'picture', 'mode', 'pdf', 'paper', 'file', 'copy', 'link', 'wanted'].map((x) => [x, ask(`docs:${x}`)])),
   on: (run: (what: string) => void) => { ipcRenderer.on('docs:tell', (_, what: string) => run(what)); },
 });
 contextBridge.exposeInMainWorld('seo', Object.fromEntries(['start', 'get', 'visit', 'stop', 'keep'].map((x) => [x, ask(`seo:${x}`)])));

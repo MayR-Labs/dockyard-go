@@ -65,7 +65,7 @@ export function NewPassword({ word, busy, bad, plain, children, done }: { word: 
 /** The key that opens it when the password is forgotten. It is shown now, and never again */
 let keeping = false;
 export const isKeeping = (): boolean => keeping;
-export function Recovery({ code, of = 'your Dockyard', must, done }: { code: string; of?: string; /** It can't be done without */ must?: boolean | undefined; done: () => void }) {
+export function Recovery({ code, of = 'your Dockyard', what, must, done }: { code: string; of?: string; /** It is only for the lock of a profile */ what?: 'lock'; /** It can't be done without */ must?: boolean | undefined; done: () => void }) {
   const [kept, setKept] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => { keeping = true; return () => { keeping = false; }; }, []);
@@ -73,13 +73,13 @@ export function Recovery({ code, of = 'your Dockyard', must, done }: { code: str
   return (
     <>
       <h2 tabIndex={-1} data-first>Keep your recovery key</h2>
-      <p class="lead">If you ever forget your password, this key opens {of}. It is shown only now. Without the password and without this key nobody can open it, and that includes us.</p>
+      <p class="lead">{what ? 'The lock is on. If you ever forget your PIN or password, type this key in its place. It is shown only now, and nobody else has it, not even we.' : `If you ever forget your password, this key opens ${of}. It is shown only now. Without the password and without this key nobody can open it, and that includes us.`}</p>
       <div class="code_" role="group" aria-label="Your recovery key">{code.split('-').map((x, i) => <span key={i}>{x}</span>)}</div>
       <div class="row">
-        <button class="calm soft_" onClick={() => void act('saveRecovery', code).then(() => { setSaved(true); setKept(true); }, () => {})}>{saved ? 'It is in your Downloads' : 'Save as a file'}</button>
+        <button class="calm soft_" onClick={() => void act('saveRecovery', code, what).then(() => { setSaved(true); setKept(true); }, () => {})}>{saved ? 'It is in your Downloads' : 'Save as a file'}</button>
         <button class="calm soft_" onClick={() => { void act('copySecret', code); setCopied(true); setKept(true); }}>{copied ? 'Copied for a minute' : 'Copy'}</button>
       </div>
-      <p class="hint">Print it, or keep it with your important papers. Not beside the address of your database, if you have one.</p>
+      <p class="hint">Print it, or keep it with your important papers.{what ? '' : ' Not beside the address of your database, if you have one.'}</p>
       <div class="row end">{!kept && !must && <button class="calm" onClick={done}>Go on without it</button>}<button class="main" disabled={!kept} onClick={done}>I’ve kept it safe</button></div>
     </>
   );

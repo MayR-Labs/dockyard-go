@@ -1,9 +1,10 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { readShared, type SharedWorkspace } from '../shared/share.ts';
-import type { BackupIs, Toast, WorkspaceView } from '../shared/view.ts';
+import type { BackupIs, Toast, View, WorkspaceView } from '../shared/view.ts';
 import { hostOf } from '../shared/web.ts';
-import { act, full, Panel, Tile } from './parts.tsx';
+import { act, full, Panel, Switch, Tile } from './parts.tsx';
+import { NewPassword, useAsk } from './safe.tsx';
 
 interface Say { close: () => void; say: (t: Toast) => void }
 const SHORTEST = 10;
@@ -66,17 +67,18 @@ export function OpenShared({ close, say, done }: { done: () => void } & Say) {
 }
 
 /** Everything in one locked file, and back */
-export function Backup({ close, say, kept }: Say & { /** How many passwords there are */ kept: number }) {
-  const [tab, setTab] = useState<'make' | 'open'>('make');
+export function Backup({ close, say, kept, v, first = 'make' }: Say & { /** How many passwords there are */ kept: number; v: View; first?: 'make' | 'weekly' }) {
+  const [tab, setTab] = useState<'make' | 'weekly' | 'open'>(first);
   useEffect(() => () => void act('forgetBackup'), []);
   return (
     <Panel name="Backup" place="middle tall" close={close} dim>
       <h2>Backup</h2>
       <div class="choice" role="group" aria-label="Backup" style={{ margin: '12px 0 16px' }}>
         <button class={tab === 'make' ? 'on' : ''} aria-pressed={tab === 'make'} onClick={() => setTab('make')}>Make one</button>
+        <button class={tab === 'weekly' ? 'on' : ''} aria-pressed={tab === 'weekly'} onClick={() => setTab('weekly')}>Every week</button>
         <button class={tab === 'open' ? 'on' : ''} aria-pressed={tab === 'open'} onClick={() => setTab('open')}>Bring one back</button>
       </div>
-      {tab === 'make' ? <MakeBackup close={close} say={say} kept={kept} /> : <Restore />}
+      {tab === 'make' ? <MakeBackup close={close} say={say} kept={kept} /> : tab === 'weekly' ? <EveryWeek v={v} close={close} say={say} kept={kept} /> : <Restore />}
     </Panel>
   );
 }
@@ -92,7 +94,7 @@ function MakeBackup({ close, say, kept }: Say & { kept: number }) {
   const make = () => {
     if (!ready) return;
     setBusy(true);
-    void act('backup', one, logins, passwords).then((file) => { close(); say({ text: 'The backup is in your Downloads', detail: 'Click to show it', file: String(file) }); }, () => { setBusy(false); setBad('It couldn’t be saved. Is the disk full?'); });
+    void act('backup', one, logins, passwords).then((file) => { close(); say({ text: 'The backup is in your Downloads', detail: 'Click to show it', file: String(file) }); }, (e: unknown) => { setBusy(false); setBad(/is locked\. Unlock/.test(String(e)) ? String(e).replace(/^.*Error: /, '') : 'It couldn’t be saved. Is the disk full?'); });
   };
   return (
     <form onSubmit={(e) => { e.preventDefault(); make(); }}>
@@ -107,6 +109,42 @@ function MakeBackup({ close, say, kept }: Say & { kept: number }) {
       {bad && <Alert>{bad}</Alert>}
       <div class="row end"><button type="button" class="calm" onClick={close}>Cancel</button><button class="main" disabled={!ready}>{busy ? 'One moment…' : 'Save the backup'}</button></div>
     </form>
+  );
+}
+
+const day = (at: number) => new Date(at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+
+/** The one that makes itself */
+function EveryWeek({ v, close, say, kept }: Say & { v: View; kept: number }) {
+  const is = v.weekly;
+  const [dir, setDir] = useState('');
+  const [logins, setLogins] = useState(false);
+  const [passwords, setPasswords] = useState(kept > 0);
+  const { busy, bad, ask } = useAsk();
+  if (is.on) return (
+    <>
+      <p class="lead">{is.bad ? is.bad : is.last ? `The last one is from ${day(is.last)}, and the next one comes on ${day(is.next)}.` : 'The first one is on its way.'}</p>
+      {is.bad && <p class="hint">{is.last ? `The last one that worked is from ${day(is.last)}. ` : ''}Dockyard tries again every hour.</p>}
+      <div class="items"><div class="item"><span class="grow" style={{ minWidth: 0 }}><b>Folder</b><small class="cut" title={is.dir}>{is.dir}</small></span></div></div>
+      <Switch title="Stay signed in" text="Puts your logins in the file too. Whoever has it and its password is then you on those sites." on={is.logins} set={(x) => void act('weeklyChange', { logins: x })} />
+      {kept > 0 && <Switch title="Passwords too" text="They stay locked inside the file as well." on={is.passwords} set={(x) => void act('weeklyChange', { passwords: x })} />}
+      <p class="hint">The last six are kept, and older ones of this computer are deleted. To bring one back, choose “Bring one back” and give its password.</p>
+      <div class="row wrap"><button class="main" disabled={is.busy} onClick={() => void act('weeklyNow').then((ok) => say(ok ? { text: 'The backup is made' } : { text: 'The backup didn’t work', detail: 'More → Backup says why' }))}>{is.busy ? 'One moment…' : 'Make one now'}</button>{is.last > 0 && <button class="calm soft_" onClick={() => void act('weeklyShow')}>Show it</button>}<button class="stop" onClick={() => void act('weeklyStop')}>Stop it</button></div>
+    </>
+  );
+  return (
+    <>
+      <p class="lead">Dockyard puts a locked file with everything of yours in a folder, once a week and by itself.{v.sync.state === 'off' ? ' So far, all of it is only on this computer.' : ' Your sync has a copy already, so this is a second one.'}</p>
+      <div class="row"><button class={dir ? 'calm soft_' : 'main'} data-first onClick={() => void act('weeklyFolder').then((x) => { if (x) setDir(x as string); })}>{dir ? 'Another folder' : 'Choose the folder'}</button>{dir && <span class="cut" title={dir}>{dir}</span>}</div>
+      <p class="hint">Best one that isn’t only on this computer: in iCloud Drive, Google Drive or Dropbox, or on another disk.</p>
+      {dir && <>
+        <label class="item" style={{ marginTop: '10px' }}><input type="checkbox" checked={logins} onChange={(e) => setLogins(e.currentTarget.checked)} /><span class="grow"><b>Stay signed in</b><small>Puts your logins in the file too. Whoever has it and its password is then you on those sites.</small></span></label>
+        {kept > 0 && <label class="item"><input type="checkbox" checked={passwords} onChange={(e) => setPasswords(e.currentTarget.checked)} /><span class="grow"><b>Passwords too</b><small>They stay locked inside the file as well.</small></span></label>}
+        <NewPassword plain word="Back up every week" busy={busy} bad={bad} done={(password) => void ask('weeklyStart', password, logins, passwords).then((ok) => { if (ok) { close(); say({ text: 'The first backup is made', detail: 'The next one comes in a week, by itself' }); } })}>
+          <p class="hint">Keep this password in your password manager. Without it nobody can open the files, not even we. This computer remembers what it needs to lock them.</p>
+        </NewPassword>
+      </>}
+    </>
   );
 }
 
@@ -133,7 +171,8 @@ function Restore() {
       <div class="items">{is.profiles.map((p, i) => <div key={i} class="item"><span class="grow"><b>{p.name}</b><small>{many(p.workspaces, 'workspace')}, {many(p.apps, 'app')}</small></span></div>)}</div>
       <p class="hint">{is.logins ? 'Your logins are in it, so most apps stay signed in.' : 'Your logins are not in it, so on a new computer you sign in to each app once.'}{is.photos > 0 && ` ${many(is.photos, 'photo')} of your own ${is.photos === 1 ? 'is' : 'are'} added.`}{is.passwords > 0 && ` ${many(is.passwords, 'password')} ${is.passwords === 1 ? 'is' : 'are'} in it. They come beside those that are here, and open with the password they had then.`}</p>
       <div class="warn_"><b>This replaces what is in Dockyard now</b><p>Your windows close and open again with what is in the backup. Apps that aren’t in it are signed out here. The list from before is kept in Dockyard’s folder.</p></div>
-      <div class="row end"><button class="calm" onClick={() => setIs(null)}>Back</button><button class="stop" disabled={busy} onClick={() => { setBusy(true); void act('restore'); }}>{busy ? 'One moment…' : 'Replace everything'}</button></div>
+      {bad && <Alert>{bad}</Alert>}
+      <div class="row end"><button class="calm" onClick={() => { setIs(null); setBad(''); }}>Back</button><button class="stop" disabled={busy} onClick={() => { setBusy(true); void act('restore').then((x) => { if (typeof x === 'object' && x) { setBusy(false); setBad((x as { error: string }).error); } }); }}>{busy ? 'One moment…' : 'Replace everything'}</button></div>
     </>
   );
   return (

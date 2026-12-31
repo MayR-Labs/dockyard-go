@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **Browser tabs.** Apps stay, and tabs pass. A link to another site opens in a tab under your apps, and not in another browser. `⌘L` goes to an address or searches the web, `⌘W` closes a tab and `⌘⇧T` brings it back. A page of a site that you have as an app opens with its login. Tabs that nobody looks at close after a day, or after a week, or never. “Keep as app” makes an app of one, and “Read later” puts it on your list. A private tab has none of your logins and leaves nothing behind. Links can go to your browser as before: that is under More → Browser tabs. [How it works](docs/tabs.md).
+- **`⌘K` finds what you wrote**: notes, tasks, pages to read later, documents, notifications and pages that you were on, in all workspaces of the profile.
+- **A lock for a profile**, with a PIN or a password. It locks when you press `⌥⌘X`, when nobody used it for a while, when the computer sleeps and when its window closes. A recovery key opens it if you forget the PIN. [What it protects, and what not](docs/lock.md).
+- **A backup every week, by itself**, encrypted, in a folder that you choose. Dockyard offers it after five days, unless you have sync. It keeps the last six, reads each one back before it counts, and tells you when it doesn't work. [How it works](docs/backup.md).
+
+### Changed
+
+- On Windows and Linux, the Pomodoro is on `Alt+T`, because `Ctrl+Shift+T` brings back a tab, and `Ctrl+W` closes a tab and no longer the window.
+
+### Fixed
+
+- Notes and games that were closed with `Esc` could take away what was opened right after them.
+
+## [0.6.0] - 2026-12-31
+
+### Added
+
 - **Numbers while you hold the keys.** Hold `⌘` for a moment and the apps show their numbers, hold `⌥⌘` and the workspaces and Home do. On Windows and Linux these are `Ctrl` and `Alt`.
 - **Keywords in the SEO audit**, as a part of its own and in the overview. It lists what a page can be found for, how strong each keyword is, how often it is said, and whether it is in the title, the headings, the address, the description, the start and the pictures. It says when the strongest one is missing where it matters. For a whole site it lists the keywords of all pages, and pages that go for the same one. They are in the PDF, the Markdown and a table for a spreadsheet.
 - **The first steps ask about ads and passwords**: whether to block ads and trackers, and whether Dockyard should keep your passwords. Both can wait.

@@ -13,7 +13,7 @@ const { pdf: room, docs: kept } = window as unknown as {
   pdf: { ready(): Promise<{ colors: Record<string, string>; dark: boolean; mac: boolean }>; show(): Promise<void>; name(n: string): Promise<void> };
   docs: {
     load(): Promise<Kept & { mode?: string }>; save(d: Doc, was: Doc | null): Promise<Doc[]>; remove(id: string): Promise<Doc[]>; picture(p: { id: string; src: string }): Promise<boolean>; mode(m: string): Promise<void>;
-    pdf(name: string): Promise<string>; paper(): Promise<void>; file(kind: string, name: string, text: string): Promise<string>; copy(html: string, text: string): Promise<void>; link(url: string): Promise<void>; on(run: (what: string) => void): void;
+    pdf(name: string): Promise<string>; paper(): Promise<void>; file(kind: string, name: string, text: string): Promise<string>; copy(html: string, text: string): Promise<void>; link(url: string): Promise<void>; wanted(): Promise<string | null>; on(run: (what: string) => void): void;
   };
 };
 
@@ -81,6 +81,7 @@ function App() {
   const files = useRef<HTMLInputElement>(null);
   const pics = useRef<HTMLInputElement>(null);
   const work = useRef<Promise<unknown>>(Promise.resolve());
+  const ready_ = useRef(false); // before that, the first one it shows is the one that is wanted
   const latest = useRef(all);
   latest.current = all;
   const put = (docs: Doc[]) => { latest.current = docs; setAll(docs); };
@@ -163,14 +164,16 @@ function App() {
   const setMode = (m: Mode) => { editor.current?.flush(); setMode_(m); void kept.mode(m); };
 
   useEffect(() => {
-    void Promise.all([room.ready(), kept.load()]).then(([r, k]) => {
+    void Promise.all([room.ready(), kept.load()]).then(async ([r, k]) => {
       knowPictures(k.pics);
       setReady(r);
-      setAll(k.docs);
+      put(k.docs);
+      ready_.current = true;
       if (k.mode && Object.hasOwn(MODES, k.mode)) setMode_(k.mode as Mode);
-      show(k.docs.toSorted((a, b) => b.at - a.at)[0] ?? null);
+      const first = await kept.wanted();
+      show(k.docs.find((d) => d.id === first) ?? k.docs.toSorted((a, b) => b.at - a.at)[0] ?? null);
     });
-    const act = { print: () => void paper(), changed: async () => {
+    const act = { print: () => void paper(), open: async () => { if (!ready_.current) return; const id = await kept.wanted(); if (id) await open(id); }, changed: async () => {
       await work.current;
       const k = await kept.load();
       knowPictures(k.pics);

@@ -10,6 +10,7 @@ const bridge: Bridge = {
   act: (name, ...args) => ipcRenderer.invoke('act', name, ...args),
   onView: on('view'),
   onCommand: on('command'),
+  onShow: on('show'),
   onToast: on('toast'),
   onFind: on('find'),
   onRing: on('ring'),

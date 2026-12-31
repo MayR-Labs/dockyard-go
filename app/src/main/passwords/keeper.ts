@@ -6,7 +6,7 @@ import { type Listed, offered, type Secret, siteName, siteOf } from '../../share
 import type { SignPlace, Signed, SignWish } from '../../shared/sign.ts';
 import type { PassAsk, PassView } from '../../shared/view.ts';
 import type { Dockyard } from '../dockyard.ts';
-import { popupsOf } from '../page.ts';
+import { isPrivate, popupsOf } from '../page.ts';
 import { newRecovery, readRecovery } from '../sync/crypto.ts';
 import { bring, type Brought, takeOut } from './bring.ts';
 import { characters, sentence } from './make.ts';
@@ -247,6 +247,8 @@ export class Keeper {
 
   // ---------- noticing a sign-in ----------
 
+  /** The same, if it may be asked whether to keep a password. Not in a private tab: nothing of that is kept */
+  #asks_(wc: WebContents): { app: string; login: string } | null { const w = this.#whose(wc); return w && !isPrivate(w.login) ? w : null; }
   /** The app that a page, or a window that it opened, belongs to */
   #whose(wc: WebContents): { app: string; login: string } | null {
     const page = this.#to.pageOf(wc);
@@ -260,11 +262,11 @@ export class Keeper {
 
   #listen(): void {
     ipcMain.on('page:signs', (e, n: number, x: unknown) => { const a = this.#answers.get(n); if (a && a.frame === e.senderFrame) a.done(x); });
-    ipcMain.handle('page:keeps', (e) => this.keeps && e.senderFrame === e.sender.mainFrame && this.#whose(e.sender) !== null);
+    ipcMain.handle('page:keeps', (e) => this.keeps && e.senderFrame === e.sender.mainFrame && this.#asks_(e.sender) !== null);
     const from = (e: Electron.IpcMainEvent) => {
       const f = e.senderFrame;
       const site = f && f === e.sender.mainFrame ? siteOf(f.url) : null;
-      const who = this.keeps && site && f!.origin === site ? this.#whose(e.sender) : null;
+      const who = this.keeps && site && f!.origin === site ? this.#asks_(e.sender) : null;
       return who && site ? { ...who, site } : null;
     };
     const text = (x: unknown, most: number) => (typeof x === 'string' ? x.slice(0, most) : '');

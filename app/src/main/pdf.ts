@@ -144,6 +144,7 @@ export class Rooms {
     const listed = (docs: Doc[]) => { state().docs = docs; Object.assign(state(), used(docs, state().pics, state().loose, Date.now())); this.#to.store.save(); return docs; };
     const full = (pics: Pic[]) => pics.reduce((n, p) => n + p.src.length, 0) > MOST.pics;
     ipcMain.handle('docs:load', (e) => { of(e, 'docs'); return { docs: state().docs, pics: state().pics, mode: (state().kit.docs as { mode?: string } | undefined)?.mode }; });
+    ipcMain.handle('docs:wanted', (e) => { of(e, 'docs'); const id = this.#wanted; this.#wanted = null; return id; });
     ipcMain.handle('docs:mode', (e, mode: unknown) => { of(e, 'docs'); state().kit.docs = { mode: String(mode).slice(0, 10) }; this.#to.store.save(); });
     ipcMain.handle('docs:save', (e, doc: unknown, was: unknown) => { of(e, 'docs'); const next = readDoc(doc); if (!was && state().docs.length >= MOST.docs) throw new Error('There are too many documents'); return listed(written(state().docs, next, was ? readDoc(was) : null)); });
     ipcMain.handle('docs:remove', (e, id: unknown) => { of(e, 'docs'); return listed(state().docs.filter((d) => d.id !== id)); });
@@ -198,6 +199,15 @@ export class Rooms {
     ipcMain.handle('room:close', (e) => of(e).win.close());
   }
 
+  /** A document that is opened by its name. Its window asks for it when it is there */
+  #wanted: string | null = null;
+  doc(id: string): void {
+    if (!this.#to.state.docs.some((d) => d.id === id)) return;
+    this.#wanted = id;
+    this.open('docs');
+    for (const o of this.#open.values()) if (o.room === 'docs') o.win.webContents.send('docs:tell', 'open');
+  }
+
   open(room: Room = 'pdf', what: { file?: string; data?: Open['data']; paper?: Open['paper']; look?: Open['look'] } = {}): void {
     // There is one of these, because two windows would write over each other
     if (room === 'draw' || room === 'docs') for (const x of this.#open.values()) if (x.room === room) { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
@@ -246,6 +256,8 @@ export class Rooms {
     void wc.loadURL(`${SCHEME}://app/${room}.html`);
   }
 
+  /** Closes what shows a page of a profile that is locked now */
+  leave(is: (wc: WebContents) => boolean): void { for (const o of [...this.#open.values()]) if (o.paper && !o.paper.from.isDestroyed() && is(o.paper.from)) o.win.destroy(); }
   /** Something came from another computer */
   arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs') o.win.webContents.send('docs:tell', 'changed'); }
   /** ⌘P in one of them */

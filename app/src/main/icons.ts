@@ -24,7 +24,8 @@ export class Icons {
 
   get(id: string): string | null { return this.#known.get(id)?.data ?? null; }
 
-  async keep(id: string, s: Session, icons: string[]): Promise<void> {
+  /** `write`: not for a private tab. That one is only in memory */
+  async keep(id: string, s: Session, icons: string[], write = true): Promise<void> {
     // A drawing is sharp at every size. Otherwise the last is mostly the largest.
     const from = icons.find((u) => /\.svg($|\?)/.test(u)) ?? icons.at(-1);
     if (!from || this.#known.get(id)?.from === from || !/^(https?|data):/.test(from)) return;
@@ -37,7 +38,7 @@ export class Icons {
       if (!res.ok || !TYPES.test(type) || bytes.length === 0 || bytes.length > MAX) return;
       const kept = { from: from.slice(0, 2000), data: `data:${type};base64,${bytes.toString('base64')}` };
       this.#known.set(id, kept);
-      fs.writeFileSync(path.join(this.#dir, `${id}.json`), JSON.stringify(kept));
+      if (write) fs.writeFileSync(path.join(this.#dir, `${id}.json`), JSON.stringify(kept));
       this.#changed();
     } catch { /* the letter stays */ }
   }

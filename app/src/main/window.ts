@@ -32,6 +32,8 @@ export class ProfileWindow {
   before: string | null = null;
   /** One that was opened with its password, and may be brought back */
   backup: Inside | null = null;
+  /** A folder that was chosen in the window of the system */
+  folder: string | null = null;
 
   constructor(to: Dockyard, profile: string) {
     this.#to = to;
@@ -112,12 +114,14 @@ export class ProfileWindow {
 
   shows(id: string): boolean { return this.#layout.panes.some((p) => p.id === id); }
 
-  /** The page to read that is in front, in place of the apps */
-  get reading(): string | null { return this.#layout.panes.find((p) => this.#to.reads.has(p.id))?.id ?? null; }
+  /** The page that is in front in place of the apps: one to read, or a tab */
+  get apart(): string | null { return this.#layout.panes.find((p) => this.#to.isApart(p.id))?.id ?? null; }
 
   /** Called by Dockyard's page, which knows where it left room */
   layout(l: Layout): void {
     const was = this.#layout.over;
+    // Whatever it asks for, nothing of a locked profile is in sight
+    if (this.#to.locks.is(this.profile)) l = { over: true, panes: [] };
     this.#layout = l;
     if (l.over !== was) {
       // Adding a view again puts it on top
@@ -128,13 +132,23 @@ export class ProfileWindow {
     this.place();
   }
 
+  /** It was locked, or opened. The page draws the rest anew */
+  locked(): void {
+    if (this.win.isDestroyed()) return;
+    this.backup = null;
+    this.#queue = [];
+    this.layout({ over: true, panes: [] });
+    this.focusPage();
+    this.draw();
+  }
+
   /** Puts the pages where there is room for them */
   place(): void {
     if (this.win.isDestroyed()) return;
     const { width, height } = this.win.getContentBounds();
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
-    for (const id of [...m.appsOf(p).map((a) => a.id), ...this.#to.reads.of(p.id)]) {
+    for (const id of [...m.appsOf(p).map((a) => a.id), ...this.#to.reads.of(p.id), ...this.#to.tabs.of(p.id)]) {
       const page = this.#to.pages.get(id);
       if (!page || page.gone) continue;
       const pane = this.#layout.panes.find((x) => x.id === id);
@@ -173,7 +187,7 @@ export class ProfileWindow {
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
     const w = m.workspaceOf(p);
-    const id = this.reading ?? (w.side === 1 && w.second ? w.second : w.open);
+    const id = this.apart ?? (w.side === 1 && w.second ? w.second : w.open);
     const page = id ? this.#to.pages.get(id) : undefined;
     if (page && !page.gone && !page.failed && this.shows(id!)) page.contents.focus();
     else this.ui.webContents.focus();
@@ -216,11 +230,13 @@ export class ProfileWindow {
   fresh(): void { this.tell('command', 'fresh'); }
 
   tell(channel: 'command', x: Command): void;
+  tell(channel: 'show', x: string): void;
   tell(channel: 'toast', x: Toast): void;
   tell(channel: 'find', x: FindResult): void;
   tell(channel: 'ring', x: Rules): void;
   tell(channel: 'held', x: Held | null): void;
   tell(channel: string, x: unknown): void {
+    if (this.#to.locks.is(this.profile)) return; // there is nobody who may see it
     if (this.#ready) this.ui.webContents.send(channel, x);
     else this.#queue.push([channel, x]);
   }

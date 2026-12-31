@@ -1,25 +1,36 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
+import type { Found, FoundKind } from '../shared/search.ts';
+import { ENGINES } from '../shared/tabs.ts';
 import type { Edge, Look, Tool } from '../shared/model.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
 import { addressFrom, hostOf } from '../shared/web.ts';
-import { act, full, Panel, Tile } from './parts.tsx';
+import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
-interface Hit { key: string; name: string; more?: string; where: string; pic?: Pic; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts') => void }
+const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs' };
+interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
+export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts' | 'browse') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
   const [at, setAt] = useState(0);
   const list = useRef<HTMLDivElement>(null);
+  const [found, setFound] = useState<Found[]>([]);
+  // What is written in Dockyard is searched once somebody has stopped typing for a moment
+  useEffect(() => {
+    if (text.trim().length < 2) return setFound([]);
+    let gone = false;
+    const t = setTimeout(() => void act('search', text).then((x) => { if (!gone) setFound(x as Found[]); }), 90);
+    return () => { gone = true; clearTimeout(t); };
+  }, [text]);
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
   const go = (f: () => void) => () => { close(); f(); };
   const cmd = (name: string, run: () => void, pic: Pic, where = 'Command'): Hit => ({ key: `${where} ${name}`, name, where, pic, run: go(run) });
 
-  const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a) => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, tile: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })));
+  const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a): Hit => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, tile: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })).concat(v.off.includes('tabs') ? [] : w.tabs.map((t): Hit => ({ key: t.id, name: t.name, more: hostOf(t.address), where: `Tab in ${w.name}`, tile: t, run: go(() => doors.tab(t.id)) }))));
   const l = v.profile.look;
   const look = (x: Partial<Look>) => () => void act('look', x);
   const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
@@ -27,6 +38,8 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const commands: Hit[] = [
     ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'workspace', 'Workspace')),
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), ['person', p.solid], 'Profile')),
+    ...has('tabs', cmd('Open a page', () => doors.run('tabs'), { art: 'tabs' }), cmd('Private tab', () => doors.run('private'), { art: 'tabs' }), cmd('Bring back the last closed tab', () => void act('reopenTab'), { art: 'tabs' }), cmd('Settings of browser tabs', () => doors.show('browse'), { art: 'tabs' }), ...(v.workspaces.some((w) => w.id === v.open && w.tabs.length) ? [cmd('Close all tabs', () => void act('closeTabs'), { art: 'tabs' })] : [])),
+    cmd(v.lock.on ? `Lock ${v.profile.name}` : 'Lock this profile with a PIN', () => doors.run('lock'), { art: 'pass' }),
     cmd('Home', doors.home, 'home'), ...has('jots', cmd('Notes', doors.jots, { art: 'jots' })), ...has('tasks', cmd('Tasks', () => doors.run('tasks'), { art: 'tasks' })), ...has('games', cmd('Games', () => doors.game(null), { art: 'games' })),
     ...GAMES.flatMap((g) => has(g === 'typing' ? 'typing' : 'games', cmd(`Play ${GAME_NAMES[g]}`, () => doors.game(g), { art: g === 'typing' ? 'typing' : 'games' }, 'Game'))),
     ...has('later', cmd('Read later', () => doors.run('later'), { art: 'later' })),
@@ -60,20 +73,24 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd('Larger icons in the app list', look({ icon: l.icon + 6 }), 'larger', 'Layout'), cmd('Smaller icons in the app list', look({ icon: l.icon - 6 }), 'smaller', 'Layout'),
     cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'bar', 'Layout'),
     cmd(v.dev ? 'Turn off developer mode' : 'Turn on developer mode', () => void act('dev', !v.dev), 'code'),
-    cmd('Share this workspace', () => doors.run('share'), 'share'), cmd('Open a shared workspace', () => doors.run('shared'), 'open'), cmd('Sync with my other computers', () => doors.run('sync'), 'sync'), cmd('Make a backup', () => doors.run('backup'), 'safe'), cmd('Bring back a backup', () => doors.run('backup'), 'safe'),
+    cmd('Share this workspace', () => doors.run('share'), 'share'), cmd('Open a shared workspace', () => doors.run('shared'), 'open'), cmd('Sync with my other computers', () => doors.run('sync'), 'sync'), cmd('Make a backup', () => doors.run('backup'), 'safe'), cmd('Back up every week', () => doors.run('weekly'), 'safe'), cmd('Bring back a backup', () => doors.run('backup'), 'safe'),
     cmd('Keyboard shortcuts', () => doors.show('shortcuts'), 'keys'), cmd('About Dockyard and MLabs', doors.about, 'info'),
     cmd('Quit Dockyard', () => void act('quit'), 'quit'),
   ];
   const q = text.trim().toLowerCase();
   const words = q.split(/\s+/);
   const rank = (h: Hit) => { const n = h.name.toLowerCase(); return n.startsWith(q) || h.more?.toLowerCase().startsWith(q) ? 0 : ` ${n} ${h.more?.toLowerCase() ?? ''}`.includes(` ${q}`) ? 1 : 2; };
-  const known = [...apps, ...commands].filter((h) => { const all = `${h.name} ${h.more ?? ''} ${h.where}`.toLowerCase(); return words.every((x) => all.includes(x)); }).sort((a, b) => (q ? rank(a) - rank(b) : 0)).slice(0, q ? 8 : 9);
+  const known = [...apps, ...commands].filter((h) => { const all = `${h.name} ${h.more ?? ''} ${h.where}`.toLowerCase(); return words.every((x) => all.includes(x)); }).sort((a, b) => (q ? rank(a) - rank(b) : 0)).slice(0, q ? 6 : 9);
   const more = q.length > 1 ? find(text, 3, v.mine).map((e): Hit => ({ key: `add ${e.url}`, name: `Add ${e.name}`, where: 'Catalogue', tile: e, run: go(() => doors.add(e)) })) : [];
   // What isn't an app or a command may be something to remember
   const task: Hit[] = q.length > 2 && !addressFrom(text) ? [{ key: 'task', name: `Add the task “${text.trim()}”`, where: 'Home', pic: { art: 'tasks' as const }, run: go(() => doors.task(text.trim())) }] : [];
   const page = addressFrom(text);
   const later = page ? has('later', { key: 'later', name: `Read ${hostOf(page)} later`, where: 'Read later', pic: { art: 'later' as const }, run: go(() => doors.later(page)) }) : [];
-  const hits = [...known, ...more].slice(0, 9).concat(task, later);
+  const open: Hit[] = page && !v.off.includes('tabs') ? [{ key: 'open', name: `Open ${hostOf(page)}`, where: 'In a tab', pic: { art: 'tabs' }, run: go(() => doors.go(text)) }] : [];
+  const web: Hit[] = q.length > 1 && !v.off.includes('tabs') ? [{ key: 'web', name: `Search for “${text.trim()}”`, where: ENGINES[v.browse.engine][0], pic: { art: 'tabs' }, run: go(() => doors.go(page ? ENGINES[v.browse.engine][1] + encodeURIComponent(text.trim()) : text)) }] : [];
+  const apps_ = new Map(v.workspaces.flatMap((w) => w.apps).map((a) => [a.id, a]));
+  const written = (q.length > 1 ? found : []).map((f): Hit => ({ key: `${f.kind} ${f.id}`, name: f.name, text: f.text, where: f.where, ...(f.kind === 'note' ? { tile: apps_.get(f.id) ?? { name: f.name, color: '#26323a' } } : f.kind === 'visit' ? {} : { pic: { art: ART[f.kind] } }), run: go(() => doors.found(f)) }));
+  const hits = [...open, ...known, ...written, ...more].concat(task, later, web);
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
   const key = (e: KeyboardEvent) => {
@@ -90,13 +107,13 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     }
   };
   return (
-    <Panel name="Go to or do anything" place="palette" close={close} dim>
-      <input data-first role="combobox" aria-expanded="true" aria-controls="hits" aria-activedescendant={hits[pick] ? `hit-${pick}` : undefined} aria-label="Search apps, workspaces and commands" value={text} placeholder="Go to or do anything" autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); setAt(0); }} onKeyDown={key} />
+    <Panel name="Go to, find or do anything" place="palette" close={close} dim>
+      <input data-first role="combobox" aria-expanded="true" aria-controls="hits" aria-activedescendant={hits[pick] ? `hit-${pick}` : undefined} aria-label="Search apps, workspaces and commands" value={text} placeholder="Go to, find or do anything" autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); setAt(0); }} onKeyDown={key} />
       <div class="hits" id="hits" role="listbox" ref={list}>
         {hits.map((h, i) => (
           <button key={h.key} id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
-            {h.tile ? <Tile app={h.tile} size={30} /> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
-            <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}{h.more ? `, ${h.more}` : ''}</span>
+            {h.tile ? <Tile app={h.tile} size={30} /> : !h.pic ? <span class="spot"><Icon name="past" /></span> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
+            <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}{h.more ? `, ${h.more}` : ''}{h.text && <small class="cut">{h.text}</small>}</span>
             <span class="where">{h.where}</span>
           </button>
         ))}

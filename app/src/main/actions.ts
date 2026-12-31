@@ -16,6 +16,9 @@ import { readLogin } from './reads.ts';
 import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
+import { LEAST } from '../shared/lock.ts';
+import { search } from '../shared/search.ts';
+import { goalOf } from '../shared/tabs.ts';
 import { siteName } from '../shared/secrets.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
 import { fill } from './fill.ts';
@@ -51,6 +54,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
   const sure = async (message: string, detail: string, yes: string) =>
     (await dialog.showMessageBox(w.win, { type: 'warning', message, detail, buttons: [yes, 'Cancel'], defaultId: 1, cancelId: 1 })).response === 0;
   const count = (n: number) => (n === 1 ? '1 app' : `${n} apps`);
+  /** What has all profiles in it has to wait for those that are locked */
+  const allOpen = () => { const name = to.locks.other(w.profile); if (name) throw new Error(`${name} is locked. Unlock it first, because this has every profile in it.`); };
+  const answer = async <T>(f: () => T | Promise<T>): Promise<T | { error: string; code: string }> => { try { return await f(); } catch (e) { return { error: e instanceof Error ? e.message : 'That didn’t work.', code: 'other' }; } };
+  const tab = (id: unknown): string => { const x = own(id).app.id; if (!to.tabs.has(x)) throw new Error('That isn’t a tab'); return x; };
   const wipePasswords = async () => {
     const n = to.keeper.vault.count;
     if (!(await sure(`Delete ${n === 1 ? 'the one password' : `all ${n} passwords`}?`, `They can’t be brought back.${to.sync.on ? ' They are deleted on your other computers too.' : ''} Your accounts on those sites aren’t touched.`, 'Delete all passwords'))) return false;
@@ -202,7 +209,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     /** There may be internet again: what couldn't be loaded without it is tried once more */
     online() {
-      for (const id of [...m.appsOf(p()).map((a) => a.id), ...to.reads.of(w.profile)]) { const x = to.pages.get(id); if (x?.offline && !x.loading) x.again(); }
+      for (const id of [...m.appsOf(p()).map((a) => a.id), ...to.reads.of(w.profile), ...to.tabs.of(w.profile)]) { const x = to.pages.get(id); if (x?.offline && !x.loading) x.again(); }
     },
     stop: (id: string) => page(id)?.contents.stop(),
     home: (id: string) => void page(id)?.contents.loadURL(own(id).app.url).catch(() => {}),
@@ -215,6 +222,50 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (text) page(id)?.contents.findInPage(String(text), { forward, findNext: !next });
       else page(id)?.contents.stopFindInPage('clearSelection');
     },
+    // ---------- browser tabs ----------
+    /** An address, or words to search for. With `at` it goes there in that tab, and else in a new one */
+    go(text: string, how: { at?: string; secret?: boolean } = {}) {
+      const url = goalOf(String(text).slice(0, 4000), s().browse.engine);
+      if (!url || !to.tabs.on) return null;
+      if (how.at && !how.secret) { const id = tab(how.at); to.tabs.go(id, url); to.tabs.show(id); return id; }
+      return to.tabs.open(w.profile, m.workspaceOf(p()).id, url, { secret: how.secret === true });
+    },
+    showTab: (id: string) => to.tabs.show(tab(id)),
+    closeTab: (id: string) => to.tabs.close(tab(id)),
+    /** All but one, or all, of the workspace that is open */
+    closeTabs(but: string | null = null) { for (const id of to.tabs.of(w.profile, m.workspaceOf(p()).id)) if (id !== but) to.tabs.close(id); },
+    reopenTab() { if (!to.tabs.again(w.profile)) w.tell('toast', { text: 'There is no closed tab to bring back' }); },
+    async keepTab(id: string, from: m.NewApp) {
+      const url = addressFrom(String(from.url));
+      if (!url) throw new Error('That is not a web address');
+      const { workspace } = own(tab(id));
+      const made = await to.tabs.keep(id, { ...from, url, color: /^#[0-9a-f]{6}$/i.test(from.color) ? from.color : '#26323a' });
+      if (made) { m.openApp(workspace, made); done(); }
+      return made;
+    },
+    tabAs: (id: string, login: string | null) => to.tabs.as(tab(id), login === null ? null : String(login)),
+    browse: (x: unknown) => to.tabs.change(x),
+    visits: (text: string) => to.tabs.history.suggest(w.profile, String(text)).map(({ url, title }) => ({ url, title })),
+    forgetVisit: (url: string) => to.tabs.history.forget(w.profile, String(url)),
+    clearVisits: async () => {
+      if (!(await sure('Forget the pages that you were on?', 'Dockyard no longer suggests them. Your tabs stay open, and so do your logins.', 'Forget them'))) return false;
+      to.tabs.history.clear(w.profile);
+      return true;
+    },
+    /** Everything that is written in this profile, for ⌘K */
+    search: (text: string) => search({ profile: p(), docs: s().docs, notes: to.notes.filter((n) => m.appsOf(p()).some((a) => a.id === n.app)), visits: to.tabs.history.of(w.profile), off: s().off }, String(text).slice(0, 200)),
+
+    // ---------- the lock ----------
+    lock: () => to.locks.shut(w.profile),
+    unlock: (text: string) => answer(async () => {
+      const how = await to.locks.unlock(w.profile, String(text).slice(0, 200));
+      if (how === 'recovery') w.tell('toast', { text: 'The lock is off', detail: 'Make another PIN under Profiles' });
+      return how;
+    }),
+    setLock: (text: string, minutes: number, now = '') => answer(async () => { if (String(text).length < LEAST) throw new Error(`At least ${LEAST} digits or letters.`); if (to.locks.has(w.profile)) await to.locks.off(w.profile, String(now)); return to.locks.set(w.profile, String(text).slice(0, 200), Number(minutes)); }),
+    lockMinutes: (n: number) => to.locks.minutes(w.profile, Number(n)),
+    endLock: (text: string) => answer(() => to.locks.off(w.profile, String(text).slice(0, 200))),
+
     // ---------- to read later ----------
     readLater(id: string) {
       if (s().off.includes('later')) return w.tell('toast', { text: 'Read later: turned off', detail: 'Turn it on again under the three dots, Top bar and tools' });
@@ -229,7 +280,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     readDone(id: string, done: boolean) { own(id); to.reads.done(id, done === true); },
     closeRead(id: string) { own(id); if (to.reads.has(id)) to.sleep(id); },
     clearReads: async () => {
-      if (!(await sure('Clear what these pages kept?', 'The cookies and storage of pages that you only read are deleted on this computer. Your list stays, and so do your apps.', 'Clear'))) return false;
+      if (!(await sure('Clear what these pages kept?', 'The cookies and storage of pages that aren’t apps are deleted on this computer, and you are signed out there. It is one login for your tabs and for what you read later. Your list, your tabs and your apps stay.', 'Clear'))) return false;
       await to.reads.clear(w.profile);
       return true;
     },
@@ -271,7 +322,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
 
     board: () => to.rooms.open('draw'),
-    docs: () => to.rooms.open('docs'),
+    docs: (id?: string) => (id ? to.rooms.doc(String(id)) : to.rooms.open('docs')),
     // ---------- ads ----------
     ads(x: { on?: unknown; trackers?: unknown }) {
       const { ads } = s();
@@ -370,8 +421,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!x || p().workspaces.length === 1) return false;
       if (x.apps.length && !(await sure(`Delete ${x.name}?`, `Its ${count(x.apps.length)} go with it, and you are signed out of them on this computer.`, 'Delete workspace'))) return false;
       const apps = x.apps.map((a) => a.id);
-      for (const a of apps) to.sleep(a);
+      for (const a of [...apps, ...to.tabs.of(w.profile, id)]) to.sleep(a);
       const free = m.removeWorkspace(s(), p(), id);
+      to.tabs.tidy();
       done();
       await to.drop(free, apps);
       return true;
@@ -401,6 +453,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     async backup(password: string, logins: boolean, passwords = false) {
       if (String(password).length < SHORTEST) throw new Error('That password is too short');
+      allOpen();
       const all = await seal(await pack(to, logins === true, passwords === true), String(password));
       const now = new Date();
       const two = (n: number) => String(n).padStart(2, '0');
@@ -418,11 +471,26 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       }
     },
     forgetBackup() { w.backup = null; },
+    // ---------- the one that makes itself ----------
+    weeklyFolder: () => to.weekly.folder(w),
+    weeklyStart: (password: string, logins: boolean, passwords: boolean) => answer(async () => {
+      if (!w.folder) throw new Error('Choose a folder first.');
+      allOpen();
+      return to.weekly.start(w.folder, String(password), logins === true, passwords === true);
+    }),
+    weeklyNow: () => to.weekly.run(),
+    weeklyStop: async () => { if (!(await sure('Stop the weekly backup?', 'The files that are there already stay, and open with their password.', 'Stop it'))) return false; to.weekly.stop(); return true; },
+    weeklyChange: (x: { logins?: unknown; passwords?: unknown }) => to.weekly.change(x ?? {}),
+    weeklyShow() { const f = to.weekly.last; if (f) shell.showItemInFolder(f); },
+    weeklyLater: (never: boolean) => to.weekly.answered(never === true),
     restore() {
       const b = w.backup;
       if (!b) throw new Error('There is no backup open');
+      const shut = to.locks.other(w.profile);
+      if (shut) return { error: `${shut} is locked. Unlock it first, because a backup replaces every profile.` };
       // This window goes too, so it gets its answer first
       setImmediate(() => void to.restore(b).catch((e: unknown) => dialog.showErrorBox('The backup could not be brought back', e instanceof Error ? e.message : String(e))));
+      return true;
     },
 
     // ---------- profiles ----------
@@ -433,13 +501,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       to.openProfile(x.id);
     },
     renameProfile(id: string, name: string) {
-      const x = m.profileOf(s(), id);
+      const x = to.locks.is(id) ? undefined : m.profileOf(s(), id);
       if (x) x.name = m.cleanName(String(name), x.name);
       to.changed(true);
     },
     async removeProfile(id: string) {
       const x = m.profileOf(s(), id);
       if (!x || s().profiles.length === 1) return false;
+      if (to.locks.is(id)) { w.tell('toast', { text: `${x.name} is locked`, detail: 'Unlock it in its window first' }); return false; }
       const apps = m.appsOf(x).map((a) => a.id);
       if (!(await sure(`Delete the profile ${x.name}?`, `${apps.length ? `Its ${count(apps.length)} go with it, and you are signed out of them on this computer.` : 'It has no apps.'}`, 'Delete profile'))) return false;
       for (const a of apps) to.sleep(a);
@@ -447,6 +516,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const free = [...m.removeProfile(s(), id), readLogin(id)];
       if (to.windows.size === (open ? 1 : 0)) to.openProfile(s().profiles[0]!.id);
       open?.win.destroy();
+      to.tabs.history.clear(id);
+      to.tabs.tidy();
+      to.locks.tidy();
       to.changed(true);
       await to.drop(free, apps);
       return true;
@@ -517,10 +589,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- sync ----------
     syncLook: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.look(String(url), trusted && String(trusted))),
-    syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => to.sync.make(String(password), String(hint), String(computer))),
+    syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => { allOpen(); return to.sync.make(String(password), String(hint), String(computer)); }),
     syncEnter: (text: string) => to.sync.answer(() => to.sync.enter(String(text))),
     /** This window may go, so it gets its answer first */
     syncJoin: (how: string, computer: string, ownLayout: boolean) => to.sync.answer(async () => {
+      allOpen();
       await to.sync.ready();
       setImmediate(() => { try { to.sync.join(how === 'replace' ? 'replace' : 'join', String(computer), ownLayout === true); } catch (e) { dialog.showErrorBox('It could not be connected', e instanceof Error ? e.message : String(e)); } });
       return true;
@@ -548,9 +621,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     }),
     syncCopyAddress: () => to.sync.url && copyBriefly(to.sync.url),
     copySecret: (text: string) => copyBriefly(String(text)),
-    saveRecovery(text: string) {
-      const file = freeName(electron.getPath('downloads'), 'Dockyard recovery key.txt');
-      fs.writeFileSync(file, `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my Dockyard, with its sync and its passwords, if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });
+    saveRecovery(text: string, what?: string) {
+      const lock = what === 'lock';
+      const file = freeName(electron.getPath('downloads'), lock ? `Recovery key of the profile ${p().name}.txt` : 'Dockyard recovery key.txt');
+      fs.writeFileSync(file, lock ? `Recovery key of the profile ${p().name} in Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens the profile if I forget its PIN or password. Keep it where only I can get at it.\n` : `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my Dockyard, with its sync and its passwords, if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });
       w.tell('toast', { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file });
     },
 
@@ -613,6 +687,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!m.isTool(id)) return;
       s().off = on ? s().off.filter((x) => x !== id) : [...new Set([...s().off, id])];
       if (id === 'ads') to.ads.apply();
+      if (id === 'tabs' && !on) to.tabs.end();
       if (id === 'timer' && !on) { to.timer.stop(); to.timer.focus(false); }
       to.changed(true);
     },

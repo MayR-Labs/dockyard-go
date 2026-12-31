@@ -13,11 +13,14 @@ import { bringCookies, type Inside } from './inside.ts';
 import { Ads } from './ads.ts';
 import { News } from './news.ts';
 import { Keeper } from './passwords/keeper.ts';
-import { clearLogin, Page, partition, popupsOf } from './page.ts';
+import { clearLogin, isPrivate, Page, partition, popupsOf } from './page.ts';
+import { Locks } from './locks.ts';
 import { Reads } from './reads.ts';
 import type { Store } from './store.ts';
 import { Sync } from './sync/engine.ts';
+import { Tabs } from './tabs.ts';
 import { Timer } from './timer.ts';
+import { Weekly } from './weekly.ts';
 import { ProfileWindow } from './window.ts';
 
 /** A minute. The tests have shorter ones. */
@@ -42,6 +45,9 @@ export class Dockyard {
   readonly news: News;
   readonly keeper: Keeper;
   readonly reads = new Reads(this);
+  readonly tabs: Tabs;
+  readonly locks: Locks;
+  readonly weekly: Weekly;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
   readonly #calls = new Set<number>();
@@ -65,14 +71,20 @@ export class Dockyard {
     store.onSave = () => this.sync.saved();
     this.timer = new Timer(this, 60_000 / MINUTE);
     this.icons = new Icons(dir, () => this.changed());
+    this.locks = new Locks(this);
+    this.tabs = new Tabs(this, dir);
+    this.tabs.load();
+    this.weekly = new Weekly(this, dir);
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
   }
 
   get state(): m.Saved { return this.store.state; }
 
-  /** An app, or a page to read that is open in a tab */
-  find(id: string) { return m.findApp(this.state, id) ?? this.reads.find(id); }
+  /** An app, a page to read, or a tab */
+  find(id: string) { return m.findApp(this.state, id) ?? this.reads.find(id) ?? this.tabs.find(id); }
+  /** Whether it is in front by itself, in place of the apps */
+  isApart(id: string): boolean { return this.reads.has(id) || this.tabs.has(id); }
 
   windowOf(id: string): ProfileWindow | undefined {
     const at = this.find(id);
@@ -104,7 +116,7 @@ export class Dockyard {
     const at = (s: m.Saved) => new Map(s.profiles.flatMap((p) => m.appsOf(p).map((app) => [app.id, { app, profile: p.id }] as const)));
     const [before, after] = [at(old), at(next)];
     for (const [id, page] of [...this.pages]) {
-      if (this.reads.has(id)) continue; // it goes with its window
+      if (this.isApart(id)) continue; // it goes with its window, or its workspace
       const [was, is] = [before.get(id), after.get(id)];
       if (!is || is.profile !== was?.profile || is.app.login !== was.app.login) this.sleep(id);
       else if (is.app.sound !== was.app.sound) page.contents.setAudioMuted(!is.app.sound);
@@ -114,6 +126,8 @@ export class Dockyard {
     for (const { app } of before.values()) if (!used.has(app.login)) next.resting[app.login] ??= Date.now();
     for (const l of Object.keys(next.resting)) if (used.has(l)) delete next.resting[l];
     this.store.state = next;
+    this.tabs.tidy();
+    this.locks.tidy();
     if (this.quitting) return;
     this.notes = this.notes.filter((n) => after.has(n.app));
     const gone = [...this.windows].filter(([id]) => !m.profileOf(next, id));
@@ -168,6 +182,8 @@ export class Dockyard {
     const p = m.profileOf(this.state, id);
     if (p) for (const a of m.appsOf(p)) this.sleep(a.id);
     for (const x of this.reads.of(id)) this.sleep(x);
+    this.tabs.left(id);
+    this.locks.shut(id);
     // The last one is remembered, so that there is something to open next time
     if (!this.quitting && this.windows.size > 0) this.state.windows = [...this.windows.keys()];
     this.changed(true);
@@ -180,14 +196,14 @@ export class Dockyard {
 
   // ---------- sleep ----------
 
-  wake(id: string): Page | undefined {
+  wake(id: string, given?: WebContents): Page | undefined {
     if (this.restoring) return;
     const at = this.find(id);
     const w = this.windowOf(id);
     if (!at || !w) return;
     const there = this.pages.get(id);
     if (there) return there;
-    const page = new Page(this, at.app, at.app.url);
+    const page = new Page(this, at.app, at.app.url, given);
     this.pages.set(id, page);
     w.attach(page);
     this.changed();
@@ -200,9 +216,16 @@ export class Dockyard {
     this.pages.delete(id);
     this.windowOf(id)?.detach(page);
     this.reads.gone(id);
-    this.#calls.delete(page.contents.id);
+    this.#calls.delete(page.number);
     page.close();
     this.changed();
+  }
+  /** A page that closed itself. A tab goes with it, and an app is only asleep */
+  vanished(id: string): void {
+    const page = this.pages.get(id);
+    if (page) page.gone = true;
+    if (this.tabs.has(id)) this.tabs.close(id);
+    else this.sleep(id);
   }
 
   /** Wakes what a profile shows now */
@@ -216,9 +239,12 @@ export class Dockyard {
 
   /** Puts pages to sleep that nobody looked at for as long as their app may stay awake */
   #rest(): void {
+    this.locks.look(MINUTE);
+    this.tabs.old();
     for (const [id, page] of this.pages) {
       const app = this.find(id)?.app;
       if (!app) continue;
+      if (this.inView(id)) this.tabs.seen(id);
       if (this.inView(id) || page.busy) page.hiddenSince = Date.now();
       else if (app.sleep > 0 && Date.now() - page.hiddenSince >= app.sleep * MINUTE) this.sleep(id);
     }
@@ -261,14 +287,16 @@ export class Dockyard {
     if (this.state.dnd || this.timer.focusing || !Notification.isSupported()) return;
     const who = at.app.label ? `${at.app.name}, ${at.app.label}` : at.app.name;
     const mac = process.platform === 'darwin';
-    const shown = new Notification({ title, ...(mac ? { subtitle: who } : {}), body: mac ? body : `${body}${body ? '\n' : ''}${who}`, silent: wish.silent || !at.app.sound });
+    // While the profile is locked, it only says that there is something
+    const shut = this.locks.is(at.profile.id);
+    const shown = new Notification({ ...(shut ? { title: at.profile.name, body: 'There is something new. Unlock it to see what.' } : { title, ...(mac ? { subtitle: who } : {}), body: mac ? body : `${body}${body ? '\n' : ''}${who}` }), silent: wish.silent || !at.app.sound });
     this.#shown.get(key)?.close();
     this.#shown.set(key, shown);
     this.#shown.set(`${page.id} ${n}`, shown);
     shown.on('show', () => tell('show'));
     shown.on('click', () => {
       this.reveal(page.id);
-      tell('click');
+      if (!this.locks.is(at.profile.id)) tell('click');
     });
     const drop = () => { for (const [k, v] of this.#shown) if (v === shown) this.#shown.delete(k); };
     shown.on('close', () => { drop(); tell('close'); });
@@ -279,6 +307,7 @@ export class Dockyard {
   /** Writes down now what is otherwise written in a moment, also the cookies */
   keep(): void {
     this.store.flush();
+    this.tabs.history.flush();
     for (const s of new Set([...this.pages.values()].map((p) => p.view.webContents.session))) void s.cookies.flushStore();
   }
 
@@ -322,9 +351,14 @@ export class Dockyard {
 
   // ---------- questions ----------
 
+  /** What was answered to the sites of a login. Of private tabs it is only known while they are there */
+  answers(login: string): Record<string, boolean> { return isPrivate(login) ? this.#hush : this.state.allowed; }
+  readonly #hush: Record<string, boolean> = {};
+
   /** Asks once, and remembers. The same question while it is open is not asked twice. */
   async ask(wc: WebContents, keys: string[], message: string, detail?: string): Promise<boolean> {
-    const known = keys.map((k) => this.state.allowed[k]);
+    const book = this.answers(keys[0] ?? '');
+    const known = keys.map((k) => book[k]);
     if (known.includes(false)) return false;
     const media = /camera|microphone/.test(keys.join());
     if (known.every((x) => x === true)) {
@@ -337,10 +371,10 @@ export class Dockyard {
     const page = this.pageOf(wc);
     const at = page && this.find(page.id);
     const win = page && this.windowOf(page.id)?.win;
-    const options = { type: 'question' as const, message, detail: [detail, at && !this.reads.has(at.app.id) ? `In ${at.app.name}${at.app.label ? `, ${at.app.label}` : ''}. You can change this in the app’s settings.` : ''].filter(Boolean).join('\n'), buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1 };
+    const options = { type: 'question' as const, message, detail: [detail, at && !this.isApart(at.app.id) ? `In ${at.app.name}${at.app.label ? `, ${at.app.label}` : ''}. You can change this in the app’s settings.` : ''].filter(Boolean).join('\n'), buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1 };
     const answer = (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)).then(({ response }) => {
       const yes = response === 0;
-      for (const k of keys) this.state.allowed[k] = yes;
+      for (const k of keys) book[k] = yes;
       if (yes && media) this.#calls.add(wc.id);
       this.changed(true);
       return yes;
@@ -350,7 +384,8 @@ export class Dockyard {
   }
 
   forgetAnswers(login: string): void {
-    for (const k of Object.keys(this.state.allowed)) if (k.startsWith(`${login} `)) delete this.state.allowed[k];
+    const book = this.answers(login);
+    for (const k of Object.keys(book)) if (k.startsWith(`${login} `)) delete book[k];
   }
 
   // ---------- logins ----------
@@ -358,7 +393,7 @@ export class Dockyard {
   /** Signs out of a login: closes its pages, forgets it, and opens again what was in view */
   async signOut(login: string): Promise<void> {
     const users = m.loginUsers(this.state, login).map((a) => a.id);
-    for (const id of [...users, ...this.reads.using(login)]) this.sleep(id);
+    for (const id of [...users, ...this.reads.using(login), ...this.tabs.using(login)]) this.sleep(id);
     for (const w of popupsOf(login)) w.destroy();
     await clearLogin(login);
     this.forgetAnswers(login);
@@ -372,10 +407,11 @@ export class Dockyard {
       this.icons.forget(id);
       this.notes = this.notes.filter((n) => n.app !== id);
     }
+    this.tabs.tidy();
     this.state.trash.push(...logins);
     this.changed(true);
     for (const l of logins) {
-      for (const id of this.reads.using(l)) this.sleep(id);
+      for (const id of [...this.reads.using(l), ...this.tabs.using(l)]) this.sleep(id);
       for (const w of popupsOf(l)) w.destroy();
       this.forgetAnswers(l);
       await clearLogin(l);
@@ -403,7 +439,12 @@ export class Dockyard {
       for (const [login, all] of Object.entries(b.cookies)) if (used.has(login)) await bringCookies(login, all);
       next.trash = [...new Set([...old.trash, ...next.trash])].filter((l) => !used.has(l));
       next.resting = Object.fromEntries(Object.entries(old.resting).filter(([l]) => !used.has(l)));
+      // A lock stays as it is here. What a backup says of tabs is of another time
+      next.locks = old.locks;
+      next.tabs = old.tabs;
       this.store.replace(next);
+      this.tabs.tidy();
+      this.locks.tidy();
       this.ads.apply();
       if (b.passwords) this.keeper.vault.restore(b.passwords);
       this.notes = [];
@@ -435,18 +476,19 @@ export class Dockyard {
       const h = page && !page.gone ? page.contents.navigationHistory : null;
       return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, keys: this.keeper.keysOf(a.id), back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
+    const lock = this.locks.view(p.id);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
     return {
       platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
       profile: { id: p.id, name: p.name, look: p.look },
-      workspaces: p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),
-      reads: this.reads.view(p.id, app),
+      workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),
+      reads: lock.locked ? [] : this.reads.view(p.id, app),
       open: m.workspaceOf(p).id,
-      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), workspaces: x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
-      notes: this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
+      profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
+      notes: lock.locked ? [] : this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: this.keeper.view(), news: this.news.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, lock, weekly: this.weekly.view(),
     };
   }
 }

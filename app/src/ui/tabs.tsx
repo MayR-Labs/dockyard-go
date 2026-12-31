@@ -1,0 +1,116 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { type Browse, DAYS, type Engine, ENGINES } from '../shared/tabs.ts';
+import type { AppView, TabView, View, WorkspaceView } from '../shared/view.ts';
+import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
+import { Drawing } from './art.tsx';
+import { APPS, type Entry } from './catalogue.tsx';
+import { act, Choice, full, Icon, type Item, keysFor, Menu, Panel, type Point, Switch, Tile } from './parts.tsx';
+
+/** What a tab becomes when it stays: the app of the catalogue, or one of that name */
+export function entryOf(t: TabView): Entry {
+  const known = APPS.find((a) => hostOf(a.url) === hostOf(t.address));
+  return known ? { ...known, url: known.url } : { name: nameFrom(t.address), url: t.address, category: 'Any web address', color: '#26323a' };
+}
+
+interface Line { key: string; name: string; more: string; tile?: AppView; run: (anew: boolean) => void; forget?: () => void }
+/** ⌘L: an address, or words to search for */
+export function Address({ v, w, tab, secret: first, close, open, app, settings }: { v: View; w: WorkspaceView; /** The one in front. Without it, this makes a new one */ tab: TabView | undefined; secret: boolean; close: () => void; open: (id: string) => void; app: (id: string) => void; settings: () => void }) {
+  const [text, setText] = useState(tab?.address ?? '');
+  const [secret, setSecret] = useState(first || Boolean(tab?.secret));
+  const [past, setPast] = useState<{ q: string; all: { url: string; title: string }[] }>({ q: '', all: [] });
+  const [at, setAt] = useState(0);
+  const field = useRef<HTMLInputElement>(null);
+  const q = text.trim();
+  const same = Boolean(tab) && q === tab!.address;
+  useEffect(() => { field.current?.select(); }, []);
+  useEffect(() => {
+    if (!q || same) return setPast({ q: '', all: [] });
+    let gone = false;
+    void act('visits', q).then((all) => { if (!gone) setPast({ q, all: all as { url: string; title: string }[] }); });
+    return () => { gone = true; };
+  }, [q]);
+  const go = (what: string) => (anew: boolean) => {
+    close();
+    void act('go', what, secret ? { secret: true } : tab && !anew ? { at: tab.id } : {}).then((id) => { if (id) open(id as string); });
+  };
+  const url = addressFrom(q);
+  const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
+  const engine = ENGINES[v.browse.engine][0];
+  const low = q.toLowerCase();
+  const has = (a: AppView) => `${a.name} ${a.label} ${a.address}`.toLowerCase().includes(low);
+  const search: Line = { key: 'search', name: q, more: `Search ${engine}`, run: go(url ? ENGINES[v.browse.engine][1] + encodeURIComponent(q) : q) };
+  const lines: Line[] = !q ? [] : [
+    ...(url ? [{ key: 'go', name: hostOf(url) + (URL.parse(url)!.pathname + URL.parse(url)!.search).replace(/^\/$/, ''), more: 'Go there', run: go(url) }] : [search]),
+    ...(same ? [] : [
+      ...w.tabs.filter((t) => t.id !== tab?.id && has(t)).slice(0, 3).map((t): Line => ({ key: t.id, name: t.name, more: 'Open in a tab', tile: t, run: () => { close(); open(t.id); } })),
+      ...v.workspaces.flatMap((x) => x.apps).filter(has).slice(0, 3).map((a): Line => ({ key: a.id, name: full(a), more: 'App', tile: a, run: () => { close(); app(a.id); } })),
+      ...past.all.filter((x) => x.url !== url && !w.tabs.some((t) => t.address === x.url)).map((x): Line => ({ key: x.url, name: x.title || hostOf(x.url), more: hostOf(x.url), run: go(x.url), forget: () => { void act('forgetVisit', x.url); setPast({ q: past.q, all: past.all.filter((y) => y !== x) }); } })),
+      ...(url ? [search] : []),
+    ]),
+  ].slice(0, 9);
+  const pick = Math.min(at, Math.max(0, lines.length - 1));
+  const key = (e: KeyboardEvent) => {
+    const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    if (by && lines.length) { e.preventDefault(); setAt((pick + by + lines.length) % lines.length); }
+    if (e.key === 'Enter' && !e.isComposing) lines[pick]?.run(e.metaKey || e.ctrlKey);
+  };
+  return (
+    <Panel name="Go to an address, or search" place="palette address" close={close} dim>
+      <input ref={field} data-first role="combobox" aria-expanded="true" aria-controls="places" aria-activedescendant={lines[pick] ? `place-${pick}` : undefined} aria-label="Address, or words to search for" value={text} placeholder={`Type an address, or search ${engine}`} autocomplete="off" autocapitalize="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); setAt(0); }} onKeyDown={key} />
+      <div class="hits" id="places" role="listbox">
+        {lines.map((h, i) => (
+          <div key={h.key} class="place_">
+            <button id={`place-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => h.run(e.metaKey || e.ctrlKey)}>
+              {h.tile ? <Tile app={h.tile} size={26} /> : <span class="spot"><Icon name={h.key === 'search' ? 'find' : h.key === 'go' ? 'forward' : 'past'} /></span>}
+              <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}</span><span class="where cut">{h.more}</span>
+            </button>
+            {h.forget && <button class="take" tabIndex={-1} aria-label={`Forget ${h.name}`} title="Don’t suggest it again" onClick={h.forget}><Icon name="close" /></button>}
+          </div>
+        ))}
+        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps. A site that you have as an app keeps its login.'}</p></div>}
+      </div>
+      <div class="keys"><span>↵ {tab && !secret ? 'in this tab' : 'in a new tab'}</span>{tab && !secret && <span>{mod}↵ in a new tab</span>}<span class="grow" /><button aria-pressed={secret} onClick={() => { setSecret(!secret); field.current?.focus(); }}>{secret ? '✓ Private' : 'Private'}</button><button onClick={settings}>Settings</button></div>
+    </Panel>
+  );
+}
+
+/** What a right-click on a tab offers */
+export function TabMenu({ v, w, t, at, close, open, keep }: { v: View; w: WorkspaceView; t: TabView; at: Point; close: () => void; open: () => void; keep: () => void }) {
+  const [who, choose] = useState(false);
+  // Only when there is a choice: somebody has two accounts at the same site
+  const logins = v.workspaces.flatMap((x) => x.apps).filter((a) => sameSite(a.url, t.address)).filter((a, i, all) => all.findIndex((b) => b.login === a.login) === i);
+  const items: Item[] = who ? [
+    { name: 'Back', run: () => choose(false), keep: true }, null,
+    ...logins.map((a): Item => ({ name: full(a), note: a.login === t.login ? '✓' : '', run: () => void act('tabAs', t.id, a.login) })),
+    { name: 'None of my apps', note: logins.some((a) => a.login === t.login) ? '' : '✓', run: () => void act('tabAs', t.id, null) },
+  ] : [
+    { name: 'Open', run: open }, ...(t.secret ? [] : [{ name: 'Keep as app', run: keep, note: '…' }, ...(v.off.includes('later') ? [] : [{ name: 'Read later', run: () => void act('readLater', t.id).then(() => act('closeTab', t.id)) }])]),
+    null,
+    { name: 'Copy address', run: () => void act('copyAddress', t.id) }, { name: 'Open in browser', run: () => void act('outside', t.id) }, { name: 'Reload', run: () => void act('reload', t.id), off: !t.awake },
+    ...(!t.secret && logins.length ? [{ name: 'Use the login of', run: () => choose(true), note: '›', keep: true }] : []),
+    null,
+    { name: 'Close', run: () => void act('closeTab', t.id), key: 'closeTab' }, { name: 'Close the others', run: () => void act('closeTabs', t.id), off: w.tabs.length < 2 }, { name: 'Close all tabs', run: () => void act('closeTabs') },
+  ];
+  return <Menu key={String(who)} name={`Menu of ${t.name}`} title={<><Tile app={t} size={26} /><b class="cut">{who ? 'Use the login of' : t.name}</b></>} at={at} items={items} close={close} />;
+}
+
+/** How tabs behave */
+export function BrowsePanel({ v, close }: { v: View; close: () => void }) {
+  const b = v.browse;
+  const set = (x: Partial<Browse>) => void act('browse', x);
+  return (
+    <Panel name="Browser tabs" place="right" close={close}>
+      <h2>Browser tabs</h2>
+      <p class="lead">Apps stay, and tabs pass. {keysFor('address')} opens a page, {keysFor('closeTab')} closes it, and {keysFor('reopen')} brings it back. All of this is for this computer.</p>
+      <Choice title="Links in your apps open" value={b.links} options={[['Here, in a tab', 'here'], ['In your browser', 'browser']] as const} pick={(links) => set({ links })} hint="Links within the same site stay where they are, and mail links go to your mail app." />
+      <Choice title="A tab that nobody looks at closes after" value={b.days} options={DAYS.map((d) => [d === 1 ? 'A day' : d === 7 ? 'A week' : 'Never', d] as const)} pick={(days) => set({ days })} hint={`Keep a page as an app, or for reading later, and it stays. ${keysFor('reopen')} brings back what closed.`} />
+      <label for="engine">Search with</label>
+      <select id="engine" class="field" value={b.engine} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{(Object.keys(ENGINES) as Engine[]).map((x) => <option key={x} value={x}>{ENGINES[x][0]}</option>)}</select>
+      <p class="hint">What you type goes there only when you press Enter.</p>
+      <Switch title="Remember the pages of tabs" text="For suggestions, for three months, on this computer only. Not those of private tabs, and not your apps." on={b.history} set={(history) => set({ history })} />
+      <div class="row"><button class="calm soft_" onClick={() => void act('clearVisits')}>Forget them now</button></div>
+      <p class="hint">Sites that you don’t have as an app share one login of their own, the same as for reading later. <button class="link" onClick={() => void act('clearReads')}>Clear what they kept</button></p>
+      <p class="hint">Films of Netflix and others like it don’t play here, because they need a part that only the large browsers get. Open those in your browser.</p>
+    </Panel>
+  );
+}

@@ -5,6 +5,7 @@ import type { SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
 import { formatOf, unboxed } from '../shared/data.ts';
+import { ENGINES } from '../shared/tabs.ts';
 import type { Dockyard } from './dockyard.ts';
 import { fillMenu, placeOf } from './fill.ts';
 
@@ -27,18 +28,22 @@ export class Page {
   hiddenSince = Date.now();
   readonly #to: Dockyard;
   readonly id: string;
+  /** Of its contents. Those can't be asked any more when they are gone */
+  readonly number: number;
   gone = false;
 
-  constructor(to: Dockyard, saved: SavedApp, address: string) {
+  /** `given` is a page that another one opened. It is there already, and knows who opened it */
+  constructor(to: Dockyard, saved: SavedApp, address: string, given?: WebContents) {
     this.#to = to;
     this.id = saved.id;
     this.address = address;
     const own = prepare(to, saved.login);
     if (sameSite(saved.url, 'https://whatsapp.com/')) own.setUserAgent(withoutName(own.getUserAgent()));
-    this.view = new WebContentsView({ webPreferences: preferences(saved.login) });
+    this.view = given ? new WebContentsView({ webContents: given }) : new WebContentsView({ webPreferences: preferences(saved.login) });
     this.view.setBackgroundColor('#ffffff');
     this.view.setVisible(false);
     const wc = this.contents;
+    this.number = wc.id;
     wc.setAudioMuted(!saved.sound);
     const changed = () => to.changed();
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
@@ -47,12 +52,16 @@ export class Page {
     wc.on('did-navigate', () => { this.viewing = false; if (this.offline) { this.offline = false; this.failed = null; } });
     const moved = () => {
       this.address = wc.getURL() || this.address;
+      to.tabs.moved(this.id, this.address);
       const hint = signInHint(this.address);
       if (hint) to.toast(wc, hint);
       changed();
     };
     wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
     wc.on('did-navigate-in-page', moved);
+    // A page may close itself, if another one opened it
+    wc.once('destroyed', () => { if (!this.gone) to.vanished(this.id); });
+    if (to.tabs.has(this.id)) wc.on('will-navigate', (d) => { if (d.isMainFrame && to.tabs.leaves(this.id, wc.getURL(), d.url)) d.preventDefault(); });
     wc.on('did-fail-load', (_, code, why, url, main) => {
       if (!main || code === -3) return; // -3 is a page that was left before it came
       this.offline = !atHome(url) && (code === -106 || (NO_LINE.has(code) && (this.offline || !net.isOnline())));
@@ -64,14 +73,14 @@ export class Page {
       this.failed = d.reason === 'oom' ? 'The page ran out of memory.' : 'The page stopped working.';
       changed();
     });
-    wc.on('page-title-updated', (_, title) => { if (!this.#ownBadge) this.setBadge(countIn(title)); to.reads.titled(this.id, title); });
-    wc.on('page-favicon-updated', (_, icons) => void to.icons.keep(saved.id, wc.session, icons));
+    wc.on('page-title-updated', (_, title) => { if (!this.#ownBadge) this.setBadge(countIn(title)); to.reads.titled(this.id, title); to.tabs.titled(this.id, title, wc.getURL()); });
+    wc.on('page-favicon-updated', (_, icons) => void to.icons.keep(saved.id, wc.session, icons, !to.tabs.secret(saved.id)));
     wc.on('focus', () => to.focused(this.id));
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
     wc.on('context-menu', (_, p) => void contextMenu(to, wc, p));
     guard(to, wc, () => this.#saved?.url ?? saved.url);
     to.ads.dress(saved.id, wc);
-    void wc.loadURL(address).catch(() => {}); // did-fail-load tells
+    if (!given) void wc.loadURL(address).catch(() => {}); // did-fail-load tells
   }
 
   get #saved() { return this.#to.find(this.id)?.app; }
@@ -116,6 +125,7 @@ export class Page {
   close(): void {
     if (this.gone) return;
     this.gone = true;
+    this.view.setVisible(false);
     this.view.webContents.close();
   }
 }
@@ -127,25 +137,27 @@ export class Page {
  */
 const withoutName = (agent: string) => agent.replace(/ Dockyard\/\S+/i, '');
 
-export const partition = (login: string) => `persist:${login}`;
+/** Private tabs have one that is only in memory, and is gone when they are */
+export const isPrivate = (login: string) => login.startsWith('private:');
+export const partition = (login: string) => (isPrivate(login) ? login : `persist:${login}`);
 
-const preferences = (login: string) => ({
-  partition: partition(login),
-  preload: path.join(import.meta.dirname, 'page.cjs'),
-  sandbox: true,
-  contextIsolation: true,
-  nodeIntegration: false,
-});
+const inPage = { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false };
+const preferences = (login: string) => ({ partition: partition(login), ...inPage });
 
-/** Decides where links go: the same site stays, the rest is for the browser */
+/** Decides where links go: into a tab, or to the browser if that is what somebody wants */
 function guard(to: Dockyard, wc: WebContents, home: () => string): void {
-  wc.setWindowOpenHandler(({ url, disposition }) => {
+  wc.setWindowOpenHandler(({ url, disposition, postBody }) => {
     const web = /^https?:/.test(url);
+    const same = url === 'about:blank' || (web && sameSite(url, home()));
+    const at = disposition === 'new-window' ? null : to.tabs.place(wc);
+    const behind = disposition === 'background-tab';
+    if (at && same && !postBody) return { action: 'allow', outlivesOpener: true, overrideBrowserWindowOptions: { webPreferences: inPage }, createWindow: (o) => to.tabs.adopt(at, url, (o as { webContents?: WebContents }).webContents, behind) };
     // A window that a page opens itself is mostly for signing in, and has to answer the page
-    if (url === 'about:blank' || (web && (disposition === 'new-window' || sameSite(url, home())))) {
-      return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, webPreferences: { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false } } };
+    if (same || (web && disposition === 'new-window')) {
+      return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, webPreferences: inPage } };
     }
-    if (opensOutside(url)) void shell.openExternal(url);
+    if (web && at) to.tabs.follow(at, url, behind);
+    else if (opensOutside(url)) void shell.openExternal(url);
     return { action: 'deny' };
   });
   wc.on('did-create-window', (child) => {
@@ -153,6 +165,8 @@ function guard(to: Dockyard, wc: WebContents, home: () => string): void {
     guard(to, child.webContents, home);
   });
 }
+
+const short = (text: string) => { const t = text.replace(/\s+/g, ' ').trim(); return (t.length > 30 ? `${t.slice(0, 28)}…` : t).replaceAll('&', '&&'); };
 
 async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMenuParams): Promise<void> {
   const at = to.state.off.includes('fill') || !/^https?:/.test(p.pageURL) ? null : await placeOf(wc, p.frame);
@@ -162,10 +176,12 @@ async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMen
   const items: MenuItemConstructorOptions[] = [];
   for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => wc.replaceMisspelling(word) });
   if (p.misspelledWord) items.push({ label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
+  const tabs = to.tabs.on && /^https?:/.test(p.linkURL) ? to.tabs.placeOf(wc) : null;
+  if (tabs) items.push({ label: 'Open link in a tab', click: () => void to.tabs.follow(tabs, p.linkURL, true) }, ...(tabs.secret ? [] : [{ label: 'Open link in a private tab', click: () => void to.tabs.follow(tabs, p.linkURL, false, true) }]));
   if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: 'Open link in your browser', click: () => void shell.openExternal(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, ...(later && /^https?:/.test(p.linkURL) ? [{ label: 'Read this link later', click: () => to.reads.keep(wc, p.linkURL, p.linkText) }] : []), { type: 'separator' });
   if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Copy image', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Save image', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
-  else if (p.selectionText.trim()) items.push({ role: 'copy' });
+  else if (p.selectionText.trim()) items.push({ role: 'copy' }, ...(to.tabs.on ? [{ label: `Search ${ENGINES[to.state.browse.engine][0]} for “${short(p.selectionText)}”`, click: () => to.tabs.search(wc, p.selectionText) }] : []));
   else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) }, ...(later && /^https?:/.test(p.pageURL) ? [{ label: 'Read this page later', click: () => to.reads.keep(wc, wc.getURL(), wc.getTitle()) }] : []), ...(page && !to.state.off.includes('source') ? [{ label: 'View source', click: () => to.windowOf(page.id)?.tell('command', 'source') }] : []));
   if (at) items.push(...fillMenu(to, wc, p.frame, at));
   if (p.isEditable && to.keeper.keeps && /^https?:/.test(p.pageURL)) { const mine = await to.keeper.menuOf(wc); if (wc.isDestroyed()) return; if (mine.length) items.push({ type: 'separator' }, ...mine); }
@@ -200,8 +216,9 @@ function prepare(to: Dockyard, login: string): Session {
 
   s.setPermissionCheckHandler((_, what, from, d) => {
     if (FINE.has(what)) return true;
-    if (what === 'media') return to.state.allowed[key(origin(from), d.mediaType === 'video' ? 'camera' : 'microphone')] === true;
-    return to.state.allowed[key(origin(from), what)] === true;
+    const allowed = to.answers(login);
+    if (what === 'media') return allowed[key(origin(from), d.mediaType === 'video' ? 'camera' : 'microphone')] === true;
+    return allowed[key(origin(from), what)] === true;
   });
 
   s.setPermissionRequestHandler((wc, what, done, d) => {

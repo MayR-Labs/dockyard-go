@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { RATIO } from '../shared/model.ts';
-import type { AppView, FindResult, PassView, ReadView, Size, Toast, WorkspaceView } from '../shared/view.ts';
+import type { AppView, FindResult, PassView, ReadView, Size, TabView, Toast, WorkspaceView } from '../shared/view.ts';
 import { hostOf } from '../shared/web.ts';
 import { DevBar } from './dev.tsx';
 import { AskBar } from './pass.tsx';
@@ -44,10 +44,12 @@ export interface Safe { v: PassView; key: (app: string) => void; unlock: (app: s
 
 /** What a page to read has above it, in place of what is for apps */
 export interface Reading { done: boolean; finish: () => void; close: () => void }
+/** What a browser tab has there */
+export interface Tabbing { secret: boolean; address: () => void; keep: () => void; later: (() => void) | null; close: () => void }
 /** Whose source is shown, and what else a pane can open */
 export interface More { source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void }
 
-function Pane({ read, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; more: More; dev: Dev | null; safe: Safe; a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
+function Pane({ read, tab, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; tab?: Tabbing; more: More; dev: Dev | null; safe: Safe; a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
   const live = a.awake && !a.failed && !away;
   const source = live && more.source === a.id;
   const [room, hole] = useRoom();
@@ -61,10 +63,15 @@ function Pane({ read, more, dev, safe, a, side, focus, split, roomy, bar, grow, 
         <button aria-label="Back" title="Back" disabled={!a.back} onClick={() => void act('back', a.id)}><Icon name="back" /></button>
         {roomy && <button aria-label="Forward" title="Forward" disabled={!a.forward} onClick={() => void act('forward', a.id)}><Icon name="forward" /></button>}
         <button aria-label={a.loading && live ? 'Stop' : 'Reload'} title={a.loading && live ? 'Stop' : 'Reload'} onClick={() => void act(a.loading && live ? 'stop' : 'reload', a.id)}><Icon name={a.loading && live ? 'stop' : 'reload'} /></button>
-        <div class="title grow cut"><b>{a.name}</b>{a.label && <span style={{ marginLeft: '8px' }}>{a.label}</span>}{roomy && !finding && <span style={{ marginLeft: '14px', color: 'var(--ink2)' }}>{hostOf(a.address)}</span>}</div>
+        {tab ? <button class="address_ grow" title={`Go somewhere else ${keysFor('address')}`} aria-label={`Address: ${a.address}`} onClick={tab.address}>{tab.secret && <span class="mask"><Icon name="lock" />Private</span>}<b>{hostOf(a.address)}</b>{!finding && <span class="cut">{a.name}</span>}</button> : <div class="title grow cut"><b>{a.name}</b>{a.label && <span style={{ marginLeft: '8px' }}>{a.label}</span>}{roomy && !finding && <span style={{ marginLeft: '14px', color: 'var(--ink2)' }}>{hostOf(a.address)}</span>}</div>}
         {finding && live && <FindBar a={a} result={result} close={endFind} />}
         {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
-        {read ? <>
+        {tab ? <>
+          {tab.later && <button aria-label="Read this page later" title="Keep it for later, and close the tab" onClick={tab.later}><Icon name="note" /></button>}
+          <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
+          {!tab.secret && <button class="read_ done" title="It stays in the list, with its login" onClick={tab.keep}><Icon name="plus" />Keep as app</button>}
+          <button aria-label="Close this tab" title={`Close ${keysFor('closeTab')}`} onClick={tab.close}><Icon name="close" /></button>
+        </> : read ? <>
           <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
           <button class={`read_ ${read.done ? 'done' : ''}`} aria-pressed={read.done} title={read.done ? 'Put it back on the list' : 'It is done, and its tab closes'} onClick={read.finish}><Icon name="check" />{read.done ? 'Read' : 'Mark as read'}</button>
           <button aria-label="Close this page" title="Close it. It stays on the list" onClick={read.close}><Icon name="close" /></button>
@@ -80,7 +87,7 @@ function Pane({ read, more, dev, safe, a, side, focus, split, roomy, bar, grow, 
         ) : (
           <div class="says">
             {a.offline ? <h2>{a.name} needs the internet</h2> : a.failed ? <h2>{a.name} can’t be shown</h2> : <><span style={{ color: 'var(--accentInk)' }}><Moon size={72} /></span><h2>{full(a)} is asleep</h2></>}
-            <p>{a.offline ? 'This computer is offline. The page comes back by itself once there is a connection.' : a.failed ?? 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.'}</p>
+            <p>{a.offline ? 'This computer is offline. The page comes back by itself once there is a connection.' : a.failed ?? (tab ? 'Its page is closed to free memory.' : 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.')}</p>
             <button class="main" onClick={() => void act(a.failed ? 'reload' : 'wake', a.id)}>{a.failed ? 'Try again' : `Wake ${a.name}`}</button>
             {a.offline && more.play && <button class="calm" onClick={more.play}>Play a game while you wait</button>}
           </div>
@@ -89,6 +96,9 @@ function Pane({ read, more, dev, safe, a, side, focus, split, roomy, bar, grow, 
     </section>
   );
 }
+
+/** A browser tab */
+export const TabPane = ({ a, tab, more, dev, safe, finding, result, endFind }: { a: TabView; tab: Tabbing; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) => <main><Pane tab={tab} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={() => {}} settings={() => {}} /></main>;
 
 /** A page to read, in a tab of its own */
 export const ReadPane = ({ a, read, more, dev, safe, finding, result, endFind }: { a: ReadView; read: Reading; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) => <main><Pane read={read} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={() => {}} settings={() => {}} /></main>;

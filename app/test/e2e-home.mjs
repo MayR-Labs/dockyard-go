@@ -91,7 +91,7 @@ await step('the weather of a chosen place, and a calendar, open from the corner'
   await ui.key('Escape', 'Escape', 27);
 });
 await step('⌘K writes a task down, and Home comes first where it should', async () => {
-  await click('Go to or do anything');
+  await click('Go to, find or do anything');
   await until(() => ui.run(`document.activeElement?.getAttribute('role') === 'combobox'`), 'the field');
   await ui.type('call the bank');
   await until(() => ui.run(`document.querySelector('.hit.on')?.textContent.includes('Add the task')`), 'the task');

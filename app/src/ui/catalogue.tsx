@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { Mine, NewApp } from '../shared/model.ts';
 import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
-import type { View, WorkspaceView } from '../shared/view.ts';
+import type { TabView, View, WorkspaceView } from '../shared/view.ts';
 import data from '../shared/catalogue.json';
 import { useMe } from './saved.ts';
 import { act, focusOnce, full, Icon, Panel, Tile } from './parts.tsx';
@@ -86,19 +86,20 @@ export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView
 }
 
 /** Asks which login to use. Only when there is something to choose. */
-export function Adding({ v, w, e, close, make, added }: { v: View; w: WorkspaceView; e: Entry; close: () => void; make: (m: Partial<Mine>) => void; added: () => void }) {
+export function Adding({ v, w, e, keep, close, make, added }: { /** The tab that becomes an app */ keep?: TabView | undefined; v: View; w: WorkspaceView; e: Entry; close: () => void; make: (m: Partial<Mine>) => void; added: () => void }) {
   const [label, setLabel] = useState('');
-  const [login, setLogin] = useState<string | null>(null);
+  const [login, setLogin] = useState<string | null>(() => (keep && v.workspaces.some((x) => x.apps.some((a) => a.login === keep.login)) ? keep.login : null));
   const same = v.workspaces.flatMap((x) => x.apps).filter((a) => sameSite(a.url, e.url)).filter((a, i, all) => all.findIndex((b) => b.login === a.login) === i).slice(0, 4);
   const add = () => {
     const from: NewApp = { name: e.name, url: e.url, color: e.color, category: e.category, ...(e.art ? { art: e.art } : {}), label, ...(login ? { login } : {}) };
     close();
-    void act('addApp', from).then(added);
+    void (keep ? act('keepTab', keep.id, from) : act('addApp', from)).then(added);
   };
   const choice = (id: string | null, name: string, text: string) => <button key={id ?? 'own'} class={`login ${login === id ? 'on' : ''}`} aria-pressed={login === id} onClick={() => setLogin(id)}><b>{name}</b><small>{text}</small></button>;
   return (
-    <Panel name={`Add ${e.name}`} place="middle" close={close} dim>
-      <div class="row" style={{ gap: '14px' }}><Tile app={e} size={46} /><h2 class="cut" style={{ fontSize: '24px' }}>Add {e.name}</h2></div>
+    <Panel name={`${keep ? 'Keep' : 'Add'} ${e.name}`} place="middle" close={close} dim>
+      <div class="row" style={{ gap: '14px' }}><Tile app={e} size={46} /><h2 class="cut" style={{ fontSize: '24px' }}>{keep ? 'Keep' : 'Add'} {e.name}</h2></div>
+      {keep && <p class="lead">The tab becomes an app of {w.name}. It stays in the list, tells you what is new, and in most cases you stay signed in.</p>}
       <label for="acct">What do you call this one? <span style={{ fontWeight: 400, color: 'var(--ink2)' }}>You can leave it empty</span></label>
       <input id="acct" data-first class="field" value={label} maxLength={40} placeholder="billing" onInput={(x) => setLabel(x.currentTarget.value)} onKeyDown={(x) => x.key === 'Enter' && add()} />
       {same.length > 0 && (
@@ -108,8 +109,8 @@ export function Adding({ v, w, e, close, make, added }: { v: View; w: WorkspaceV
           {same.map((a) => choice(a.login, `The same as ${full(a)}`, 'You are signed in already, if you are there.'))}
         </>
       )}
-      {e.category === 'Any web address' && <button class="calm" style={{ margin: '12px 0 0 -16px' }} onClick={() => make({ url: e.url, name: e.name })}>Give it a name and an icon first</button>}
-      <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={add}>Add to {w.name}</button></div>
+      {!keep && e.category === 'Any web address' && <button class="calm" style={{ margin: '12px 0 0 -16px' }} onClick={() => make({ url: e.url, name: e.name })}>Give it a name and an icon first</button>}
+      <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={add}>{keep ? 'Keep it' : 'Add'} {keep ? 'in' : 'to'} {w.name}</button></div>
     </Panel>
   );
 }

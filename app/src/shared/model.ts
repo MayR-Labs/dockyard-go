@@ -4,6 +4,8 @@
 import { type Doc, type Pic, readDocs, readPics } from './docs.ts';
 import { readGames, small } from './games/index.ts';
 import { type Home, type Jot, type Me, newHome, newMe, readHome, readJots, readMe } from './home.ts';
+import { type Lock, readLocks } from './lock.ts';
+import { type Browse, readBrowse, readTabs, type SavedTab, USUAL_BROWSE } from './tabs.ts';
 import { type Days, readDays, readRules, type Rules, USUAL_RULES } from './timer.ts';
 import { art, bool, cleanName, color, id, isColor, isId, list, newId, num, oneOf, rec, str, within } from './read.ts';
 
@@ -54,16 +56,16 @@ export interface Workspace {
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
 
 /** What can be in the bar at the top. The person chooses which, and in which order. */
-export const PINS = { home: 'Home', timer: 'Pomodoro', tasks: 'Tasks', jots: 'Notes', later: 'Read later', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
+export const PINS = { home: 'Home', timer: 'Pomodoro', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
 export type Pin = keyof typeof PINS;
 export const USUAL_PINS: readonly Pin[] = ['timer', 'tasks', 'jots', 'later', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
 /** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
-export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', timer: 'Pomodoro and focus mode', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
+export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', timer: 'Pomodoro and focus mode', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
 export type Tool = keyof typeof TOOLS;
 export const isTool = (x: string): x is Tool => Object.hasOwn(TOOLS, x);
 /** The tool that a button of the bar, or a command, belongs to */
-export const toolOf = (x: string): Tool | null => (x === 'focus' ? 'timer' : x === 'key' ? 'pass' : isTool(x) ? x : null);
+export const toolOf = (x: string): Tool | null => (x === 'focus' ? 'timer' : x === 'key' ? 'pass' : x === 'address' ? 'tabs' : isTool(x) ? x : null);
 
 export interface Look {
   mode: Mode;
@@ -132,6 +134,11 @@ export interface Saved {
   loose: Record<string, number>;
   /** Ads: whether they are blocked on this computer, and the apps that may show them */
   ads: { on: boolean; trackers: boolean; except: string[] };
+  /** The tabs that are open in each workspace. They, and how they behave, belong to this computer */
+  tabs: Record<string, SavedTab[]>;
+  browse: Browse;
+  /** The profiles that open only with a PIN or a password */
+  locks: Record<string, Lock>;
   /** They have been asked who they are and what they like */
   welcomed: boolean;
   /** Goes up with every sync, to tell that this file and the one about the sync belong together */
@@ -197,7 +204,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, kit: {}, docs: [], pics: [], loose: {}, mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, kit: {}, docs: [], pics: [], loose: {}, mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
 }
 
 // ---------- finding things ----------
@@ -406,7 +413,7 @@ export function readState(raw: unknown): Saved {
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
   const resting = Object.fromEntries(Object.entries(rec(from.resting)).filter((e): e is [string, number] => /^[a-z0-9]{6,32}$/.test(e[0]) && num(e[1], 0) > 0 && !used.has(e[0]) && !trash.includes(e[0])));
   const kit = Object.fromEntries(Object.entries(rec(from.kit)).filter(([k, x]) => /^[a-z]{2,12}$/.test(k) && small(x)).slice(0, 40));
-  return { version: 1, kit, docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
+  return { version: 1, kit, docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
 }
 
 export const MAX_MINE = 200;

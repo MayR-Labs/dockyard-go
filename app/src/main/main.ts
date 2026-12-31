@@ -72,6 +72,8 @@ function start(): void {
     if (!w || e.senderFrame !== e.sender.mainFrame) throw new Error('Not for this page');
     const all = actions(dockyard, w) as unknown as Record<string, (...a: unknown[]) => unknown>;
     if (!Object.hasOwn(all, name)) throw new Error(`There is no ${name}`);
+    // Whatever a locked window asks for, it gets no more than this
+    if (dockyard.locks.is(w.profile) && !['ready', 'layout', 'unlock', 'openProfile', 'focusPage', 'quit'].includes(name)) throw new Error('This profile is locked');
     return all[name]!(...args);
   });
   const page = (run: (p: NonNullable<ReturnType<Dockyard['pageOf']>>, ...a: never[]) => void) => (e: Electron.IpcMainEvent, ...a: unknown[]) => {
@@ -131,6 +133,7 @@ function start(): void {
   let ended = false;
   app.on('will-quit', (e) => {
     store.flush();
+    dockyard.tabs.history.flush();
     const clean = dockyard.keeper.end();
     if (ended || (!clean && !dockyard.sync.on)) return;
     // A copied password leaves the clipboard, and what was changed in the last seconds goes to the other computers. That takes a moment, and never long

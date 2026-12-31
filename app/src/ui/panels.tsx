@@ -7,7 +7,7 @@ import { act, ago, ArtField, Choice, full, Icon, type Item, Keys, keysFor, Menu,
 
 type Close = { close: () => void };
 
-export function Profiles({ v, close }: { v: View } & Close) {
+export function Profiles({ v, close, lock }: { v: View; lock: () => void } & Close) {
   const [name, setName] = useState('');
   const [editing, edit] = useState<string | null>(null);
   const create = () => {
@@ -20,12 +20,13 @@ export function Profiles({ v, close }: { v: View } & Close) {
       <div class="profile" style={{ background: p.paint, color: p.on }}>
         <button class="go" onClick={() => { close(); void act('openProfile', p.id); }}>
           <span aria-hidden="true" class="round" style={{ width: '40px', height: '40px', background: '#fff', color: p.solid, fontSize: '18px' }}>{[...p.name][0]?.toUpperCase()}</span>
-          <span class="grow"><b class="cut">{p.name}</b><small class="cut">{p.workspaces.join(', ')}</small></span>
+          <span class="grow"><b class="cut">{p.name}</b><small class="cut">{p.locked ? 'Locked' : p.workspaces.join(', ')}</small></span>
           <small>{p.badge ? `${p.badge} new` : p.id === v.profile.id ? 'This window' : p.isOpen ? 'Open' : ''}</small>
         </button>
         <button class="edit" aria-label={`Change ${p.name}`} aria-expanded={editing === p.id} onClick={() => edit(editing === p.id ? null : p.id)}><Icon name="edit" /></button>
       </div>
-      {editing === p.id && (
+      {editing === p.id && p.locked && <p class="hint">Open its window and unlock it first.</p>}
+      {editing === p.id && !p.locked && (
         <div class="row" style={{ marginTop: '8px' }}>
           <span class="grow"><label class="gone" for={`p-${p.id}`}>Name of the profile</label><NameField id={`p-${p.id}`} value={p.name} save={(n) => void act('renameProfile', p.id, n)} /></span>
           <button class="stop" disabled={v.profiles.length === 1} onClick={() => void act('removeProfile', p.id)}>Delete</button>
@@ -38,6 +39,7 @@ export function Profiles({ v, close }: { v: View } & Close) {
       <h2>Profiles</h2>
       <p class="lead">Each has its own window, workspaces, logins and colour.</p>
       <div style={{ marginTop: '14px' }}>{v.profiles.map(line)}</div>
+      <button class="calm soft_ lock_" onClick={lock}><Icon name="lock" />{v.lock.on ? `The lock of ${v.profile.name}` : `Lock ${v.profile.name} with a PIN`}</button>
       <label for="new-profile">New profile</label>
       <div class="row">
         <input id="new-profile" class="field" value={name} maxLength={40} placeholder="Freelance" onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />

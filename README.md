@@ -49,7 +49,9 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **😴 Sleep.** An app that is out of view for a while is closed, which gives its memory back. A click wakes it, still signed in. You choose after how long, or never.
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
 - **🪟 Split view** shows two apps side by side, and each workspace remembers its own.
-- **⌨️ ⌘K** goes to any app or workspace and runs the common commands.
+- **⌨️ ⌘K** goes to any app or workspace, runs the common commands, and finds what you wrote: notes, tasks, documents and more.
+- **🌐 Browser tabs** for all that isn't an app. A link opens under your apps, with the login of the app that it belongs to, and closes by itself when nobody looks at it for a day. `⌘L` goes to an address or searches. [docs/tabs.md](docs/tabs.md).
+- **🔒 A lock** for a profile, with a PIN or a password. [docs/lock.md](docs/lock.md) says what it protects.
 - **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Hold `⌘` and scroll on it, or pinch, to change the size of the icons. Right-click it for the rest: a slider for that size, the count of apps that are awake, and the bar above the page. Each profile has its own.
 - **🧷 A top bar of your own.** Pomodoro, tasks, notes, the typing test, games and more. Right-click it to choose which are there, and drag them into the order you like.
 - **🎨 Themes**: light, dark or your system's, eight colours, and twelve gradients or two colours of your own.
@@ -138,15 +140,17 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 
 | Key | What it does |
 | :-- | :-- |
-| `⌘K` | Go to or do anything. `⌘Enter` there opens an app in a split |
+| `⌘K` | Go to, find or do anything. `⌘Enter` there opens an app in a split |
 | `⌘1` to `⌘9` | Go to an app of this workspace. Hold `⌘` to see the numbers |
 | `⌥⌘1` to `⌥⌘9` | Go to a workspace. `Alt+1` to `Alt+9` on Windows and Linux. Hold them to see the numbers |
 | `⌥⌘0` | Home. `Alt+0` |
+| `⌘L`, `⌘W`, `⌘⇧T` | Go to an address or search, close the tab, bring back the last closed one |
+| `⌥⌘X` | Lock this profile. `Alt+X` |
 | `⌘J` | The app you were in before |
-| `⌥⌘N`, `⌥⌘K`, `⌥⌘T`, `⌥⌘F` | Notes, tasks, the Pomodoro, focus mode. `Ctrl+Shift+J`, `K`, `T`, `F` |
+| `⌥⌘N`, `⌥⌘K`, `⌥⌘T`, `⌥⌘F` | Notes, tasks, the Pomodoro, focus mode. `Ctrl+Shift+J`, `Ctrl+Shift+K`, `Alt+T`, `Ctrl+Shift+F` |
 | `⌥⌘S`, `⌥⌘I` | Screenshot, inspect. `Ctrl+Shift+X`, `I` |
 | `⌥⌘G`, `⌥⌘Y`, `⌥⌘C` | Games, the typing test, the calculator. `Ctrl+Shift+G`, `Y`, `U` |
-| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app |
+| `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app or tab |
 | `⌘T`, `⌘N` | Add an app, new workspace |
 | `⌘\`, `⌘;` | Split view, and go to its other side |
 | `⌥⌘L`, `⌥⌘U` | Read this page later, view its source. `Alt+L`, `Alt+U` |

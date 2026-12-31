@@ -1,6 +1,7 @@
 // What the window is told, and what it can ask for
 
 import type { Look, Mine, SavedApp, Tool } from './model.ts';
+import type { Browse } from './tabs.ts';
 import type { Held } from './held.ts';
 import type { Rules, Run } from './timer.ts';
 
@@ -22,11 +23,14 @@ export interface AppView extends SavedApp {
 
 /** A page to read later, while it is open: a tab, and not an app */
 export interface ReadView extends AppView { task: string; workspace: string; done: boolean }
+/** A browser tab. It is under the apps of its workspace */
+export interface TabView extends AppView { secret: boolean }
 
 export interface WorkspaceView {
   id: string;
   name: string;
   apps: AppView[];
+  tabs: TabView[];
   open: string | null;
   second: string | null;
   side: 0 | 1;
@@ -36,7 +40,7 @@ export interface WorkspaceView {
   homeFirst: boolean;
 }
 
-export interface ProfileLine { id: string; name: string; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number }
+export interface ProfileLine { id: string; name: string; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number; locked: boolean }
 
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
@@ -67,7 +71,15 @@ export interface View {
   pass: PassView;
   /** A newer Dockyard, if there is one */
   news: { on: boolean; version: string | null };
+  /** How tabs behave on this computer */
+  browse: Browse;
+  /** While it is locked, nothing else of the profile is told */
+  lock: LockView;
+  weekly: WeeklyView;
 }
+export interface LockView { on: boolean; locked: boolean; /** Only digits */ pin: boolean; minutes: number; /** No other guess is taken before this */ until: number }
+/** The backup that makes itself. `offer`: they haven't set it up, and could be asked. `late`: it hasn't worked for more than a week */
+export interface WeeklyView { on: boolean; dir: string; last: number; next: number; bad: string; late: boolean; logins: boolean; passwords: boolean; busy: boolean; offer: boolean }
 /**
  * Passwords. `stale` means that the sync got a new key and these didn't, `apart` that they have another password or recovery key than it,
  * `left` that some are under a password from before, `deleted` that some were deleted elsewhere in the last month, and `lost` that this were many at once
@@ -121,7 +133,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'fresh';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'fresh';
 
 export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean }
 
@@ -131,6 +143,8 @@ export interface Bridge {
   act(name: string, ...args: unknown[]): Promise<unknown>;
   onView(run: (v: View) => void): void;
   onCommand(run: (c: Command) => void): void;
+  /** A tab that has to come to the front */
+  onShow(run: (id: string) => void): void;
   onToast(run: (t: Toast) => void): void;
   onFind(run: (r: FindResult) => void): void;
   /** A round is over */

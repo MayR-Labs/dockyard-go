@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Edge, ICON, iconSize, type Look, ROOM, WIDTH, widthFor } from '../shared/model.ts';
 import type { Held } from '../shared/held.ts';
-import type { AppView, View, WorkspaceView } from '../shared/view.ts';
-import { act, beside as besideOf, full, keysFor, Moon, Nth, type Point, Tile } from './parts.tsx';
+import type { AppView, TabView, View, WorkspaceView } from '../shared/view.ts';
+import { act, beside as besideOf, full, Icon, keysFor, Moon, Nth, type Point, Tile } from './parts.tsx';
 import { put, useSort } from './sort.ts';
 
 /** Follows the pointer from where it went down, until it is let go or Escape puts everything back */
@@ -48,6 +48,9 @@ interface Props {
   /** Something is in place of the pages, so none of them is on */
   covered: boolean;
   home: boolean;
+  /** The tab that is in front in place of the apps */
+  tab: string | null;
+  tabs: { open: (id: string) => void; make: () => void; menu: (id: string, at: Point) => void };
   goHome: () => void;
   narrow: boolean;
   open: (id: string) => void;
@@ -62,7 +65,7 @@ interface Props {
   dragging: (on: boolean) => void;
 }
 
-export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, beside, add, menu, held, layout, dragging }: Props) {
+export function AppList({ v, w, catalogue, covered, home, tab, tabs, goHome, narrow, open, beside, add, menu, held, layout, dragging }: Props) {
   const look = v.profile.look;
   const [to, setTo] = useState<Edge | null>(null);
   const [px, setPx] = useState<number | null>(null);
@@ -70,7 +73,7 @@ export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, 
   const wasMoved = useRef(false);
   const nav = useRef<HTMLElement>(null);
   useEffect(() => () => cancel.current?.(), []);
-  useEffect(() => list.current?.querySelector('.app.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [w.open, w.second, w.side, look.list, look.names, look.icon]);
+  useEffect(() => list.current?.querySelector('.app.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [w.open, w.second, w.side, tab, look.list, look.names, look.icon]);
 
   const seen = w.apps.filter((a) => !(v.focusing && a.away));
   const { box: list, grab } = useSort<HTMLDivElement>({
@@ -148,6 +151,17 @@ export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, 
     e.preventDefault();
     void act('moveApp', id, w.id, i + by);
   };
+  /** A tab is smaller than an app, and has its own way to close */
+  const small = Math.max(16, Math.round(tile * 0.7));
+  const page = (t: TabView) => {
+    const tip = `${t.name}${t.secret ? ', private' : ''}`;
+    return (
+      <span key={t.id} class={`app page ${t.id === tab ? 'on' : ''}`} onAuxClick={(e) => { if (e.button === 1) void act('closeTab', t.id); }} onContextMenu={(e) => tabs.menu(t.id, besideOf(e, look.list))}>
+        <button class="open_" aria-label={`Tab ${tip}`} aria-current={t.id === tab} title={tip} onClick={() => tabs.open(t.id)}><Tile app={t} size={small} />{names && <span class="name cut">{t.name}</span>}{t.secret && <i class="mask" title="Private"><Icon name="lock" /></i>}</button>
+        {names && <button class="shut_" aria-label={`Close the tab ${t.name}`} title={`Close ${keysFor('closeTab')}`} onClick={() => void act('closeTab', t.id)}><Icon name="close" /></button>}
+      </span>
+    );
+  };
   const empty = (e: Event) => !(e.target as HTMLElement).closest('.app, .idle');
 
   return (
@@ -171,6 +185,11 @@ export function AppList({ v, w, catalogue, covered, home, goHome, narrow, open, 
           );
         })}
         <button class={`app ${catalogue ? 'on' : ''}`} aria-label="Add an app" title={names ? '' : 'Add an app'} onClick={add}><span class="plus" aria-hidden="true" style={{ width: `${tile}px`, height: `${tile}px`, borderRadius: `${Math.round(tile / 4)}px`, fontSize: `${Math.round(tile * 0.56)}px` }}>+</span>{names && <span class="name">Add an app</span>}</button>
+        {!v.off.includes('tabs') && <>
+          <hr class="split_" />
+          {w.tabs.map(page)}
+          <button class="app page_new" aria-label="Open a page" title={`Go to an address or search ${keysFor('address')}`} onClick={tabs.make}><span class="spot" aria-hidden="true" style={{ width: `${names ? small : tile}px`, height: `${small}px` }}><Icon name="web" /></span>{names && <span class="name">Open a page</span>}</button>
+        </>}
       </div>
       <div class="foot">
         {names && look.count && w.apps.length > 0 && !(flat && narrow) && <><div class="count">{awake} awake, {w.apps.length - awake} asleep</div><button class="idle" onClick={() => void act('sleepIdle')}>Sleep apps not in view</button></>}

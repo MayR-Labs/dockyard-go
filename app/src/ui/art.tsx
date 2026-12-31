@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'fill' | 'ads' | 'pass' | 'later' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -32,6 +32,11 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <path d="M5 16a5 5 0 0 1 5-5h12c5 0 8.500 1.800 10 5 1.500-3.200 5-5 10-5h12a5 5 0 0 1 5 5v31a5 5 0 0 1-5 5H42c-5 0-8 1-10 3.500C30 53 27 52 22 52H10a5 5 0 0 1-5-5Z" fill={on('v1')} />
     <path d="M10 15h12.500c5 0 8 2 9.500 5.500V50c-2.500-2.200-6-3-10-3H10Z" fill={on('v2')} /><path d="M54 15H41.500c-5 0-8 2-9.500 5.500V50c2.500-2.200 6-3 10-3h12Z" fill="#fff" /><path d="M32 20.500V50" stroke="#a9c4e6" stroke-width="1.600" />
     <path d="M15 24h11M15 31h11M15 38h7" stroke="#7fa3d1" stroke-width="2.800" stroke-linecap="round" /><path d="M39 11h11v23.500l-5.500-4.300-5.500 4.300Z" fill={on('v3')} /><Shine d="M40.500 12.400h8" />
+  </>,
+  tabs: <>
+    <G id="w1" a="#a5b4fc" b="#4338ca" /><G id="w2" a="#fff" b="#dfe6ff" up /><G id="w3" a="#5eead4" b="#0f7f9c" /><Ground y={58} r={23} />
+    <path d="M6 18a8 8 0 0 1 8-8h13a5 5 0 0 1 4.700 3.300L33 17h17a8 8 0 0 1 8 8v22a8 8 0 0 1-8 8H14a8 8 0 0 1-8-8Z" fill={on('w1')} /><path d="M35 14.500a4.500 4.500 0 0 1 4.300-4.500H46a5 5 0 0 1 4.700 3.300l.8 1.700Z" fill="#818cf8" /><Shine d="M14 11.400h12" />
+    <rect x="11" y="22" width="42" height="28" rx="5" fill={on('w2')} /><circle cx="32" cy="36" r="11.500" fill={on('w3')} /><path d="M20.500 36h23M32 24.500c6.500 6.500 6.500 16.500 0 23M32 24.500c-6.500 6.500-6.500 16.500 0 23" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.900" /><Shine d="M25 28.500a10 10 0 0 1 7-2.600" o={0.7} />
   </>,
   source: <>
     <G id="u1" a="#6ee7b7" b="#0b7285" /><Ground y={56} r={24} /><rect x="5" y="10" width="54" height="44" rx="10" fill={on('u1')} /><Shine d="M15 11.200h34" /><rect x="10" y="20" width="44" height="29" rx="6" fill="#062f3a" fill-opacity=".78" />

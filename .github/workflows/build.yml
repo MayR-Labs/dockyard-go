@@ -188,7 +188,7 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           node node_modules/electron/install.js
-          for t in e2e-sync e2e-join e2e-fill; do
+          for t in e2e-sync e2e-join e2e-fill e2e-tabs e2e-lock; do
             echo "== $t"
             xvfb-run -a node "test/$t.mjs" "$(node -p 'require("electron")')" dist
           done

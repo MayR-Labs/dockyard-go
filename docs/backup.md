@@ -8,6 +8,8 @@
 
 **Passwords too** puts your [passwords](passwords.md) in the file, if you keep any. They stay locked inside it as well, so they need the password that they have at that moment, or your recovery key. When you bring them back they come beside those that are there, and none is replaced.
 
+Tabs that are open, and the locks of profiles, are not in a backup. A profile that has a lock keeps it when you bring one back.
+
 **Bring one back** shows what is in a backup, and only then replaces what is in Dockyard. Your own photos that are there already stay. The list from before is kept beside the new one, as `dockyard.json.before-restore-…`:
 
 | System | Folder |
@@ -18,7 +20,19 @@
 
 If [sync](sync.md) is on, bringing back a backup turns it off on this computer. Otherwise old things would replace newer ones on your other computers. Connect it again afterwards, and choose what counts.
 
-### The file
+## Every week, by itself
+
+**More → Backup → Every week** asks for a folder and a password once. Dockyard makes the first backup at once, and then one a week. If the computer was off on that day, it is made the next time Dockyard runs. The best folder is one that isn't only on this computer: in iCloud Drive, Google Drive or Dropbox, or on another disk.
+
+- After five days with Dockyard, it offers this to you, unless you have [sync](sync.md) or set it up already. “Not now” waits two weeks, and “Don't ask again” is final.
+- The files are called `Dockyard weekly, <computer>, <date>.dockyard-backup`. The last six of this computer are kept, and older ones are deleted. Nothing else in the folder is touched.
+- Each one is read back before it takes its place, so that a broken file never counts.
+- If the folder isn't there, such as a disk that isn't connected, Dockyard tries again every hour. After nine days without a backup it tells you.
+- While another profile is [locked](lock.md), it can't be set up. Once it is, it backs up all profiles, also locked ones: the file is encrypted.
+
+So that it doesn't have to ask for the password each week, Dockyard keeps the key that was made from it, not the password itself. That is in `weekly.json`, in Dockyard's folder, which only your account can read. On Windows it is encrypted for your account too. Whoever has that file and a backup can open the backup, but they would have to be in your account, where the same things are anyway.
+
+## The file
 
 It is made of standard parts, so you can open your own without Dockyard:
 

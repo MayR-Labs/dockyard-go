@@ -4,6 +4,8 @@
 
 Every app you add gets a login of its own: its own cookies, storage and cache. That is why two Gmails can be signed in to two accounts. When you add a second app of a site you already have, Dockyard asks whether it should share that login instead. A login is only shared inside a profile.
 
+[Tabs](tabs.md) use the login of the app that has the same site. All others share one login, and private tabs have one that is only in memory.
+
 **Sign out**, in the settings of an app, deletes everything the site kept on this computer under that login. Apps that share it are signed out too, and Dockyard says which.
 
 ## Where they are

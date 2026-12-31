@@ -66,7 +66,7 @@ await step('split view shows two, and the divider answers the keyboard', async (
   await ui.shot('split');
 });
 await step('⌘K finds an app, and Escape closes it', async () => {
-  await click('Go to or do anything');
+  await click('Go to, find or do anything');
   await until(() => ui.run(`document.activeElement?.getAttribute('role') === 'combobox'`), 'the field');
   await ui.type('sec');
   await until(() => ui.run(`document.querySelector('.hit.on')?.textContent.includes('second')`), 'the app');
