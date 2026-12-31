@@ -14,7 +14,7 @@ import { allGone, fromRecords, toChanges } from '../passwords/carry.ts';
 import { VaultError } from '../passwords/vault.ts';
 import { writeSafely } from '../store.ts';
 import { type Address, certificateOf, explain, isCertificate, readAddress, type Trust, Trouble } from './address.ts';
-import { Box, KDF, newKey, newRecovery, readRecovery, tells, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from './crypto.ts';
+import { Box, KDF, newKey, newRecovery, readHint, readRecovery, tells, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from './crypto.ts';
 import { FORMAT, KeyChanged, type Row, type Shelf, signAt, trailed, type Vault, within } from './db/shelf.ts';
 
 /** What this computer needs to get in. It is only in a file that no other user of the computer can read */
@@ -365,6 +365,7 @@ export class Sync {
   get url(): string { return this.#secret?.url ?? ''; }
   get on(): boolean { return this.#secret !== null; }
   get epoch(): number { return this.#secret?.epoch ?? 0; }
+  get hint(): string { return this.#secret?.hint ?? ''; }
 
   #explained(e: unknown, a?: Address): Trouble {
     if (e instanceof WrongKey) return new Trouble('login', e.message);
@@ -416,7 +417,7 @@ export class Sync {
     if (password.length < SHORTEST) throw new Trouble('other', `Use at least ${SHORTEST} characters. A few words are easy to remember and hard to guess.`);
     if (tells(hint, password)) throw new Trouble('other', 'The hint gives the password away. Everyone who can open the database can read the hint.');
   }
-  readonly #hint = (h: string) => h.replace(/\s+/g, ' ').trim().slice(0, 120);
+  readonly #hint = readHint;
 
   /** The first computer. It gives back the recovery key, which is shown once and is nowhere else */
   async make(password: string, hint: string, computer: string): Promise<{ recovery: string }> {
@@ -431,7 +432,7 @@ export class Sync {
     let done: (() => void) | null = null;
     try {
       if (await shelf.look()) throw new Trouble('other', 'Somebody was first: there is a Dockyard in that database now.');
-      if (passwords) done = await this.#to.keeper.vault.ready({ password, code: recovery, sync: 1, row: rowOf(v), same: true });
+      if (passwords) done = await this.#to.keeper.vault.ready({ password, hint: v.hint, code: recovery, sync: 1, row: rowOf(v), same: true });
       await shelf.create(v);
     } catch (e) {
       this.#to.keeper.vault.undecided();
@@ -494,7 +495,7 @@ export class Sync {
     if (lock && lock !== 'gone') { if (vault.differs(lock)) { this.#openToo(); await vault.adopt(lock, d.text); } return; }
     this.#openToo();
     if (d.recovery) throw new Trouble('other', 'Go back and type the password this time, not the recovery key. Your passwords here get the same one.');
-    (await vault.ready({ password: d.text, sync: d.vault.epoch }))();
+    (await vault.ready({ password: d.text, hint: d.vault.hint, sync: d.vault.epoch }))();
   }
 
   /** And then becomes one with it: `join` keeps what is here too, `replace` doesn't */
@@ -619,7 +620,7 @@ export class Sync {
     await this.#fresh(async (shelf, v, key) => {
       const w = await wrap(key, password, v.vault, v.epoch, KDF);
       const next = { ...w, recovery: v.recovery, hint: this.#hint(hint) };
-      const done = passwords ? await this.#to.keeper.vault.ready({ password, sync: v.epoch, row: rowOf(next), same: !this.apart }) : null;
+      const done = passwords ? await this.#to.keeper.vault.ready({ password, hint: next.hint, sync: v.epoch, row: rowOf(next), same: !this.apart }) : null;
       await shelf.rewrap(v.epoch, next);
       s.hint = next.hint;
       await this.#told(shelf, done);
@@ -670,7 +671,7 @@ export class Sync {
         const w = await wrap(key, password, v.vault, epoch);
         const shut = wrapRecovery(key, recovery, v.vault, epoch);
         const row = rowOf({ salt: w.salt, recovery: shut });
-        const done = vault.state === 'open' ? await vault.readyNew(password, recovery, epoch, row).catch(() => null) : null;
+        const done = vault.state === 'open' ? await vault.readyNew(password, recovery, epoch, row, this.#hint(hint)).catch(() => null) : null;
         if (await this.#read(shelf, this.#box(), v)) continue;
         const box = new Box(key, v.vault, epoch);
         const all = Object.entries(r.kept.records).map(([k, x]) => ({ key: k, rec: x, rev: r.kept.revs[k] ?? 0 }));

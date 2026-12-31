@@ -1,0 +1,14 @@
+# Invoices
+
+**Tools → Invoices** makes invoices, quotes, proforma invoices, receipts and credit notes, and saves them as PDFs.
+
+- **Your business**: name, address, logo, tax ID, and how to pay you. You can have several businesses, each with its own numbers.
+- **Look**: eight templates, any colour, 9 typefaces, A4 or Letter, the size of the logo, a title and a line at the bottom of your own, and a stamp when it is paid. The next one begins with the look, the currency and the taxes of the last.
+- **Totals**: each line and each tax is rounded by itself, the way it stands on the paper, with the digits of the currency: none for yen, three for dinars. A tax may be below zero, for one that is held back.
+- **How far it is**: draft, sent or paid. What was sent and is past its day is marked as late, and the sum still to come is below the list, for each currency.
+
+If you change your address or logo, the invoices in Dockyard change with it, also earlier ones. A PDF that you saved stays as it is, so keep the PDF of what you sent.
+
+They are kept on your computer, not encrypted, as your notes are. With [sync](sync.md) they go to your other computers, locked like all the rest, and a [backup](backup.md) has them too.
+
+Dockyard doesn't send invoices and doesn't take payments. Rules for invoices differ from country to country, so check what has to be on yours.

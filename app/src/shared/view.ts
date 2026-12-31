@@ -84,7 +84,7 @@ export interface WeeklyView { on: boolean; dir: string; last: number; next: numb
  * Passwords. `stale` means that the sync got a new key and these didn't, `apart` that they have another password or recovery key than it,
  * `left` that some are under a password from before, `deleted` that some were deleted elsewhere in the last month, and `lost` that this were many at once
  */
-export interface PassView { state: 'none' | 'locked' | 'open' | 'newer' | 'broken'; count: number; minutes: number; left: number; nevers: number; lost: number; deleted: number; synced: boolean; stale: boolean; apart: boolean; asks: PassAsk[] }
+export interface PassView { state: 'none' | 'locked' | 'open' | 'newer' | 'broken'; /** What reminds them of the password, if they gave one */ hint: string; count: number; minutes: number; left: number; nevers: number; lost: number; deleted: number; synced: boolean; stale: boolean; apart: boolean; asks: PassAsk[] }
 /** Whether to keep what somebody signed in with. The password itself isn't told */
 export interface PassAsk { app: string; site: string; user: string; /** Dockyard made it */ made: boolean; /** There is one for that name */ change: boolean }
 /** `old` means that new lists couldn't be had, and those from before are used */
@@ -133,7 +133,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'fresh';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'fresh';
 
 export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean }
 

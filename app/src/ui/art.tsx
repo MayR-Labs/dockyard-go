@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -136,6 +136,31 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="e1" a="#fff" b="#dfeaf5" up /><G id="e2" a="#60d394" b="#0f8a57" up /><G id="e3" a="#5b8cff" b="#1d3fb8" /><G id="e4" a="#ffc64a" b="#f08c00" up /><Ground r={22} />
     <rect x="6" y="10" width="46" height="44" rx="9" fill="#a9bed3" /><rect x="6" y="8" width="46" height="44" rx="9" fill={on('e1')} /><rect x="13" y="32" width="6.500" height="13" rx="2.200" fill={on('e4')} /><rect x="23" y="25" width="6.500" height="20" rx="2.200" fill={on('e2')} /><path d="m13 24 8-7 6 4 9-8" fill="none" stroke="#1d3fb8" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
     <path d="m48 46 8 8" stroke="#172b6b" stroke-width="7" stroke-linecap="round" /><circle cx="41" cy="37" r="12.500" fill={on('e3')} /><circle cx="41" cy="37" r="8.600" fill="#e8f3ff" /><path d="m37 37 3 3 5.500-6" fill="none" stroke="#0f8a57" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><Shine d="M32 31.500a10.500 10.500 0 0 1 6.500-5" o={0.7} />
+  </>,
+  preview: <>
+    <G id="p1" a="#fff" b="#dfeaf5" up /><G id="p2" a="#7dd3fc" b="#2563eb" up /><G id="p3" a="#4ade80" b="#0f8a57" /><Ground r={22} />
+    <rect x="6" y="9" width="44" height="45" rx="9" fill="#a9bed3" /><rect x="6" y="7" width="44" height="45" rx="9" fill={on('p1')} /><rect x="11" y="12" width="34" height="19" rx="5" fill={on('p2')} /><circle cx="19" cy="18.500" r="3" fill="#fde68a" /><path d="m11 28 9-7 7 5 6-5 12 8v-1a5 5 0 0 1-5 3H16a5 5 0 0 1-5-3z" fill="#fff" fill-opacity=".85" />
+    <path d="M13 37h22M13 44h13" stroke="#64748b" stroke-width="3.200" stroke-linecap="round" /><circle cx="47" cy="45" r="12" fill={on('p3')} /><path d="M41.500 48.500c.5-5 3.500-6.500 9-6.500M47.500 38.500l3.500 3.500-3.500 3.500" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+  </>,
+  convert: <>
+    <G id="v1" a="#ffc64a" b="#f0780b" /><G id="v2" a="#34d3c1" b="#0b6f74" /><Ground r={22} />
+    <circle cx="23" cy="25" r="18" fill={on('v1')} /><Shine d="M10.500 18a14.500 14.500 0 0 1 12.500-8.500" w={1.8} /><path d="M23 15v20M28 18.500c-1.500-1.600-9.500-2.500-9.500 2 0 4.800 10 2.300 10 7.200 0 4.600-8.500 4-10.500 1.600" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" />
+    <circle cx="43" cy="41" r="16.500" fill="#fff" /><circle cx="43" cy="41" r="14.500" fill={on('v2')} /><path d="M43 32.500V41l6 3.500" fill="none" stroke="#fff" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round" />
+  </>,
+  image: <>
+    <G id="k1" a="#c4b5fd" b="#6d28d9" /><G id="k2" a="#fff" b="#eee7ff" up /><G id="k3" a="#4ade80" b="#0f8a57" up /><Ground r={22} />
+    <rect x="6" y="9" width="47" height="42" rx="9" fill={on('k1')} /><Shine d="M15 10.200h29" /><rect x="11" y="14" width="37" height="32" rx="5" fill={on('k2')} /><circle cx="21" cy="23" r="4" fill="#ffb648" /><path d="m11 42 11-12 8 8 6-6 12 11a5 5 0 0 1-5 3H16a5 5 0 0 1-5-4z" fill={on('k3')} />
+    <path d="M60 60H47M60 60V47M60 60 47.500 47.500" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M59 59H48.500M59 59V48.500M59 59 48 48" stroke="#4c1d95" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  </>,
+  bills: <>
+    <G id="n1" a="#fff" b="#e4ebf2" up /><G id="n2" a="#38bdf8" b="#0b5f78" /><G id="n3" a="#4ade80" b="#0f8a57" /><Ground r={19} />
+    <path d="M12 8a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v47l-6-4.500-6 4.500-6-4.500-6 4.500-6-4.500-6 4.500z" fill={on('n1')} stroke="#a9bed3" stroke-width="1.200" /><rect x="17" y="10" width="11" height="9" rx="3" fill={on('n2')} /><path d="M35 12h8M37 17h6" stroke="#94a3b8" stroke-width="2.600" stroke-linecap="round" />
+    <path d="M18 26h14M18 32h10M18 38h12M40 26h3M40 32h3M40 38h3" stroke="#64748b" stroke-width="2.800" stroke-linecap="round" /><circle cx="48" cy="44" r="11.500" fill={on('n3')} /><path d="m42.500 44.500 4 4 7-8" fill="none" stroke="#fff" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round" />
+  </>,
+  devkit: <>
+    <G id="h1" a="#475569" b="#0f172a" /><G id="h2" a="#fb923c" b="#dc2626" /><Ground r={22} />
+    <path d="M23 18v-4a6 6 0 0 1 6-6h6a6 6 0 0 1 6 6v4" fill="none" stroke="#7f1d1d" stroke-width="5" /><rect x="6" y="16" width="52" height="39" rx="9" fill={on('h2')} /><Shine d="M15 17.200h34" /><rect x="6" y="31" width="52" height="24" rx="9" fill={on('h1')} />
+    <path d="m21 37-6 6 6 6M43 37l6 6-6 6M35 36l-6 14" fill="none" stroke="#7dd3fc" stroke-width="3.600" stroke-linecap="round" stroke-linejoin="round" /><rect x="27.500" y="27" width="9" height="7" rx="2.500" fill="#ffd23f" />
   </>,
   fill: <>
     <G id="f1" a="#ffb3d1" b="#db2777" /><G id="f2" a="#fff7c2" b="#ffc42e" /><Ground r={22} /><rect x="7" y="12" width="44" height="43" rx="9" fill={on('f1')} /><Shine d="M16 13.200h26" />

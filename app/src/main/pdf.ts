@@ -2,13 +2,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents } from 'electron';
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
+import { MOST_BILLS, readBill, readBrand } from '../shared/bills.ts';
+import { small } from '../shared/games/index.ts';
 import * as m from '../shared/model.ts';
 import { PAPERS, readPrint, readPrinters, toPaper, toPdf } from '../shared/print.ts';
-import { newId } from '../shared/read.ts';
+import { kindOf } from '../shared/images.ts';
+import { list, newId, rec } from '../shared/read.ts';
+import { type Signature, viewOf } from '../shared/signs.ts';
 import { palette } from '../shared/theme.ts';
 import type { Dockyard } from './dockyard.ts';
 import { freeName } from './page.ts';
 import { get, stopAll, visit } from './seo.ts';
+import { lockSign, openSign, relockSign, room as roomFor } from './signs.ts';
 
 const SCHEME = 'dockyard-pdf';
 const BIGGEST = 400_000_000;
@@ -26,6 +31,10 @@ const ROOMS = {
   docs: { title: 'Markdown', width: 1280, height: 860 },
   data: { title: 'Data', width: 1160, height: 800 },
   seo: { title: 'SEO audit', width: 1240, height: 860 },
+  preview: { title: 'Link preview', width: 1180, height: 860 },
+  image: { title: 'Image tools', width: 1140, height: 780 },
+  bills: { title: 'Invoices', width: 1320, height: 880 },
+  devkit: { title: 'Developer kit', width: 1120, height: 780 },
 } as const;
 export type Room = keyof typeof ROOMS;
 interface Open { win: BrowserWindow; room: Room; file: string | null; /** What it opens in place of a file */ data: { name: string; data: Uint8Array } | null; saved: string | null; dirty: boolean; /** The page that goes on paper, and what it is called */ paper: { from: WebContents; name: string } | null; made: Uint8Array | null; /** The page that is looked at, and the login it has */ look: { url: string; app: string; partition: string } | null }
@@ -88,6 +97,17 @@ export class Rooms {
       return keep(o, `${stem(name)} (edited).pdf`, data);
     });
     ipcMain.handle('pdf:show', (e) => { const { saved } = of(e); if (saved) shell.showItemInFolder(saved); });
+
+    // ---------- signatures ----------
+    const answer = async (f: () => unknown) => { try { return await f(); } catch (x) { return { error: x instanceof Error ? x.message : 'That didn’t work.' }; } };
+    const signs = () => this.#to.state.signs.map(viewOf);
+    const signOf = (id: unknown) => { const x = this.#to.state.signs.find((y) => y.id === id); if (!x) throw new Error('It isn’t here any more.'); return x; };
+    const writeSigns = (all: Signature[]) => { this.#to.state.signs = all; this.#to.store.save(); return signs(); };
+    ipcMain.handle('sign:list', (e) => { of(e, 'pdf'); return signs(); });
+    ipcMain.handle('sign:keep', (e, name: unknown, ink: unknown, password: unknown, hint: unknown) => { of(e, 'pdf'); return answer(async () => { roomFor(this.#to.state.signs); const s = await lockSign(String(name), ink, String(password), String(hint)); return writeSigns([...this.#to.state.signs, s]); }); });
+    ipcMain.handle('sign:open', (e, id: unknown, password: unknown) => { of(e, 'pdf'); return answer(() => openSign(signOf(id), String(password))); });
+    ipcMain.handle('sign:change', (e, id: unknown, old: unknown, password: unknown, hint: unknown) => { of(e, 'pdf'); return answer(async () => { const s = await relockSign(signOf(id), String(old), String(password), String(hint)); return writeSigns(this.#to.state.signs.map((x) => (x.id === s.id ? s : x))); }); });
+    ipcMain.handle('sign:remove', (e, id: unknown) => { of(e, 'pdf'); return writeSigns(this.#to.state.signs.filter((x) => x.id !== id)); });
 
     // ---------- on paper ----------
     const page = (o: Open): WebContents => {
@@ -161,13 +181,13 @@ export class Rooms {
       return true;
     });
     ipcMain.handle('docs:pdf', async (e, name: unknown) => {
-      const o = of(e, 'docs', 'seo');
+      const o = of(e, 'docs', 'seo', 'bills');
       o.win.setBackgroundColor('#ffffff'); // it is under the page on paper too
       const made = await e.sender.printToPDF({ printBackground: true, preferCSSPageSize: true, generateTaggedPDF: true, generateDocumentOutline: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
       o.saved = null;
       return keep(o, `${fileBase(String(name))}.pdf`, made);
     });
-    ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs', 'seo'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
+    ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs', 'seo', 'bills'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
     ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown) => {
       const o = of(e, 'docs', 'seo', 'data');
       if (!['html', 'md', 'csv'].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
@@ -175,10 +195,10 @@ export class Rooms {
       return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
     });
     ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { const o = of(e, 'docs', 'seo', 'data'); if (o.room === 'data') return clipboard.writeText(String(text)); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
-    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data'); if (/^(https?|mailto):/i.test(String(url))) void shell.openExternal(String(url)); });
+    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview'); if (/^(https?|mailto):/i.test(String(url))) void shell.openExternal(String(url)); });
     // ---------- the SEO audit ----------
-    ipcMain.handle('seo:start', (e) => { const { look } = of(e, 'seo'); return { url: look?.url ?? '', app: look?.app ?? '' }; });
-    ipcMain.handle('seo:get', (e, url: unknown, from: unknown, how: unknown) => { of(e, 'seo'); return get(String(url), String(from), how === 'head' || how === 'picture' ? how : 'page'); });
+    ipcMain.handle('seo:start', (e) => { const { look } = of(e, 'seo', 'preview'); return { url: look?.url ?? '', app: look?.app ?? '' }; });
+    ipcMain.handle('seo:get', (e, url: unknown, from: unknown, how: unknown) => { of(e, 'seo', 'preview'); return get(String(url), String(from), how === 'head' || how === 'picture' ? how : 'page'); });
     ipcMain.handle('seo:visit', (e, url: unknown, signed: unknown) => {
       const { look } = of(e, 'seo');
       // The login goes only to the site that it belongs to
@@ -186,7 +206,7 @@ export class Rooms {
       if (signed && !own) throw new Error('Your login isn’t for this site');
       return visit(String(url), own ? look.partition : null);
     });
-    ipcMain.handle('seo:stop', (e) => { of(e, 'seo'); stopAll(); });
+    ipcMain.handle('seo:stop', (e) => { of(e, 'seo', 'preview'); stopAll(); });
     ipcMain.handle('seo:keep', (e, title: unknown, text: unknown) => {
       of(e, 'seo', 'data');
       if (String(text).length > MOST.text) throw new Error('It is too long');
@@ -196,6 +216,33 @@ export class Rooms {
       this.arrived();
       this.open('docs');
     });
+    // ---------- invoices ----------
+    const bills = () => ({ bills: state().bills, brands: state().brands });
+    const putIn = <T extends { id: string }>(all: T[], x: T, most: number): T[] => { const next = all.some((y) => y.id === x.id) ? all.map((y) => (y.id === x.id ? x : y)) : [...all, x]; if (next.length > most) throw new Error('There are too many'); return next; };
+    ipcMain.handle('bills:load', (e) => { of(e, 'bills'); return bills(); });
+    ipcMain.handle('bills:save', (e, raw: unknown) => { of(e, 'bills'); state().bills = putIn(state().bills, readBill(raw), MOST_BILLS.bills); this.#to.store.save(); });
+    ipcMain.handle('bills:brand', (e, raw: unknown) => { of(e, 'bills'); state().brands = putIn(state().brands, readBrand(raw), MOST_BILLS.brands); this.#to.store.save(); });
+    ipcMain.handle('bills:remove', (e, id: unknown) => { of(e, 'bills'); state().bills = state().bills.filter((x) => x.id !== id); this.#to.store.save(); return bills(); });
+    ipcMain.handle('bills:unbrand', (e, id: unknown) => { of(e, 'bills'); if (state().bills.some((x) => x.brand === id)) throw new Error('It has invoices'); state().brands = state().brands.filter((x) => x.id !== id); this.#to.store.save(); return bills(); });
+    // ---------- pictures ----------
+    /** One goes to the Downloads. Many go into a folder of their own there */
+    ipcMain.handle('image:save', async (e, raw: unknown) => {
+      const o = of(e, 'image');
+      const files = list(raw).slice(0, 200).map(rec).map((f) => ({ name: path.basename(String(f.name).replace(/[/\\:]/g, '-')), data: f.data }));
+      if (!files.length || files.some((f) => !(f.data instanceof Uint8Array) || f.data.length > BIGGEST || !/^[^.].*\.(jpg|png|webp)$/.test(f.name) || !['jpeg', 'png', 'webp'].includes(kindOf(f.data)))) throw new Error('Not a picture');
+      o.saved = null;
+      if (files.length === 1) return keep(o, files[0]!.name, files[0]!.data as Uint8Array);
+      const dir = freeName(electron.getPath('downloads'), 'Pictures');
+      await fs.promises.mkdir(dir);
+      for (const f of files) await fs.promises.writeFile(path.join(dir, f.name), f.data as Uint8Array, { flag: 'wx' });
+      o.saved = dir;
+      return path.basename(dir);
+    });
+    ipcMain.handle('image:copy', (e, png: unknown) => { of(e, 'image'); if (!(png instanceof Uint8Array) || kindOf(png) !== 'png') throw new Error('Not a picture'); return clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]); });
+    // ---------- the other tools ----------
+    ipcMain.handle('room:kit', (e) => state().kit[of(e).room] ?? null);
+    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
+    ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
     ipcMain.handle('room:close', (e) => of(e).win.close());
   }
 
@@ -210,9 +257,9 @@ export class Rooms {
 
   open(room: Room = 'pdf', what: { file?: string; data?: Open['data']; paper?: Open['paper']; look?: Open['look'] } = {}): void {
     // There is one of these, because two windows would write over each other
-    if (room === 'draw' || room === 'docs') for (const x of this.#open.values()) if (x.room === room) { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
+    if (room === 'draw' || room === 'docs' || room === 'bills' || room === 'devkit' || room === 'image') for (const x of this.#open.values()) if (x.room === room) { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
     // One is enough for what is printed
-    if (room === 'print' || room === 'seo') for (const x of this.#open.values()) if (x.room === room) x.win.close();
+    if (room === 'print' || room === 'seo' || room === 'preview') for (const x of this.#open.values()) if (x.room === room) x.win.close();
     const { title, width, height } = ROOMS[room];
     const win = new BrowserWindow({
       width, height, minWidth: 640, minHeight: 480, title: `${title}, Dockyard`, autoHideMenuBar: true, backgroundColor: '#e9ebea',
@@ -233,7 +280,7 @@ export class Rooms {
     win.on('page-title-updated', (e) => e.preventDefault());
     let left: 'asked' | 'saved' | null = null;
     win.on('close', (e) => {
-      if ((room === 'docs' || room === 'draw') && left !== 'saved') {
+      if ((room === 'docs' || room === 'draw' || room === 'bills') && left !== 'saved') {
         // These save by themselves, and what was done in the last moment has to be kept too. A page that hangs isn't waited for
         e.preventDefault();
         if (left) return;
@@ -252,14 +299,14 @@ export class Rooms {
       e.preventDefault();
       this.#to.quitting = false;
     });
-    win.on('closed', () => { this.#open.delete(id); if (room === 'seo') stopAll(); });
+    win.on('closed', () => { this.#open.delete(id); if (room === 'seo' || room === 'preview') stopAll(); });
     void wc.loadURL(`${SCHEME}://app/${room}.html`);
   }
 
   /** Closes what shows a page of a profile that is locked now */
   leave(is: (wc: WebContents) => boolean): void { for (const o of [...this.#open.values()]) if (o.paper && !o.paper.from.isDestroyed() && is(o.paper.from)) o.win.destroy(); }
   /** Something came from another computer */
-  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs') o.win.webContents.send('docs:tell', 'changed'); }
+  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills') o.win.webContents.send('docs:tell', 'changed'); }
   /** ⌘P in one of them */
   print(win: BrowserWindow): void { win.webContents.send('docs:tell', 'print'); }
 

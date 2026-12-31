@@ -149,7 +149,7 @@ export class Dockyard {
       w.fresh();
     }
     this.changed(true);
-    if (JSON.stringify([old.docs, old.pics.length]) !== JSON.stringify([next.docs, next.pics.length])) this.rooms.arrived();
+    if (JSON.stringify([old.docs, old.pics.length, old.bills, old.brands]) !== JSON.stringify([next.docs, next.pics.length, next.bills, next.brands])) this.rooms.arrived();
   }
 
   // ---------- windows ----------

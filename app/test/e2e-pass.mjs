@@ -72,6 +72,7 @@ await step('a place for them is made, and the recovery key is shown once', async
   await click('Begin');
   await field('#s-one', PASSWORD);
   await field('#s-two', PASSWORD);
+  await field('#s-hint', 'What the comic says');
   await click('Lock them with it');
   await until(async () => (await text()).includes('Keep your recovery key'), 'the key');
   await ui.key('Escape', 'Escape', 27);
@@ -199,6 +200,7 @@ await step('locked with the screen, and the key above the page unlocks it and go
   await until(async () => (await text()).includes('That isn’t the password'), 'a no');
   await ui.shot('pass-locked');
   await ui.run(`document.querySelector('#s-word').select()`);
+  assert.ok((await text()).includes('Your hint: What the comic says'), 'the hint');
   await ui.type(PASSWORD);
   await ui.key('Enter', 'Enter', 13, 0, '\r');
   await until(async () => (await value('[name=pass]')) === SECRET, 'the password');

@@ -30,7 +30,7 @@ var doctorCmd = &cobra.Command{
 			return err
 		}
 		line := func(name, text string) { fmt.Fprintf(cmd.OutOrStdout(), "%-10s %s\n", name, text) }
-		line("Command", fmt.Sprintf("%s, with Electron %s", Version, electron.Version))
+		line("Command", fmt.Sprintf("%s, with engine %s", Version, electron.Version))
 		if a == nil {
 			line("App", "not made yet. Run `dockyard`")
 		} else {
@@ -38,7 +38,7 @@ var doctorCmd = &cobra.Command{
 			if !a.Current(Version) {
 				state = "older than this command. Run `dockyard`"
 			}
-			line("App", fmt.Sprintf("%s, with Electron %s, %s", a.Made, a.Electron, state))
+			line("App", fmt.Sprintf("%s, with engine %s, %s", a.Made, a.Electron, state))
 			line("", fmt.Sprintf("%s (%s)", a.At, size(a.At)))
 		}
 		line("Data", fmt.Sprintf("%s (%s)", data, size(data)))

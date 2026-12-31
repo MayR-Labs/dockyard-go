@@ -346,6 +346,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const url = x?.contents.getURL() ?? '';
       to.rooms.open('seo', { look: x && /^https?:/.test(url) ? { url, app: own(id!).app.name, partition: partition(own(id!).app.login) } : null });
     },
+    /** A window for a tool that needs nothing from a page */
+    room(what: string) { if (what === 'image' || what === 'bills' || what === 'devkit') to.rooms.open(what); },
+    preview(id?: string) {
+      const url = (id ? page(id) : null)?.contents.getURL() ?? '';
+      to.rooms.open('preview', { look: /^https?:/.test(url) ? { url, app: '', partition: '' } : null });
+    },
     /** The form that was clicked last, or the only one there is */
     fill(id: string) { const x = page(id); if (x) void fill(to, x.contents, x.contents.focusedFrame, true); },
     /** On paper, or as a PDF. It opens with a picture of how it will be */
@@ -645,12 +651,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     passMade: (kind: string) => to.keeper.made(kind === 'words' ? 'words' : 'characters'),
-    passMake: (password: string) => to.keeper.answer(() => to.keeper.make(String(password))),
+    passMake: (password: string, hint = '') => to.keeper.answer(() => to.keeper.make(String(password), String(hint))),
     passUnlock: (text: string) => to.keeper.answer(() => to.keeper.unlock(String(text))),
     passUnlockOld: (text: string) => to.keeper.answer(async () => { if (!(await to.keeper.vault.unlockOld(String(text)))) throw new Error('None of them opens with that.'); return true; }),
     passLock: () => to.keeper.vault.lock(),
     passState: () => to.keeper.view(),
-    passPassword: (password: string) => to.keeper.answer(() => to.keeper.password(String(password))),
+    passPassword: (password: string, hint = '') => to.keeper.answer(() => to.keeper.password(String(password), String(hint))),
     passRecovery: () => to.keeper.answer(() => to.keeper.recovery()),
     passRenew: (password: string) => to.keeper.answer(() => to.keeper.renew(String(password))),
     passMinutes: (n: number) => to.keeper.vault.minutesTo(Number(n)),

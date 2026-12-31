@@ -201,7 +201,10 @@ const names = new Intl.DisplayNames('en', { type: 'currency' });
 const named = (c: string) => { try { return names.of(c) ?? c; } catch { return c; } };
 const FIRST: Record<string, [string, string]> = { money: ['USD', 'NGN'], length: ['m', 'ft'], weight: ['kg', 'lb'], heat: ['c', 'f'], area: ['m2', 'ft2'], volume: ['l', 'gal'], speed: ['kmh', 'mph'], time: ['h', 'min'], data: ['gb', 'mb'], energy: ['kwh', 'j'], power: ['kw', 'hp'], pressure: ['bar', 'psi'], angle: ['deg', 'rad'] };
 const POPULAR = ['USD', 'EUR', 'GBP', 'NGN', 'GHS', 'KES', 'ZAR', 'CAD', 'AUD', 'CNY', 'INR', 'JPY', 'AED', 'BRL', 'XOF'];
-function Units({ k, set, copy }: Props) {
+/** What the units need, for the converter that has them too */
+export const readUnits = (x: { kind: string; pairs: Kept['pairs'] }): UnitsKept => ({ kind: isIn(KINDS, x.kind) ? x.kind : 'money', pairs: x.pairs, tape: [], memory: 0 });
+type UnitsKept = Pick<Kept, 'kind' | 'pairs' | 'tape' | 'memory'>;
+export function Units({ k, set, copy }: { k: UnitsKept; set: (x: Partial<Pick<Kept, 'kind' | 'pairs'>>) => void; copy: Props['copy'] }) {
   const [rates, setRates] = useState<Rates | null | 'asking'>('asking');
   const [text, setText] = useState('1');
   const money = k.kind === 'money';

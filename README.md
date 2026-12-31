@@ -67,7 +67,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
-- **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, also from a photo of it without the paper, and arrange their pages. Dockyard saves a copy.
+- **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, also from a photo of it without the paper, and kept for the next time [behind a password](docs/signatures.md), and arrange their pages. Dockyard saves a copy.
 - **🔖 Read later**: keep any link or page as a task. It opens in a tab of its own, and marking it as read finishes the task.
 - **🔎 View source** of any page, as it was sent or as it is now, tidied up and searchable.
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
@@ -78,6 +78,11 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🛡️ Ad blocking**, if you turn it on, with open lists and without a server: fewer ads and trackers in every app but those you except.
 - **🧪 Fake data for forms**: fill the form you are building with a believable person, in one click.
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
+- **🌍 A converter** for units, currencies and time zones, with the hours of all your places side by side.
+- **💼 An invoice maker**: invoices, quotes and receipts from eight templates, with your logo and colours, in any currency, as a PDF. [docs/invoices.md](docs/invoices.md).
+- **🖼️ Image tools**: make pictures smaller, cut, turn and convert them, many at once, and take out where they were made.
+- **🛠️ A developer kit**: tokens, Base64, JSON, patterns, hashes, IDs, times, cron, colours and comparing. It all stays on your computer.
+- **🔗 A link preview**: how a link looks on WhatsApp, X, LinkedIn, Slack and others, and which tags are missing.
 - **🧾 A data viewer** for CSV, TSV, JSON, XML, YAML, TOML and Markdown: tables to sort and search, trees with the path of each value, and pages that are easy to read. On a page, for a download, or for any file of yours.
 - **🔑 Passwords**, if you want: kept when you sign in, filled in with one click, and only on the exact site. They are locked with a key that only you have, and offered to the right login of a site. [How it works](docs/passwords.md).
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
@@ -94,7 +99,13 @@ dockyard          # makes the app on your computer the first time, then opens it
 | **winget** (Windows) | `winget install MayRLabs.Dockyard` |
 | **Go** 1.26+ | `go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest` |
 
-With **Scoop** (Windows):
+On **Windows**, open PowerShell (the Windows key, then type PowerShell), paste this and press Enter. It gets [Scoop](https://scoop.sh) and Git if they aren't there, then Dockyard, and opens it. Paste it again later for a newer version:
+
+```powershell
+irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex
+```
+
+If you have **Scoop** already:
 
 ```powershell
 scoop bucket add mayr-labs https://github.com/MayR-Labs/scoop-bucket

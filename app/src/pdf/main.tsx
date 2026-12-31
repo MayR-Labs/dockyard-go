@@ -2,11 +2,13 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { cutPaper, USUAL_CUT } from '../shared/ink.ts';
 import { newId } from '../shared/read.ts';
+import type { Ink } from '../shared/signs.ts';
 import { put, useSort } from '../ui/sort.ts';
 import { bake } from './bake.ts';
 import { Drawn, even, Hold, isPlaced, type Look, lookOf, newShape, pictured, place, restyled, sizeOf, Styles, useFaces, Writing } from './items.tsx';
+import { KeepSign, Sign } from './signs.tsx';
 import { type Doc, Locked, openPdf, Paper } from './paper.tsx';
-import { type ImageItem, inkBox, type InkItem, type Item, LINE, type PageState, plan, type Point, scaled, shifted, straight, svgPath, type TextItem, turned, unturn } from './model.ts';
+import { type ImageItem, inkBox, type InkItem, type Item, LINE, type PageState, plan, type Point, scaled, shifted, straight, type TextItem, turned, unturn } from './model.ts';
 
 interface Bridge {
   ready(): Promise<{ colors: Record<string, string>; dark: boolean; mac: boolean; file: { name: string; data: Uint8Array } | null; gone: boolean }>;
@@ -135,29 +137,8 @@ function withoutPaper(c: HTMLCanvasElement, how: number, close: boolean): { src:
   return { src: ink.toDataURL('image/png'), from: whole.toDataURL('image/jpeg', 0.92), w, h };
 }
 
-/** A small field to write one's name in, with a mouse, a finger or a pen. Or a photo of it on paper */
-function Sign({ close, use, photo }: { close: () => void; use: (strokes: Point[][]) => void; photo: () => void }) {
-  const [all, setAll] = useState<Point[][]>([]);
-  const box = useRef<SVGSVGElement>(null);
-  const on = useRef(false);
-  const at = (e: PointerEvent): Point => { const r = box.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  return (
-    <div class="cover" onKeyDown={(e) => e.key === 'Escape' && close()}>
-      <section role="dialog" aria-label="Your signature" class="ask">
-        <h2>Your signature</h2>
-        <svg ref={box} class="pad" onPointerDown={(e) => { on.current = true; box.current!.setPointerCapture(e.pointerId); const p = at(e); setAll((x) => [...x, [p]]); }}
-          onPointerMove={(e) => { if (!on.current) return; const p = at(e); setAll((x) => [...x.slice(0, -1), [...x.at(-1)!, p]]); }} onPointerUp={() => { on.current = false; }} onPointerCancel={() => { on.current = false; }}>
-          <path d={svgPath(all)} fill="none" stroke="#14233b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-        <p>It is a drawing of your name, as on paper. Dockyard doesn’t keep it. Where the law or a bank asks for a digital signature with a certificate, this isn’t one.</p>
-        <div class="row"><button class="calm" onClick={() => setAll([])} disabled={!all.length}>Clear</button><button class="calm" title="A photo or a scan of it on paper. The paper is taken away" onClick={photo}>Use a photo of it</button><span class="grow" /><button class="calm" ref={(el) => { if (el && !el.dataset.once) { el.dataset.once = '1'; el.focus(); } }} onClick={close}>Cancel</button><button class="main" disabled={!all.length} onClick={() => use(all)}>Put it on the page</button></div>
-      </section>
-    </div>
-  );
-}
-
 /** What can be done with a picture: without its paper, a signature lies on the page as if it was written there */
-function Paperless({ i, cut, remove }: { i: ImageItem; cut: (i: ImageItem, how: number | null) => Promise<unknown>; remove: () => void }) {
+function Paperless({ i, cut, keep, remove }: { i: ImageItem; cut: (i: ImageItem, how: number | null) => Promise<unknown>; keep: () => void; remove: () => void }) {
   const [how, setHow] = useState(i.cut?.how ?? USUAL_CUT);
   const [busy, setBusy] = useState(false);
   const does = (x: number | null) => { setBusy(true); setTimeout(() => void cut(i, x).finally(() => setBusy(false)), 20); };
@@ -166,6 +147,7 @@ function Paperless({ i, cut, remove }: { i: ImageItem; cut: (i: ImageItem, how: 
     <div class="styles" role="group" aria-label="The picture">
       <button type="button" class={`size ${i.cut ? 'on' : ''}`} aria-pressed={Boolean(i.cut)} disabled={busy} title="For something written on paper: only the ink stays" onClick={() => does(i.cut ? null : how)}>{busy ? 'One moment' : 'Remove the paper'}</button>
       {i.cut && <label class="much">How much<input type="range" min={0} max={100} step={5} value={Math.round(how * 100)} aria-valuetext={`${Math.round(how * 100)} percent`} disabled={busy} onInput={(e) => setHow(Number(e.currentTarget.value) / 100)} onChange={(e) => does(Number(e.currentTarget.value) / 100)} /></label>}
+      {i.cut && <button type="button" class="size" disabled={busy} title="As a signature, locked with a password" onClick={keep}>Keep it for next time</button>}
       <i /><button type="button" class="icon" aria-label="Delete it" title="Delete it" onClick={remove}><Icon name="bin" /></button>
     </div>
   );
@@ -198,7 +180,7 @@ function Editor() {
   const [picked, pick] = useState<string | null>(null);
   const [writing, write] = useState<string | null>(null);
   const [now, setNow] = useState(0);
-  const [asks, setAsks] = useState<null | 'sign' | { name: string; data: Uint8Array; wrong: boolean; forbids: boolean; then: (d: Doc) => void }>(null);
+  const [asks, setAsks] = useState<null | 'sign' | { keep: Ink } | { name: string; data: Uint8Array; wrong: boolean; forbids: boolean; then: (d: Doc) => void }>(null);
   const [busy, setBusy] = useState('');
   const [says, say] = useState<{ text: string; file?: boolean } | null>(null);
   const clean = useRef(pages); // the very same list, or an empty window would count as changed and ask before it closes
@@ -231,7 +213,7 @@ function Editor() {
       then(await openPdf(name, data, password));
       setAsks(null);
     } catch (e) {
-      if (e instanceof Locked) setAsks({ name, data, wrong: Boolean(password), forbids: e.forbids || Boolean(asks && asks !== 'sign' && asks.forbids), then });
+      if (e instanceof Locked) setAsks({ name, data, wrong: Boolean(password), forbids: e.forbids || Boolean(asks && asks !== 'sign' && 'forbids' in asks && asks.forbids), then });
       else say({ text: `${name} couldn’t be opened. It may be damaged, or not a PDF.` });
     }
     setBusy('');
@@ -338,10 +320,28 @@ function Editor() {
     if (!made) return say({ text: was ? 'Nothing would be left with that much taken away.' : 'There is no paper to take away from this picture. It works for something written or drawn on paper.' });
     put({ ...plain, src: made.src, cut: { from: was?.from ?? i.src, how } });
   };
-  const signed = (strokes: Point[][]) => {
+  /** Large ones are made smaller: on paper a signature is no wider than a hand */
+  const keepCut = async (i: ImageItem) => {
+    const image = new Image();
+    image.src = i.src;
+    await image.decode();
+    const k = Math.min(1, 1000 / image.naturalWidth, 600 / image.naturalHeight);
+    const c = canvas(image.naturalWidth * k, image.naturalHeight * k);
+    c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height);
+    setAsks({ keep: { kind: 'image', src: c.toDataURL('image/png'), w: c.width, h: c.height } });
+  };
+  const signed = (ink: Ink) => {
     setAsks(null);
     if (!here) return;
     const size = docs.current[here.doc]!.sizes[here.n]!;
+    if (ink.kind === 'image') {
+      const w = Math.min(170, (80 * ink.w) / ink.h);
+      const h = (w * ink.h) / ink.w;
+      const m = middle(here);
+      const [x, y] = unturn([m[0] - w / 2, m[1] - h / 2], here.turn, size.w, size.h);
+      return add(here, { id: newId(), kind: 'image', x, y, w, h, src: ink.src, turn: here.turn });
+    }
+    const { strokes } = ink;
     const b = inkBox({ strokes, width: 0 });
     const k = Math.min(170 / Math.max(1, b.w), 70 / Math.max(1, b.h));
     const m = middle(here);
@@ -463,14 +463,15 @@ function Editor() {
             {kind !== 'pick' && (
               <Styles kind={kind} look={seen} sizes={SIZES[kind]} set={restyle}>{found && <button type="button" class="icon" aria-label="Delete it" title="Delete it" onClick={remove}><Icon name="bin" /></button>}</Styles>
             )}
-            {kind === 'pick' && found?.i.kind === 'image' && <Paperless key={found.i.id} i={found.i} cut={cut} remove={remove} />}
+            {kind === 'pick' && found?.i.kind === 'image' && <Paperless key={found.i.id} i={found.i} cut={cut} keep={() => void keepCut(found.i as ImageItem)} remove={remove} />}
             {(tool === 'draw' || tool === 'marker') && <p class="warn">To hide something for good, drawing over it isn’t enough: it stays in the file.</p>}
           </div>
           {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={() => void bridge.show()}>Show it</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}><Icon name="close" /></button></div>}
         </>
       )}
       {asks === 'sign' && <Sign close={() => setAsks(null)} use={signed} photo={() => { signs.current = true; pictures.current!.click(); }} />}
-      {asks && asks !== 'sign' && <Password name={asks.name} wrong={asks.wrong} forbids={asks.forbids} close={() => setAsks(null)} tell={(word) => void load(asks.name, asks.data, asks.then, word)} />}
+      {asks && asks !== 'sign' && 'keep' in asks && <KeepSign ink={asks.keep} close={() => setAsks(null)} done={() => { setAsks(null); say({ text: 'It is kept. Next time it is under Sign.' }); }} />}
+      {asks && asks !== 'sign' && 'then' in asks && <Password name={asks.name} wrong={asks.wrong} forbids={asks.forbids} close={() => setAsks(null)} tell={(word) => void load(asks.name, asks.data, asks.then, word)} />}
     </div>
   );
 }

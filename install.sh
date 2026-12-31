@@ -6,7 +6,7 @@
 #
 # Shared by every MayR Labs Go tool. Other ways to install:
 #   macOS, Linux: brew install mayr-labs/tap/dockyard
-#   Windows:      scoop install mayr-labs/dockyard  or  winget install MayRLabs.Dockyard
+#   Windows:      irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex  (in PowerShell)
 #   With Go:      go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest
 
 set -e
@@ -180,7 +180,7 @@ verify_installation() {
         echo "Version: ${VERSION_OUTPUT}"
         echo ""
         echo "Usage:"
-        echo "  dockyard         # Make the app on this computer, and open it"
+        echo "  dockyard         # Set Dockyard up, and open it"
         echo "  dockyard update  # See if there is a newer one"
         echo "  dockyard remove  # Delete the app. Your logins are kept"
         echo ""

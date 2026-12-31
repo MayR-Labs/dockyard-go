@@ -11,10 +11,20 @@ All notable changes to this project are documented here. The format follows
 - **Browser tabs.** Apps stay, and tabs pass. A link to another site opens in a tab under your apps, and not in another browser. `⌘L` goes to an address or searches the web, `⌘W` closes a tab and `⌘⇧T` brings it back. A page of a site that you have as an app opens with its login. Tabs that nobody looks at close after a day, or after a week, or never. “Keep as app” makes an app of one, and “Read later” puts it on your list. A private tab has none of your logins and leaves nothing behind. Links can go to your browser as before: that is under More → Browser tabs. [How it works](docs/tabs.md).
 - **`⌘K` finds what you wrote**: notes, tasks, pages to read later, documents, notifications and pages that you were on, in all workspaces of the profile.
 - **A lock for a profile**, with a PIN or a password. It locks when you press `⌥⌘X`, when nobody used it for a while, when the computer sleeps and when its window closes. A recovery key opens it if you forget the PIN. [What it protects, and what not](docs/lock.md).
+- **An invoice maker.** Invoices, quotes, receipts and credit notes from eight templates, with your logo, your colour, your typeface and your own words. It adds up discounts and taxes in any currency, remembers your customers, counts the numbers on, marks what is late, and saves a PDF. [How it works](docs/invoices.md).
+- **Image tools.** Make pictures smaller, or as small as a site asks for, cut them to a shape, turn them, and change them to JPG, PNG or WebP, many at once. They say what is hidden in a photo, such as the place where it was taken, and leave it out.
+- **A converter** for units, currencies and time zones, with the hours of all your places side by side.
+- **A developer kit**: tokens (JWT), Base64, web addresses, JSON, patterns, hashes, IDs, times, cron, text, comparing and colours. Nothing that you type leaves your computer or is kept.
+- **A link preview**: how a link looks on WhatsApp, iMessage, X, LinkedIn, Facebook, Slack, Discord and Google, what is missing, and the tags to copy.
+- **Your signature can be kept** for the next PDF, locked with a password of its own. With sync it goes to your other computers, still locked. [How it works](docs/signatures.md).
+- **A hint for the password** of your kept passwords. You see it where you unlock them, and can change it later.
+- **A script for Windows** that gets everything Dockyard needs, installs it and opens it: `irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex`.
+- **A Tools menu** in the menu bar, with all of them.
 - **A backup every week, by itself**, encrypted, in a folder that you choose. Dockyard offers it after five days, unless you have sync. It keeps the last six, reads each one back before it counts, and tells you when it doesn't work. [How it works](docs/backup.md).
 
 ### Changed
 
+- Setting up speaks of Dockyard and its engine, and no longer of Electron.
 - On Windows and Linux, the Pomodoro is on `Alt+T`, because `Ctrl+Shift+T` brings back a tab, and `Ctrl+W` closes a tab and no longer the window.
 
 ### Fixed

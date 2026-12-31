@@ -53,7 +53,7 @@ func Get(ctx context.Context, dir, goos, goarch string, p Progress) (string, err
 	t := target(goos, goarch)
 	want, ok := sums[t]
 	if !ok {
-		return "", fmt.Errorf("there is no Electron for %s on %s", goos, goarch)
+		return "", fmt.Errorf("there is no Dockyard engine for %s on %s", goos, goarch)
 	}
 	name := fmt.Sprintf("electron-v%s-%s.zip", Version, t)
 	at := filepath.Join(dir, name)
@@ -69,7 +69,7 @@ func Get(ctx context.Context, dir, goos, goarch string, p Progress) (string, err
 		os.Remove(f)
 	}
 	if err := download(ctx, releases+"/v"+Version+"/"+name, at, want, p); err != nil {
-		return "", fmt.Errorf("Electron could not be downloaded: %w", err)
+		return "", fmt.Errorf("the Dockyard engine could not be downloaded: %w", err)
 	}
 	return at, nil
 }

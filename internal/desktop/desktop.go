@@ -212,7 +212,7 @@ func assemble(goos, archive, to, version string) error {
 		unpacked = filepath.Join(filepath.Dir(to), "unpacked")
 	}
 	if err := electron.Unpack(archive, unpacked); err != nil {
-		return fmt.Errorf("Electron could not be unpacked: %w", err)
+		return fmt.Errorf("the Dockyard engine could not be unpacked: %w", err)
 	}
 	if goos == "darwin" {
 		if err := os.Rename(filepath.Join(unpacked, "Electron.app"), to); err != nil {
@@ -301,7 +301,7 @@ func dressMac(at, version string) error {
 		{plistAsks, "A site you opened in Dockyard wants to use it, such as for a call."},
 	} {
 		if !x.at.Match(b) {
-			return fmt.Errorf("this Electron describes itself in another way: no %s", x.at)
+			return fmt.Errorf("this engine describes itself in another way: no %s", x.at)
 		}
 		b = x.at.ReplaceAll(b, []byte("${1}"+strings.ReplaceAll(x.text, "$", "$$")))
 	}

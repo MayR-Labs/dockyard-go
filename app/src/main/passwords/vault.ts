@@ -4,7 +4,7 @@ import path from 'node:path';
 import { newId, num, rec, str } from '../../shared/read.ts';
 import { changed, isShort, type Listed, MOST, readSecret, type Secret, siteOf } from '../../shared/secrets.ts';
 import { writeSafely } from '../store.ts';
-import { KDF, derive, type Kdf, lock, newKey, open, padded, readRecovery, unpadded, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from '../sync/crypto.ts';
+import { KDF, derive, type Kdf, lock, newKey, open, padded, readHint, readRecovery, tells, unpadded, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from '../sync/crypto.ts';
 
 // Where the passwords are kept. docs/passwords.md says it too.
 //
@@ -33,6 +33,8 @@ export interface Lock {
   seals: Record<string, string>;
   /** The names of other passwords that these took the place of, such as after they were deleted and begun anew, and when that was decided */
   gave: Record<string, number>;
+  /** What reminds them of the password. Anyone who has the file can read it. It isn't in the print or the seals: a Dockyard from before there were hints has to get the same ones */
+  hint: string;
   /** Only here: it came with a backup, or with a Dockyard that this one left. It opens what is under it, and never counts */
   aside?: true;
 }
@@ -85,7 +87,7 @@ export function readLock(x: unknown): Lock | null {
   if (!/^[0-9a-f]{24}$/.test(str(l.vault, '')) || !/^[0-9a-f]{16}$/.test(str(l.kid, '')) || !str(l.salt, '') || !str(l.key, '') || !str(l.recovery, '') || k.name !== 'scrypt') return null;
   const gave = Object.fromEntries(Object.entries(rec(l.gave)).filter((e): e is [string, number] => /^[0-9a-f]{24}$/.test(e[0]) && Number.isInteger(e[1]) && (e[1] as number) > 0 && (e[1] as number) <= 1e14));
   const seals = Object.fromEntries(Object.entries(rec(l.seals)).filter((e): e is [string, string] => typeof e[1] === 'string'));
-  return { vault: str(l.vault, ''), epoch, kid: str(l.kid, ''), salt: str(l.salt, ''), kdf: { name: 'scrypt', N: num(k.N, 0), r: num(k.r, 0), p: num(k.p, 0) }, key: str(l.key, ''), recovery: str(l.recovery, ''), older: str(l.older, ''), sync: num(l.sync, 0), row: str(l.row, ''), at, gave, seals };
+  return { vault: str(l.vault, ''), epoch, kid: str(l.kid, ''), salt: str(l.salt, ''), kdf: { name: 'scrypt', N: num(k.N, 0), r: num(k.r, 0), p: num(k.p, 0) }, key: str(l.key, ''), recovery: str(l.recovery, ''), older: str(l.older, ''), sync: num(l.sync, 0), row: str(l.row, ''), at, gave, seals, hint: readHint(l.hint) };
 }
 const readMine = (x: unknown): Lock | null => { const l = readLock(x); return l && rec(x).aside === true ? { ...l, aside: true } : l; };
 export function readShut(x: unknown): Shut | null {
@@ -229,10 +231,16 @@ export class Vault {
   /** Entries under a key from before that nobody has given yet */
   get left(): number { return this.#state === 'open' ? [...this.#entries].filter(([id, x]) => !this.#keys.has(x.by) && !this.#open(id)).length : 0; }
 
-  #good(password: string): void { if (password.length < LEAST) throw new VaultError('short', `Use at least ${LEAST} characters. A few words are easy to remember and hard to guess.`); }
-  async #locked(key: Buffer, password: string, code: string, n: Name, older: string, sync: number, row: string, gave: Record<string, number>, after = 0): Promise<Lock> {
+  /** Seen before anything is open */
+  get hint(): string { return this.#locks[0]?.hint ?? ''; }
+
+  #good(password: string, hint = ''): void {
+    if (password.length < LEAST) throw new VaultError('short', `Use at least ${LEAST} characters. A few words are easy to remember and hard to guess.`);
+    if (tells(readHint(hint), password)) throw new VaultError('other', 'The hint gives the password away. Everyone who sits at this computer can read the hint.');
+  }
+  async #locked(key: Buffer, password: string, code: string, n: Name, older: string, sync: number, row: string, gave: Record<string, number>, hint: string, after = 0): Promise<Lock> {
     const w = await wrap(key, password, place(n), n.epoch);
-    return { vault: n.vault, epoch: n.epoch, kid: n.kid, salt: b64(w.salt), kdf: w.kdf, key: b64(w.key), recovery: b64(wrapRecovery(key, code, place(n), n.epoch)), older, sync, row, at: this.#after(after), gave, seals: {} };
+    return { vault: n.vault, epoch: n.epoch, kid: n.kid, salt: b64(w.salt), kdf: w.kdf, key: b64(w.key), recovery: b64(wrapRecovery(key, code, place(n), n.epoch)), older, sync, row, at: this.#after(after), gave, seals: {}, hint: readHint(hint) };
   }
   /** With each of these keys, as far as they are of the same vault */
   #sealed(l: Lock, keys: Map<string, Buffer>): Lock { return { ...l, seals: Object.fromEntries([...keys].filter(([by]) => by.startsWith(`${l.vault}.`)).map(([by, k]) => [by, b64(sealOf(l, k))])) }; }
@@ -240,12 +248,12 @@ export class Vault {
   #after(at: number): number { return Math.max(this.#now(), at + 1); }
 
   /** The first time. `code` is the recovery key, which is shown once and kept nowhere */
-  async make(password: string, code: string, sync = 0, row = ''): Promise<void> {
+  async make(password: string, code: string, sync = 0, row = '', hint = ''): Promise<void> {
     if (this.#state !== 'none') throw new VaultError('other', 'There is a place for passwords already.');
-    this.#good(password);
+    this.#good(password, hint);
     const key = newKey();
     const n = { vault: randomBytes(12).toString('hex'), epoch: 1, kid: newKid() };
-    const l = this.#sealed(await this.#locked(key, password, code, n, '', sync, row, Object.fromEntries(this.#buried().map((v) => [v, this.#now()]))), new Map([[byOf(n), key]]));
+    const l = this.#sealed(await this.#locked(key, password, code, n, '', sync, row, Object.fromEntries(this.#buried().map((v) => [v, this.#now()])), hint), new Map([[byOf(n), key]]));
     if (this.#state !== 'none') throw new VaultError('other', 'There is a place for passwords already.');
     this.#do(() => { this.#locks = [l]; this.#proved = idOf(l); this.#newLock = true; });
     this.#opened(new Map([[byOf(l), key]]));
@@ -495,36 +503,36 @@ export class Vault {
 
   // ---------- other keys ----------
 
-  /** Another password for the same key */
-  async password(password: string): Promise<void> { (await this.ready({ password }))(); }
+  /** Another password for the same key. The same one again with another hint is fine too */
+  async password(password: string, hint = ''): Promise<void> { (await this.ready({ password, hint }))(); }
   /** The recovery key from before is no good any more */
   async recovery(code: string): Promise<void> { (await this.ready({ code }))(); }
   /** For a computer that was lost: another key, and every entry again under it */
-  async renew(password: string, code: string, sync: number): Promise<void> { (await this.readyNew(password, code, sync))(); }
+  async renew(password: string, code: string, sync: number, hint = ''): Promise<void> { (await this.readyNew(password, code, sync, undefined, hint))(); }
 
   /**
    * The same key, locked in another way. It is made ready and written down before the sync hears of it. What comes back
    * makes it count, also if the vault has locked itself meanwhile. `row` is what the sync will have if it goes well. If
    * nobody knows whether it did, `decided` says so later. `same`: password and recovery key are both those of the sync then
    */
-  async ready(to: { password?: string; code?: string; sync?: number; row?: string; same?: boolean }): Promise<() => void> {
-    if (to.password !== undefined) this.#good(to.password);
+  async ready(to: { password?: string; /** Of that password. The one from before goes with the password from before */ hint?: string; code?: string; sync?: number; row?: string; same?: boolean }): Promise<() => void> {
+    if (to.password !== undefined) this.#good(to.password, to.hint);
     const l = this.#ready();
     const w = to.password === undefined ? null : await wrap(this.#keys.get(byOf(l))!, to.password, place(l), l.epoch);
     this.#still(l);
     const key = this.#keys.get(byOf(l))!;
-    const next: Lock = { ...l, ...(w ? { salt: b64(w.salt), kdf: w.kdf, key: b64(w.key) } : {}), ...(to.code === undefined ? {} : { recovery: b64(wrapRecovery(key, to.code, place(l), l.epoch)) }), sync: to.sync ?? l.sync, row: to.same && to.row ? to.row : '', at: this.#after(l.at) };
+    const next: Lock = { ...l, ...(w ? { salt: b64(w.salt), kdf: w.kdf, key: b64(w.key), hint: readHint(to.hint) } : {}), ...(to.code === undefined ? {} : { recovery: b64(wrapRecovery(key, to.code, place(l), l.epoch)) }), sync: to.sync ?? l.sync, row: to.same && to.row ? to.row : '', at: this.#after(l.at) };
     return this.#stage(this.#sealed(next, this.#keys), null, to.row ?? null);
   }
   /** Another key */
-  async readyNew(password: string, code: string, sync: number, row?: string): Promise<() => void> {
-    this.#good(password);
+  async readyNew(password: string, code: string, sync: number, row?: string, hint = ''): Promise<() => void> {
+    this.#good(password, hint);
     const l = this.#ready();
     const key = newKey();
     const n: Name = { vault: l.vault, epoch: l.epoch + 1, kid: newKid() };
     // Whoever has the new key may have the old ones: with them it opens what a computer that is away now locks until then
     const older = b64(lock(derive(key, 'older'), Buffer.from(JSON.stringify(Object.fromEntries([...this.#keys].filter(([k]) => k.startsWith(`${l.vault}.`)).map(([k, v]) => [k, b64(v)])))), about(byOf(n), 'older')));
-    const next = await this.#locked(key, password, code, n, older, sync, row ?? '', l.gave, l.at);
+    const next = await this.#locked(key, password, code, n, older, sync, row ?? '', l.gave, hint, l.at);
     this.#still(l);
     return this.#stage(this.#sealed(next, new Map([...this.#keys, [byOf(n), key]])), key, row ?? null);
   }

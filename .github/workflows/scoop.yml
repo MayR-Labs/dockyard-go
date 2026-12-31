@@ -38,3 +38,26 @@ jobs:
           dockyard remove
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           scoop uninstall dockyard
+
+  script:
+    name: The script for Windows
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      DOCKYARD_AS_ADMIN: 1 # this machine's user is one
+      DOCKYARD_NO_OPEN: 1
+    steps:
+      # The PowerShell that everybody has on Windows, and the line from the site
+      - name: Install
+        shell: powershell
+        run: |
+          Remove-Item Env:\SCOOP -ErrorAction SilentlyContinue
+          irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex
+          "$HOME\scoop\shims" >> $env:GITHUB_PATH
+
+      - name: Check it
+        run: dockyard doctor
+
+      - name: Again, as for a newer version
+        shell: powershell
+        run: irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex

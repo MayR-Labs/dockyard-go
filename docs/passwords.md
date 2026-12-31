@@ -22,6 +22,12 @@ Dockyard keeps your passwords only if you ask it to, locked with a key that only
 
 A [backup](backup.md) can have them too, if you tick **Passwords too**. There they stay locked, and when you bring the backup back, they come beside what you have.
 
+## Another password, and the hint
+
+**Options → Change the password or its hint** gives them another password whenever you like. The entries stay as they are. With sync on, you change it under **⋯ → Sync**.
+
+The hint is for you, for the day you don't remember the password. You see it where you unlock them. It isn't locked, so Dockyard refuses one that has the password in it.
+
 ## With sync
 
 With [sync](sync.md) on, your passwords have the same password and the same recovery key as the sync, and go to your other computers. Each computer has its own copy, so filling in never waits for the database, and works without internet.

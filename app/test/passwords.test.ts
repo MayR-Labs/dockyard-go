@@ -287,6 +287,30 @@ test('another file isn’t one of passwords, and what is taken out can be brough
   assert.deepEqual(bring(takeOut(all))!.found, all);
 });
 
+test('a hint is seen while it is locked, goes with its password, and never gives it away', async () => {
+  const dir = folder();
+  const v = new Vault(dir);
+  await assert.rejects(v.make(WORD, CODE, 0, '', `it is ${WORD}`), says('other'));
+  await v.make(WORD, CODE, 0, '', '  the comic  ');
+  v.lock();
+  assert.equal(new Vault(dir).hint, 'the comic');
+  await v.unlock(WORD);
+  const before = v.copy() as { locks?: object[] };
+  await v.recovery(newRecovery());
+  assert.equal(v.hint, 'the comic');
+  await v.password(OTHER, 'weather');
+  assert.equal(v.hint, 'weather');
+  await v.password(OTHER);
+  assert.equal(v.hint, '');
+  // A Dockyard from before there were hints leaves it out. The lock is the same one without it
+  assert.ok(JSON.stringify(before).includes('the comic'));
+  const old = folder();
+  fs.writeFileSync(fileOf(old), fs.readFileSync(fileOf(dir), 'utf8').replace(/,"hint":"[^"]*"/g, ''));
+  const w = new Vault(old);
+  await w.unlock(OTHER);
+  assert.equal(w.state, 'open');
+});
+
 test('it ends, or locks itself, while the sync gets a new password: one of the two always opens it', async () => {
   const dir = folder();
   const v = new Vault(dir);

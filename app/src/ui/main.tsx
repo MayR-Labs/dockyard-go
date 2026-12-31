@@ -29,6 +29,7 @@ const Make = lazy(() => import('./make.tsx').then((x) => x.Make));
 const Shot = lazy(() => import('./shot.tsx').then((x) => x.Shot));
 const Qr = lazy(() => import('./qr.tsx').then((x) => x.Qr));
 const Calc = lazy(() => import('./calc.tsx').then((x) => x.Calc));
+const Converter = lazy(() => import('./convert.tsx').then((x) => x.Converter));
 const Share = lazy(() => import('./move.tsx').then((x) => x.Share));
 const OpenShared = lazy(() => import('./move.tsx').then((x) => x.OpenShared));
 const Backup = lazy(() => import('./move.tsx').then((x) => x.Backup));
@@ -45,7 +46,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string };
 
-type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'later' | 'games' | 'timer' | 'shot' | 'qr' | 'calc' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null };
+type Over = null | 'palette' | 'profiles' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'later' | 'games' | 'timer' | 'shot' | 'qr' | 'calc' | 'convert' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -173,6 +174,8 @@ function Dockyard({ v }: { v: View }) {
     else if (what === 'docs') { close(); void act('docs'); }
     else if (what === 'json') { close(); void act('data'); }
     else if (what === 'seo') { close(); void act('seo', inFront === 'catalogue' ? undefined : target?.id); }
+    else if (what === 'preview') { close(); void act('preview', inFront === 'catalogue' ? undefined : target?.id); }
+    else if (what === 'image' || what === 'bills' || what === 'devkit') { close(); void act('room', what); }
     else if (what === 'fill') { close(); if (target && !inFront) void act('fill', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can fill a form in it' }); }
     else if (what === 'print') { close(); if (target && !inFront) void act('print', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can print its page' }); }
     else if (what === 'pass') setOver(safe ? null : { pass: null });
@@ -320,6 +323,7 @@ function Dockyard({ v }: { v: View }) {
       {safe && <PassPanel v={v} a={inFront ? undefined : target} close={close} say={setToast} sync={() => setOver('sync')} then={safe.pass} />}
       {over === 'ads' && <AdsPanel v={v} a={inFront || apart ? undefined : target} close={close} />}
       {over === 'calc' && <Calc close={close} say={setToast} />}
+      {over === 'convert' && <Converter close={close} say={setToast} />}
       {over === 'later' && <LaterPanel key={w.id} v={v} w={w} a={inFront ? undefined : target} close={close} />}
       {over === 'tasks' && <TasksPanel key={w.id} w={w} close={close} />}
       {bar && <BarPanel v={v} at={bar.bar} close={close} />}
@@ -362,7 +366,7 @@ function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { l
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['later', 'Read later', 'Read later', () => show('later')], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'], ['tabs', 'Browser', 'Open a page', () => run('tabs'), 'address'],
-    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['json', 'Data viewer', 'Data viewer', () => run('json')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['pass', 'Passwords', 'Passwords', () => run('pass')], ['source', 'Source', 'View source', () => run('source'), 'source'], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['convert', 'Converter', 'Converter', () => run('convert')], ['image', 'Image tools', 'Image tools', () => run('image')], ['bills', 'Invoices', 'Invoices', () => run('bills')], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['json', 'Data viewer', 'Data viewer', () => run('json')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['preview', 'Link preview', 'Link preview', () => run('preview')], ['devkit', 'Dev kit', 'Developer kit', () => run('devkit')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['pass', 'Passwords', 'Passwords', () => run('pass')], ['source', 'Source', 'View source', () => run('source'), 'source'], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
   ] as [Art, string, string, () => void, KeyId?][]).filter(([t]) => !isTool(t) || !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>

@@ -40,7 +40,7 @@ export function Secret({ id, label, value, set, fresh, first }: { id: string; la
 }
 
 /** A new password with a hint, the same wherever one is made */
-export function NewPassword({ word, busy, bad, plain, children, done }: { word: string; /** Without a hint */ plain?: boolean; busy: boolean; bad: string; children?: ComponentChildren; done: (password: string, hint: string) => void }) {
+export function NewPassword({ word, busy, bad, plain, seen, children, done }: { word: string; /** Without a hint */ plain?: boolean; /** Where the hint is seen, if it isn't on another computer */ seen?: string; busy: boolean; bad: string; children?: ComponentChildren; done: (password: string, hint: string) => void }) {
   const [one, setOne] = useState('');
   const [two, setTwo] = useState('');
   const [hint, setHint] = useState('');
@@ -53,7 +53,7 @@ export function NewPassword({ word, busy, bad, plain, children, done }: { word: 
       {!plain && <>
         <label for="s-hint">A hint, if you like</label>
         <input id="s-hint" class="field" maxLength={120} autocomplete="off" value={hint} placeholder="Something only you understand" onInput={(e) => setHint(e.currentTarget.value)} />
-        <p class="hint">You see it when you connect another computer. The hint isn’t locked, so don’t put the password in it.</p>
+        <p class="hint">{seen ?? 'You see it when you connect another computer.'} The hint isn’t locked, so don’t put the password in it.</p>
       </>}
       {children}
       {bad && <Alert>{bad}</Alert>}
@@ -61,6 +61,9 @@ export function NewPassword({ word, busy, bad, plain, children, done }: { word: 
     </form>
   );
 }
+
+/** Above the field for the password, if there is a hint for it */
+export const Hint = ({ of }: { of: string }) => (of ? <p class="hint">Your hint: {of}</p> : null);
 
 /** The key that opens it when the password is forgotten. It is shown now, and never again */
 let keeping = false;

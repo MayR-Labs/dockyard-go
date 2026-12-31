@@ -135,6 +135,9 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
   }
   lists('mine', s.mine, (x) => pick(x, MINE));
   lists('doc', s.docs, (d) => pick(d, DOC));
+  for (const { id, ...x } of s.bills) out[`bill:${id}`] = { ...x };
+  for (const { id, ...x } of s.brands) out[`brand:${id}`] = { ...x };
+  for (const x of s.signs) out[`sign:${x.id}`] = { name: x.name, at: x.at, safe: x.safe };
   for (const p of s.pics) out[`pic:${p.id}`] = { src: p.src, at: p.at };
   const me = pick(s.me, ME);
   if (s.me.photos === 'mine') delete me.photos; // those pictures are only on this computer
@@ -245,6 +248,9 @@ export function compose(all: Records, old: Saved, how: How): Saved {
     mine: of('mine').map((x) => ({ ...x.f, id: x.id })),
     docs: of('doc').map((x) => ({ ...x.f, id: x.id })),
     pics: of('pic').map((x) => ({ ...x.f, id: x.id })),
+    bills: of('bill').map((x) => ({ ...x.f, id: x.id })),
+    brands: of('brand').map((x) => ({ ...x.f, id: x.id })),
+    signs: of('sign').map((x) => ({ ...x.f, id: x.id })),
     me: { ...old.me, ...Object.fromEntries(ME.filter((k) => k in me).map((k) => [k, me[k]])) },
     off: me.off ?? old.off,
     pomodoro: { ...old.pomodoro, ...under(me, 'timer.') },
@@ -261,7 +267,7 @@ function sum(now: Days, before: Days, after: Days): Days {
 // ---------- two Dockyards that become one ----------
 
 /** Whether there is anything here that somebody would miss */
-export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
+export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.signs.length > 0 || s.bills.length > 0 || s.brands.length > 0 || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
 
 /**
  * Gets what is here ready to go to a Dockyard that is there already: a profile of the same name becomes

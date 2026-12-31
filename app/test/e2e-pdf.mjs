@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PDFDocument, StandardFonts } from '@cantoo/pdf-lib';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { at, begin, click, finish, give, home, isUi, Line, site, start, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, click, finish, give, home, isUi, Line, saved, site, start, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const make = async (words) => {
   const d = await PDFDocument.create();
@@ -185,6 +185,50 @@ await step('a PDF that was downloaded is opened from there, and no other file', 
   await give('#pdf-file', 'broken.pdf', path.join(home, 'dockyard.json'));
   await until(async () => (await text()).includes('couldn’t be opened'), 'word that it is no PDF');
   assert.equal(await pages(), 3);
+});
+await step('a signature is kept with a password, and signs again after it', async () => {
+  const drawn = () => ui.run(`document.querySelectorAll('[data-sheet] [data-item] path').length`);
+  const into = async (id, what) => { await until(() => ui.run(`Boolean(document.querySelector('#${id}'))`), id); await ui.run(`(document.querySelector('#${id}').focus(), document.querySelector('#${id}').select())`); await ui.type(what); };
+  const had = await drawn();
+  await click('Sign');
+  const pad = await until(() => ui.run(`(() => { const r = document.querySelector('.pad')?.getBoundingClientRect(); return r && [r.x, r.y, r.width, r.height]; })()`), 'the field to sign');
+  await stroke([pad[0] + 60, pad[1] + 120], [pad[0] + 200, pad[1] + 50]);
+  await click('Keep it for next time');
+  await into('g-password', 'green lamp tower');
+  await into('g-again', 'green lamp');
+  await into('g-hint', 'What is on the hill');
+  await ui.shot('pdf-sign-keep');
+  await click('Keep it and sign');
+  await until(async () => (await text()).includes('are not the same'), 'that they differ');
+  await into('g-again', 'green lamp tower');
+  await click('Keep it and sign');
+  await until(async () => (await drawn()) > had, 'it on the page');
+  await saved((s) => s.signs?.[0]?.safe?.hint === 'What is on the hill' || s.signs?.length === 1, 'it is kept');
+  const file = fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8');
+  assert.ok(file.includes('What is on the hill') && !file.includes('green lamp tower') && !file.includes('strokes'), 'locked in the file');
+  // Another window doesn't have it open
+  const now = new Set((await targets()).filter(isPdf).map((t) => t.id));
+  const here = ui;
+  use(main);
+  await click('More');
+  await click('Edit a PDF');
+  use(await Line.to((t) => isPdf(t) && !now.has(t.id)));
+  await give('#pdf-file', 'Terms.pdf', other);
+  await until(async () => (await pages()) === 1, 'its page');
+  await click('Sign');
+  await until(async () => (await text()).includes('Hint: What is on the hill'), 'the list');
+  await ui.shot('pdf-sign-list');
+  await click('My signature');
+  await into('g-word', 'green tower');
+  await click('Put it on the page');
+  await until(async () => /isn’t|wrong|not/.test(await ui.run(`document.querySelector('[role=alert]')?.textContent ?? ''`)), 'that it is wrong');
+  await into('g-word', 'green lamp tower');
+  await click('Put it on the page');
+  await until(async () => (await drawn()) >= 1, 'the signature');
+  await ui.shot('pdf-sign-done');
+  await click('Save a copy'); // or it would ask before it quits
+  await until(async () => fs.existsSync(path.join(downloads, 'Terms (edited).pdf')), 'the signed copy');
+  use(here);
 });
 await step('a locked PDF asks for its password, and one that allows no changes for that of its owner', async () => {
   const word = async (x) => { await ui.run(`document.querySelector('#word').focus()`); await ui.run(`document.querySelector('#word').select()`); await ui.type(x); await click('Open it'); };

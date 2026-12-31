@@ -4,7 +4,7 @@ import { siteName, siteOf } from '../shared/secrets.ts';
 import type { AppView, PassAsk, Toast, View } from '../shared/view.ts';
 import { act, ago, Choice, Icon, Panel } from './parts.tsx';
 import { FileButton } from './move.tsx';
-import { Alert, isKeeping, many, NewPassword, Recovery, Secret, useAsk } from './safe.tsx';
+import { Alert, Hint, isKeeping, many, NewPassword, Recovery, Secret, useAsk } from './safe.tsx';
 
 interface Login { login: string; name: string; url: string }
 type Sub = null | 'add' | 'more' | 'password' | 'recovery' | 'bring' | 'take' | 'wipe' | 'renew' | 'left' | { one: string } | { change: Kept } | { code: string };
@@ -49,7 +49,7 @@ function Begin({ v, close, done }: { v: View; close: () => void; done: (code: st
   const [on, setOn] = useState(false);
   const [word, setWord] = useState('');
   const { busy, bad, ask } = useAsk();
-  const make = async (password: string) => { const x = await ask<{ recovery: string }>('passMake', password); if (x) done(x.recovery); };
+  const make = async (password: string, hint = '') => { const x = await ask<{ recovery: string }>('passMake', password, hint); if (x) done(x.recovery); };
   if (!on) return (
     <>
       <h2 tabIndex={-1} data-first>Keep your passwords here</h2>
@@ -77,7 +77,7 @@ function Begin({ v, close, done }: { v: View; close: () => void; done: (code: st
     <>
       <h2 tabIndex={-1}>One password for all the others</h2>
       <p class="lead">Choose one that you don’t use anywhere else. Nobody can look it up for you.</p>
-      <NewPassword plain word="Lock them with it" busy={busy} bad={bad} done={(p) => void make(p)} />
+      <NewPassword seen="You see it whenever Dockyard asks for the password." word="Lock them with it" busy={busy} bad={bad} done={(p, h) => void make(p, h)} />
     </>
   );
 }
@@ -105,6 +105,7 @@ function Unlock({ v, close, done }: { v: View; close: () => void; done: () => vo
       <h2 tabIndex={-1}>Your passwords are locked</h2>
       <p class="lead">{v.pass.stale ? 'Your sync has a new password since you lost a computer. These still have the one from before.' : v.pass.apart ? 'Your sync may have another password by now. Type the one that these had last.' : v.pass.synced ? 'It is the same password as that of your sync.' : 'Type the password that you chose for them.'} Your recovery key works too.</p>
       <Secret id="s-word" label="Password" first value={word} set={setWord} />
+      <Hint of={v.pass.hint} />
       {bad && <Alert>{bad}</Alert>}
       <div class="row end"><button type="button" class="calm" onClick={() => setLost(true)}>I forgot it</button><button type="button" class="calm" onClick={close}>Cancel</button><button class="main" disabled={!word || busy}>{busy ? 'Unlocking…' : 'Unlock'}</button></div>
     </form>
@@ -142,8 +143,8 @@ function Open({ v, a, close, say, sync }: { v: View; a: AppView | undefined; clo
   }
   if (sub === 'password') return (
     <>
-      {head('A new password', 'It opens all your passwords from now on. The recovery key stays the same.')}
-      <NewPassword plain word="Change the password" busy={busy} bad={bad} done={async (p) => { if (await ask('passPassword', p)) { to(null); say({ text: 'The password is changed' }); } }} />
+      {head('A new password', 'It opens all your passwords from now on, and the hint goes with it. The recovery key stays the same. If you only want another hint, type the password that you have.')}
+      <NewPassword seen="You see it whenever Dockyard asks for the password." word="Change the password" busy={busy} bad={bad} done={async (p, h) => { if (await ask('passPassword', p, h)) { to(null); say({ text: 'The password is changed' }); } }} />
     </>
   );
   if (sub === 'recovery') return (
@@ -165,7 +166,7 @@ function Open({ v, a, close, say, sync }: { v: View; a: AppView | undefined; clo
         {head('Options', 'How they are locked, and how they come and go.', null)}
         <Choice title="Lock them after" value={v.pass.minutes} options={[['5 minutes', 5], ['15 minutes', 15], ['1 hour', 60], ['4 hours', 240]]} hint="Without using them. They are also locked when the computer sleeps or Dockyard closes, and on a Mac and on Windows when the screen is locked." pick={(x) => void act('passMinutes', x)} />
         <div class="items" style={{ marginTop: '16px' }}>
-          {row('Change the password', v.pass.synced ? 'It is the one of your sync, and is changed there' : 'The one that opens them all', () => (v.pass.synced ? sync() : to('password')))}
+          {row('Change the password or its hint', v.pass.synced ? 'They are those of your sync, and are changed there' : v.pass.hint ? `Your hint is “${v.pass.hint}”` : 'There is no hint yet', () => (v.pass.synced ? sync() : to('password')))}
           {row('New recovery key', v.pass.synced ? 'It is the one of your sync, and is made there' : 'If you lost it, or somebody saw it', () => (v.pass.synced ? sync() : to('recovery')))}
           {row('Bring passwords from elsewhere', 'From Chrome, Edge, Firefox, Safari, Bitwarden or 1Password', () => to('bring'))}
           {row('Take them out', 'All of them in a file that every password manager reads', () => to('take'))}

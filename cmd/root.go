@@ -30,10 +30,10 @@ var rootCmd = &cobra.Command{
 	Long: `Dockyard keeps your web apps in one window: Gmail twice, Slack, WhatsApp,
 GitHub and whatever else you use, each with its own login, in workspaces.
 
-The first time, this command makes the app on this computer: it downloads the
-official Electron, checks it, adds Dockyard and puts it with your other apps.
+The first time, this command sets Dockyard up on this computer: it downloads
+the Dockyard engine, checks it, and puts the app with your other apps.
 After that you open it like any other app, or with this command.`,
-	Example: `  dockyard           # make the app if it isn't there, and open it
+	Example: `  dockyard           # set it up if it isn't there, and open it
   dockyard update    # is there a newer one?
   dockyard doctor    # what is installed, and does it work?
   dockyard remove    # delete the app. Your apps and logins are kept`,
@@ -69,7 +69,7 @@ func makeApp(ctx context.Context) (*desktop.App, error) {
 		return nil, err
 	}
 	if first == nil {
-		info("Making Dockyard on this computer. It downloads Electron %s first, about 120 MB.", electron.Version)
+		info("Setting up Dockyard. This downloads the Dockyard engine, about 120 MB, and takes a few minutes.")
 	} else {
 		info("Updating Dockyard. Your apps and logins stay as they are.")
 	}
@@ -101,7 +101,7 @@ func progress() electron.Progress {
 		last = part
 		end := ""
 		if part == 100 {
-			end = "\n"
+			end = "\n   Putting it together\n"
 		}
 		fmt.Fprintf(os.Stderr, "\r   %3d%% of %d MB%s", part, total>>20, end)
 	}

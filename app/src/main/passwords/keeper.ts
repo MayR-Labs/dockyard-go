@@ -72,7 +72,10 @@ export class Keeper {
   view(): PassView {
     const v = this.vault;
     const sync = this.#to.sync;
-    return { state: v.state, count: v.count, minutes: v.minutes, left: v.left, nevers: v.nevers, lost: v.lost, deleted: v.deleted, synced: sync.on, apart: v.state !== 'none' && sync.apart, stale: sync.on && v.state !== 'none' && v.sync > 0 && sync.epoch > v.sync, asks: [...this.#asks.values()].filter((a) => a.shown).map(({ app, site, user, made }): PassAsk => ({ app, site: siteName(site), user, made: made !== null, change: this.#all().some((x) => x.site === site && x.user === user && x.id !== made) })) };
+    const apart = v.state !== 'none' && sync.apart;
+    const stale = sync.on && v.state !== 'none' && v.sync > 0 && sync.epoch > v.sync;
+    // From before the passwords had one of their own: the password is the same, so the hint of the sync is right too
+    return { state: v.state, hint: v.hint || (sync.on && !apart && !stale ? sync.hint : ''), count: v.count, minutes: v.minutes, left: v.left, nevers: v.nevers, lost: v.lost, deleted: v.deleted, synced: sync.on, apart, stale, asks: [...this.#asks.values()].filter((a) => a.shown).map(({ app, site, user, made }): PassAsk => ({ app, site: siteName(site), user, made: made !== null, change: this.#all().some((x) => x.site === site && x.user === user && x.id !== made) })) };
   }
   /** For the bar above a page: how many there are for it, or null if it has nothing to do with passwords */
   keysOf(app: string): number | null {
@@ -96,7 +99,7 @@ export class Keeper {
   // ---------- opening ----------
 
   /** The first time. With a sync, its password is this one too, and one recovery key opens both */
-  async make(password: string): Promise<{ recovery: string }> {
+  async make(password: string, hint = ''): Promise<{ recovery: string }> {
     const { sync } = this.#to;
     if (this.vault.state !== 'none') throw new VaultError('other', 'There is a place for passwords already.');
     const code = newRecovery();
@@ -106,7 +109,7 @@ export class Keeper {
       if (this.vault.state !== 'none') throw new VaultError('other', 'There are passwords on another computer of yours, and they have just come here. Unlock them with the same password.');
       row = await sync.recoveryTo(code, null);
     }
-    await this.vault.make(password, code, sync.epoch, row);
+    await this.vault.make(password, code, sync.epoch, row, sync.on ? sync.hint : hint);
     return { recovery: code };
   }
   async unlock(text: string): Promise<true> {
@@ -115,15 +118,15 @@ export class Keeper {
   }
 
   /** Without a sync. With one, its password is changed there, and this one along with it */
-  async password(password: string): Promise<true> { await this.vault.password(password); return true; }
+  async password(password: string, hint = ''): Promise<true> { await this.vault.password(password, hint); return true; }
   async recovery(): Promise<{ recovery: string }> { const code = newRecovery(); await this.vault.recovery(code); return { recovery: code }; }
   /** The sync has a new key, and this didn't get one, because this was locked then or the Dockyard that did it was too old */
   async renew(password: string): Promise<{ recovery: string }> {
     const { sync } = this.#to;
     if (!this.#open) throw new VaultError('locked', 'Unlock your passwords first.');
     const code = newRecovery();
-    if (sync.on) { await sync.is(password); await sync.recoveryTo(code, (row) => this.vault.readyNew(password, code, sync.epoch, row)); }
-    else await this.vault.renew(password, code, 0);
+    if (sync.on) { await sync.is(password); await sync.recoveryTo(code, (row) => this.vault.readyNew(password, code, sync.epoch, row, sync.hint)); }
+    else await this.vault.renew(password, code, 0, this.vault.hint);
     return { recovery: code };
   }
   // ---------- one entry ----------

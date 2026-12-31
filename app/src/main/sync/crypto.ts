@@ -65,6 +65,7 @@ const recoveryKey = (code: string) => { const b = readRecovery(code); if (!b) th
 export const wrapRecovery = (key: Buffer, code: string, vault: string, epoch: number): Buffer => lock(recoveryKey(code), key, about(vault, epoch, 'recovery'));
 export const unwrapRecovery = (wrapped: Buffer, code: string, vault: string, epoch: number): Buffer => open(recoveryKey(code), wrapped, about(vault, epoch, 'recovery'));
 
+export const readHint = (h: unknown): string => (typeof h === 'string' ? h.replace(/\s+/g, ' ').trim().slice(0, 120) : '');
 /** A hint is for everyone who can read the database, so it can't have the password in it */
 export function tells(hint: string, password: string): boolean {
   const plain = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, '');
