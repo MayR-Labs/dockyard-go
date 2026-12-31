@@ -1,6 +1,7 @@
 // What the window is told, and what it can ask for
 
-import type { Identity, Look, Mine, SavedApp, Tool } from './model.ts';
+import type { Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
+import type { Used } from './bar.ts';
 import type { Count } from './count.ts';
 import type { Answer } from './allow.ts';
 import type { Shows } from './data.ts';
@@ -57,6 +58,9 @@ export interface WorkspaceView {
 
 export interface ProfileLine { id: string; name: string; art: string | null; /** Its colours, for a card and for a dot */ paint: string; on: string; solid: string; workspaces: string[]; isOpen: boolean; badge: number; locked: boolean }
 
+/** A tool that is open, as a screen of the window or in a window of its own */
+export interface ToolView { id: string; room: RoomId; /** The file or the page that is in it. Empty if there is none */ title: string; /** It has changes that nobody saved */ dirty: boolean; own: boolean; used: number }
+
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
 export interface View {
@@ -77,6 +81,9 @@ export interface View {
   sort: boolean;
   workspaces: WorkspaceView[];
   reads: ReadView[];
+  tools: ToolView[];
+  /** For how many days each tool of the bar has gone without use */
+  idle: Used;
   /** A link that somebody has a look at, over the page that it is on */
   peek: TabView | null;
   open: string;
@@ -180,12 +187,12 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'links' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
+export type Command = 'links' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }
 
-export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean }
+export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean; /** They left the bar, and can go back there */ pins?: Pin[] }
 
 export interface FindResult { app: string; at: number; of: number }
 

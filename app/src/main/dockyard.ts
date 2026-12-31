@@ -3,6 +3,8 @@ import path from 'node:path';
 import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
 import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
+import { Fresh } from './fresh.ts';
+import { dayNumber, hereToday, idles, tidied } from '../shared/bar.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { hostOf, sameSite } from '../shared/web.ts';
 import { Icons } from './icons.ts';
@@ -40,7 +42,7 @@ export class Dockyard {
   readonly icons: Icons;
   readonly photos: Photos;
   readonly online = new Online();
-  /** The tools that have windows of their own */
+  /** The tools that are pages of their own */
   readonly rooms: Rooms;
   readonly timer: Timer;
   readonly counter: Counter;
@@ -65,6 +67,7 @@ export class Dockyard {
   readonly #asking = new Map<string, Promise<boolean>>();
   #drawing: NodeJS.Immediate | null = null;
   quitting = false;
+  readonly fresh = new Fresh(this);
   /** Something keeps it open after all */
   stay(): void { this.quitting = false; this.news.stay(); }
   /** Everything is being replaced by what is in a backup */
@@ -275,6 +278,7 @@ export class Dockyard {
 
   /** Puts pages to sleep that nobody looked at for as long as their app may stay awake */
   #rest(): void {
+    this.#tidyBars();
     this.locks.look(MINUTE);
     this.tabs.old();
     for (const [id, page] of this.pages) {
@@ -284,6 +288,34 @@ export class Dockyard {
       if (this.inView(id) || page.busy) page.hiddenSince = Date.now();
       else if (app.sleep > 0 && Date.now() - page.hiddenSince >= app.sleep * MINUTE) this.sleep(id);
     }
+  }
+
+  /** A tool of the bar was used. Once a day is enough to know */
+  used(p: m.Profile, pin: m.Pin): void {
+    const today = dayNumber(new Date());
+    if (p.used[pin] === today) return;
+    p.used[pin] = today;
+    this.changed(true);
+  }
+  #today = 0;
+  /** Once on each day that somebody is here, what nobody uses any more leaves the bar */
+  #tidyBars(): void {
+    const at = [...this.windows.values()].find((w) => w.focused);
+    if (!at) return;
+    const at_ = m.profileOf(this.state, at.profile);
+    if (at_) { if (this.timer.view) this.used(at_, 'timer'); if (this.counter.view) this.used(at_, 'count'); if (this.timer.focusing) this.used(at_, 'focus'); for (const t of this.rooms.view(at.profile)) this.used(at_, m.pinOf(t.room)); }
+    const today = dayNumber(new Date());
+    if (this.#today === today) return;
+    this.#today = today;
+    this.state.here = hereToday(this.state.here, today);
+    for (const p of this.state.profiles) {
+      const { pins, gone, used } = tidied(p.look.pins, p.used, this.state.here, today);
+      p.used = used;
+      if (!gone.length || !p.look.tidy) continue;
+      p.look = { ...p.look, pins };
+      this.windows.get(p.id)?.tell('toast', { text: `${gone.length === 1 ? m.PINS[gone[0]!] : `${gone.length} tools`} left the top bar`, detail: 'Not used for 10 days. Still under the three dots', pins: gone });
+    }
+    this.changed(true);
   }
 
   sleepIdle(profile: string): void {
@@ -570,6 +602,7 @@ export class Dockyard {
       sort: !lock.locked && !m.wasAsked(this.state, p.id) && m.ownLogins(p).length > 0,
       workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, rest: w.rest, side: w.side, ratio: w.ratio, low: w.low, badge: count(w.apps), homeFirst: w.home.first })),
       reads: lock.locked ? [] : this.reads.view(p.id, app),
+      tools: lock.locked ? [] : this.rooms.view(p.id), idle: p.look.tidy ? idles(p.look.pins, p.used, this.state.here) : {},
       peek: lock.locked ? null : this.tabs.viewPeek(m.workspaceOf(p).id, app),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),

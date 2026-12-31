@@ -24,3 +24,5 @@ export const id = (v: unknown) => (isId(v) ? v : newId());
 export function cleanName(text: string, fallback: string, max = 40): string {
   return text.replace(/\s+/g, ' ').trim().slice(0, max).trim() || fallback;
 }
+/** A day, counted from 1970. A clock may be wrong, but not by centuries */
+export const isDayNumber = (x: unknown): x is number => Number.isInteger(x) && (x as number) > 0 && (x as number) < 100_000;

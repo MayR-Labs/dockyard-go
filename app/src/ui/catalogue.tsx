@@ -13,7 +13,7 @@ const byName = new Map(APPS.map((a) => [a.name, a]));
 const STACKS = data.stacks.map((s) => ({ name: s.name, apps: s.apps.flatMap((n) => byName.get(n) ?? []) }));
 // The ones most people look for come first
 const FIRST = ['Gmail', 'Slack', 'WhatsApp', 'Google Calendar', 'Notion', 'GitHub', 'Figma', 'ChatGPT', 'Claude', 'Trello', 'Google Drive', 'Outlook', 'Telegram', 'Linear', 'Canva', 'Discord', 'LinkedIn', 'YouTube', 'X', 'Google Meet', 'Vercel', 'Todoist', 'Stripe', 'Paystack'];
-const TOP = FIRST.flatMap((n) => byName.get(n) ?? []);
+export const TOP = FIRST.flatMap((n) => byName.get(n) ?? []);
 const OWN = 'My apps';
 const CATEGORIES = ['Popular', OWN, ...[...new Set(APPS.map((a) => a.category))].sort(), 'All'];
 

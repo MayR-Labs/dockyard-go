@@ -3,19 +3,12 @@ import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { KEYS, type KeyId } from '../shared/keys.ts';
-import { AppTile, Face, FaceField, usualOf, type Who, WhoField, WhoSelect } from './identity.tsx';
+import { AppTile, Face, usualOf, type Who, WhoField, WhoSelect } from './identity.tsx';
 import { act, ago, ArtField, Choice, full, Icon, type Item, Keys, keysFor, Menu, NameField, Panel, type Point } from './parts.tsx';
 
 type Close = { close: () => void };
 
-export function Profiles({ v, close, lock, identities }: { v: View; lock: () => void; identities: () => void } & Close) {
-  const [name, setName] = useState('');
-  const [editing, edit] = useState<string | null>(null);
-  const create = () => {
-    if (!name.trim()) return;
-    close();
-    void act('addProfile', name);
-  };
+export function Profiles({ v, close, manage, you }: { v: View; manage: () => void; you: () => void } & Close) {
   const line = (p: ProfileLine) => (
     <div key={p.id}>
       <div class="profile" style={{ background: p.paint, color: p.on }}>
@@ -24,16 +17,7 @@ export function Profiles({ v, close, lock, identities }: { v: View; lock: () => 
           <span class="grow"><b class="cut">{p.name}</b><small class="cut">{p.locked ? 'Locked' : p.workspaces.join(', ')}</small></span>
           <small>{p.badge ? `${p.badge} new` : p.id === v.profile.id ? 'This window' : p.isOpen ? 'Open' : ''}</small>
         </button>
-        <button class="edit" aria-label={`Change ${p.name}`} aria-expanded={editing === p.id} onClick={() => edit(editing === p.id ? null : p.id)}><Icon name="edit" /></button>
       </div>
-      {editing === p.id && p.locked && <p class="hint">Open its window and unlock it first.</p>}
-      {editing === p.id && !p.locked && (<>
-        <div class="row" style={{ marginTop: '8px' }}>
-          <span class="grow"><label class="gone" for={`p-${p.id}`}>Name of the profile</label><NameField id={`p-${p.id}`} value={p.name} save={(n) => void act('renameProfile', p.id, n)} /></span>
-          <button class="stop" disabled={v.profiles.length === 1} onClick={() => void act('removeProfile', p.id)}>Delete</button>
-        </div>
-        <FaceField of={{ name: p.name, color: p.solid, art: p.art }} set={(art) => void act('faceOf', p.id, art)} />
-      </>)}
     </div>
   );
   return (
@@ -41,13 +25,9 @@ export function Profiles({ v, close, lock, identities }: { v: View; lock: () => 
       <h2>Profiles</h2>
       <p class="lead">Each has its own window, workspaces, logins and colour. Within a profile, your apps share one login.</p>
       <div style={{ marginTop: '14px' }}>{v.profiles.map(line)}</div>
-      <button class="calm soft_ lock_" onClick={identities}><Face of={v.identities[0]!} size={22} />{v.identities.length > 1 ? `The ${v.identities.length} identities of ${v.profile.name}` : `Identities of ${v.profile.name}`}</button>
-      <button class="calm soft_ lock_" onClick={lock}><Icon name="lock" />{v.lock.on ? `The lock of ${v.profile.name}` : `Lock ${v.profile.name} with a PIN`}</button>
-      <label for="new-profile">New profile</label>
-      <div class="row">
-        <input id="new-profile" class="field" value={name} maxLength={40} placeholder="Freelance" onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
-        <button class="main" disabled={!name.trim()} onClick={create}>Create</button>
-      </div>
+      <button class="main wide_" onClick={() => { close(); void act('newProfile'); }}>New profile</button>
+      <button class="calm soft_ lock_" onClick={manage}><Icon name="edit" />Manage profiles</button>
+      <button class="calm soft_ lock_" onClick={you}><Icon name="info" />You and your connections</button>
     </Panel>
   );
 }

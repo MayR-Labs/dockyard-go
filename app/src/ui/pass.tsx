@@ -1,3 +1,4 @@
+import { Whole } from './whole.tsx';
 import { useEffect, useLayoutEffect, useMemo, useState } from 'preact/hooks';
 import type { Listed, Secret as Kept } from '../shared/secrets.ts';
 import { siteName, siteOf } from '../shared/secrets.ts';
@@ -14,19 +15,28 @@ const atTop = (): void => { const p = document.querySelector<HTMLElement>('.pane
 const who = (x: { user: string }) => x.user || 'Without a name';
 
 /** Passwords: made, unlocked, looked through. `then` is what somebody wanted before they were asked for the password */
-export function PassPanel({ v, a, close, say, sync, then }: { v: View; a: AppView | undefined; close: () => void; say: (t: Toast) => void; sync: () => void; then: (() => void) | null }) {
+/** A recovery key is shown once. Whoever looks at an app before they wrote it down finds it here again */
+let shownOnce: string | null = null;
+
+type Within = { v: View; a: AppView | undefined; close: () => void; say: (t: Toast) => void; sync: () => void; then: (() => void) | null };
+/** Over a page that wants one, until they are open */
+export const PassPanel = (x: Within) => <Panel name="Passwords" place="middle tall pass_" close={() => { if (!isKeeping()) x.close(); }} dim><Within {...x} /></Panel>;
+/** Where they are looked after */
+export const PassScreen = (x: Omit<Within, 'then'>) => <Whole name="Passwords" art="pass" text="Locked with a key that only you have, and filled in when you click." place="pass_" close={x.close}><Within {...x} then={null} /></Whole>;
+
+function Within({ v, a, close, say, sync, then }: Within) {
   const { state } = v.pass;
-  const [code, setCode] = useState<string | null>(null);
-  const shut = () => { if (!isKeeping()) close(); };
+  const [code, setCode_] = useState<string | null>(shownOnce);
+  const setCode = (x: string | null) => { shownOnce = x; setCode_(x); };
   useLayoutEffect(atTop, [state, code]);
   return (
-    <Panel name="Passwords" place="middle tall pass_" close={shut} dim>
+    <>
       {code ? <Recovery code={code} of="your passwords" must done={() => { setCode(null); then?.(); }} />
         : state === 'none' ? <Begin v={v} close={close} done={setCode} />
         : state === 'locked' ? <Unlock v={v} close={close} done={() => then?.()} />
         : state === 'open' ? (then ? null : <Open v={v} a={a} close={close} say={say} sync={sync} />)
         : <Stuck newer={state === 'newer'} close={close} />}
-    </Panel>
+    </>
   );
 }
 
@@ -123,7 +133,7 @@ function Open({ v, a, close, say, sync }: { v: View; a: AppView | undefined; clo
   const load = () => again((x) => x + 1);
   useEffect(() => { void act('passList').then((x) => { if (Array.isArray(x)) setAll(x as Listed[]); }, () => {}); }, [v.pass.count, n]);
   useEffect(() => { void act('passLogins').then((x) => setLogins(x as Login[]), () => {}); }, []);
-  const to = (x: Sub) => { setBad(''); setSub(x); };
+  const to = (x: Sub) => { setBad(''); shownOnce = x && typeof x === 'object' && 'code' in x ? x.code : null; setSub(x); };
   useLayoutEffect(atTop, [sub, all === null]);
   const here = a && a.awake ? siteOf(a.address) : null;
   const list = useMemo(() => {

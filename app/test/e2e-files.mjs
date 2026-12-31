@@ -73,7 +73,7 @@ await step('pictures go to the image tools, one after the other', async () => {
   await until(() => room.run(`document.querySelector('nav li.on b')?.textContent === 'lamp.png'`), 'the picture');
   await tab('/boat.svg');
   await until(() => has('Image tools'), 'the button');
-  await click('Image tools');
+  await ui.run(`[...document.querySelectorAll('.pane .bar button')].find((x) => x.textContent === 'Image tools').click()`); // the tool that is open has that name too, in the bar at the top
   await until(() => room.run(`document.querySelectorAll('nav li').length === 2 && document.querySelector('nav li.on b').textContent === 'boat.svg'`), 'the drawing, in the same window');
   await until(() => room.run(`document.querySelector('[data-made=yes]')?.textContent === '90 × 60'`), 'its size');
   await room.shot('files-image-room');
@@ -82,6 +82,7 @@ await step('the button is there only while it is of use', async () => {
   const l = await Line.to((t) => t.url === `${url}/boat.svg`);
   await l.send('Page.navigate', { url: `${url}/plain` });
   await until(async () => !(await has('Image tools')), 'no button on a page');
+  await ui.run(`document.querySelector('.list [aria-label^="Tab"]:is([aria-label*="boat"], [aria-label*="plain"])').click()`); // a tool is in front
   await l.run('history.back()');
   await until(() => has('Image tools'), 'the button again');
   await main.run(`dockyard.act('tool', 'image', false)`);

@@ -114,6 +114,8 @@ await step('it is saved as a PDF, tables and Markdown, and opened to write on', 
   assert.ok(state().docs.length === 1 || (await until(async () => state().docs.length === 1, 'the document')));
 });
 await step('another address, and one that isn’t there', async () => {
+  use(main);
+  await click('SEO audit, open');
   use(await Line.to((t) => t.url.endsWith('/seo.html')));
   const go = (u) => ui.run(`(() => { const f = document.querySelector('.s-url'); f.value = ${JSON.stringify(u)}; f.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await go('localhost:45991');

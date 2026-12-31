@@ -73,6 +73,7 @@ function start(): void {
   const dockyard = new Dockyard(store, app.getPath('userData'));
 
   ipcMain.handle('act', (e, name: string, ...args: unknown[]) => {
+    if (dockyard.fresh.owns(e.sender) && e.senderFrame === e.sender.mainFrame) return dockyard.fresh.act(name, args);
     const w = [...dockyard.windows.values()].find((x) => x.ui.webContents === e.sender);
     if (!w || e.senderFrame !== e.sender.mainFrame) throw new Error('Not for this page');
     const all = actions(dockyard, w) as unknown as Record<string, (...a: unknown[]) => unknown>;

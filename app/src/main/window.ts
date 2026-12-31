@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { BaseWindow, screen, type WebContents, WebContentsView } from 'electron';
+import { app as electron, BaseWindow, screen, type WebContents, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
@@ -80,9 +80,21 @@ export class ProfileWindow {
     this.win.on('leave-full-screen', () => to.changed());
     // Windows shuts down without asking the app to quit
     if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
+    // The tools that are screens in it go first, and may have something to save or to ask
+    this.win.on('close', (e) => {
+      if (!to.rooms.has(profile)) return;
+      e.preventDefault();
+      void to.rooms.leaveAll(profile).then((gone) => {
+        if (!gone) return;
+        const all = to.quitting;
+        if (!this.win.isDestroyed()) this.win.close();
+        if (all) electron.quit();
+      });
+    });
     this.win.on('closed', () => {
       this.#holding.end();
       to.closed(profile, this);
+      to.rooms.left(profile);
       if (!wc.isDestroyed()) wc.close(); // a view isn't closed with its window
     });
   }
@@ -113,6 +125,18 @@ export class ProfileWindow {
     if (!this.win.isDestroyed()) this.win.contentView.removeChildView(page.view);
   }
 
+  /** A tool that is a screen here */
+  host(view: WebContentsView): void {
+    view.setVisible(false);
+    this.win.contentView.addChildView(view);
+    if (!this.#heard.has(view.webContents)) { this.#heard.add(view.webContents); this.listen(view.webContents); }
+    this.place();
+  }
+  readonly #heard = new WeakSet<WebContents>();
+  unhost(view: WebContentsView): void { if (!this.win.isDestroyed()) this.win.contentView.removeChildView(view); }
+  /** The tool that is in front, in place of the apps */
+  get tool(): string | null { const all = this.#to.rooms.pages(this.profile); return this.#layout.panes.find((p) => all.some((t) => t.id === p.id))?.id ?? null; }
+
   shows(id: string): boolean { return this.#layout.panes.some((p) => p.id === id); }
 
   /** The page that is in front in place of the apps: one to read, or a tab */
@@ -121,13 +145,14 @@ export class ProfileWindow {
   /** Called by Dockyard's page, which knows where it left room */
   layout(l: Layout): void {
     const { over: was, lift } = this.#layout;
+    const { tool } = this;
     // Whatever it asks for, nothing of a locked profile is in sight
     if (this.#to.locks.is(this.profile)) l = { over: true, panes: [] };
     this.#layout = l;
     // Adding a view again puts it at that place
     if (l.over !== was && !l.over) this.win.contentView.addChildView(this.ui, 0);
     this.place();
-    if ((l.over !== was || l.lift !== lift) && this.focused) this.#focusRight();
+    if ((l.over !== was || l.lift !== lift || this.tool !== tool) && this.focused) this.#focusRight();
   }
 
   /** The window's own things over the pages. A link that somebody peeks at is over those again, unless something else is open */
@@ -161,15 +186,23 @@ export class ProfileWindow {
     const { width, height } = this.win.getContentBounds();
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
+    const put = (view: WebContentsView, r: { x: number; y: number; width: number; height: number }) => {
+      const x = Math.max(0, Math.round(r.x));
+      const y = Math.max(0, Math.round(r.y));
+      view.setBounds({ x, y, width: Math.max(0, Math.min(width - x, Math.round(r.width))), height: Math.max(0, Math.min(height - y, Math.round(r.height))) });
+    };
+    for (const { id, view } of this.#to.rooms.pages(p.id)) {
+      const pane = this.#layout.panes.find((x) => x.id === id);
+      if (pane) put(view, pane.rect);
+      view.setVisible(Boolean(pane));
+    }
     for (const id of [...m.appsOf(p).map((a) => a.id), ...this.#to.reads.of(p.id), ...this.#to.tabs.of(p.id), ...[this.#to.tabs.peekOf(p.id)].filter((x) => x !== null)]) {
       const page = this.#to.pages.get(id);
       if (!page || page.gone) continue;
       const pane = this.#layout.panes.find((x) => x.id === id);
       if (pane && !page.failed) {
         const r = pane.rect;
-        const x = Math.max(0, Math.round(r.x));
-        const y = Math.max(0, Math.round(r.y));
-        page.view.setBounds({ x, y, width: Math.max(0, Math.min(width - x, Math.round(r.width))), height: Math.max(0, Math.min(height - y, Math.round(r.height))) });
+        put(page.view, r);
         const s = pane.size;
         const fits = (n: number) => Number.isFinite(n) && n >= 100 && n <= 8000;
         page.resize(s && fits(s.w) && fits(s.h) ? s : undefined, s ? r.width / s.w : 1);
@@ -187,8 +220,9 @@ export class ProfileWindow {
   async behind(): Promise<Behind[]> {
     const all = await Promise.all(this.#layout.panes.map(async ({ id, rect }): Promise<Behind | null> => {
       const page = this.#to.pages.get(id);
-      if (!page || page.gone || page.failed) return null;
-      const image = await page.contents.capturePage().catch(() => null);
+      const wc = this.#to.rooms.pages(this.profile).find((t) => t.id === id)?.view.webContents ?? (page && !page.gone && !page.failed ? page.contents : null);
+      if (!wc) return null;
+      const image = await wc.capturePage().catch(() => null);
       return !image || image.isEmpty() ? null : { rect, src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` };
     }));
     return all.filter((x) => x !== null);
@@ -199,6 +233,8 @@ export class ProfileWindow {
     const peek = this.#layout.lift ? this.#peek : undefined;
     if (peek && !peek.failed) return peek.contents.focus();
     if (this.#layout.over) return this.ui.webContents.focus();
+    const { tool } = this;
+    if (tool) return this.#to.rooms.pages(this.profile).find((t) => t.id === tool)!.view.webContents.focus();
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
     const w = m.workspaceOf(p);
@@ -216,6 +252,7 @@ export class ProfileWindow {
     if (!p) return;
     const v = this.#to.view(this.profile, this.win.isFullScreen());
     const c = palette(v.profile.look, v.dark);
+    this.#to.rooms.dye(this.profile, c as unknown as Record<string, string>, v.dark);
     // The system draws its own buttons at the top right, on one colour
     const { width, height } = this.win.getContentBounds();
     const blend = blendOf(v.profile.look, v.dark);

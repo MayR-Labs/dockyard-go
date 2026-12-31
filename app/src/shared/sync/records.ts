@@ -100,7 +100,7 @@ const otherTitle = (title: string, text: string, from: string) => `${(title.trim
 // ---------- from the state to records ----------
 
 /** Of how the window is laid out. A computer may keep its own */
-const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'bar', 'count', 'pins'] as const satisfies readonly (keyof Look)[];
+const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'bar', 'count', 'pins', 'tidy'] as const satisfies readonly (keyof Look)[];
 const THEME = ['mode', 'color', 'blend', 'tint'] as const satisfies readonly (keyof Look)[];
 const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'clock', 'mantra', 'seasons'] as const satisfies readonly (keyof Me)[];
 const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound', 'away', 'art'] as const satisfies readonly (keyof SavedApp)[];
@@ -111,6 +111,7 @@ const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.
 
 /** What came with 0.10, and how it is until somebody changes it. That is no news to other computers, and what they say about it is new here after an update */
 export const NEWER: Record<string, Fields> = {
+  profile: { 'look.tidy': true },
   workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
   me: { clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
 };
@@ -133,7 +134,7 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
   const usual = (kind: string, id: string, f: Fields): Fields => Object.fromEntries(Object.entries(f).filter(([k, v]) => !(k in (NEWER[kind] ?? {})) || before[`${kind}:${id}`]?.[k] !== undefined || JSON.stringify(v) !== JSON.stringify(NEWER[kind]![k])));
   // A Dockyard from before 0.10 knows nothing of these. What it left empty is no news, or it would undo what another computer chose
   const since = (key: string, name: string, value: Value): Fields => (value !== null || before[key]?.[name] !== undefined ? { [name]: value } : {});
-  lists('profile', s.profiles, (p) => ({ name: p.name, ...since(`profile:${p.id}`, 'art', p.art), ...pick(p.look, THEME, 'look.'), ...(how.ownLayout ? {} : pick(p.look, LAYOUT, 'look.')) }));
+  lists('profile', s.profiles, (p) => ({ name: p.name, ...since(`profile:${p.id}`, 'art', p.art), ...pick(p.look, THEME, 'look.'), ...(how.ownLayout ? {} : { ...usual('profile', p.id, pick(p.look, LAYOUT, 'look.')), ...pick(p.used, Object.keys(p.used), 'used.') }) }));
   for (const p of s.profiles) {
     lists('identity', p.identities, (x) => ({ profile: p.id, name: x.name, color: x.color, art: x.art }));
     lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, ...since(`workspace:${w.id}`, 'identity', w.identity), first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...usual('workspace', w.id, pick(w.home.show, Object.keys(w.home.show), 'show.')) }));
@@ -244,6 +245,7 @@ export function compose(all: Records, old: Saved, how: How): Saved {
       const look = under(p.f, 'look.');
       return {
         id: p.id, name: p.f.name, art: p.f.art, identities: people.filter((x) => x.f.profile === p.id).map((x) => ({ ...x.f, id: x.id })), open: was?.open, bounds: was?.bounds,
+        used: { ...was?.used, ...(was && how.ownLayout ? {} : under(p.f, 'used.')) },
         look: { ...was?.look, ...look, ...(was && how.ownLayout ? pick(was.look, LAYOUT) : {}) },
         workspaces: spacesOf.get(p.id)!.map((w) => {
           const at: Workspace | undefined = wasSpace.get(w.id);

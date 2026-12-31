@@ -150,7 +150,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
 }
 
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60_000); return m < 2 ? 'just now' : m < 60 ? `${m} minutes ago` : m < 1440 ? `${many(Math.round(m / 60), 'hour')} ago` : new Date(t).toLocaleDateString(undefined, { dateStyle: 'medium' }); };
-const TITLES: Record<SyncState, string> = { off: 'Off', idle: 'All your computers are up to date', working: 'Syncing…', offline: 'No connection at the moment', problem: 'Something is in the way', password: 'Type your password to go on', removed: 'This computer was taken off', older: 'The sync has stopped', newer: 'Update Dockyard to go on', gone: 'Your Dockyard isn’t there any more' };
+export const TITLES: Record<SyncState, string> = { off: 'Off', idle: 'All your computers are up to date', working: 'Syncing…', offline: 'No connection at the moment', problem: 'Something is in the way', password: 'Type your password to go on', removed: 'This computer was taken off', older: 'The sync has stopped', newer: 'Update Dockyard to go on', gone: 'Your Dockyard isn’t there any more' };
 /** Only somebody can put these right, so the window says so by itself */
 export const needsYou = (s: SyncView) => ['password', 'removed', 'older', 'newer', 'gone', 'problem'].includes(s.state);
 const SYSTEMS: Record<string, string> = { darwin: 'Mac', win32: 'Windows', linux: 'Linux' };

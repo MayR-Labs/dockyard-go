@@ -206,12 +206,11 @@ await step('a signature is kept with a password, and signs again after it', asyn
   await saved((s) => s.signs?.[0]?.safe?.hint === 'What is on the hill' || s.signs?.length === 1, 'it is kept');
   const file = fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8');
   assert.ok(file.includes('What is on the hill') && !file.includes('green lamp tower') && !file.includes('strokes'), 'locked in the file');
-  // Another window doesn't have it open
+  // Another one doesn't have it open
   const now = new Set((await targets()).filter(isPdf).map((t) => t.id));
   const here = ui;
   use(main);
-  await click('More');
-  await click('Edit a PDF');
+  await click('Another PDF');
   use(await Line.to((t) => isPdf(t) && !now.has(t.id)));
   await give('#pdf-file', 'Terms.pdf', other);
   await until(async () => (await pages()) === 1, 'its page');
@@ -228,6 +227,8 @@ await step('a signature is kept with a password, and signs again after it', asyn
   await ui.shot('pdf-sign-done');
   await click('Save a copy'); // or it would ask before it quits
   await until(async () => fs.existsSync(path.join(downloads, 'Terms (edited).pdf')), 'the signed copy');
+  use(main);
+  await click('Contract (edited)');
   use(here);
 });
 await step('a locked PDF asks for its password, and one that allows no changes for that of its owner', async () => {

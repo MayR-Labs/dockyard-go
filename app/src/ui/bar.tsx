@@ -1,8 +1,9 @@
 import type { KeyId } from '../shared/keys.ts';
+import { FADES, LEAVES } from '../shared/bar.ts';
 import { type Pin, PINS, type Tool, toolOf, TOOLS, USUAL_PINS } from '../shared/model.ts';
 import type { View } from '../shared/view.ts';
 import { Drawing } from './art.tsx';
-import { act, Icon, keysFor, Panel, type Point } from './parts.tsx';
+import { act, Icon, keysFor, Panel, type Point, Switch } from './parts.tsx';
 import { put as putBefore, useSort } from './sort.ts';
 import { CountPill } from './count.tsx';
 import { Pill } from './timer.tsx';
@@ -14,16 +15,24 @@ export const inUse = (pins: Pin[], off: Tool[]) => pins.filter((p) => { const t 
 const moved = (pins: Pin[], p: Pin, to: number) => pins.filter((x) => x !== p).toSpliced(Math.max(0, to), 0, p);
 
 /** What the person has in the bar. It can be dragged to another place there, and a right-click changes it. */
-export function Pins({ v, room, on, run, change }: { v: View; /** How many fit */ room: number; on: Pin | null; run: (p: Pin) => void; change: (at: Point) => void }) {
+export function Pins({ v, room, on, open, run, change, menu, shut }: { v: View; /** How many fit */ room: number; on: Pin | null; /** The tools that are open. They are here until somebody closes them, also if they aren't in the bar */ open: Pin[]; run: (p: Pin) => void; change: (at: Point) => void; menu: (p: Pin, at: Point) => void; shut: (p: Pin) => void }) {
   const { pins } = v.profile.look;
-  const shown = inUse(pins, v.off).slice(0, room);
+  const mine = inUse(pins, v.off);
+  // What is open is always in sight, so it takes the place of the last ones if there is no room
+  const shown = mine.filter((p) => open.includes(p) || mine.filter((x) => !open.includes(x)).indexOf(p) < room - open.length);
+  const guests = open.filter((p) => !shown.includes(p));
   const side = v.profile.look.hidden ? null : v.profile.look.list;
   const line = (p: Pin) => {
     const news = p === 'notifications' && v.notes.length > 0 && !v.dnd;
     const name = p === 'notifications' ? `Notifications${v.dnd ? ', do not disturb is on' : news ? `, ${v.notes.length} new` : ''}` : PINS[p];
     const pressed = p === 'focus' ? v.focusing : p === on;
+    const active = open.includes(p);
+    const days = v.idle[p] ?? 0;
+    const faded = !active && days >= FADES;
+    const more = active ? ', open' : faded ? `, not used for ${days} days. It leaves the bar after ${LEAVES}` : '';
     return (
-      <button class={`icon ${pressed ? 'on' : ''}`} aria-label={name} aria-pressed={p === 'focus' ? v.focusing : undefined} title={`${PINS[p]}${KEY[p] ? ` ${keysFor(KEY[p])}` : ''}`} onClick={() => run(p)}>
+      <button class={`icon ${pressed ? 'on' : ''} ${active ? 'live_' : ''} ${faded ? 'faded_' : ''}`} aria-label={`${name}${active ? ', open' : ''}`} aria-pressed={p === 'focus' ? v.focusing : undefined} title={`${PINS[p]}${KEY[p] ? ` ${keysFor(KEY[p])}` : ''}${more}`} onClick={() => run(p)}
+        onAuxClick={(e) => { if (active && e.button === 1) shut(p); }} onContextMenu={(e) => { if (!active) return; e.preventDefault(); e.stopPropagation(); menu(p, { x: e.clientX, y: 58 }); }}>
         <Drawing of={p} size={27} side={side} off={p === 'notifications' && v.dnd} />{news && <span class="dot" />}
       </button>
     );
@@ -35,10 +44,11 @@ export function Pins({ v, room, on, run, change }: { v: View; /** How many fit *
       {!shown.includes('timer') && (v.timer || v.focusing) && <Pill v={v} open={() => run('timer')} />}
       {!shown.includes('count') && v.count && <CountPill v={v} open={() => run('count')} />}
       {shown.map((p) => (
-        <span key={p} {...grab(p)}>
+        <span key={p} {...grab(p)} class={(p === 'timer' || p === 'count') && (v.idle[p] ?? 0) >= FADES ? 'faded_' : ''}>
           {p === 'timer' ? <Pill v={v} open={() => run('timer')} /> : p === 'count' ? <CountPill v={v} open={() => run('count')} /> : line(p)}
         </span>
       ))}
+      {guests.length > 0 && <>{shown.length > 0 && <span class="between" aria-hidden="true" />}{guests.map((p) => <span key={p}>{line(p)}</span>)}</>}
     </div>
   );
 }
@@ -68,6 +78,7 @@ export function BarPanel({ v, at, close }: { v: View; at?: Point | undefined; cl
         ))}
       </ul>
       {rest.length > 0 && <><h3>More to put there</h3><div class="addpins">{rest.map((p) => <button key={p} aria-label={`Put ${PINS[p]} in the bar`} onClick={() => put([...pins, p])}><Drawing of={p} size={26} side={v.profile.look.list} />{PINS[p]}</button>)}</div></>}
+      <Switch title="Let it put itself in order" text={`What you haven’t used for ${FADES} days fades, and after ${LEAVES} it leaves the bar. Only days on which you use Dockyard count.`} on={v.profile.look.tidy} set={(tidy) => void act('look', { tidy })} />
       <div class="row end"><button class="calm" disabled={same} onClick={() => put([...USUAL_PINS])}>Back to how it was at first</button></div>
       <h2 style={{ marginTop: '18px' }}>Tools</h2>
       <p class="lead">Turn off what you don’t use, and it is out of the way everywhere. What is in it stays.</p>

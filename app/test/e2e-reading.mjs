@@ -175,8 +175,7 @@ await step('it is kept with a password, and signs another PDF, also one that nev
   const here = ui;
   use(main);
   const had = new Set((await targets()).map((t) => t.id));
-  await click('More');
-  await click('Edit a PDF');
+  await click('Another PDF');
   use(await Line.to((t) => t.url.startsWith('dockyard-pdf:') && !had.has(t.id)));
   await give('#pdf-file', 'Lease.pdf', path.join(home, 'Lease.pdf'));
   await until(() => ui.run(`document.querySelectorAll('[data-sheet]').length === 1`), 'the page');

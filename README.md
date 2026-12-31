@@ -50,7 +50,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔑 One login for a profile.** Sign in to Gmail, and Google Docs knows you too, as in a browser.
 - **🎭 Identities.** Give an app or a whole workspace another identity, and two accounts of the same site stay signed in side by side. Each has a name and a face, and the face is on the icon. [How it works](docs/logins.md).
 - **🗂️ Workspaces** group apps for one kind of work, such as Build and Talk.
-- **👤 Profiles** are separate lives, such as Studio and Personal. Each has its own window, workspaces, logins and colour.
+- **👤 Profiles** are separate lives, such as Studio and Personal. Each has its own window, workspaces, logins and colour. A new one is set up in a minute, step by step. [docs/profiles.md](docs/profiles.md).
 - **😴 Sleep.** An app that is out of view for a while is closed, which gives its memory back. A click wakes it, still signed in. You choose after how long, or never.
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
 - **🪟 Split view** shows up to four apps beside each other, and each workspace remembers its own.
@@ -61,7 +61,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🛑 A warning before dangerous sites**, by a list that is on your computer. Nobody is told what you open. [docs/browser.md](docs/browser.md#warnings-about-dangerous-sites).
 - **🔒 A lock** for a profile, with a PIN or a password. [docs/lock.md](docs/lock.md) says what it protects.
 - **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Hold `⌘` and scroll on it, or pinch, to change the size of the icons. Right-click it for the rest: a slider for that size, the count of apps that are awake, and the bar above the page. Each profile has its own.
-- **🧷 A top bar of your own.** Pomodoro, tasks, notes, the typing test, games and more. Right-click it to choose which are there, and drag them into the order you like.
+- **🧷 A top bar of your own.** Pomodoro, tasks, notes, the typing test, games and more. Right-click it to choose which are there, and drag them into the order you like. A tool that is open has a dot, and one that you never use fades and leaves. [docs/tools.md](docs/tools.md).
 - **🎨 Themes**: light, dark or your system's, eight colours, and twelve gradients or two colours of your own.
 
 **For the work itself**

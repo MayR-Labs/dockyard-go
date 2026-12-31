@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents } from 'electron';
+import { app as electron, BaseWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents, WebContentsView } from 'electron';
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
 import { MOST_BILLS, readBill, readBrand } from '../shared/bills.ts';
 import { small } from '../shared/games/index.ts';
@@ -10,6 +10,7 @@ import { kindOf } from '../shared/images.ts';
 import { list, newId, rec } from '../shared/read.ts';
 import { type Signature, viewOf } from '../shared/signs.ts';
 import { palette } from '../shared/theme.ts';
+import type { ToolView } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 import { freeName } from './page.ts';
 import { get, stopAll, visit } from './seo.ts';
@@ -23,7 +24,7 @@ const RULES = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-
 /** Has to come before Electron is ready */
 export const announcePdf = (): void => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
-/** A tool with a window of its own: the title, and the size that it opens with */
+/** What each tool is called, and the size that it has in a window of its own */
 const ROOMS = {
   pdf: { title: 'PDF', width: 1160, height: 840 },
   print: { title: 'Print', width: 1080, height: 780 },
@@ -35,13 +36,26 @@ const ROOMS = {
   image: { title: 'Image tools', width: 1140, height: 780 },
   bills: { title: 'Invoices', width: 1320, height: 880 },
   devkit: { title: 'Developer kit', width: 1120, height: 780 },
-} as const;
-export type Room = keyof typeof ROOMS;
-interface Open { win: BrowserWindow; room: Room; file: string | null; /** What it opens in place of a file */ data: { name: string; data: Uint8Array } | null; saved: string | null; dirty: boolean; /** The page that goes on paper, and what it is called */ paper: { from: WebContents; name: string } | null; made: Uint8Array | null; /** The page that is looked at, and the login it has */ look: { url: string; app: string; partition: string } | null }
+} as const satisfies Record<m.RoomId | 'print', unknown>;
+export type Room = m.RoomId | 'print';
+/** Of these there is one, because two would write over each other. Of the others there is one for each file, picture or page */
+const ONE: readonly Room[] = m.ROOMS.filter((r) => !m.MANY.includes(r));
+/** These save by themselves */
+const KEEPS: readonly Room[] = ['draw', 'docs', 'bills'];
+interface Open {
+  id: string; view: WebContentsView;
+  /** The profile that it is in */
+  profile: string;
+  /** The window that it has for itself. Without, it is a screen in the window of the profile */
+  own: BaseWindow | null;
+  title: string; /** When somebody last had it in front */ used: number;
+  /** Somebody is asked whether it may close */ going: Promise<boolean> | null; look_: string;
+  room: Room; file: string | null; /** What it opens in place of a file */ data: { name: string; data: Uint8Array } | null; saved: string | null; dirty: boolean; /** The page that goes on paper, and what it is called */ paper: { from: WebContents; name: string } | null; made: Uint8Array | null; /** The page that is looked at, and the login it has */ look: { url: string; app: string; partition: string } | null }
 
 /**
- * PDFs and other tools are opened in windows of their own. A file may come from anyone, so what reads it is shut in:
- * it has a sandbox, no internet, no logins, and can do no more than hand over a finished copy.
+ * PDFs and other tools are pages of their own, each a screen in the window of a profile, or in a window for itself.
+ * A file may come from anyone, so what reads it is shut in: it has a sandbox, no internet, no logins, and can do no
+ * more than hand over a finished copy.
  */
 export class Rooms {
   readonly #open = new Map<number, Open>();
@@ -79,7 +93,7 @@ export class Rooms {
     const stem = (name: unknown) => path.parse(path.basename(String(name).replace(/[/\\:]/g, '-'))).name.replace(/ \(edited\)$/, '').slice(0, 120) || 'Document';
     ipcMain.handle('pdf:ready', async (e) => {
       const o = of(e);
-      const p = this.#to.state.profiles.find((x) => x.id === this.#to.front()?.profile) ?? this.#to.state.profiles[0]!;
+      const p = m.profileOf(this.#to.state, o.profile) ?? this.#to.state.profiles[0]!;
       const dark = p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors);
       const data = o.file ? await fs.promises.readFile(o.file).catch(() => null) : null;
       return { colors: palette(p.look, dark), dark, mac: process.platform === 'darwin', file: o.data ?? (o.file && data ? { name: path.basename(o.file), data: new Uint8Array(data) } : null), gone: Boolean(o.file && !data) };
@@ -87,9 +101,10 @@ export class Rooms {
     ipcMain.handle('pdf:dirty', (e, on: unknown) => {
       const o = of(e);
       o.dirty = Boolean(on);
-      o.win.setDocumentEdited(o.dirty);
+      o.own?.setDocumentEdited(o.dirty);
+      this.#to.changed();
     });
-    ipcMain.handle('pdf:name', (e, name: unknown) => of(e).win.setTitle(`${m.cleanName(String(name), 'PDF', 120)}, Dockyard`));
+    ipcMain.handle('pdf:name', (e, name: unknown) => { const o = of(e); o.title = m.cleanName(String(name), ROOMS[o.room].title, 120); o.own?.setTitle(`${o.title}, Dockyard`); this.#to.changed(); });
     // Always a copy, and never over a file that was there. Saving again replaces the copy of this window
     ipcMain.handle('pdf:save', async (e, name: unknown, data: unknown) => {
       const o = of(e, 'pdf');
@@ -183,7 +198,7 @@ export class Rooms {
     });
     ipcMain.handle('docs:pdf', async (e, name: unknown) => {
       const o = of(e, 'docs', 'seo', 'bills');
-      o.win.setBackgroundColor('#ffffff'); // it is under the page on paper too
+      o.view.setBackgroundColor('#ffffff'); // it is under the page on paper too
       const made = await e.sender.printToPDF({ printBackground: true, preferCSSPageSize: true, generateTaggedPDF: true, generateDocumentOutline: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
       o.saved = null;
       return keep(o, `${fileBase(String(name))}.pdf`, made);
@@ -240,15 +255,17 @@ export class Rooms {
     ipcMain.handle('room:kit', (e) => state().kit[of(e).room] ?? null);
     ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
     ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
-    ipcMain.handle('room:close', (e) => of(e).win.close());
+    ipcMain.handle('room:close', (e) => { void this.close(of(e).id); });
   }
 
-  /** Pictures that wait for the window of the image tools. There is one, so they join those that are in it */
+  /** Pictures that wait for the image tools. They join those that somebody had there last */
   readonly #pictures: { name: string; type: string; data: Uint8Array }[] = [];
   picture(what: { name: string; type: string; data: Uint8Array }): void {
     this.#pictures.push(what);
-    this.open('image');
-    for (const o of this.#open.values()) if (o.room === 'image') o.win.webContents.send('docs:tell', 'open');
+    const last = this.#last('image');
+    if (!last) return this.open('image');
+    this.show(last.id);
+    last.view.webContents.send('docs:tell', 'open');
   }
 
   #listed: (docs: Doc[]) => Doc[] = (docs) => docs;
@@ -269,64 +286,175 @@ export class Rooms {
     if (!this.#to.state.docs.some((d) => d.id === id)) return;
     this.#wanted = id;
     this.open('docs');
-    for (const o of this.#open.values()) if (o.room === 'docs') o.win.webContents.send('docs:tell', 'open');
+    for (const o of this.#open.values()) if (o.room === 'docs') o.view.webContents.send('docs:tell', 'open');
   }
 
+  #last(room: Room): Open | undefined { return [...this.#open.values()].filter((o) => o.room === room).sort((a, b) => b.used - a.used)[0]; }
+  #of(id: string): Open | undefined { return [...this.#open.values()].find((o) => o.id === id); }
+
+  /** What somebody asked for by its name: the one that they had last, or a new one */
+  go(room: Room): void { const last = this.#last(room); if (last) this.show(last.id); else this.open(room); }
+
   open(room: Room = 'pdf', what: { file?: string; data?: Open['data']; paper?: Open['paper']; look?: Open['look'] } = {}): void {
-    // There is one of these, because two windows would write over each other
-    if (room === 'draw' || room === 'docs' || room === 'bills' || room === 'devkit' || room === 'image') for (const x of this.#open.values()) if (x.room === room) { if (x.win.isMinimized()) x.win.restore(); return x.win.focus(); }
+    const same = [...this.#open.values()].find((x) => x.room === room && (ONE.includes(room) || (what.file !== undefined && x.file === what.file) || (what.look && x.look?.url === what.look.url && x.look.partition === what.look.partition)));
+    if (same) return this.show(same.id);
     // One is enough for what is printed
-    if (room === 'print' || room === 'seo' || room === 'preview') for (const x of this.#open.values()) if (x.room === room) x.win.close();
-    const { title, width, height } = ROOMS[room];
-    const win = new BrowserWindow({
-      width, height, minWidth: 640, minHeight: 480, title: `${title}, Dockyard`, autoHideMenuBar: true, backgroundColor: '#e9ebea',
-      ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}),
-      webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : 'pdf' },
-    });
-    const wc = win.webContents;
-    const { id } = wc;
-    const o: Open = { win, room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, look: what.look ?? null, saved: null, dirty: false, made: null };
-    this.#open.set(id, o);
+    if (room === 'print') for (const x of this.#open.values()) if (x.room === room) this.#remove(x);
+    const at = this.#to.front();
+    const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : 'pdf' } });
+    const wc = view.webContents;
+    const key = wc.id;
+    const o: Open = { id: `tool${key}`, view, profile: at?.profile ?? this.#to.state.profiles[0]!.id, own: null, title: '', used: Date.now(), going: null, look_: '', room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, look: what.look ?? null, saved: null, dirty: false, made: null };
+    this.#open.set(key, o);
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-navigate', (e) => e.preventDefault());
+    wc.on('focus', () => { o.used = Date.now(); });
     if (room === 'docs') wc.on('context-menu', (_, p) => {
       const words: MenuItemConstructorOptions[] = p.dictionarySuggestions.slice(0, 5).map((w) => ({ label: w, click: () => wc.replaceMisspelling(w) }));
       if (words.length) words.push({ type: 'separator' });
       if (p.isEditable || p.selectionText.trim()) Menu.buildFromTemplate([...words, ...(p.isEditable ? [{ role: 'cut' as const }] : []), { role: 'copy' }, ...(p.isEditable ? [{ role: 'paste' as const }, { role: 'pasteAndMatchStyle' as const }, { role: 'selectAll' as const }] : [])]).popup();
     });
-    win.on('page-title-updated', (e) => e.preventDefault());
-    let left: 'asked' | 'saved' | null = null;
-    win.on('close', (e) => {
-      if ((room === 'docs' || room === 'draw' || room === 'bills') && left !== 'saved') {
-        // These save by themselves, and what was done in the last moment has to be kept too. A page that hangs isn't waited for
-        e.preventDefault();
-        if (left) return;
-        left = 'asked';
-        const saved = wc.executeJavaScript('window.leave?.()').catch((x: unknown) => console.error(x));
-        void Promise.race([saved, new Promise((done) => setTimeout(done, 2000))]).then((kept) => {
-          if (kept === false && !win.isDestroyed() && dialog.showMessageBoxSync(win, { type: 'question', message: 'Close it without the last changes?', detail: 'They couldn’t be saved. Is the disk full?', buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 }) !== 0) { left = null; this.#to.stay(); return; }
-          left = 'saved'; if (!win.isDestroyed()) win.close();
-          if (this.#to.quitting) electron.quit();
-        });
-        return;
-      }
-      if (!o.dirty) return;
-      const leave = dialog.showMessageBoxSync(win, { type: 'question', message: 'Close it without saving?', detail: 'What you changed in this PDF is lost.', buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 }) === 0;
-      if (leave) return;
-      e.preventDefault();
-      this.#to.stay();
-    });
-    win.on('closed', () => { this.#open.delete(id); if (room === 'seo' || room === 'preview') stopAll(); });
+    // It crashed. There is nothing left to save, and a white page helps nobody
+    wc.on('render-process-gone', (_, d) => { if (d.reason === 'clean-exit' || !this.#open.has(key)) return; this.#remove(o); this.#to.front()?.tell('toast', { text: `${o.title || ROOMS[room].title} had to be closed`, detail: 'Something in it went wrong. Open it again' }); });
     void wc.loadURL(`${SCHEME}://app/${room}.html`);
+    // What goes on paper is a question about the page behind it. And without a window there is nowhere else
+    if (room === 'print' || !at || this.#to.locks.is(at.profile)) this.apart(o.id);
+    else { at.host(view); this.show(o.id); }
+  }
+
+  // ---------- where they are ----------
+
+  /** To the front, in the window that somebody is at. One that has a window of its own stays there */
+  show(id: string): void {
+    const o = this.#of(id);
+    if (!o) return;
+    o.used = Date.now();
+    if (o.own) { if (o.own.isMinimized()) o.own.restore(); return o.own.focus(); }
+    const at = this.#to.front();
+    if (at && at.profile !== o.profile && !this.#to.locks.is(at.profile)) this.#move(o, at.profile);
+    this.#to.changed();
+    const w = this.#to.windows.get(o.profile);
+    w?.tell('show', o.id);
+    if (w && !w.focused) w.show();
+  }
+  #move(o: Open, profile: string): void {
+    this.#to.windows.get(o.profile)?.unhost(o.view);
+    o.profile = profile;
+    this.#to.windows.get(profile)?.host(o.view);
+  }
+
+  /** Into a window of its own, such as for a second screen */
+  apart(id: string): void {
+    const o = this.#of(id);
+    if (!o || o.own) return;
+    this.#to.windows.get(o.profile)?.unhost(o.view);
+    const { title, width, height } = ROOMS[o.room];
+    const win = new BaseWindow({ width, height, minWidth: 640, minHeight: 480, title: `${o.title || title}, Dockyard`, autoHideMenuBar: true, backgroundColor: '#e9ebea', ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}) });
+    o.own = win;
+    const fit = () => { const b = win.getContentBounds(); o.view.setBounds({ x: 0, y: 0, width: b.width, height: b.height }); };
+    win.contentView.addChildView(o.view);
+    o.view.setVisible(true);
+    fit();
+    win.on('resize', fit);
+    win.on('focus', () => { o.used = Date.now(); o.view.webContents.focus(); });
+    win.on('close', (e) => { if (o.own !== win || !this.#open.has(o.view.webContents.id)) return; e.preventDefault(); void this.close(o.id).then((gone) => { if (gone && this.#to.quitting) electron.quit(); }); });
+    if (o.dirty) win.setDocumentEdited(true);
+    o.view.webContents.focus();
+    this.#to.changed();
+  }
+  /** Back into the window of the profile */
+  back(id: string): void {
+    const o = this.#of(id);
+    const at = this.#to.front();
+    if (!o?.own || !at || this.#to.locks.is(at.profile)) return;
+    const win = o.own;
+    o.own = null;
+    win.contentView.removeChildView(o.view);
+    win.destroy();
+    o.profile = at.profile;
+    at.host(o.view);
+    this.show(o.id);
+  }
+
+  // ---------- when they go ----------
+
+  /** Whether it may go. What saves by itself does that first, also what was done in the last moment. A page that hangs isn't waited for */
+  async #may(o: Open): Promise<boolean> {
+    const wc = o.view.webContents;
+    const ask = (message: string, detail: string) => {
+      const win = o.own ?? this.#to.windows.get(o.profile)?.win;
+      if (!o.own) this.show(o.id);
+      const options = { type: 'question' as const, message, detail, buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 };
+      return (win ? dialog.showMessageBoxSync(win, options) : dialog.showMessageBoxSync(options)) === 0;
+    };
+    if (KEEPS.includes(o.room)) {
+      const kept = await Promise.race([wc.executeJavaScript('window.leave?.()').catch((x: unknown) => console.error(x)), new Promise((done) => setTimeout(done, 2000))]);
+      return kept !== false || ask(`Close ${ROOMS[o.room].title} without the last changes?`, 'They couldn’t be saved. Is the disk full?');
+    }
+    return !o.dirty || ask('Close it without saving?', `What you changed in ${o.title || 'this PDF'} is lost.`);
+  }
+  /** It says whether it is gone */
+  close(id: string): Promise<boolean> {
+    const o = this.#of(id);
+    if (!o) return Promise.resolve(true);
+    o.going ??= this.#may(o).then((yes) => { if (yes) this.#remove(o); else this.#to.stay(); return yes; }).finally(() => { o.going = null; });
+    return o.going;
+  }
+  /** The window of a profile closes. One after the other, because each may ask */
+  async leaveAll(profile: string): Promise<boolean> {
+    for (const o of this.#in(profile)) if (!(await this.close(o.id))) return false;
+    return true;
+  }
+  #in(profile: string): Open[] { return [...this.#open.values()].filter((o) => o.profile === profile && !o.own); }
+  has(profile: string): boolean { return this.#in(profile).length > 0; }
+  #remove(o: Open): void {
+    const wc = o.view.webContents;
+    for (const [key, x] of this.#open) if (x === o) this.#open.delete(key);
+    if (o.own) { if (!o.own.isDestroyed()) { o.own.contentView.removeChildView(o.view); o.own.destroy(); } } else this.#to.windows.get(o.profile)?.unhost(o.view);
+    if (wc && !wc.isDestroyed()) wc.close();
+    if ((o.room === 'seo' || o.room === 'preview') && ![...this.#open.values()].some((x) => x.room === 'seo' || x.room === 'preview')) stopAll();
+    this.#to.changed();
+  }
+  /** The window that they were in went without a question, such as when its profile was deleted at another computer */
+  left(profile: string): void {
+    for (const o of this.#in(profile)) {
+      if (this.#to.quitting) this.#remove(o);
+      else if (this.#to.windows.has(profile)) this.#move(o, profile);
+      else this.apart(o.id);
+    }
+  }
+
+  // ---------- what the window of a profile knows of them ----------
+
+  view(profile: string): ToolView[] {
+    return [...this.#open.values()].filter((o) => o.profile === profile && o.room !== 'print').map((o) => ({ id: o.id, room: o.room as m.RoomId, title: o.title, dirty: o.dirty && !KEEPS.includes(o.room), own: o.own !== null, used: o.used }));
+  }
+  /** Those that are screens there */
+  pages(profile: string): { id: string; view: WebContentsView }[] { return this.#in(profile); }
+  /** The one that has the keyboard: a window of its own, or the screen in front */
+  front(): { id: string; own: boolean } | null {
+    const own = [...this.#open.values()].find((o) => o.own?.isFocused());
+    const id = own?.id ?? this.#to.front()?.tool;
+    return id ? { id, own: Boolean(own) } : null;
+  }
+  /** The profile has other colours */
+  dye(profile: string, colors: Record<string, string>, dark: boolean): void {
+    const look = JSON.stringify([colors, dark]);
+    for (const o of this.#open.values()) {
+      if (o.profile !== profile || o.look_ === look) continue;
+      const first = !o.look_;
+      o.look_ = look;
+      if (first) continue; // it asked for them itself
+      const wc = o.view.webContents;
+      void wc.insertCSS(`#root > * { ${Object.entries(colors).map(([k, x]) => `--${k}: ${x} !important;`).join(' ')} }`).catch(() => {});
+      void wc.executeJavaScript(`document.querySelector('#root > *')?.classList.toggle('dark', ${dark})`).catch(() => {});
+    }
   }
 
   /** Closes what shows a page of a profile that is locked now */
-  leave(is: (wc: WebContents) => boolean): void { for (const o of [...this.#open.values()]) if (o.paper && !o.paper.from.isDestroyed() && is(o.paper.from)) o.win.destroy(); }
+  leave(is: (wc: WebContents) => boolean): void { for (const o of [...this.#open.values()]) if (o.paper && !o.paper.from.isDestroyed() && is(o.paper.from)) this.#remove(o); }
   /** Something came from another computer */
-  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills') o.win.webContents.send('docs:tell', 'changed'); }
+  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills') o.view.webContents.send('docs:tell', 'changed'); }
   /** ⌘P in one of them */
-  print(win: BrowserWindow): void { win.webContents.send('docs:tell', 'print'); }
-
-  /** Whether a window is one of these, so that ⌘P in it isn't for the page behind */
-  is(win: BrowserWindow | null): Room | null { return (win && [...this.#open.values()].find((o) => o.win === win)?.room) ?? null; }
+  print(id: string): void { this.#of(id)?.view.webContents.send('docs:tell', 'print'); }
 }

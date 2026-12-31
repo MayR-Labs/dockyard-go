@@ -16,8 +16,15 @@ All notable changes to this project are documented here. The format follows
 - **The whole address of an app.** Click its name above the page to read and copy it. In an app it can't be changed, and in a tab you type another one there, as before.
 - **Swipe to go back and forward**, with two fingers on a trackpad. A bubble follows your fingers, and the page turns only when you let go. Move back first, and you stay. The first steps ask whether you want it, and it can be turned off under **More → Browser tabs**. It is on for those who have Dockyard already.
 
+- **A new profile is set up step by step**, in a window of its own: a name and a picture, colours, the first apps and a lock. Nothing is kept until you are done. [Profiles](docs/profiles.md).
+- **A screen to manage your profiles**, and one for **you and your connections**, with what belongs to you and not to one profile.
+- **Several PDFs at once**, beside each other in one window. So can Image tools, the data viewer, the SEO audit and the link preview.
+- **A dot under each tool that is open**, in the top bar. It is there until you close the tool, also if you never put it in the bar. Right-click it to close it or move it.
+- **The top bar puts itself in order.** A tool that you haven't used for 5 days fades, and after 10 it leaves the bar, with a button to put it back. Only days on which you use Dockyard count. [How it works](docs/tools.md#a-bar-that-puts-itself-in-order).
+
 ### Changed
 
+- **Tools open in the window that you are in**, and no longer each in a window of its own: PDF, Image tools, Markdown, the drawing board, invoices, the data viewer, the SEO audit, the link preview, the developer kit and your passwords. A button moves one into its own window. [Where tools open](docs/tools.md).
 - **Sync wakes your database far less.** Changes wait for each other and go together, and it looks for news less often while nothing comes, or if you have one computer. What waits still goes when you leave, lock the computer or quit. [When it talks to the database](docs/sync.md#when-it-talks-to-the-database).
 
 ### Fixed

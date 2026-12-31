@@ -11,7 +11,8 @@ import { type Links, readLinks, USUAL_LINKS } from './links.ts';
 import { type Browse, readBrowse, readTabs, type SavedTab, USUAL_BROWSE } from './tabs.ts';
 import { type Days, readDays, readRules, type Rules, USUAL_RULES } from './timer.ts';
 import { samePage } from './web.ts';
-import { art, bool, cleanName, color, id, isColor, isId, list, newId, num, oneOf, rec, str, within } from './read.ts';
+import { readUsed, type Used } from './bar.ts';
+import { art, bool, cleanName, color, id, isColor, isDayNumber, isId, list, newId, num, oneOf, rec, str, within } from './read.ts';
 
 export { cleanName, newId };
 
@@ -71,6 +72,13 @@ export type Edge = 'left' | 'right' | 'top' | 'bottom';
 /** What can be in the bar at the top. The person chooses which, and in which order. */
 export const PINS = { home: 'Home', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', bills: 'Invoices', devkit: 'Developer kit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
 export type Pin = keyof typeof PINS;
+/** The tools that open as a screen of the window. Each is a page of its own */
+export const ROOMS = ['pdf', 'image', 'docs', 'draw', 'bills', 'data', 'seo', 'preview', 'devkit'] as const;
+export type RoomId = (typeof ROOMS)[number];
+export const pinOf = (r: RoomId): Pin => (r === 'data' ? 'json' : r);
+export const roomOf = (p: string): RoomId | null => (p === 'json' ? 'data' : ROOMS.find((r) => r === p) ?? null);
+/** Of these several can be open, one for each file or page */
+export const MANY: readonly RoomId[] = ['pdf', 'image', 'data', 'seo', 'preview'];
 export const USUAL_PINS: readonly Pin[] = ['timer', 'count', 'tasks', 'jots', 'later', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
 /** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
@@ -101,6 +109,8 @@ export interface Look {
   count: boolean;
   /** In the bar at the top, from the left */
   pins: Pin[];
+  /** What nobody uses fades there, and later leaves */
+  tidy: boolean;
 }
 
 /** From one colour to another, at an angle in degrees as in CSS: 90 goes to the right */
@@ -118,6 +128,8 @@ export interface Profile {
   look: Look;
   workspaces: Workspace[];
   open: string;
+  /** When each tool of the bar was used last */
+  used: Used;
   bounds?: Bounds;
 }
 
@@ -166,6 +178,8 @@ export interface Saved {
   welcomed: boolean;
   /** Goes up with every sync, to tell that this file and the one about the sync belong together */
   mark: number;
+  /** The last days on which somebody was at this computer */
+  here: number[];
   /** Answers to a site that asked for something, by login, site and what it asked */
   allowed: Record<string, boolean>;
   /** Logins to delete from the disk at the next start, when nothing has them open */
@@ -214,7 +228,7 @@ export const WIDTH = { names: 140, min: 170, usual: 244, max: 420 };
 export const STAYS_AWAKE = new Set(['Email', 'Messaging', 'Calendar']);
 
 /** How the window is laid out until someone changes it */
-export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, bar: true, count: true } as const satisfies Partial<Look>;
+export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, bar: true, count: true, tidy: true } as const satisfies Partial<Look>;
 
 export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL, pins: [...USUAL_PINS] });
 
@@ -222,12 +236,12 @@ export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, i
 
 export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
   const first = newWorkspace('Main');
-  return { id: newId(), name, art: null, identities: [], look: defaultLook(color), workspaces: [first], open: first.id };
+  return { id: newId(), name, art: null, identities: [], look: defaultLook(color), workspaces: [first], open: first.id, used: {} };
 }
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], bills: [], brands: [], mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, here: [], games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], bills: [], brands: [], mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
 }
 
 // ---------- finding things ----------
@@ -446,7 +460,7 @@ export function readLook(raw: unknown, was: Look): Look {
     mode: oneOf(l.mode, ['light', 'dark', 'system'], was.mode), color: oneOf(l.color, COLOR_IDS, was.color),
     blend: l.blend === null ? null : isColor(b.from) && isColor(b.to) ? { from: b.from, to: b.to, angle: Math.round(within(b.angle, 0, 360, 105)) } : was.blend, tint: bool(l.tint, was.tint),
     list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
-    width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count),
+    width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count), tidy: bool(l.tidy, was.tidy),
     pins: Array.isArray(l.pins) ? [...new Set(l.pins)].filter((x): x is Pin => typeof x === 'string' && Object.hasOwn(PINS, x)) : was.pins,
   };
 }
@@ -480,7 +494,7 @@ export function readState(raw: unknown): Saved {
     const sizes = [b.x, b.y, b.width, b.height].map((v) => num(v, Number.NaN));
     return {
       id: own, name: cleanName(str(p.name, ''), 'Profile'), art: art(p.art), identities, workspaces,
-      look: readLook(p.look, defaultLook()),
+      look: readLook(p.look, defaultLook()), used: readUsed(p.used),
       open: workspaces.some((w) => w.id === p.open) ? (p.open as string) : workspaces[0]!.id,
       ...(sizes.every(Number.isFinite) ? { bounds: { x: sizes[0]!, y: sizes[1]!, width: sizes[2]!, height: sizes[3]!, ...(b.max === true ? { max: true } : {}) } } : {}),
     };
@@ -492,7 +506,7 @@ export function readState(raw: unknown): Saved {
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
   const resting = Object.fromEntries(Object.entries(rec(from.resting)).filter((e): e is [string, number] => /^[a-z0-9]{6,32}$/.test(e[0]) && num(e[1], 0) > 0 && !used.has(e[0]) && !trash.includes(e[0])));
   const kit = Object.fromEntries(Object.entries(rec(from.kit)).filter(([k, x]) => /^[a-z]{2,12}$/.test(k) && small(x)).slice(0, 40));
-  return { version: 1, kit, signs: readSigns(from.signs), bills: readBills(from.bills), brands: readBrands(from.brands), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
+  return { version: 1, here: list(from.here).filter(isDayNumber).slice(-20), kit, signs: readSigns(from.signs), bills: readBills(from.bills), brands: readBrands(from.brands), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
 }
 
 export const MAX_MINE = 200;

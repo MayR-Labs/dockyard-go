@@ -133,6 +133,10 @@ await step('the developer kit reads a token, a pattern and JSON', async () => {
   assert.ok(!/your-256-bit-secret|John Doe/.test(fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8')), 'nothing that was typed is kept');
 });
 await step('the link preview looks at the page in front, and at another', async () => {
+  use(main);
+  await click('App 1');
+  await until(() => ui.run(`document.querySelector('.list .app.on')?.getAttribute('aria-label').includes('asleep') === false`), 'the app, awake');
+  await Line.to((t) => t.url === `${base}/`);
   await open('Link preview');
   await says('Solar lamps & more');
   await until(() => ui.run(`document.querySelectorAll('.pic_').length >= 6 && [...document.querySelectorAll('.pic_')].every((i) => i.naturalWidth > 0)`), 'its picture');

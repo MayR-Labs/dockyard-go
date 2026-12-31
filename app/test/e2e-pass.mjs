@@ -82,7 +82,7 @@ await step('a place for them is made, and the recovery key is shown once', async
   await click('I’ve kept it safe');
   await until(async () => (await text()).includes('There are none yet'), 'the empty list');
   await ui.shot('pass-empty');
-  await ui.key('Escape', 'Escape', 27);
+  await click('Close Passwords');
 });
 await step('after a sign-in it asks, and what is kept is nowhere in the open', async () => {
   await go('/login');
@@ -264,7 +264,7 @@ await step('the list: searched, copied for a moment, changed and deleted', async
   await click('Options');
   await wait(300);
   await ui.shot('pass-more');
-  await ui.key('Escape', 'Escape', 27);
+  await click('Close Passwords');
 });
 await step('they are brought from a browser, and taken out again', async () => {
   const is = await act('passRead', `name,url,username,password,note\nGitHub,https://github.com/login,ada,gh-pass-1234,\nBank,https://bank.example/x,ada,b4nk-pass-5678,"two, lines"\nbad,android://x,ada,zzz,\n`);
@@ -332,7 +332,7 @@ await step('a password that nobody knows any more: all of it can be begun anew',
   await until(async () => (await text()).includes('Only for the exact site'), 'the beginning');
   assert.ok(!files().some((f) => path.basename(f).startsWith('passwords.json')));
   await act('passMake', PASSWORD);
-  await ui.key('Escape', 'Escape', 27);
+  await click('Close Passwords');
 });
 await step('put away, it is nowhere', async () => {
   await act('tool', 'pass', false);

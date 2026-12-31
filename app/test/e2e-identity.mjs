@@ -78,8 +78,8 @@ await step('a new app is signed in already, and the same page twice asks for ano
 });
 await step('an identity gets a picture, and a workspace an identity', async () => {
   await act('openApp', 'appapp01');
-  await click('Profile Personal. Switch profile');
-  await click('The 3 identities of Personal');
+  await click('More');
+  await click('Identities');
   await until(() => ui.run(`Boolean(document.querySelector('#new-identity'))`), 'the identities');
   await click('Change Client');
   await click('Draw a face');

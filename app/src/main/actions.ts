@@ -393,7 +393,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     lock: () => to.locks.shut(w.profile),
     unlock: (text: string) => answer(async () => {
       const how = await to.locks.unlock(w.profile, String(text).slice(0, 200));
-      if (how === 'recovery') w.tell('toast', { text: 'The lock is off', detail: 'Make another PIN under Profiles' });
+      if (how === 'recovery') w.tell('toast', { text: 'The lock is off', detail: 'Make another PIN under Profiles, Manage profiles' });
       return how;
     }),
     setLock: (text: string, minutes: number, now = '') => answer(async () => { if (String(text).length < LEAST) throw new Error(`At least ${LEAST} digits or letters.`); if (to.locks.has(w.profile)) await to.locks.off(w.profile, String(now)); return to.locks.set(w.profile, String(text).slice(0, 200), Number(minutes)); }),
@@ -458,6 +458,16 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     },
 
+    // ---------- the tools that are screens ----------
+    /** `fresh`: another one, beside those that are open */
+    openTool(room: string, fresh = false) {
+      const r = m.ROOMS.find((x) => x === room);
+      if (r) { if (fresh) to.rooms.open(r); else to.rooms.go(r); }
+    },
+    showTool: (id: string) => to.rooms.show(String(id)),
+    closeTool: (id: string) => to.rooms.close(String(id)),
+    toolApart: (id: string) => to.rooms.apart(String(id)),
+    toolBack: (id: string) => to.rooms.back(String(id)),
     board: () => to.rooms.open('draw'),
     docs: (id?: string) => (id ? to.rooms.doc(String(id)) : to.rooms.open('docs')),
     // ---------- ads ----------
@@ -480,13 +490,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     /** Of the page that is in front, or of any other */
     seo(id?: string) {
       const x = id ? page(id) : null;
-      const url = x?.contents.getURL() ?? '';
+      const url = id ? x?.contents.getURL() || own(id).app.url : ''; // one that is only just loading has no address yet
       to.rooms.open('seo', { look: x && /^https?:/.test(url) ? { url, app: own(id!).app.name, partition: partition(own(id!).app.login) } : null });
     },
-    /** A window for a tool that needs nothing from a page */
-    room(what: string) { if (what === 'image' || what === 'bills' || what === 'devkit') to.rooms.open(what); },
     preview(id?: string) {
-      const url = (id ? page(id) : null)?.contents.getURL() ?? '';
+      const url = id ? page(id)?.contents.getURL() || own(id).app.url : '';
       to.rooms.open('preview', { look: /^https?:/.test(url) ? { url, app: '', partition: '' } : null });
     },
     /** The form that was clicked last, or the only one there is */
@@ -645,6 +653,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- profiles ----------
     openProfile: (id: string) => void to.openProfile(id),
+    /** In a window of its own, from its name to its first apps */
+    newProfile: () => to.fresh.open(),
+    /** With no more than a name */
     addProfile(name: string) {
       const x = m.newProfile(m.cleanName(String(name ?? ''), 'New profile'), m.freeColor(s()));
       s().profiles.push(x);
@@ -679,8 +690,19 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       await to.drop(free, apps);
       return true;
     },
+    /** A tool of the bar was used, so it stays there */
+    used(pin: string) { if (Object.hasOwn(m.PINS, pin)) to.used(p(), pin as m.Pin); },
+    /** What left the bar by itself goes back there */
+    pinBack(pins: unknown) {
+      const all = m.readLook({ pins }, p().look).pins.filter((x) => !p().look.pins.includes(x));
+      for (const x of all) to.used(p(), x);
+      p().look = { ...p().look, pins: [...p().look.pins, ...all] };
+      to.changed(true);
+    },
     look(change: Partial<m.Look>) {
+      const had = p().look.pins;
       p().look = m.readLook(change, p().look);
+      for (const x of p().look.pins) if (!had.includes(x)) to.used(p(), x);
       to.changed(true);
     },
 

@@ -1,4 +1,4 @@
-import { app as electron, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron';
+import { app as electron, BaseWindow, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron';
 import * as m from '../shared/model.ts';
 import type { Command } from '../shared/view.ts';
 import { type KeyId, KEYS, keyOf, keyText } from '../shared/keys.ts';
@@ -19,7 +19,7 @@ export function setMenu(to: Dockyard): void {
     const p = w && m.profileOf(to.state, w.profile);
     if (!w || !p) return;
     const x = m.workspaceOf(p);
-    void f(actions(to, w), (!apps && w.apart) || m.active(x), x);
+    void f(actions(to, w), apps ? m.active(x) : w.tool ? null : w.apart || m.active(x), x);
   };
   /** The same, for something that shows an app: whatever is in front of the apps goes away */
   const go = (f: (a: Actions, app: string | null, w: m.Workspace) => unknown) => {
@@ -71,8 +71,10 @@ export function setMenu(to: Dockyard): void {
   };
   /** What people press without a thought. It never closes the window */
   const closeTab = () => {
-    const win = BrowserWindow.getFocusedWindow(); // a tool, or one that a page opened
+    const win = BrowserWindow.getFocusedWindow(); // one that a page opened
     if (win) return win.close();
+    const tool = to.rooms.front();
+    if (tool) return void to.rooms.close(tool.id);
     const w = here();
     if (!w) return;
     if (!w.apart) w.tell('toast', { text: 'There is no tab to close', detail: `${keyText('closeWindow', mac)} closes the window` });
@@ -104,10 +106,10 @@ export function setMenu(to: Dockyard): void {
       { label: 'Sync…', click: say('sync') },
       { label: 'Backup…', click: say('backup') },
       line,
-      { ...k('print', '…'), click: () => { const win = BrowserWindow.getFocusedWindow(); if (win && to.rooms.is(win)) to.rooms.print(win); else say('print')(); } },
+      { ...k('print', '…'), click: () => { const tool = to.rooms.front(); if (tool) to.rooms.print(tool.id); else say('print')(); } },
       line,
       { ...k('closeTab'), click: closeTab },
-      { ...k('closeWindow'), click: () => (BrowserWindow.getFocusedWindow() ?? to.front()?.win)?.close() },
+      { ...k('closeWindow'), click: () => (BaseWindow.getFocusedWindow() ?? to.front()?.win)?.close() },
       ...(mac ? [] : [line, { role: 'quit' as const }]),
     ] },
     { role: 'editMenu' },

@@ -41,7 +41,7 @@ const KIT: [Tool, string, string][] = [
 ];
 
 /** Each thing in it appears a little after the one before */
-function Reveal({ children, name }: { children: ComponentChildren[]; name: string }) {
+export function Reveal({ children, name }: { children: ComponentChildren[]; name: string }) {
   const box = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const el = box.current!;

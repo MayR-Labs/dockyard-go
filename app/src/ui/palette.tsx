@@ -77,7 +77,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd('Sleep apps not in view', () => void act('sleepIdle'), 'moon'),
     cmd(v.dnd ? 'Turn off do not disturb' : 'Turn on do not disturb', () => void act('dnd', !v.dnd), v.dnd ? 'bell' : 'quiet'),
     cmd(v.dark ? 'Use the light theme' : 'Use the dark theme', () => void act('look', { mode: v.dark ? 'light' : 'dark' }), v.dark ? 'sun' : 'moon'),
-    cmd('Theme', () => doors.show('theme'), 'palette'), cmd('Layout', () => doors.show('layout'), 'layout'), cmd('Top bar and tools', () => doors.run('bar'), 'bar'), cmd('Profiles', () => doors.show('profiles'), 'person'), cmd('Identities', () => doors.run('identities'), 'person'), cmd('Notifications', () => doors.show('notifications'), 'bell'),
+    cmd('Theme', () => doors.show('theme'), 'palette'), cmd('Layout', () => doors.show('layout'), 'layout'), cmd('Top bar and tools', () => doors.run('bar'), 'bar'), cmd('Profiles', () => doors.show('profiles'), 'person'), cmd('Manage profiles', () => doors.run('manage'), 'person'), cmd('New profile', () => void act('newProfile'), 'person'), cmd('You and your connections', () => doors.run('you'), 'person'), cmd('Identities', () => doors.run('identities'), 'person'), cmd('Notifications', () => doors.show('notifications'), 'bell'),
     ...places.filter(([, list]) => l.hidden || list !== l.list).map(([where, list]) => cmd(`App list ${where}`, look({ list, hidden: false }), list, 'Layout')),
     cmd(l.hidden ? 'Show the app list' : 'Hide the app list', look({ hidden: !l.hidden }), l.list, 'Layout'),
     cmd(l.names ? 'App list with only icons' : 'App list with names', look({ names: !l.names, hidden: false }), 'names', 'Layout'),
