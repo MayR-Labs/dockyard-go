@@ -7,7 +7,7 @@ const web = await new Promise((done) => { const s = http.createServer((q, r) => 
 const url = `http://127.0.0.1:${web.address().port}`;
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 begin(usual(one, two));
-await start({ DOCKYARD_TEST_WHERE: '6.5244,3.3792,42' }, ['--inspect=0']);
+await start({ DOCKYARD_TEST_WHERE: '6.5244,3.3792,42', DOCKYARD_TEST_FINGERS: '1' }, ['--inspect=0']);
 const main = await Line.to(isUi);
 use(main);
 await ui.ready();
@@ -21,8 +21,13 @@ const shut = () => until(() => ui.run(`!document.querySelector('.panel')`), 'not
 await main.run(`dockyard.act('go', ${JSON.stringify(`${url}/first`)})`);
 const page = await Line.to(at(`${url}/first`));
 await page.ready();
-/** Two fingers move by so much, in steps, over that point */
-const swipe = async (x, [px, py] = [600, 400], line = page) => { for (let i = 0; i < 12; i++) { void line.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: px, y: py, deltaX: x / 12, deltaY: 0 }); await wait(16); } await wait(400); };
+/** Two fingers touch the trackpad, or leave it */
+const touch = (down, lost = false) => deep(`process.emit('dockyard-fingers', ${down}, ${lost})`);
+/** They move by so much, in steps, over that point */
+const move = async (x, [px, py] = [600, 400], line = page) => { for (let i = 0; i < 12; i++) { void line.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: px, y: py, deltaX: x / 12, deltaY: 0 }); await wait(16); } await wait(150); };
+const swipe = async (x, at) => { await touch(true); await move(x, at); await touch(false); await wait(500); };
+/** The arrow at the edge: none, small, or full. Full means that letting go turns the page */
+const bubble = () => page.run(`(() => { const all = [...document.documentElement.children].filter((x) => x.getAttribute('aria-hidden') === 'true' && x.style.zIndex === '2147483647'); return !all.length ? 'none' : all[0].firstChild.style.transform === 'scale(1.16)' ? 'full' : 'small'; })()`);
 const path = () => page.run('location.pathname');
 
 await step('a page asks for words, and gets them', async () => {
@@ -117,14 +122,40 @@ await step('two fingers to the side go back and forward', async () => {
   await page.run(`location.href = '/second'`);
   await until(async () => (await path()) === '/second', 'the second page');
   await page.ready(); await wait(1100);
-  await swipe(-120);
+  await swipe(-100);
   assert.equal(await path(), '/second', 'a little isn’t enough');
-  await swipe(-400);
+  await touch(true); await move(-60);
+  assert.equal(await bubble(), 'small');
+  await move(-300);
+  assert.equal(await bubble(), 'full');
+  await page.shot('swipe-full');
+  await wait(900);
+  assert.equal(await bubble(), 'full', 'it stays while the fingers rest');
+  assert.equal(await path(), '/second', 'nothing happens before they let go');
+  await touch(false);
   await until(async () => (await path()) === '/first', 'back');
-  await wait(1100);
+  await page.ready();
+  // What rolls on in the new page isn't another swipe
+  await move(-400);
+  assert.equal(await bubble(), 'none');
   await swipe(400);
   await until(async () => (await path()) === '/second', 'forward');
-  await wait(1100);
+  await page.ready();
+});
+await step('who moves back before letting go stays, and so does who is interrupted', async () => {
+  await touch(true); await move(-300);
+  assert.equal(await bubble(), 'full');
+  await move(160);
+  assert.equal(await bubble(), 'small');
+  await touch(false); await wait(700);
+  assert.equal(await bubble(), 'none');
+  assert.equal(await path(), '/second');
+  await touch(true); await move(-300);
+  await touch(false, true); await wait(700);
+  assert.equal(await bubble(), 'none');
+  assert.equal(await path(), '/second');
+  await swipe(300);
+  assert.equal(await path(), '/second', 'there is nothing in front');
 });
 await step('something that scrolls to the side does that', async () => {
   await page.run(`document.querySelector('#wide').scrollLeft = 1000`);

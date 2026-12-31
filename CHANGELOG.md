@@ -14,7 +14,7 @@ All notable changes to this project are documented here. The format follows
 - **Site permissions.** The button beside the address shows what a site may do: your location, notifications, the camera, the microphone, what you copied and music devices. Under **More → Site permissions** are all sites that you gave an answer to, to change or forget.
 - **Where you are, or only a town.** Under **More → Site permissions** you choose whether sites that you allow are told where your computer is, or a town. It can be another town than the one of the weather, by its name or by two numbers of a map.
 - **The whole address of an app.** Click its name above the page to read and copy it. In an app it can't be changed, and in a tab you type another one there, as before.
-- **Swipe to go back and forward**, with two fingers on a trackpad. The first steps ask whether you want it, and it can be turned off under **More → Browser tabs**. It is on for those who have Dockyard already.
+- **Swipe to go back and forward**, with two fingers on a trackpad. A bubble follows your fingers, and the page turns only when you let go. Move back first, and you stay. The first steps ask whether you want it, and it can be turned off under **More → Browser tabs**. It is on for those who have Dockyard already.
 
 ### Fixed
 

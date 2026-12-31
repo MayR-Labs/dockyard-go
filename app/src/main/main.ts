@@ -6,6 +6,7 @@ import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
 import { Dockyard, emptyTrash } from './dockyard.ts';
 import { fill, mayOffer } from './fill.ts';
+import { Fingers } from './fingers.ts';
 import { setMenu } from './menu.ts';
 import { announcePdf } from './pdf.ts';
 import { freeName } from './page.ts';
@@ -100,8 +101,9 @@ function start(): void {
   ipcMain.handle('page:may', (e) => (front(e) ? dockyard.asks.notify(e.sender) : 'denied'));
   ipcMain.handle('page:where', (e, again: unknown) => (front(e) ? dockyard.asks.where(e.sender, again === true) : 'no'));
   // Two fingers to the side
-  ipcMain.handle('page:turns', (e) => { const h = e.sender.navigationHistory; return dockyard.state.browse.swipe && front(e) ? { back: h.canGoBack(), forward: h.canGoForward() } : null; });
-  ipcMain.on('page:turn', (e, by: unknown) => { const h = e.sender.navigationHistory; if (!dockyard.state.browse.swipe || !front(e)) return; if (by === -1 && h.canGoBack()) h.goBack(); else if (by === 1 && h.canGoForward()) h.goForward(); });
+  const fingers = new Fingers();
+  ipcMain.handle('page:turns', (e) => (dockyard.state.browse.swipe && front(e) ? fingers.ask(e.sender) : null));
+  ipcMain.on('page:turn', (e, by: unknown) => { if (dockyard.state.browse.swipe && front(e)) fingers.turn(e.sender, by); });
 
   // Shift and a click on a link: a look at it, over the page
   ipcMain.on('page:peek', (e, url: unknown) => {

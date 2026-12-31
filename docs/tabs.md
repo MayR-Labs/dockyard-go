@@ -22,7 +22,9 @@ Hold **Shift** and click a link, or right-click it and choose **Peek at the link
 
 ## Going back and forward
 
-With two fingers on a trackpad, a swipe to the right goes back and one to the left goes forward, in tabs and in apps. If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **More → Browser tabs**.
+With two fingers on a trackpad, a swipe to the right goes back and one to the left goes forward, in tabs and in apps. A bubble with an arrow comes out of the edge and follows your fingers. When it swells and turns dark, let go, and the page turns. Move back before you let go, and you stay where you are. A short and quick swipe works too.
+
+If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **More → Browser tabs**.
 
 ## What a site may do
 

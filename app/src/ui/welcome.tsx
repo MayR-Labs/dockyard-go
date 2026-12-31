@@ -164,7 +164,7 @@ export function Welcome({ v }: { v: View }) {
       <Reveal name="Going back">
         <Drawing of="tabs" size={104} />
         <h1 tabIndex={-1}>Swipe to go back?</h1>
-        <p class="lead_">With two fingers on your trackpad, a swipe to the right goes back to the page before, and one to the left goes forward again. It works in your apps and in tabs, as in other browsers.</p>
+        <p class="lead_">With two fingers on your trackpad, a swipe to the right goes back to the page before, and one to the left goes forward again. Nothing happens until you let go. It works in your apps and in tabs, as in other browsers.</p>
         {go_('Yes, let me swipe', () => { void act('browse', { swipe: true }); next(); })}
         <button class="quiet_ also_" onClick={() => { void act('browse', { swipe: false }); next(); }}>No, only the buttons</button>
       </Reveal>
