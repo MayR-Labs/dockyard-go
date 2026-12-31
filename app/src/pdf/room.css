@@ -9,3 +9,10 @@ aside h2 { margin: 24px 0 10px; font: 800 17px/1.2 'Nunito', system-ui, sans-ser
 .slide_ { display: flex; align-items: center; gap: 12px; margin: 12px 0; font-weight: 600; font-variant-numeric: tabular-nums; } .slide_ input, .which_ input { flex: 1; width: 100%; accent-color: var(--fill); }
 ul { list-style: none; margin: 0; padding: 0; }
 .dark { color-scheme: dark; }
+/* In a small window the list, the work and what belongs to it are below each other */
+@media screen and (max-width: 820px) {
+  .editor > header { flex-wrap: wrap; }
+  #root :is(.bills, .images) .under { display: block; overflow-y: auto; }
+  #root :is(.bills, .images) .under > :is(nav, main, aside) { width: auto; overflow: visible; border: 0; border-bottom: 1px solid var(--line); }
+  #root :is(.bills, .images) .under > nav ul { max-height: 170px; overflow-y: auto; }
+}

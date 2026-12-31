@@ -62,7 +62,8 @@ await step('a new document is written as it looks', async () => {
 await step('a file is opened, and shown in every way', async () => {
   await give('#text-file', 'Yield.md', md);
   await until(() => ui.run(`Boolean(document.querySelector('.ProseMirror .katex') && document.querySelector('.ProseMirror table'))`), 'the document');
-  await until(() => ui.run(`Boolean(document.querySelector('.rich_ svg[id^="diagram"]'))`), 'the diagram');
+  // It is drawn once somebody scrolls to it
+  await until(() => ui.run(`(() => { const it = document.querySelector('.rich_ svg[id^="diagram"]'); if (!it) [...document.querySelectorAll('.ProseMirror > *')].find((x) => x.textContent.includes('graph LR'))?.scrollIntoView(); return Boolean(it); })()`), 'the diagram');
   await ui.shot('docs-1');
   assert.equal((await doc((d) => d.length === 2))[0].text, TEXT, 'opening it changes nothing');
   await click('Split');

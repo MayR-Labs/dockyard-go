@@ -20,7 +20,8 @@ await ui.ready();
 await ui.send('Emulation.setDeviceMetricsOverride', { width: 1300, height: 860, deviceScaleFactor: 1, mobile: false });
 /** What the system would ask is written down, and answered */
 await deep(`(globalThis.asked = [], globalThis.answer = 0, electron.dialog.showMessageBox = async (...x) => { globalThis.asked.push(x.at(-1).message + ' / ' + x.at(-1).detail); return { response: globalThis.answer, checkboxChecked: false }; }, true)`);
-await deep(`(globalThis.told = [], electron.Notification.prototype.show = function () { globalThis.told.push(this.title); }, true)`);
+// A computer without a desktop, as at GitHub, has nothing that shows them
+await deep(`(globalThis.told = [], electron.Notification.isSupported = () => true, electron.Notification.prototype.show = function () { globalThis.told.push(this.title); }, true)`);
 const says = (what) => until(async () => (await text()).includes(what), what);
 const calm = () => wait(500);
 const shut = () => until(() => ui.run(`!document.querySelector('.panel')`), 'nothing open');

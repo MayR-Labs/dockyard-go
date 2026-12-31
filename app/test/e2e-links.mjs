@@ -43,7 +43,7 @@ const asking = (end) => until(async () => {
 }, `a window that asks about ${end}`);
 /** The window of a profile */
 const windowOf = (name) => until(async () => {
-  for (const t of (await targets()).filter(isUi)) { const l = await Line.to((x) => x.id === t.id); if ((await l.run(`document.querySelector('.who')?.textContent ?? ''`)).includes(name)) return l; }
+  for (const t of (await targets()).filter(isUi)) { const l = await Line.to((x) => x.id === t.id); if ((await l.run(`document.querySelector('.who')?.ariaLabel ?? ''`)).includes(name)) return l; }
   return null;
 }, `the window of ${name}`);
 const enter = () => ui.key('Enter', 'Enter', 13, 0, '\r');

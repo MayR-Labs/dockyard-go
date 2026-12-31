@@ -187,7 +187,10 @@ export async function finish() {
   process.exit(failed ? 1 : 0);
 }
 /** A file that was there from before, so that nobody is asked who they are */
-export const begin = (what, asked = true) => fs.writeFileSync(path.join(home, 'dockyard.json'), JSON.stringify(asked ? { ...what, kit: { who: Object.fromEntries((what.profiles ?? []).map((p) => [p.id, true])), ...what.kit } } : what)); // the apps of the tests have logins from before there were identities, and nobody is asked about that
+/** `SIZE=922x640` tries a test in a window as small as on the computers of GitHub */
+const [wide, high] = (process.env.SIZE ?? '').split('x').map(Number);
+const sized = (what) => (high ? { ...what, profiles: what.profiles?.map((p) => ({ bounds: { x: 40, y: 40, width: wide, height: high }, ...p })) } : what);
+export const begin = (all, asked = true, what = sized(all)) => fs.writeFileSync(path.join(home, 'dockyard.json'), JSON.stringify(asked ? { ...what, kit: { who: Object.fromEntries((what.profiles ?? []).map((p) => [p.id, true])), ...what.kit } } : what)); // the apps of the tests have logins from before there were identities, and nobody is asked about that
 
 const sitePage = (name) => `<!doctype html><title>(3) ${name}</title><link rel="icon" href="/icon.svg"><body style="font:20px system-ui;padding:30px"><h1>${name}</h1><p>needle one, needle two</p><button id="n" onclick="window.note=new Notification('Hello from ${name}',{body:'A message'});note.onclick=()=>document.title='clicked'">notify</button><a id="out" href="https://example.org/" target="_blank">out</a>`;
 /** A small site on this computer */

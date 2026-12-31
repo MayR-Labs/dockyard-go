@@ -22,6 +22,7 @@ await step('one draws, writes and puts shapes on it', async () => {
   await click('More');
   await click('Drawing board');
   use(await Line.to(at('dockyard-pdf:')));
+  await ui.send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 760, deviceScaleFactor: 1, mobile: false }); // room for all that is drawn here
   await until(() => ui.run(`Boolean(document.querySelector('.plate'))`), 'the board');
   await stroke([120, 160], [320, 150], [[160, 90], [220, 210], [270, 90]]);
   await count(1);

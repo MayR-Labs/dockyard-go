@@ -31,7 +31,9 @@ const server = http.createServer((q, a) => {
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const url = `http://127.0.0.1:${server.address().port}/`;
-begin(usual({ url }, { url }));
+const all = usual({ url }, { url });
+all.profiles[0].workspaces[0].apps[0].sleep = 0; // an audit may take longer than the short minutes of a test
+begin(all);
 await start();
 const main = await Line.to(isUi);
 use(main);

@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.14.0] - 2026-12-31
+## [0.14.0] - 2027-01-01
 
 ### Added
 
@@ -24,6 +24,10 @@ All notable changes to this project are documented here. The format follows
 - **Tools open in the window that you are in**, and no longer each in a window of its own: PDF, Image tools, Markdown, the drawing board, your business, the data viewer, the SEO audit, the link preview, the developer kit and your passwords. A button moves one into its own window. [Where tools open](docs/tools.md).
 - **Sync wakes your database far less.** Changes wait for each other and go together, and it looks for news less often while nothing comes, or if you have one computer. What waits still goes when you leave, lock the computer or quit. [When it talks to the database](docs/sync.md#when-it-talks-to-the-database).
 - **Businesses have a file of their own**, `business.json`. Once you have one, a Dockyard from before this one doesn't open your data on that computer, so go back only with a backup from before.
+
+### Fixed
+
+- The button of a tall dialog could be out of reach in a low window, such as when you keep a signature. The dialog scrolls now.
 
 ## [0.13.0] - 2026-12-31
 
