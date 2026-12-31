@@ -7,6 +7,8 @@ const [one, two] = await Promise.all([site('One'), site('Two')]);
 begin({ version: 1, me: { asked: true }, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', workspaces: [{ id: 'spaceone1', name: 'Main', apps: [] }] }] });
 await start();
 use(await Line.to(isUi));
+/** On a small screen the bar has no room for it, and it is under the three dots */
+const theme = async () => { if (!(await ui.run(`Boolean(document.querySelector('header [aria-label^="Theme"]'))`))) await click('More'); await click('Theme'); };
 await step('it starts with a welcome and the catalogue', async () => {
   await until(async () => (await text()).includes('What do you open every day'), 'the welcome');
   await ui.shot('welcome');
@@ -111,7 +113,7 @@ await step('a page can be searched', async () => {
   await ui.run(`dockyard.act('endFind', ${JSON.stringify(s.open)})`);
 });
 await step('theme, workspaces and a second profile', async () => {
-  await click('Theme');
+  await theme();
   await until(async () => (await text()).includes('Theme for Personal'), 'the panel');
   await click('Dark');
   await click('Kelp');
@@ -187,7 +189,7 @@ await step('the layout is a click away, and goes back to how it was', async () =
 });
 await step('a gradient, own colours, the shortcuts and About', async () => {
   const look = (f, what) => saved((s) => f(s.profiles[0].look), what);
-  await click('Theme');
+  await theme();
   await click('Deep water');
   await look((l) => l.blend?.from === '#0b3c5d', 'the gradient');
   await until(() => ui.run(`getComputedStyle(document.querySelector('header')).backgroundImage.startsWith('linear-gradient')`), 'the gradient on the frame');

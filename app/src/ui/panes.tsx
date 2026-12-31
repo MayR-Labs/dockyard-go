@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { DangerSays } from './links.tsx';
 import { MOST_PANES, RATIO, shown } from '../shared/model.ts';
 import type { AppView, FindResult, PassView, ReadView, Size, TabView, Toast, WorkspaceView } from '../shared/view.ts';
 import { hostOf } from '../shared/web.ts';
@@ -49,7 +50,7 @@ export interface Tabbing { secret: boolean; address: () => void; keep: () => voi
 /** What a link that somebody peeks at has there */
 export interface Peeking { keep: () => void; later: (() => void) | null; close: () => void }
 /** Whose source is shown, and what else a pane can open */
-export interface More { source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void }
+export interface More { source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void; /** What the button for leaving Dockyard says */ out: string }
 
 function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; tab?: Tabbing; peek?: Peeking; more: More; dev: Dev | null; safe: Safe; a: AppView; side: number; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; /** Null when no more fit */ startSplit: (() => void) | null; settings: () => void }) {
   const live = a.awake && !a.failed && !away;
@@ -70,16 +71,16 @@ function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, 
         {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
         {peek ? <>
           {peek.later && <button aria-label="Read this page later" title="Keep it for later" onClick={peek.later}><Icon name="note" /></button>}
-          <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
+          <button aria-label={more.out} title={more.out} onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
           <button class="read_" title="It stays open, as a tab" onClick={peek.keep}><Icon name="plus" />Open as a tab</button>
           <button aria-label="Close the peek" title="Close (Esc)" onClick={peek.close}><Icon name="close" /></button>
         </> : tab ? <>
           {tab.later && <button aria-label="Read this page later" title="Keep it for later, and close the tab" onClick={tab.later}><Icon name="note" /></button>}
-          <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
+          <button aria-label={more.out} title={more.out} onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
           {!tab.secret && <button class="read_ done" title="It stays in the list, with its login" onClick={tab.keep}><Icon name="plus" />Keep as app</button>}
           <button aria-label="Close this tab" title={`Close ${keysFor('closeTab')}`} onClick={tab.close}><Icon name="close" /></button>
         </> : read ? <>
-          <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
+          <button aria-label={more.out} title={more.out} onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
           <button class={`read_ ${read.done ? 'done' : ''}`} aria-pressed={read.done} title={read.done ? 'Put it back on the list' : 'It is done, and its tab closes'} onClick={read.finish}><Icon name="check" />{read.done ? 'Read' : 'Mark as read'}</button>
           <button aria-label="Close this page" title="Close it. It stays on the list" onClick={read.close}><Icon name="close" /></button>
         </> : <>{startSplit && <button aria-label={split ? 'Another one beside it' : 'Split view'} title={split ? 'Another one beside it' : 'Split view'} onClick={startSplit}><Icon name="split" /></button>}
@@ -92,7 +93,7 @@ function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, 
       <div class="hole" ref={hole}>
         {source ? <Source key={a.address} a={a} close={more.endSource} say={more.say} /> : live && size ? <div class="device" data-page={a.id} data-size={`${size.w} ${size.h}`} style={{ width: `${Math.floor(size.w * scale)}px`, height: `${Math.floor(size.h * scale)}px` }} /> : live ? <div class="fill" data-page={a.id} /> : away ? (
           <div class="says"><h2>{full(a)} can wait</h2><p>You chose to have it out of sight while you focus. What it sends you is in Notifications afterwards.</p><button class="main" onClick={() => void act('focus', false)}>End focus mode</button></div>
-        ) : (
+        ) : a.danger ? <DangerSays id={a.id} host={a.danger} why={a.failed ?? ''} /> : (
           <div class="says">
             {a.offline ? <h2>{a.name} needs the internet</h2> : a.failed ? <h2>{a.name} can’t be shown</h2> : <><span style={{ color: 'var(--accentInk)' }}><Moon size={72} /></span><h2>{full(a)} is asleep</h2></>}
             <p>{a.offline ? 'This computer is offline. The page comes back by itself once there is a connection.' : a.failed ?? (tab ? 'Its page is closed to free memory.' : 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.')}</p>

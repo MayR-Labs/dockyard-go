@@ -21,7 +21,8 @@ export function characters(length = 20, most = 0): string {
 export function sentence(words: readonly string[], most = 0): string | null {
   const good = [...new Set(words.filter((w) => /^[a-z]{3,8}$/.test(w)))];
   if (good.length < 2000) throw new Error('Too few words');
-  for (let i = 0; i < 200; i++) {
+  // Where there is room for 28, one in fifty fits. So it is tried often, or it would sometimes say that there is no room
+  for (let i = 0; i < 5000; i++) {
     const all = Array.from({ length: 5 }, () => { const w = good[randomInt(good.length)]!; return w[0]!.toUpperCase() + w.slice(1); });
     const at = randomInt(5);
     all[at] += String(randomInt(10, 100));

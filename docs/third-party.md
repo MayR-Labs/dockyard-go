@@ -27,6 +27,8 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [CodeMirror](https://codemirror.net) | MIT | The Markdown editor where you write the source |
 | [highlight.js](https://highlightjs.org) | BSD-3-Clause | Colours in the code of a document |
 | [Source Serif, EB Garamond, Inter, Atkinson Hyperlegible Next and JetBrains Mono](https://fontsource.org) | SIL Open Font License 1.1 | Typefaces for documents |
+| [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) | MIT, Copyright (c) 2018-2026 Phishing.Database contributors | Which sites Dockyard warns about. Our repository makes a short list of it every night, and Dockyard fetches that |
+| [Majestic Million](https://majestic.com/reports/majestic-million) | CC BY 3.0 | The sites that most others link to, which are never on that list as a whole. It isn’t in Dockyard, only used to make the list |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 | The weather on Home, for a place that you choose. Dockyard asks for it over the internet, and only then |
 | [Exchange Rate API](https://www.exchangerate-api.com) | Free with its name shown | The exchange rates of the calculator and the converter. Dockyard asks for all of them at once, at most once a day, and only when you open Currency in one of them |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |

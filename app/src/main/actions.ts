@@ -22,6 +22,7 @@ import { siteName } from '../shared/secrets.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
 import { fill } from './fill.ts';
 import { freeName, partition } from './page.ts';
+import type { LinkAnswer } from './links.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
 
@@ -302,7 +303,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const { origin, pathname } = new URL(url); // not what comes after: it may say who they are
       const name = m.cleanName(String(what.name), 'App');
       const q = new URLSearchParams({ template: 'new-app.yml', title: `New app: ${name}`, name, url: origin + pathname, category: m.cleanName(String(what.category), '') });
-      void shell.openExternal(`${LINKS.issues}/new?${q}`);
+      to.browsers.outside(`${LINKS.issues}/new?${q}`);
       return true;
     },
 
@@ -325,7 +326,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     stop: (id: string) => page(id)?.contents.stop(),
     home: (id: string) => void page(id)?.contents.loadURL(own(id).app.url).catch(() => {}),
-    outside: (id: string) => void shell.openExternal(page(id)?.address ?? own(id).app.url),
+    outside: (id: string) => to.browsers.outside(page(id)?.address ?? own(id).app.url),
+    /** From the warning about a dangerous site */
+    leaveDanger(id: string) { const { id: x } = own(id).app; if (page(x)?.leave() === false) { if (to.tabs.has(x)) to.tabs.close(x); else to.sleep(x); } },
+    dareDanger: (id: string) => page(id)?.dare(),
     copyAddress(id: string) {
       clipboard.writeText(page(id)?.address ?? own(id).app.url);
       w.tell('toast', { text: 'Address copied' });
@@ -359,6 +363,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     tabAs: (id: string, login: string | null) => to.tabs.as(tab(id), login === null ? null : String(login)),
     browse: (x: unknown) => to.tabs.change(x),
+    // ---------- the browser of the computer ----------
+    openLink: (id: unknown, how: unknown) => to.links.answer(String(id), (how ?? {}) as LinkAnswer),
+    dropLink: (id: unknown) => to.links.drop(String(id)),
+    links: (x: unknown) => to.links.change(x ?? {}),
+    forgetSite: (site: unknown) => to.links.forget(String(site)),
+    lookBrowser: () => to.browsers.look(),
+    async beBrowser() { try { await to.browsers.become(); } catch { w.tell('toast', { text: 'That didn’t work', detail: 'Choose Dockyard in the settings of your computer, under default apps' }); } },
+    freshDanger: () => to.danger.fresh(),
     visits: (text: string) => to.tabs.history.suggest(w.profile, String(text)).map(({ url, title }) => ({ url, title })),
     forgetVisit: (url: string) => to.tabs.history.forget(w.profile, String(url)),
     clearVisits: async () => {

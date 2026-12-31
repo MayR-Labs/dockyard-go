@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { BaseWindow, screen, shell, type WebContents, WebContentsView } from 'electron';
+import { BaseWindow, screen, type WebContents, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
@@ -50,7 +50,7 @@ export class ProfileWindow {
     this.ui.setBackgroundColor('#00000000');
     const wc = this.ui.webContents;
     wc.setWindowOpenHandler(({ url }) => {
-      if (/^(https|mailto):/.test(url)) void shell.openExternal(url);
+      if (/^(https|mailto):/.test(url)) to.browsers.outside(url);
       return { action: 'deny' };
     });
     wc.on('will-navigate', (e) => e.preventDefault());
@@ -70,6 +70,7 @@ export class ProfileWindow {
     this.win.on('resize', () => { this.#fit(); moved(); });
     this.win.on('move', moved);
     this.win.on('focus', () => {
+      void to.browsers.look();
       this.lastFocus = Date.now();
       this.#focusRight();
       to.sync.looked();

@@ -38,6 +38,84 @@ $s.WorkingDirectory = Split-Path $env:DOCKYARD_TARGET
 $s.Description = 'Your web apps in one window'
 $s.Save()`
 
+// What makes Dockyard one of the browsers that Windows offers. It needs no
+// administrator either: Chrome does the same when only one person installs it.
+const (
+	client       = `Software\Clients\StartMenuInternet\` + Name
+	capabilities = client + `\Capabilities`
+	registered   = `Software\RegisteredApplications`
+	linkClass    = `Software\Classes\` + linkID
+	linkID       = "DockyardURL"
+)
+
+// browser is every value of it. The first is the key, then the name and the value
+func browser(exe string) [][3]string {
+	icon, open := exe+",0", `"`+exe+`"`
+	return [][3]string{
+		{linkClass, "", "Dockyard link"},
+		{linkClass, "URL Protocol", ""},
+		{linkClass + `\DefaultIcon`, "", icon},
+		{linkClass + `\shell\open\command`, "", open + ` "%1"`},
+		{client, "", Name},
+		{client + `\DefaultIcon`, "", icon},
+		{client + `\shell\open\command`, "", open},
+		{capabilities, "ApplicationName", Name},
+		{capabilities, "ApplicationDescription", "Your web apps in one window, and the links that you open"},
+		{capabilities, "ApplicationIcon", icon},
+		{capabilities + `\Startmenu`, "StartMenuInternet", Name},
+		{capabilities + `\URLAssociations`, "http", linkID},
+		{capabilities + `\URLAssociations`, "https", linkID},
+		{registered, Name, capabilities},
+	}
+}
+
+func registerBrowser(exe string) error {
+	for _, x := range browser(exe) {
+		k, _, err := registry.CreateKey(registry.CURRENT_USER, x[0], registry.SET_VALUE)
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(k.SetStringValue(x[1], x[2]), k.Close()); err != nil {
+			return err
+		}
+	}
+	tellWindows()
+	return nil
+}
+
+func unregisterBrowser() error {
+	k, err := registry.OpenKey(registry.CURRENT_USER, registered, registry.SET_VALUE)
+	if err == nil {
+		err = errors.Join(gone(k.DeleteValue(Name)), k.Close())
+	}
+	err = gone(err)
+	// A key goes only when nothing is under it
+	for _, key := range []string{capabilities + `\Startmenu`, capabilities + `\URLAssociations`, capabilities} {
+		err = errors.Join(err, gone(registry.DeleteKey(registry.CURRENT_USER, key)))
+	}
+	for _, key := range []string{client, linkClass} {
+		for _, under := range []string{`\DefaultIcon`, `\shell\open\command`, `\shell\open`, `\shell`, ``} {
+			err = errors.Join(err, gone(registry.DeleteKey(registry.CURRENT_USER, key+under)))
+		}
+	}
+	tellWindows()
+	return err
+}
+
+// gone is no trouble, if it was to go
+func gone(err error) error {
+	if errors.Is(err, registry.ErrNotExist) {
+		return nil
+	}
+	return err
+}
+
+// tellWindows has it read again which app opens what
+func tellWindows() {
+	const assocChanged, flush = 0x08000000, 0x1000
+	_, _, _ = windows.NewLazySystemDLL("shell32.dll").NewProc("SHChangeNotify").Call(assocChanged, flush, 0, 0)
+}
+
 func hidden(cmd *exec.Cmd) *exec.Cmd {
 	cmd.SysProcAttr = &windows.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
 	return cmd
@@ -69,6 +147,9 @@ func register(at, version string) error {
 	if err := errors.Join(k.SetDWordValue("NoModify", 1), k.SetDWordValue("NoRepair", 1)); err != nil {
 		return err
 	}
+	if err := registerBrowser(exe); err != nil {
+		return fmt.Errorf("Windows could not be told that Dockyard opens links: %w", err)
+	}
 	cmd := hidden(exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", makeShortcut))
 	cmd.Env = append(os.Environ(), "DOCKYARD_LINK="+link, "DOCKYARD_TARGET="+exe)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -99,10 +180,7 @@ func unregister() error {
 	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	if err := registry.DeleteKey(registry.CURRENT_USER, listEntry); err != nil && !errors.Is(err, registry.ErrNotExist) {
-		return err
-	}
-	return nil
+	return errors.Join(unregisterBrowser(), gone(registry.DeleteKey(registry.CURRENT_USER, listEntry)))
 }
 
 // Running tells whether Dockyard is open: Windows lets nobody write to a program

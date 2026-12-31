@@ -34,7 +34,7 @@ export class Locks {
   is(id: string): boolean { return this.has(id) && !this.#open.has(id); }
   /** The first other profile that is locked. What has everything in it, such as a backup, has to wait for it */
   other(than: string): string | null { return this.#to.state.profiles.find((p) => p.id !== than && this.is(p.id))?.name ?? null; }
-  view(id: string): LockView { const l = this.#of(id); return { on: Boolean(l), locked: this.is(id), pin: l?.pin ?? false, minutes: l?.minutes ?? 15, until: l?.until ?? 0 }; }
+  view(id: string): LockView { const l = this.#of(id); return { on: Boolean(l), locked: this.is(id), pin: l?.pin ?? false, minutes: l?.minutes ?? 15, until: l?.until ?? 0, waits: this.#to.links.waits(id) }; }
 
   async set(id: string, text: string, minutes: number): Promise<{ recovery: string }> {
     if (text.length < LEAST) throw new Error(`At least ${LEAST} digits or letters.`);
@@ -95,6 +95,7 @@ export class Locks {
     }
     this.#to.windows.get(id)?.locked();
     this.#to.changed(true);
+    if (open) this.#to.links.unlocked(id);
   }
 
   used(id: string): void { if (this.#open.has(id)) this.#open.set(id, Date.now()); }

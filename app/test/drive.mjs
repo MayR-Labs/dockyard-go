@@ -23,7 +23,7 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 /** A window that lies under another one isn't drawn, and several tests may run at once */
 const DRAWN = ['--force-prefers-no-reduced-motion', /* the computers of GitHub have no animations */ '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion'];
 export async function start(more = {}, first = []) {
-  child = spawn(program, [...first, ...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
+  child = spawn(program, [...first, ...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', DOCKYARD_TEST_DANGER: 'http://127.0.0.1:9/' /* nobody is there */, ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
   port = await new Promise((done, no) => {
     let all = '';
     child.stderr.on('data', (b) => {

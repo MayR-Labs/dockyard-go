@@ -3,6 +3,7 @@
 package desktop
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	_ "embed"
@@ -15,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -422,7 +424,22 @@ func dressMac(at, version string) error {
 		}
 		b = x.at.ReplaceAll(b, []byte("${1}"+strings.ReplaceAll(x.text, "$", "$$")))
 	}
+	if b, err = browserMac(b); err != nil {
+		return err
+	}
 	return errors.Join(os.WriteFile(file, b, 0o644), os.WriteFile(filepath.Join(at, "Contents", "Resources", "electron.icns"), macIcon, 0o644))
+}
+
+// macLinks says that the app opens the links of the web. macOS offers those that do as the default browser
+const macLinks = "\t<key>CFBundleURLTypes</key>\n\t<array>\n\t\t<dict>\n\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>Viewer</string>\n\t\t\t<key>CFBundleURLName</key>\n\t\t\t<string>Web address</string>\n\t\t\t<key>CFBundleURLSchemes</key>\n\t\t\t<array>\n\t\t\t\t<string>http</string>\n\t\t\t\t<string>https</string>\n\t\t\t</array>\n\t\t</dict>\n\t</array>\n"
+
+func browserMac(plist []byte) ([]byte, error) {
+	const end = "</dict>\n</plist>"
+	at := bytes.LastIndex(plist, []byte(end))
+	if at < 0 || bytes.Contains(plist, []byte("CFBundleURLTypes")) {
+		return nil, errors.New("this engine describes itself in another way: its links")
+	}
+	return slices.Concat(plist[:at], []byte(macLinks), plist[at:]), nil
 }
 
 // DataDir has the apps, the logins and the settings of the person

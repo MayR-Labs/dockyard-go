@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Dockyard can be your default browser.** Under **More → Default browser** you make it that. A link from your mail, a chat or a document then opens in the profile, the workspace and the identity that you choose. Dockyard guesses by the apps that you have, and remembers your answer for a site if you want. [How it works](docs/browser.md).
+- **A link can go to another browser** from the same question, once or always for that site.
+- **A warning before dangerous sites.** Pages that are known to steal passwords or money don't open until you say so. The list is on your computer, so nobody is told what you visit. It is on for everybody, and can be turned off under **More → Default browser**. [Where the list comes from](docs/browser.md#warnings-about-dangerous-sites).
+
+### Changed
+
+- While Dockyard is the default browser, **Open in browser** goes to your other browser. You can choose which.
+
+### Fixed
+
+- **Fill in five new words** sometimes said that a field was too short, when five short words would have fitted.
+
 ## [0.10.0] - 2026-12-31
 
 ### Added

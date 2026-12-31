@@ -12,7 +12,7 @@ export interface Inside { made: number; state: m.Saved; photos: Record<string, s
 
 export async function pack(to: Dockyard, logins: boolean, passwords: boolean): Promise<unknown> {
   // Tabs and locks are of this computer. A PIN that somebody forgot shouldn't come back with a backup either
-  const { trash: _, mark: __, resting: ___, tabs: ____, locks: _____, ...state } = to.state;
+  const { trash: _, mark: __, resting: ___, tabs: ____, locks: _____, links: ______, ...state } = to.state;
   const cookies: Record<string, Cookie[]> = {};
   if (logins) for (const l of m.loginsOf(to.state)) cookies[l] = await session.fromPartition(partition(l)).cookies.get({});
   return { version: 1, by: electron.getVersion(), made: Date.now(), state, photos: to.photos.all(), cookies, ...(passwords ? { passwords: to.keeper.vault.copy() } : {}) };

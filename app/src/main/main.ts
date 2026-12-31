@@ -30,6 +30,10 @@ if (home) {
 // Dockyard says what it is. Google refuses a browser that pretends to be another.
 
 announcePdf();
+// A Mac hands over a link in this way, and may do so before anything is there
+const early: string[] = [];
+let arrive = (url: string): void => { early.push(url); };
+app.on('open-url', (e, url) => { e.preventDefault(); arrive(url); });
 if (!app.requestSingleInstanceLock()) app.quit();
 else void app.whenReady().then(start, fail);
 
@@ -89,7 +93,7 @@ function start(): void {
     if (typeof url !== 'string' || !/^https?:/.test(url)) return;
     const at = dockyard.tabs.on ? dockyard.tabs.placeOf(e.sender) : null;
     if (at) dockyard.tabs.peek(at, url);
-    else void shell.openExternal(url);
+    else dockyard.browsers.outside(url);
   });
   ipcMain.on('page:unpeek', page((p) => { const at = dockyard.find(p.id); if (at && dockyard.tabs.peekOf(at.profile.id) === p.id) dockyard.tabs.close(p.id); }));
 
@@ -135,7 +139,10 @@ function start(): void {
     if (w) w.show();
     else dockyard.openProfile(store.state.windows[0] ?? store.state.profiles[0]!.id);
   };
-  app.on('second-instance', again);
+  // The others start Dockyard once more, with the link as what it is started with
+  app.on('second-instance', (_, args) => { if (!dockyard.links.from(args)) again(); });
+  arrive = (url) => dockyard.links.arrive(url);
+  dockyard.links.from([...early.splice(0), ...process.argv.slice(1)]);
   app.on('activate', again);
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
   app.on('before-quit', () => { dockyard.quitting = true; });

@@ -53,6 +53,8 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **👀 Peek.** Hold Shift and click a link to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [docs/tabs.md](docs/tabs.md#peek).
 - **⌨️ ⌘K** goes to any app or workspace, runs the common commands, and finds what you wrote: notes, tasks, documents and more.
 - **🌐 Browser tabs** for all that isn't an app. A link opens under your apps, with the login of the app that it belongs to, and closes by itself when nobody looks at it for a day. `⌘L` goes to an address or searches. [docs/tabs.md](docs/tabs.md).
+- **🔗 Your default browser**, if you like. A link from your mail or a chat opens in the profile and with the login that you choose, and Dockyard remembers it for each site. [docs/browser.md](docs/browser.md).
+- **🛑 A warning before dangerous sites**, by a list that is on your computer. Nobody is told what you open. [docs/browser.md](docs/browser.md#warnings-about-dangerous-sites).
 - **🔒 A lock** for a profile, with a PIN or a password. [docs/lock.md](docs/lock.md) says what it protects.
 - **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Hold `⌘` and scroll on it, or pinch, to change the size of the icons. Right-click it for the rest: a slider for that size, the count of apps that are awake, and the bar above the page. Each profile has its own.
 - **🧷 A top bar of your own.** Pomodoro, tasks, notes, the typing test, games and more. Right-click it to choose which are there, and drag them into the order you like.

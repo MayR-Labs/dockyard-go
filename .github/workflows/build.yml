@@ -79,7 +79,7 @@ jobs:
   app:
     name: Make and use the app on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: read
     strategy:
@@ -115,6 +115,17 @@ jobs:
       - name: Check it
         run: '"$RUNNER_TEMP/dockyard.exe" doctor'
 
+      - name: The system knows it as a browser
+        run: |
+          case "$RUNNER_OS" in
+            Linux) grep 'x-scheme-handler/https;' ~/.local/share/applications/dockyard.desktop ;;
+            macOS) osascript -l JavaScript -e 'ObjC.import("AppKit"); ObjC.deepUnwrap($.NSWorkspace.sharedWorkspace.URLsForApplicationsToOpenURL($.NSURL.URLWithString("https://example.com")).valueForKey("path")).join("\n")' | tee /dev/stderr | grep -q Dockyard.app ;;
+            Windows)
+              export MSYS_NO_PATHCONV=1
+              reg query 'HKCU\Software\RegisteredApplications' /v Dockyard
+              reg query 'HKCU\Software\Classes\DockyardURL\shell\open\command' /ve | tee /dev/stderr | grep -q '"%1"' ;;
+          esac
+
       - name: Use it
         env:
           SHOTS: ${{ runner.temp }}/shots
@@ -123,16 +134,19 @@ jobs:
           (cd app && npm ci --ignore-scripts --no-audit --no-fund) # the tests make and read PDFs
           mkdir -p "$SHOTS"
           program="$("$RUNNER_TEMP/dockyard.exe" where)"
-          bad=""
-          for t in app/test/e2e*.mjs; do
-            echo "== $t"
-            if [ "$RUNNER_OS" = Linux ]; then
-              xvfb-run -a node "$t" "$program" || bad="$bad $t"
-            else
-              node "$t" "$program" || bad="$bad $t"
-            fi
-          done
-          if [ -n "$bad" ]; then echo "::error::Failed:$bad"; exit 1; fi
+          export program bad="$RUNNER_TEMP/bad"
+          : > "$bad"
+          # Each has a Dockyard of its own, so some may run at the same time. What they say comes when they are done
+          one() {
+            local out="$RUNNER_TEMP/$(basename "$1").log" with=()
+            echo "-- $1 begins"
+            if [ "$RUNNER_OS" = Linux ]; then with=(xvfb-run -a -s "-screen 0 1440x900x24"); fi
+            "${with[@]}" node "$1" "$program" > "$out" 2>&1 || echo "$1" >> "$bad"
+            echo "== $1"; cat "$out"
+          }
+          export -f one
+          printf '%s\n' app/test/e2e*.mjs | xargs -n 1 -P "$([ "$RUNNER_OS" = Linux ] && echo 1 || echo 3)" bash -c 'one "$0"'
+          if [ -s "$bad" ]; then echo "::error::Failed: $(tr '\n' ' ' < "$bad")"; exit 1; fi
 
       # Two versions of its own, and the way from one to the other as a person goes it. Ubuntu knows only the app from before
       - name: Let it update itself
@@ -157,7 +171,14 @@ jobs:
       - name: Remove it
         run: |
           "$RUNNER_TEMP/dockyard.exe" remove --data --yes
-          ! "$RUNNER_TEMP/dockyard.exe" where
+          if "$RUNNER_TEMP/dockyard.exe" where; then exit 1; fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            export MSYS_NO_PATHCONV=1
+            if reg query 'HKCU\Software\RegisteredApplications' /v Dockyard; then exit 1; fi
+            for k in 'Clients\StartMenuInternet\Dockyard' 'Classes\DockyardURL'; do
+              if reg query "HKCU\\Software\\$k"; then exit 1; fi
+            done
+          fi
 
   # Sync is tried with each kind of database, and with a certificate that nobody vouches for
   databases:

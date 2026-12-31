@@ -4,7 +4,7 @@ import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTh
 import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
-import { sameSite } from '../shared/web.ts';
+import { hostOf, sameSite } from '../shared/web.ts';
 import { Icons } from './icons.ts';
 import { Online } from './online.ts';
 import { Rooms } from './pdf.ts';
@@ -12,6 +12,9 @@ import { Photos } from './photos.ts';
 import { Shots } from './shots.ts';
 import { bringCookies, carry, forgetSite, type Inside } from './inside.ts';
 import { Ads } from './ads.ts';
+import { Browsers } from './browsers.ts';
+import { Danger } from './danger.ts';
+import { Links } from './links.ts';
 import { News } from './news.ts';
 import { Keeper } from './passwords/keeper.ts';
 import { clearLogin, isPrivate, Page, partition, popupsOf } from './page.ts';
@@ -46,6 +49,9 @@ export class Dockyard {
   readonly dir: string;
   readonly ads: Ads;
   readonly news: News;
+  readonly browsers: Browsers;
+  readonly danger: Danger;
+  readonly links = new Links(this);
   readonly keeper: Keeper;
   readonly reads = new Reads(this);
   readonly tabs: Tabs;
@@ -67,6 +73,8 @@ export class Dockyard {
     this.dir = dir;
     store.trouble = () => this.front()?.tell('toast', { text: 'Your changes aren’t saved yet', detail: 'Is the disk full? Dockyard keeps trying' });
     this.ads = new Ads(this);
+    this.browsers = new Browsers(this);
+    this.danger = new Danger(this, dir);
     this.news = new News(this);
     this.photos = new Photos(dir);
     this.rooms = new Rooms(this);
@@ -506,6 +514,7 @@ export class Dockyard {
       // A lock stays as it is here. What a backup says of tabs is of another time
       next.locks = old.locks;
       next.tabs = old.tabs;
+      next.links = old.links;
       this.store.replace(next);
       this.tabs.tidy();
       this.locks.tidy();
@@ -533,12 +542,15 @@ export class Dockyard {
 
   // ---------- what a window shows ----------
 
+  /** The colour of a profile, on a dot or a face */
+  colorOf(p: m.Profile): string { return card(p.look).solid; }
+
   view(profile: string, fullScreen: boolean): View {
     const p = m.profileOf(this.state, profile)!;
     const app = (a: m.SavedApp): AppView => {
       const page = this.pages.get(a.id);
       const h = page && !page.gone ? page.contents.navigationHistory : null;
-      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, keys: this.keeper.keysOf(a.id), back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, keys: this.keeper.keysOf(a.id), back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const lock = this.locks.view(p.id);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
@@ -555,7 +567,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, lock, weekly: this.weekly.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, links: this.links.view(lock.locked), link: this.links.ask(p.id), lock, weekly: this.weekly.view(),
     };
   }
 }

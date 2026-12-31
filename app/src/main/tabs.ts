@@ -69,7 +69,7 @@ export class Tabs {
 
   #private(profile: string): string { return `private:${profile}:${this.#n}`; }
   /** Whether it can still be used here */
-  #is(p: m.Profile, login: string): boolean { return m.isIdentity(p, login) || login === m.searchLogin(p.id) || m.appsOf(p).some((a) => a.login === login); }
+  fits(p: m.Profile, login: string): boolean { return m.isIdentity(p, login) || login === m.searchLogin(p.id) || m.appsOf(p).some((a) => a.login === login); }
   /**
    * The one of an app of the same site, if there is one, and else the identity that somebody is at that moment.
    * `near` is the page that the link was on: of two accounts, that one goes on
@@ -190,7 +190,7 @@ export class Tabs {
     const t = this.#all.get(id);
     if (!t || t.secret) return;
     const next = login ?? m.mainLogin(t.profile);
-    if (!this.#is(m.profileOf(this.#to.state, t.profile)!, next)) return;
+    if (!this.fits(m.profileOf(this.#to.state, t.profile)!, next)) return;
     if (next !== t.app.login) this.#anew(id, t.app.url, next);
   }
   #anew(id: string, url: string, login: string): void {
@@ -259,7 +259,7 @@ export class Tabs {
     const p = m.profileOf(this.#to.state, profile);
     if (!c || !p) return false;
     // Its login may be gone by now
-    const login = this.#is(p, c.login) ? { login: c.login } : {};
+    const login = this.fits(p, c.login) ? { login: c.login } : {};
     return this.open(profile, m.workspaceOf(p, c.workspace).id, c.url, { name: c.name, ...login }) !== null;
   }
   /** Those that nobody looked at for so long */
@@ -283,7 +283,7 @@ export class Tabs {
         this.#all.delete(id);
         this.#to.icons.forget(id);
         if (t.secret && !this.using(t.app.login).length) this.#wipe(t.app.login);
-      } else if (!t.secret && !this.#is(p, t.app.login)) {
+      } else if (!t.secret && !this.fits(p, t.app.login)) {
         some = true;
         this.#to.sleep(id);
         t.app = { ...t.app, login: this.#pick(p, w, t.app.url) };

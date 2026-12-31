@@ -1,0 +1,45 @@
+name: List of dangerous sites
+
+# Makes the list that Dockyard warns by, once a night, and puts it where every Dockyard
+# fetches it: at the release called “danger”. That one is marked as not the latest, so
+# neither people nor the app take it for a version of Dockyard.
+on:
+  schedule:
+    - cron: '23 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: danger
+  cancel-in-progress: false
+
+jobs:
+  list:
+    name: Make the list
+    if: github.repository == 'MayR-Labs/dockyard-go'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # put the file at the release
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Make it
+        working-directory: app
+        run: |
+          node --version
+          node danger.mjs "$RUNNER_TEMP/danger.bin"
+
+      - name: Hand it on
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view danger > /dev/null 2>&1 || gh release create danger --prerelease --latest=false --title "List of dangerous sites" \
+            --notes "Not a version of Dockyard. Dockyard fetches this list once a day, to warn before a site that steals passwords or money. It is made every night from [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) (MIT), without the sites of the [Majestic Million](https://majestic.com/reports/majestic-million) (CC BY 3.0). [How it works](https://github.com/MayR-Labs/dockyard-go/blob/main/docs/browser.md)."
+          gh release upload danger "$RUNNER_TEMP/danger.bin" --clobber

@@ -30,7 +30,7 @@ export function Locked({ v }: { v: View }) {
           <input ref={field} type="password" inputMode={v.lock.pin ? 'numeric' : 'text'} aria-label={`${v.lock.pin ? 'PIN' : 'Password'} of ${v.profile.name}`} placeholder={v.lock.pin ? 'PIN' : 'Password'} autocomplete="off" disabled={busy || left > 0} value={text} onInput={(e) => { setText(e.currentTarget.value); if (bad) setBad(''); }} />
           <button aria-label="Unlock" title="Unlock" disabled={!text || busy || left > 0}><Icon name="forward" /></button>
         </div>
-        <p role="status">{left ? `Too many wrong guesses. Try again in ${left < 90 ? `${left} seconds` : `${Math.ceil(left / 60)} minutes`}.` : busy ? 'One moment…' : bad || 'It is locked'}</p>
+        <p role="status">{left ? `Too many wrong guesses. Try again in ${left < 90 ? `${left} seconds` : `${Math.ceil(left / 60)} minutes`}.` : busy ? 'One moment…' : bad || (v.lock.waits ? `It is locked. ${v.lock.waits === 1 ? 'A link opens' : `${v.lock.waits} links open`} once you unlock it` : 'It is locked')}</p>
         <p class="small_">Forgot the {word}? Type the recovery key that you got with it.</p>
       </form>
       {v.profiles.length > 1 && <nav aria-label="Other profiles">{v.profiles.filter((p) => p.id !== v.profile.id).map((p) => <button key={p.id} onClick={() => void act('openProfile', p.id)}><span class="round" aria-hidden="true" style={{ width: '26px', height: '26px', background: p.solid, color: '#fff', fontSize: '13px' }}>{[...p.name][0]?.toUpperCase()}</span>{p.name}</button>)}</nav>}

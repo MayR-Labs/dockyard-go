@@ -18,6 +18,7 @@ import { BarPanel, inUse, Pins } from './bar.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
 import { needsYou, SyncPanel } from './sync.tsx';
 import { AdsPanel } from './ads.tsx';
+import { LinkPanel, LinksPanel } from './links.tsx';
 import { PassPanel } from './pass.tsx';
 import { act, beside, Dots, Float, full, Icon, keysFor, lazy, Nth, Panel, type Point, Tile } from './parts.tsx';
 import { AppTile, Face, Identities } from './identity.tsx';
@@ -49,7 +50,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string };
 
-type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'later' | 'games' | 'timer' | 'count' | 'shot' | 'qr' | 'calc' | 'convert' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null };
+type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'later' | 'games' | 'timer' | 'count' | 'shot' | 'qr' | 'calc' | 'convert' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'links' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -121,6 +122,8 @@ function Dockyard({ v }: { v: View }) {
   const safely: Safe = { v: v.pass, key: signIn, unlock: (app, user) => setOver({ pass: () => { close(); void act('passAnswer', app, 'save', user); } }) };
   const playing = (id: GameId | null) => { if (inFront === 'offline') { close(); setWaiting(id); } else { setGame(id); setOver('games'); } };
   useEffect(() => setWaiting(null), [w.id, onScreen.join()]);
+  // A link of another app comes before whatever is open
+  useEffect(() => { if (v.link) close(); }, [v.link?.id]);
   // The system may know that there is internet again. If it doesn't, it is tried from time to time
   const offline = v.reads.some((r) => r.offline) || v.workspaces.some((x) => x.apps.some((a) => a.offline) || x.tabs.some((t) => t.offline));
   useEffect(() => {
@@ -134,7 +137,7 @@ function Dockyard({ v }: { v: View }) {
   }, [offline]);
   /** The app whose source is shown in place of its page */
   const [source, setSource] = useState<string | null>(null);
-  const more: Extra = { source, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast };
+  const more: Extra = { source, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
   const read = (workspace: string, task: string) => void act('read', workspace, task).then((id) => { if (id) { close(); setScreen({ read: id as string }); } else setToast({ text: 'That page couldn’t be opened' }); });
   reader.open = read;
   const endRead = (id: string) => { if (reading?.id === id) setScreen(null); void act('closeRead', id); };
@@ -227,7 +230,7 @@ function Dockyard({ v }: { v: View }) {
       const [w_, h_] = (el.dataset.size ?? '').split(' ').map(Number);
       return { id: el.dataset.page!, rect: { x, y, width: wide_, height }, ...(w_ && h_ ? { size: { w: w_, h: h_ } } : {}) };
     });
-    const shut = over !== null || drag || inFront !== null;
+    const shut = over !== null || drag || inFront !== null || v.link !== null;
     const l: Layout = { over: shut || peek !== null, lift: !shut && peek !== null, panes: inFront ? [] : panes };
     const text = JSON.stringify(l);
     if (text === last.current) return;
@@ -323,7 +326,8 @@ function Dockyard({ v }: { v: View }) {
       {over === 'split' && <SplitWith apps={w.apps.filter((a) => !onScreen.includes(a.id))} close={close} add={() => { close(); setScreen('catalogue'); }} />}
       {asking && <Address key={asking} v={v} w={w} tab={asking === 'here' ? page : undefined} secret={asking === 'private'} close={close} open={showTab} app={openApp} settings={() => setOver('browse')} />}
       {pageMenu && <TabMenu key={pageMenu.id} v={v} w={w} t={pageMenu} at={(over as { at: Point }).at} close={close} open={() => showTab(pageMenu.id)} keep={() => keepTab(pageMenu)} />}
-      {over === 'browse' && <BrowsePanel v={v} close={close} />}
+      {over === 'browse' && <BrowsePanel v={v} close={close} links={() => setOver('links')} />}
+      {over === 'links' && <LinksPanel v={v} close={close} />}
       {over === 'lock' && <LockPanel v={v} close={close} locked={() => void act('lock')} />}
       {over === 'profiles' && <Profiles v={v} close={close} lock={() => setOver('lock')} identities={() => setOver('identities')} />}
       {over === 'identities' && <IdentitiesPanel v={v} close={close} />}
@@ -357,6 +361,7 @@ function Dockyard({ v }: { v: View }) {
       {over && typeof over === 'object' && 'workspace' in over && <WorkspacePanel v={v} w={v.workspaces.find((x) => x.id === over.workspace) ?? w} at={over.at} close={close} share={() => setOver({ share: over.workspace })} />}
       {over && typeof over === 'object' && 'make' in over && <Make from={over.make} place={w.name} close={close} add={(e) => setOver({ adding: e })} />}
       {over && typeof over === 'object' && 'adding' in over && <Adding v={v} w={w} e={over.adding} keep={over.keep} close={close} make={(x) => setOver({ make: x })} added={() => setScreen(null)} />}
+      {v.link && <LinkPanel key={v.link.id} v={v} ask={v.link} />}
     </div>
   );
 }
@@ -412,6 +417,7 @@ function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { l
       {line('Theme', () => show('theme'), 'theme')}
       {line('Top bar and tools', () => run('bar'))}
       {!off.includes('tabs') && line('Browser tabs', () => show('browse'))}
+      {!off.includes('tabs') && line('Default browser', () => show('links'))}
       <hr />
       {line('Keyboard shortcuts', () => show('shortcuts'), 'shortcuts')}
       {!news.version && line('Check for updates', () => { void act('askNews'); go('about'); })}

@@ -52,13 +52,23 @@ func register(at, _ string) error {
 		return err
 	}
 	_, err = f.ReadFrom(picture)
-	return errors.Join(err, f.Close(), os.WriteFile(entry, []byte(desktopEntry(program("linux", at))), 0o644), os.WriteFile(profileFile(at), []byte(profile(program("linux", at))), 0o644))
+	if err := errors.Join(err, f.Close(), os.WriteFile(entry, []byte(desktopEntry(program("linux", at))), 0o644), os.WriteFile(profileFile(at), []byte(profile(program("linux", at))), 0o644)); err != nil {
+		return err
+	}
+	tellDesktop(entry)
+	return nil
+}
+
+// tellDesktop has the desktop read again who opens which links. Where there is no
+// such program, it finds out by itself
+func tellDesktop(entry string) {
+	_ = exec.Command("update-desktop-database", filepath.Dir(entry)).Run()
 }
 
 func desktopEntry(program string) string {
 	// A program in quotes, where a few signs need a \ and that needs another
 	quoted := `"` + strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`).Replace(program) + `"`
-	return "[Desktop Entry]\nType=Application\nName=" + Name + "\nComment=Your web apps in one window\nExec=" + quoted + "\nIcon=dockyard\nTerminal=false\nCategories=Network;Office;\nStartupWMClass=Dockyard\n"
+	return "[Desktop Entry]\nType=Application\nName=" + Name + "\nComment=Your web apps in one window\nExec=" + quoted + " %U\nIcon=dockyard\nTerminal=false\nCategories=Network;WebBrowser;Office;\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=Dockyard\n"
 }
 
 func unregister() error {
@@ -75,6 +85,7 @@ func unregister() error {
 			return err
 		}
 	}
+	tellDesktop(entry)
 	return nil
 }
 

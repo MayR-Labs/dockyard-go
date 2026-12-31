@@ -58,6 +58,20 @@ func TestOtherApps(t *testing.T) {
 	}
 }
 
+func TestMacLinks(t *testing.T) {
+	const before = "<plist version=\"1.0\">\n<dict>\n\t<key>A</key>\n\t<dict>\n\t</dict>\n"
+	b, err := browserMac([]byte(before + "</dict>\n</plist>\n"))
+	if err != nil || string(b) != before+macLinks+"</dict>\n</plist>\n" {
+		t.Errorf("it is %s, %v", b, err)
+	}
+	if _, err := browserMac(b); err == nil {
+		t.Error("links that are there already were not noticed")
+	}
+	if _, err := browserMac([]byte("something else")); err == nil {
+		t.Error("something else was taken for a plist")
+	}
+}
+
 // TestAssemble makes the app of every system from the real Electron. It downloads
 // some 360 MB, so it only runs when DOCKYARD_TEST_ELECTRON names a folder for that.
 func TestAssemble(t *testing.T) {

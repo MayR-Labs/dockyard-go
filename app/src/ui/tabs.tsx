@@ -96,14 +96,14 @@ export function TabMenu({ v, w, t, at, close, open, keep }: { v: View; w: Worksp
 }
 
 /** How tabs behave */
-export function BrowsePanel({ v, close }: { v: View; close: () => void }) {
+export function BrowsePanel({ v, close, links }: { v: View; close: () => void; links: () => void }) {
   const b = v.browse;
   const set = (x: Partial<Browse>) => void act('browse', x);
   return (
     <Panel name="Browser tabs" place="right" close={close}>
       <h2>Browser tabs</h2>
       <p class="lead">Apps stay, and tabs pass. {keysFor('address')} opens a page, {keysFor('closeTab')} closes it, and {keysFor('reopen')} brings it back. All of this is for this computer.</p>
-      <Choice title="Links in your apps open" value={b.links} options={[['Here, in a tab', 'here'], ['In your browser', 'browser']] as const} pick={(links) => set({ links })} hint="Links within the same site stay where they are, and mail links go to your mail app." />
+      <Choice title="Links in your apps open" value={b.links} options={[['Here, in a tab', 'here'], [v.links.is ? 'In another browser' : 'In your browser', 'browser']] as const} pick={(links) => set({ links })} hint="Links within the same site stay where they are, and mail links go to your mail app." />
       <Choice title="A tab that nobody looks at closes after" value={b.days} options={DAYS.map((d) => [d === 1 ? 'A day' : d === 7 ? 'A week' : 'Never', d] as const)} pick={(days) => set({ days })} hint={`Keep a page as an app, or for reading later, and it stays. ${keysFor('reopen')} brings back what closed.`} />
       <label for="engine">Search with</label>
       <select id="engine" class="field" value={b.engine} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{(Object.keys(ENGINES) as Engine[]).map((x) => <option key={x} value={x}>{ENGINES[x][0]}</option>)}</select>
@@ -111,7 +111,8 @@ export function BrowsePanel({ v, close }: { v: View; close: () => void }) {
       <Switch title="Remember the pages of tabs" text="For suggestions, for three months, on this computer only. Not those of private tabs, and not your apps." on={b.history} set={(history) => set({ history })} />
       <div class="row"><button class="calm soft_" onClick={() => void act('clearVisits')}>Forget them now</button></div>
       <p class="hint">A tab opens as the identity of the app or the workspace that it comes from. Only searches have a login of their own, so that they aren’t tied to your accounts. <button class="link" onClick={() => void act('clearSearches')}>Clear what searches kept</button></p>
-      <p class="hint">Films of Netflix and others like it don’t play here, because they need a part that only the large browsers get. Open those in your browser.</p>
+      <p class="hint">Films of Netflix and others like it don’t play here, because they need a part that only the large browsers get. Open those in {v.links.is ? 'another' : 'your'} browser.</p>
+      <div class="row"><button class="calm soft_" onClick={links}>Links from other apps, and warnings</button></div>
     </Panel>
   );
 }

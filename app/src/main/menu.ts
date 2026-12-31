@@ -1,4 +1,4 @@
-import { app as electron, BrowserWindow, Menu, type MenuItemConstructorOptions, shell } from 'electron';
+import { app as electron, BrowserWindow, Menu, type MenuItemConstructorOptions } from 'electron';
 import * as m from '../shared/model.ts';
 import type { Command } from '../shared/view.ts';
 import { type KeyId, KEYS, keyOf, keyText } from '../shared/keys.ts';
@@ -129,6 +129,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Developer kit', click: say('devkit') },
       { label: 'Fake fill the form', click: say('fill') },
       { label: 'Ad blocking…', click: say('ads') },
+      { label: 'Default browser…', click: say('links') },
     ] },
     { label: 'Go', submenu: [
       tell('palette', 'palette', '…'),
@@ -213,9 +214,9 @@ export function setMenu(to: Dockyard): void {
     { role: 'help', submenu: [
       { ...tell('shortcuts', 'shortcuts'), label: 'Keyboard shortcuts' },
       line,
-      { label: 'Dockyard’s website', click: () => void shell.openExternal('https://dockyard.mlabs.ng') },
-      { label: 'Dockyard on GitHub', click: () => void shell.openExternal('https://github.com/MayR-Labs/dockyard-go') },
-      { label: 'Report a problem', click: () => void shell.openExternal('https://github.com/MayR-Labs/dockyard-go/issues') },
+      { label: 'Dockyard’s website', click: () => to.browsers.outside('https://dockyard.mlabs.ng') },
+      { label: 'Dockyard on GitHub', click: () => to.browsers.outside('https://github.com/MayR-Labs/dockyard-go') },
+      { label: 'Report a problem', click: () => to.browsers.outside('https://github.com/MayR-Labs/dockyard-go/issues') },
       line,
       ...(mac ? [] : [{ label: 'Check for updates…', click: check }]),
       { label: 'About Dockyard and MLabs', click: say('about') },

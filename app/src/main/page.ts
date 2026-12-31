@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, shell, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
+import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
 import type { SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
@@ -12,11 +12,16 @@ import { fillMenu, placeOf } from './fill.ts';
 /** What Chromium also says when the line is down: changed, no name, refused, timed out, no way there */
 const NO_LINE = new Set([-7, -21, -100, -101, -102, -105, -109, -118, -130, -137]);
 
+/** What Chromium says of a page that Dockyard itself stopped */
+const BLOCKED = -20;
+
 /** The page of one app, while it is awake */
 export class Page {
   readonly view: WebContentsView;
   loading = true;
   failed: string | null = null;
+  /** Where it was going, if that site is known to steal */
+  danger: string | null = null;
   /** There was no internet for it. It stays so until the page is there, also while it is tried again */
   offline = false;
   address: string;
@@ -48,7 +53,7 @@ export class Page {
     const changed = () => to.changed();
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
     wc.on('did-stop-loading', () => { this.loading = false; changed(); });
-    wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && !this.offline) this.failed = null; });
+    wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && !this.offline) { this.failed = null; this.danger = null; } });
     wc.on('did-navigate', () => { this.viewing = false; if (this.offline) { this.offline = false; this.failed = null; } });
     const moved = () => {
       this.address = wc.getURL() || this.address;
@@ -64,6 +69,8 @@ export class Page {
     if (to.tabs.has(this.id)) wc.on('will-navigate', (d) => { if (d.isMainFrame && to.tabs.leaves(this.id, wc.getURL(), d.url)) d.preventDefault(); });
     wc.on('did-fail-load', (_, code, why, url, main) => {
       if (!main || code === -3) return; // -3 is a page that was left before it came
+      this.danger = code === BLOCKED && to.danger.hit(url) ? url : null;
+      if (this.danger) { this.offline = false; this.failed = `${hostOf(url)} is on a list of sites that pretend to be another one, to get your passwords, your card or your money.`; return changed(); }
       this.offline = !atHome(url) && (code === -106 || (NO_LINE.has(code) && (this.offline || !net.isOnline())));
       this.failed = this.offline ? 'This computer is offline.' : code === -106 ? 'This computer is offline.' : code === -105 ? 'There is no site at this address.' : code <= -200 && code > -300 ? `The site’s security certificate isn’t right, so Dockyard didn’t open it (${why}).` : `The site didn’t answer (${why || code}).`;
       changed();
@@ -116,6 +123,34 @@ export class Page {
     this.#to.changed();
   }
 
+  /** Away from a dangerous site: to the page before it, or to the start of the app. False if there is neither, as in a new tab */
+  leave(): boolean {
+    const was = this.danger;
+    if (!was) return true;
+    const wc = this.contents;
+    const h = wc.navigationHistory;
+    const at = h.getActiveIndex();
+    const before = [at, at - 1].find((i) => { const url = i < 0 ? '' : (h.getEntryAtIndex(i)?.url ?? ''); return /^https?:/.test(url) && url !== was && !this.#to.danger.hit(url); });
+    this.failed = this.danger = null;
+    if (before === undefined) {
+      const home = this.#to.tabs.has(this.id) ? '' : (this.#saved?.url ?? '');
+      if (!home || this.#to.danger.hit(home)) { this.danger = was; this.failed = 'This site is on a list of dangerous ones.'; return false; }
+      void wc.loadURL(home).catch(() => {});
+    } else if (before === at) wc.reload();
+    else h.goToIndex(before);
+    this.#to.changed();
+    return true;
+  }
+  /** Somebody knows better */
+  dare(): void {
+    if (!this.danger) return;
+    const url = this.danger;
+    this.#to.danger.allow(url);
+    this.failed = this.danger = null;
+    void this.contents.loadURL(url).catch(() => {});
+    this.#to.changed();
+  }
+
   /** Whether closing it now would interrupt somebody */
   get busy(): boolean {
     const wc = this.contents;
@@ -164,13 +199,23 @@ function guard(to: Dockyard, wc: WebContents, home: () => string): void {
       return { action: 'allow', overrideBrowserWindowOptions: { width: 1000, height: 760, autoHideMenuBar: true, webPreferences: inPage } };
     }
     if (web && at) to.tabs.follow(at, url, behind);
-    else if (opensOutside(url)) void shell.openExternal(url);
+    else if (opensOutside(url)) to.browsers.outside(url);
     return { action: 'deny' };
   });
   wc.on('did-create-window', (child) => {
     openers.set(child.webContents, wc);
     child.webContents.on('context-menu', (_, p) => void contextMenu(to, child.webContents, p));
     guard(to, child.webContents, home);
+    // A window has no room for a warning of its own
+    child.webContents.on('did-fail-load', (_, code, __, url, main) => {
+      const host = main && code === BLOCKED ? to.danger.hit(url) : null;
+      if (host) void dialog.showMessageBox(child, { type: 'warning', message: `${host} may be dangerous`, detail: 'It is on a list of sites that pretend to be another one, to get your passwords, your card or your money.', buttons: ['Close it', 'Open it anyway'], defaultId: 0, cancelId: 0 }).then(({ response }) => {
+        if (child.isDestroyed()) return;
+        if (!response) return child.close();
+        to.danger.allow(url);
+        void child.loadURL(url).catch(() => {});
+      });
+    });
   });
 }
 
@@ -180,17 +225,18 @@ async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMen
   const at = to.state.off.includes('fill') || !/^https?:/.test(p.pageURL) ? null : await placeOf(wc, p.frame);
   if (wc.isDestroyed()) return;
   const later = !to.state.off.includes('later');
+  const browser = to.browsers.is ? 'another browser' : 'your browser';
   const page = to.pageOf(wc);
   const items: MenuItemConstructorOptions[] = [];
   for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => wc.replaceMisspelling(word) });
   if (p.misspelledWord) items.push({ label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
   const tabs = to.tabs.on && /^https?:/.test(p.linkURL) ? to.tabs.placeOf(wc) : null;
   if (tabs) items.push({ label: 'Peek at the link', click: () => to.tabs.peek(tabs, p.linkURL) }, { label: 'Open link in a tab', click: () => void to.tabs.follow(tabs, p.linkURL, true) }, ...(tabs.secret ? [] : [{ label: 'Open link in a private tab', click: () => void to.tabs.follow(tabs, p.linkURL, false, true) }]));
-  if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: 'Open link in your browser', click: () => void shell.openExternal(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, ...(later && /^https?:/.test(p.linkURL) ? [{ label: 'Read this link later', click: () => to.reads.keep(wc, p.linkURL, p.linkText) }] : []), { type: 'separator' });
+  if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: `Open link in ${browser}`, click: () => to.browsers.outside(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, ...(later && /^https?:/.test(p.linkURL) ? [{ label: 'Read this link later', click: () => to.reads.keep(wc, p.linkURL, p.linkText) }] : []), { type: 'separator' });
   if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Copy image', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Save image', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
   else if (p.selectionText.trim()) items.push({ role: 'copy' }, ...(to.tabs.on ? [{ label: `Search ${ENGINES[to.state.browse.engine][0]} for “${short(p.selectionText)}”`, click: () => to.tabs.search(wc, p.selectionText) }] : []));
-  else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: 'Open this page in your browser', click: () => void shell.openExternal(wc.getURL()) }, ...(later && /^https?:/.test(p.pageURL) ? [{ label: 'Read this page later', click: () => to.reads.keep(wc, wc.getURL(), wc.getTitle()) }] : []), ...(page && !to.state.off.includes('source') ? [{ label: 'View source', click: () => to.windowOf(page.id)?.tell('command', 'source') }] : []));
+  else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: `Open this page in ${browser}`, click: () => to.browsers.outside(wc.getURL()) }, ...(later && /^https?:/.test(p.pageURL) ? [{ label: 'Read this page later', click: () => to.reads.keep(wc, wc.getURL(), wc.getTitle()) }] : []), ...(page && !to.state.off.includes('source') ? [{ label: 'View source', click: () => to.windowOf(page.id)?.tell('command', 'source') }] : []));
   if (at) items.push(...fillMenu(to, wc, p.frame, at));
   if (p.isEditable && to.keeper.keeps && /^https?:/.test(p.pageURL)) { const mine = await to.keeper.menuOf(wc); if (wc.isDestroyed()) return; if (mine.length) items.push({ type: 'separator' }, ...mine); }
   if (to.state.dev) items.push({ type: 'separator' }, { label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) });

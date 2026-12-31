@@ -60,7 +60,7 @@ export class Ads {
     else { this.#engine = null; this.#state = 'off'; this.#here.clear(); }
     for (const [login, s] of this.#sessions) this.#watch(login, s);
   }
-  attach(login: string, s: Session): void { this.#sessions.set(login, s); if (this.#on) this.#watch(login, s); }
+  attach(login: string, s: Session): void { this.#sessions.set(login, s); this.#watch(login, s); }
 
   /** Opens the lists that are here, and gets new ones after some days */
   #ready(fresh = false): void {
@@ -108,10 +108,13 @@ export class Ads {
   }
 
   #watch(login: string, s: Session): void {
-    if (!this.#on) return s.webRequest.onBeforeRequest(null);
-    s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'] }, async (d, done) => {
+    const { danger } = this.#to;
+    if (!this.#on && !danger.on) return s.webRequest.onBeforeRequest(null);
+    // There can be only one who listens, so this also stops the pages of dangerous sites. For that alone it need not hear of the rest
+    s.webRequest.onBeforeRequest({ urls: ['http://*/*', 'https://*/*', 'ws://*/*', 'wss://*/*'], ...(this.#on ? {} : { types: ['mainFrame'] }) }, async (d, done) => {
       let stop = false;
       try {
+        if (d.resourceType === 'mainFrame') stop = danger.hit(d.url) !== null;
         if (this.#opening && d.resourceType !== 'mainFrame') await this.#opening;
         if (this.#engine && d.resourceType !== 'mainFrame' && !(d.webContentsId !== undefined && hushed.has(d.webContentsId))) {
           const from = d.frame?.url || d.webContents?.getURL() || d.referrer || '';

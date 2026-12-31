@@ -3,6 +3,7 @@
 import type { Identity, Look, Mine, SavedApp, Tool } from './model.ts';
 import type { Count } from './count.ts';
 import type { Browse } from './tabs.ts';
+import type { Links, Other } from './links.ts';
 import type { Held } from './held.ts';
 import type { Rules, Run } from './timer.ts';
 
@@ -12,6 +13,8 @@ export interface AppView extends SavedApp {
   loading: boolean;
   /** Why the page isn't there, in words */
   failed: string | null;
+  /** The name of a site that is known to steal, in place of which this is */
+  danger: string | null;
   /** Because there is no internet. It is tried again by itself */
   offline: boolean;
   badge: number;
@@ -89,11 +92,29 @@ export interface View {
   news: NewsView;
   /** How tabs behave on this computer */
   browse: Browse;
+  /** Dockyard as the browser of the computer */
+  links: LinksView;
+  /** A link of another app, while nobody has said where it opens */
+  link: LinkAsk | null;
   /** While it is locked, nothing else of the profile is told */
   lock: LockView;
   weekly: WeeklyView;
 }
-export interface LockView { on: boolean; locked: boolean; /** Only digits */ pin: boolean; minutes: number; /** No other guess is taken before this */ until: number }
+export interface LockView { on: boolean; locked: boolean; /** Only digits */ pin: boolean; minutes: number; /** No other guess is taken before this */ until: number; /** Links that open once it is unlocked */ waits: number }
+export interface LinksView extends Omit<Links, 'sites'> {
+  /** Dockyard is installed, so that the system can know it */
+  able: boolean;
+  /** Links of other apps come here */
+  is: boolean;
+  others: Other[];
+  /** What was chosen for a site, the last one first */
+  sites: { site: string; where: string }[];
+  /** `old`: today's couldn't be had, and the one from before is used */
+  list: { state: 'none' | 'loading' | 'ready' | 'old' | 'failed'; at: number; count: number };
+}
+/** Of a profile that is locked, nothing is told but that it is there */
+export interface LinkPlace { profile: string; workspace: string; login: string; /** It has an app of that site */ known?: boolean; workspaces: { id: string; name: string; login: string }[]; logins: { id: string; name: string; color: string; art: string | null }[] }
+export interface LinkAsk { id: string; url: string; host: string; site: string; danger: boolean; /** Others that wait after it */ more: number; places: LinkPlace[]; /** The profile that is chosen at first */ first: string }
 /** The backup that makes itself. `offer`: they haven't set it up, and could be asked. `late`: it hasn't worked for more than a week */
 export interface WeeklyView { on: boolean; dir: string; last: number; next: number; bad: string; late: boolean; logins: boolean; passwords: boolean; busy: boolean; offer: boolean }
 /**
@@ -149,7 +170,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
+export type Command = 'links' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

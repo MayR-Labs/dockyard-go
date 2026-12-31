@@ -34,6 +34,10 @@ A private tab knows none of your logins. Its cookies are only in memory, its add
 
 So that `⌘L` can suggest them, Dockyard remembers the pages of tabs for three months, in `history.json` in its folder. Your apps and private tabs aren't in it. It stays on this computer, also with sync, and you can turn it off or empty it. What you type goes to the search engine only when you press Enter.
 
-## When to use your browser
+## Links from other apps
 
-**Open in browser** is above every page. You need it for films that need copy protection, such as Netflix, and for passkeys on some sites. There are no extensions. Dockyard also has no list of dangerous sites, as Chrome and Safari do, so look at the address before you type a password. If you would rather have all links in your browser, choose that under **More → Browser tabs**, or put tabs away with the other tools under **Top bar and tools**.
+Dockyard can be the default browser of your computer. Then links from mail and chat apps open here too, and Dockyard asks in which profile and with which identity. [How that works](browser.md), and how Dockyard warns about dangerous sites.
+
+## When to use another browser
+
+**Open in browser** is above every page. You need it for films that need copy protection, such as Netflix, and for passkeys on some sites. There are no extensions. If you would rather have all links in your browser, choose that under **More → Browser tabs**, or put tabs away with the other tools under **Top bar and tools**.

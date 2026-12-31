@@ -256,7 +256,7 @@ test('a new password has every kind of character, and fits the field', () => {
 test('five words and a number', () => {
   const list = words();
   for (let i = 0; i < 200; i++) assert.match(sentence(list)!, /^(?=[^\d]*\d\d(?!.*\d))([A-Z][a-z]{2,7}(\d\d)?-){4}[A-Z][a-z]{2,7}(\d\d)?$/);
-  assert.ok(sentence(list, 28)!.length <= 28);
+  for (let i = 0; i < 100; i++) assert.ok(sentence(list, 28)!.length <= 28);
   assert.equal(sentence(list, 8), null);
   assert.throws(() => sentence(['one', 'two']));
 });
