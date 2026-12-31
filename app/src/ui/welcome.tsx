@@ -18,6 +18,7 @@ const KIT: [Tool, string, string][] = [
   ['jots', 'Notes', 'Write something down, over any app'],
   ['later', 'Read later', 'Keep a page, and tick it off once it is read'],
   ['timer', 'Pomodoro', 'Rounds of focus, with the noise turned off'],
+  ['count', 'Timer', 'An hour, or ten minutes, and then it rings'],
   ['shot', 'Screenshots', 'Of a page, whole or in part'],
   ['pdf', 'PDF', 'Write on one, sign it, arrange its pages'],
   ['qr', 'QR codes', 'Of any page, with its logo'],

@@ -19,7 +19,7 @@ export function setMenu(to: Dockyard): void {
     const p = w && m.profileOf(to.state, w.profile);
     if (!w || !p) return;
     const x = m.workspaceOf(p);
-    void f(actions(to, w), (!apps && w.apart) || (x.side === 1 && x.second ? x.second : x.open), x);
+    void f(actions(to, w), (!apps && w.apart) || m.active(x), x);
   };
   /** The same, for something that shows an app: whatever is in front of the apps goes away */
   const go = (f: (a: Actions, app: string | null, w: m.Workspace) => unknown) => {
@@ -62,7 +62,7 @@ export function setMenu(to: Dockyard): void {
     if (!w || !p) return;
     const x = m.workspaceOf(p);
     const all = [...x.apps.filter((a) => !to.hides(a)).map((a) => a.id), ...to.tabs.of(p.id, x.id)];
-    const now = w.apart ?? (x.side === 1 && x.second ? x.second : x.open);
+    const now = w.apart ?? m.active(x);
     const next = all[(Math.max(0, all.indexOf(now ?? '')) + by + all.length) % all.length];
     if (!next) return;
     w.tell('command', 'close');
@@ -167,7 +167,7 @@ export function setMenu(to: Dockyard): void {
       onApp('zoomReset', (a, id) => a.zoom(id, 0)),
       line,
       tell('split', 'split'),
-      { ...k('otherSide'), click: run((a, _, w) => w.second && a.side(w.side ? 0 : 1)) },
+      { ...k('otherSide'), click: run((a, _, w) => a.side((w.side + 1) % Math.max(1, m.shown(w).length))) },
       line,
       tell('tasks', 'tasks'),
       tell('jots', 'jots'),
@@ -206,6 +206,7 @@ export function setMenu(to: Dockyard): void {
       { ...k('focus'), click: () => to.timer.focus(!to.timer.focusing) },
       line,
       { label: 'Pomodoro and focus mode…', click: say('timer') },
+      tell('count', 'count', '…'),
     ] },
     // Not the one of the system on the others: there Ctrl+W would close the whole window
     mac ? { role: 'windowMenu' } : { label: 'Window', submenu: [{ role: 'minimize' }, { role: 'zoom' }] },

@@ -1,30 +1,22 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { dayOf, greeting, type Home as HomeState, HOME_PARTS, type HomePart, jotName, jotRest, LIMIT, type Me, ofDay, ownQuotes, type PhotoFrom } from '../shared/home.ts';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { dayOf, greeting, type Home as HomeState, jotName, jotRest, LIMIT, type Me, ofDay, ownQuotes } from '../shared/home.ts';
 import type { Photo } from '../shared/photos.ts';
 import { QUOTES } from '../shared/quotes.ts';
 import { countdown, PHASES, type Rules } from '../shared/timer.ts';
 import type { View, WorkspaceView } from '../shared/view.ts';
 import { confetti } from './confetti.ts';
-import { act, ago, Choice, Icon, NameField, Panel } from './parts.tsx';
-import { photoOf } from './picture.ts';
+import { ClockFace, DateLine, Progress, useNow } from './clock.tsx';
+import { clockOf } from '../shared/count.ts';
+import { Counting, HowLong, useCount } from './count.tsx';
+import { Drift } from './drift.tsx';
+import { act, ago, Icon } from './parts.tsx';
+import { SEASON_IDS, seasonOf, SEASONS, type SeasonId } from '../shared/season.ts';
 import { changeHome, changeMe, useHome, useJots } from './saved.ts';
 import { Tasks } from './tasks.tsx';
 import type { Tool } from '../shared/model.ts';
 import { Ring, useLeft } from './timer.tsx';
-import { CalendarCard, CalendarChip, CalendarLinks, PlaceField, WeatherCard, WeatherChip } from './widgets.tsx';
-
-/** The time, drawn again when the minute changes */
-function useMinute(): Date {
-  const [now, set] = useState(() => new Date());
-  useEffect(() => {
-    const t = setTimeout(() => set(new Date()), 60_050 - (Date.now() % 60_000));
-    return () => clearTimeout(t);
-  }, [now]);
-  return now;
-}
-
-const clock = (d: Date, h24: boolean) => (h24 ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`);
+import { CalendarCard, CalendarChip, WeatherCard, WeatherChip } from './widgets.tsx';
 
 function Aim({ id, aim, day }: { id: string; aim: HomeState['aim']; day: string }) {
   const today = aim.day === day && aim.text ? aim : null;
@@ -101,7 +93,7 @@ function usePhoto(id: string, me: Me | undefined, skip: number | undefined, day:
   return photo;
 }
 
-type Card = 'weather' | 'calendar' | 'tasks' | 'timer' | 'jots' | 'credit';
+type Card = 'weather' | 'calendar' | 'tasks' | 'timer' | 'count' | 'jots' | 'credit';
 
 /** Something small that opens a card when it is asked to */
 function Chip({ card, open, set, name, title, children }: { card: Card; open: Card | null; set: (c: Card | null) => void; name: string; title?: string; children: ComponentChildren }) {
@@ -126,6 +118,12 @@ function useRound(v: View): { left: number; part: number; says: string } {
 function TimerChip({ v }: { v: View }) {
   const { part, says } = useRound(v);
   return <><Ring part={part} size={17} line={2.6} /><span class="count">{says}</span></>;
+}
+
+function CountChip({ v }: { v: View }) {
+  const c = v.count;
+  const left = useCount(c);
+  return c ? <><Ring part={c.over ? 1 : left / c.total} size={17} line={2.6} /><span class="count">{c.over ? 'Time’s up' : clockOf(left)}</span></> : <><Icon name="glass" /><span>Timer</span></>;
 }
 
 function Round({ v, open }: { v: View; open: () => void }) {
@@ -157,17 +155,32 @@ const many = (n: number, one: string, more: string, none: string) => (n === 0 ? 
 export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView; change: () => void; jots: (id: string) => void; timer: () => void }) {
   const at = useHome(w.id);
   const notes = useJots(w.id);
-  const now = useMinute();
+  const now = useNow(at?.me.clock.seconds === true && at.home.show.clock && at.me.clock.kind !== 'words');
   const [naming, setNaming] = useState(false);
   const [open, setOpen] = useState<Card | null>(null);
   const day = dayOf(now);
   const photo = usePhoto(w.id, at?.me, at?.home.skip, day);
   const box = useRef<HTMLElement>(null);
+  /** One that somebody wants to see, from the panel */
+  const [look, setLook] = useState<SeasonId | null>(null);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const see = (e: Event) => { clearTimeout(t); setLook((e as CustomEvent<SeasonId>).detail); t = setTimeout(() => setLook(null), 9000); };
+    window.addEventListener('look-at-season', see);
+    return () => { clearTimeout(t); window.removeEventListener('look-at-season', see); };
+  }, []);
+  const today = useMemo(() => seasonOf(now), [day]);
+  const chosen = at?.me.seasons.on ?? [];
+  const dressed = useMemo(() => seasonOf(now, chosen), [day, chosen.join()]);
   if (!at) return <section class="screen home" aria-label="Home" />;
   const { home, me } = at;
   const mine = ownQuotes(me.quotes);
   const quotes = mine.length ? mine : QUOTES;
   const [said, by] = quotes[ofDay(w.id, day, quotes.length, home.skip)]!;
+  const { seasons } = me;
+  const season = look ?? dressed;
+  const mantras = me.mantra.split('\n').map((x) => x.trim()).filter(Boolean);
+  const dress = (on: SeasonId[]) => void changeMe({ seasons: { on, asked: true } });
   const show = Object.fromEntries(Object.entries(home.show).map(([k, on]) => [k, on && !v.off.includes(k as Tool)])) as HomeState['show'];
   const hello = naming || (show.greeting && !me.name && !me.asked);
   const left = home.tasks.filter((t) => !t.done).length;
@@ -182,10 +195,18 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
         <div class="centre">
           {hello ? <Hello me={me} done={() => setNaming(false)} /> : (
             <>
-              {show.clock && <time dateTime={now.toISOString()}>{clock(now, me.h24)}</time>}
-              {show.greeting && <h1>{greeting(now.getHours())}{me.name ? <>, <button class="name_" title="Change your name" onClick={() => setNaming(true)}>{me.name}</button></> : ''}</h1>}
-              {(show.clock || show.greeting) && <p class="date">{now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</p>}
+              {show.clock && <div class={`watch_ ${me.clock.size}`}><ClockFace d={now} clock={me.clock} h24={me.h24} /></div>}
+              {show.greeting && <h1>{season ? SEASONS[season].says : greeting(now.getHours())}{me.name ? <>, <button class="name_" title="Change your name" onClick={() => setNaming(true)}>{me.name}</button></> : ''}</h1>}
+              {(show.clock || show.greeting) && <DateLine d={now} clock={me.clock} />}
+              {show.mantra && mantras.length > 0 && <p class="mantra">{mantras[ofDay('mantra', day, mantras.length)]}</p>}
               {show.aim && <Aim id={w.id} aim={home.aim} day={day} />}
+              {show.progress && <Progress d={now} clock={me.clock} />}
+              {today && !seasons.asked && (
+                <div class="dress_ pane_" role="region" aria-label="Holidays on Home">
+                  <p><b>{SEASONS[today].name} is here.</b> Let Home dress up for it, with {SEASONS[today].about.split(',')[0]!.toLowerCase()}?</p>
+                  <div><button class="go" onClick={() => dress([...SEASON_IDS])}>Yes, and on every holiday</button><button class="soft" onClick={() => dress([today])}>Only this one</button><button class="soft" onClick={() => dress([])}>No, thanks</button></div>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -201,18 +222,21 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
           {open === 'calendar' && <Opened name="Calendar" kind="month_"><CalendarCard me={me} now={now} /></Opened>}
         </div>
       )}
-      {(show.tasks || show.jots || show.timer) && (
+      {(show.tasks || show.jots || show.timer || show.count) && (
         <div class="dock">
           {open === 'tasks' && <Opened name="Tasks" kind="todo_"><Tasks id={w.id} tasks={home.tasks} /></Opened>}
           {open === 'jots' && <Opened name="Notes" kind="jots_"><Latest id={w.id} open={jots} /></Opened>}
           {open === 'timer' && <Opened name="Pomodoro" kind="round_"><Round v={v} open={timer} /></Opened>}
+          {open === 'count' && <Opened name="Timer" kind="count_card">{v.count ? <Counting key="on" c={v.count} size={150} /> : <HowLong key="off" small />}</Opened>}
           <div class="chips_">
             {show.tasks && <Chip card="tasks" {...chip} name="Tasks of this workspace"><Icon name="check" /><span>{home.tasks.length && !left ? 'All done' : many(left, 'task', 'tasks', 'Tasks')}</span></Chip>}
             {show.jots && <Chip card="jots" {...chip} name="Notes of this workspace"><Icon name="note" /><span>{many(notes?.length ?? 0, 'note', 'notes', 'Notes')}</span></Chip>}
             {show.timer && <Chip card="timer" {...chip} name="Pomodoro of Home"><TimerChip v={v} /></Chip>}
+            {show.count && <Chip card="count" {...chip} name="Timer of Home"><CountChip v={v} /></Chip>}
           </div>
         </div>
       )}
+      {season && <Drift key={season} of={season} calm={open !== null} />}
       <div class="tools">
         {photo && (photo.by || photo.note) && <button class="icon" data-chip="credit" aria-label="Who took this photo" title="Who took this photo" aria-expanded={open === 'credit'} onClick={() => setOpen(open === 'credit' ? null : 'credit')}><Icon name="info" /></button>}
         {me.photos !== 'none' && <button class="icon" aria-label="Another photo" title="Another photo and quote" onClick={() => void changeHome(w.id, { skip: home.skip + 1 })}><Icon name="photo" /></button>}
@@ -225,65 +249,5 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
         </div>
       )}
     </section>
-  );
-}
-
-function Mine() {
-  const [all, setAll] = useState<{ name: string; src: string }[]>([]);
-  const [says, say] = useState('');
-  const load = () => act('myPhotos').then((x) => setAll(x as typeof all));
-  useEffect(() => void load(), []);
-  const add = async (files: File[]) => {
-    let bad = 0;
-    for (const f of files) {
-      const ok = await photoOf(f).then((x) => act('addPhoto', x)).catch(() => false);
-      if (!ok) bad++;
-    }
-    say(bad ? `${bad === 1 ? 'One file' : `${bad} files`} couldn’t be added. Dockyard keeps up to ${LIMIT.photos} photos.` : '');
-    await load();
-    void changeMe({ photos: 'mine' });
-  };
-  return (
-    <div class="mine" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void add([...(e.dataTransfer?.files ?? [])]); }}>
-      {all.map((p) => <span key={p.name} class="shot"><img src={p.src} alt="" /><button aria-label="Remove this photo" title="Remove" onClick={() => void act('removePhoto', p.name).then(load)}><Icon name="close" /></button></span>)}
-      <label class="pick"><Icon name="plus" />Add photos<input type="file" class="gone" accept="image/*" multiple onChange={(e) => { const files = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void add(files); }} /></label>
-      {says && <p class="hint">{says}</p>}
-    </div>
-  );
-}
-
-const FROM: readonly (readonly [string, PhotoFrom])[] = [['Dockyard’s', 'dockyard'], ['Online', 'online'], ['My own', 'mine'], ['None', 'none']];
-const ABOUT: Record<PhotoFrom, string> = {
-  dockyard: 'Twelve landscapes that come with Dockyard, another one each day. They work offline.',
-  online: 'Each day one of the best landscapes on Wikimedia Commons, with the name of who took it. Dockyard gets it from Wikimedia, who see your internet address, as any site does.',
-  mine: 'Your photos stay on this computer. A smaller copy is kept, and the original isn’t touched.',
-  none: 'Only the colour of your theme.',
-};
-
-export function HomePanel({ v, w, close }: { v: View; w: WorkspaceView; close: () => void }) {
-  const at = useHome(w.id);
-  if (!at) return null;
-  const { home, me } = at;
-  const toggle = (name: string, text: string, on: boolean, flip: () => void) => <button key={name} class={`switch slim ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={flip}><span><b>{name}</b>{text && <small>{text}</small>}</span><span class="knob" /></button>;
-  return (
-    <Panel name="Change Home" place="right" close={close}>
-      <h2>Home in {w.name}</h2>
-      {toggle('Show it when this workspace opens', '', home.first, () => void changeHome(w.id, { first: !home.first }))}
-      <h3>What is on it</h3>
-      {(Object.entries(HOME_PARTS) as [HomePart, string][]).filter(([k]) => !v.off.includes(k as Tool)).map(([k, name]) => toggle(name, '', home.show[k], () => void changeHome(w.id, { show: { ...home.show, [k]: !home.show[k] } })))}
-      <h2 style={{ marginTop: '26px' }}>Home everywhere</h2>
-      <Choice<PhotoFrom> title="Photos" value={me.photos} options={FROM} pick={(photos) => void changeMe({ photos })} hint={ABOUT[me.photos]} />
-      {me.photos === 'mine' && <Mine />}
-      <Choice title="Clock" value={me.h24} options={[['24 hours', true], ['12 hours', false]]} pick={(h24) => void changeMe({ h24 })} />
-      <label for="me-name">Your name, for the greeting</label>
-      <NameField id="me-name" value={me.name} save={(name) => void changeMe({ name, asked: true })} />
-      <h3>Weather</h3>
-      <PlaceField me={me} />
-      <h3>Calendars</h3>
-      <CalendarLinks me={me} />
-      <label for="me-quotes">Your own quotes</label>
-      <textarea id="me-quotes" class="field quotes" maxLength={LIMIT.quotes} defaultValue={me.quotes} placeholder={'One on each line — and who said it'} onBlur={(e) => e.currentTarget.value !== me.quotes && void changeMe({ quotes: e.currentTarget.value })} />
-      <p class="hint">Leave it empty for the ones that come with Dockyard.</p>
-    </Panel>
   );
 }

@@ -11,6 +11,15 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 - **Keep as app** makes an app of a tab. The cookies of that site come along, so in most cases you stay signed in.
 - **Read later** puts it on your list and closes it.
 
+## Peek
+
+Hold **Shift** and click a link, or right-click it and choose **Peek at the link**. It opens over the page that you are on, with the login that it would have in a tab.
+
+- `Esc`, or a click beside it, closes it, and nothing of it is kept in the list of closed tabs.
+- **Open as a tab** keeps it. **Read later** and your browser are beside that.
+- A link in a peek that you peek at takes its place. When you go to another app, the peek closes.
+- If a page has its own use for Shift and a click, that comes first.
+
 ## Which login a tab has
 
 - A tab is signed in as the [identity](logins.md) of the app or the tab that the link was in. If you have that site only as another identity, it opens as that one. A right-click and **Switch identity** changes it.

@@ -104,6 +104,31 @@ test('the list opens apps in the pane with the focus', () => {
   assert.deepEqual([w.open, w.second, w.side], [c.id, null, 0]);
 });
 
+test('up to four apps are beside each other', () => {
+  const { s, w, add } = start();
+  const [a, b, c, d, e, f] = [add('a'), add('b'), add('c'), add('d'), add('e'), add('f')].map((x) => x.id) as [string, string, string, string, string, string];
+  m.openApp(w, a);
+  for (const id of [b, c, d]) m.splitWith(w, id);
+  assert.deepEqual([m.shown(w), w.side, m.active(w)], [[a, b, c, d], 3, d]);
+  m.splitWith(w, e); // no more fit, so it takes the place of the one that was used last
+  assert.deepEqual(m.shown(w), [a, b, c, e]);
+  m.openApp(w, b);
+  assert.equal(w.side, 1);
+  m.openApp(w, f);
+  assert.deepEqual(m.shown(w), [a, f, c, e]);
+  assert.deepEqual(m.readState(JSON.parse(JSON.stringify(s))), s);
+  m.closeSide(w, 0); // the one that was used last stays that
+  assert.deepEqual([m.shown(w), m.active(w)], [[f, c, e], f]);
+  m.removeApp(s, c);
+  assert.deepEqual([w.open, w.second, w.rest], [f, e, []]);
+  m.splitWith(w, a);
+  m.onlySide(w);
+  assert.deepEqual([m.shown(w), w.side], [[a], 0]);
+  Object.assign(w, { second: a, rest: [a, 'gone', b, b, d], side: 9, low: 2 }); // a file that somebody changed
+  const back = m.readState(JSON.parse(JSON.stringify(s))).profiles[0]!.workspaces[0]!;
+  assert.deepEqual([m.shown(back), back.side, back.low], [[a, b, d], 2, 25]);
+});
+
 test('an app is never beside itself', () => {
   const { w, add } = start();
   const a = add('a');

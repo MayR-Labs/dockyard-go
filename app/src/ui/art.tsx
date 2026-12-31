@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -75,6 +75,12 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="j1" a="#ffe98f" b="#f9b42d" /><G id="j2" a="#fff3bf" b="#e79a10" />
     <Ground /><path d="M15 9h34a5 5 0 0 1 5 5v26L39 55H15a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5Z" fill={on('j1')} /><path d="M54 40H44a5 5 0 0 0-5 5v10Z" fill={on('j2')} /><Shine d="M16 10.200h32" o={0.8} />
     <path d="M18 21h22M18 29h15M18 37h10" stroke="#a65f00" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" /><Pen x={33} y={44} k={1.05} />
+  </>,
+  count: <>
+    <G id="k1" a="#ffd98a" b="#c26a1c" /><G id="k2" a="#eaf7ff" b="#9fd0ec" /><G id="k3" a="#ffb648" b="#ef7d0e" /><Ground y={58} r={18} />
+    <path d="M18 13h28v6c0 6.500-5 9.500-9 12.500v1C41 35.500 46 38.500 46 45v7H18v-7c0-6.500 5-9.500 9-12.500v-1C23 28.500 18 25.500 18 19Z" fill={on('k2')} />
+    <path d="M22 20.500h20c-.8 4.200-4.300 6.300-7.300 8.500-1.200.9-2.200 1.600-2.700 2.500-.5-.9-1.500-1.600-2.700-2.500-3-2.200-6.500-4.300-7.300-8.500ZM21.500 50v-3c0-4.500 6-7 10.500-9 4.500 2 10.500 4.500 10.500 9v3Z" fill={on('k3')} /><path d="M32 31v8" stroke="#ef7d0e" stroke-width="1.900" stroke-linecap="round" />
+    <rect x="13" y="7" width="38" height="7.500" rx="3.700" fill={on('k1')} /><rect x="13" y="50" width="38" height="7.500" rx="3.700" fill={on('k1')} /><Shine d="M18 8.400h28M18 51.400h28" /><path d="M22 18v2c.4 2.600 1.600 4.300 3.200 5.700" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="2.200" stroke-linecap="round" />
   </>,
   timer: <>
     <radialGradient id="art-p1" cx=".34" cy=".26" r=".85"><stop stop-color="#ff9a7a" /><stop offset=".45" stop-color="#f0452f" /><stop offset="1" stop-color="#a8161d" /></radialGradient><G id="p2" a="#6fd36a" b="#1d7f3a" />
@@ -183,6 +189,7 @@ export const Drawing = ({ of, size = 56, side = 'left', off = false }: { of: Art
 
 /** Lines for what is a command and not a tool, on a field of 18 by 18 */
 const SIGNS = {
+  lock: 'M4.300 8h9.400v6.800H4.300zM6 8V6a3 3 0 0 1 6 0v2',
   home: 'M2.800 8.600 9 3.200l6.200 5.400M4.600 7.400v7.400h8.800V7.400', workspace: 'M2.500 6.500h13v8h-13zM2.500 6.500v-3h5l1.500 3', person: 'M9 9.200a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 15.200c.6-2.800 2.600-4.200 5.500-4.200s4.900 1.400 5.500 4.200', play: 'M6 3.800v10.400l8-5.200z', focus: 'M9 2.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13ZM9 6.700a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z', add: 'M9 3.500v11M3.500 9h11',
   back: 'M11 4 6 9l5 5', reload: 'M14 6.500A5.500 5.500 0 1 0 14.500 10M14.500 3v4h-4', split: 'M3 3.500h12v11H3zM9 3.500v11', moon: 'M14.800 10.800A6.300 6.300 0 0 1 7.200 3.200a6.300 6.300 0 1 0 7.600 7.600Z', sun: 'M9 6.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600ZM9 2v1.200M9 14.800V16M2 9h1.200M14.800 9H16M4 4l.9.900M13.100 13.100l.9.900M14 4l-.9.900M4.900 13.100 4 14', settings: 'M3 5.500h6M13 5.500h2M3 12.500h2M9 12.500h6M11 3.600a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800ZM7 10.600a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800Z',
   code: 'm6.500 5-4 4 4 4M11.500 5l4 4-4 4M10 3.500l-2 11', clear: 'M3.500 5h11M7 5V3.200h4V5M5 5l.7 9.800h6.600L13 5', link: 'M7.500 10.500l3-3M8 5.300l1.600-1.600a3.100 3.100 0 0 1 4.700 4.700L12.700 10M10 12.700l-1.600 1.600a3.100 3.100 0 0 1-4.700-4.700L5.300 8', out: 'M7.500 4H4v10h10v-3.500M10 3.500h4.500V8M14.500 3.500 8.500 9.500', quiet: 'M5 8a4 4 0 0 1 6.500-3.200M13 8c0 3 1 4 1 4H7M7.500 14.500a1.700 1.700 0 0 0 3 0M3 3l12 12', bell: 'M5 7.500a4 4 0 0 1 8 0c0 3.500 1.200 4.500 1.200 4.500H3.800S5 11 5 7.500ZM7.500 14.500a1.700 1.700 0 0 0 3 0',

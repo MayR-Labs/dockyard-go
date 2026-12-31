@@ -20,6 +20,7 @@ import { Reads } from './reads.ts';
 import type { Store } from './store.ts';
 import { Sync } from './sync/engine.ts';
 import { Tabs } from './tabs.ts';
+import { Counter } from './count.ts';
 import { Timer } from './timer.ts';
 import { Weekly } from './weekly.ts';
 import { ProfileWindow } from './window.ts';
@@ -38,6 +39,7 @@ export class Dockyard {
   /** The tools that have windows of their own */
   readonly rooms: Rooms;
   readonly timer: Timer;
+  readonly counter: Counter;
   readonly shots = new Shots();
   readonly sync: Sync;
   readonly store: Store;
@@ -73,10 +75,12 @@ export class Dockyard {
     this.sync.load();
     store.onSave = () => this.sync.saved();
     this.timer = new Timer(this, 60_000 / MINUTE);
+    this.counter = new Counter(this, 60_000 / MINUTE);
     this.icons = new Icons(dir, () => this.changed());
     this.locks = new Locks(this);
     this.tabs = new Tabs(this, dir);
     this.tabs.load();
+    this.counter.load();
     this.weekly = new Weekly(this, dir);
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
@@ -286,8 +290,8 @@ export class Dockyard {
     const at = this.find(id);
     if (!at) return;
     const w = at.workspace;
-    const side = w.second === id ? 1 : 0;
-    if (m.shown(w).includes(id) && w.side !== side) {
+    const side = m.shown(w).indexOf(id);
+    if (side >= 0 && w.side !== side) {
       w.side = side;
       this.changed(true);
     }
@@ -539,13 +543,14 @@ export class Dockyard {
     const lock = this.locks.view(p.id);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
     return {
-      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view,
+      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view, count: this.counter.view,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
       profile: { id: p.id, name: p.name, look: p.look, art: p.art },
       identities: lock.locked ? [] : [{ id: m.mainLogin(p.id), name: p.name, color: card(p.look).solid, art: p.art, main: true }, ...p.identities.map((x) => ({ ...x, main: false }))],
       sort: !lock.locked && !m.wasAsked(this.state, p.id) && m.ownLogins(p).length > 0,
-      workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, side: w.side, ratio: w.ratio, badge: count(w.apps), homeFirst: w.home.first })),
+      workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, rest: w.rest, side: w.side, ratio: w.ratio, low: w.low, badge: count(w.apps), homeFirst: w.home.first })),
       reads: lock.locked ? [] : this.reads.view(p.id, app),
+      peek: lock.locked ? null : this.tabs.viewPeek(m.workspaceOf(p).id, app),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => m.appsOf(p).some((a) => a.id === n.app)),

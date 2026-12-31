@@ -49,7 +49,8 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **👤 Profiles** are separate lives, such as Studio and Personal. Each has its own window, workspaces, logins and colour.
 - **😴 Sleep.** An app that is out of view for a while is closed, which gives its memory back. A click wakes it, still signed in. You choose after how long, or never.
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
-- **🪟 Split view** shows two apps side by side, and each workspace remembers its own.
+- **🪟 Split view** shows up to four apps beside each other, and each workspace remembers its own.
+- **👀 Peek.** Hold Shift and click a link to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [docs/tabs.md](docs/tabs.md#peek).
 - **⌨️ ⌘K** goes to any app or workspace, runs the common commands, and finds what you wrote: notes, tasks, documents and more.
 - **🌐 Browser tabs** for all that isn't an app. A link opens under your apps, with the login of the app that it belongs to, and closes by itself when nobody looks at it for a day. `⌘L` goes to an address or searches. [docs/tabs.md](docs/tabs.md).
 - **🔒 A lock** for a profile, with a PIN or a password. [docs/lock.md](docs/lock.md) says what it protects.
@@ -60,6 +61,8 @@ dockyard          # makes the app on your computer the first time, then opens it
 **For the work itself**
 
 - **🏠 Home** in every workspace: it greets you by name over a photo, with the time, one aim for today and a quote. The weather and your calendar are in the corner, and tasks, notes and a Pomodoro open from small buttons, so it stays calm. The photos come with Dockyard. If you choose so, a new landscape of Wikimedia Commons comes each day, or your own photos. Home asks the internet for nothing until you choose a town, a calendar or online photos.
+- **🕰️ Home as you want it.** A digital clock, six dials, a percentage or the time in words. Seconds, AM and PM, seven ways to write the date, how much of the day, week, month and year is over, and a mantra. On the holidays that you choose, from New Year to Christmas, it dresses up. [docs/home.md](docs/home.md).
+- **⏳ A timer.** One click for an hour, or type `timer 1h 20m` or `20 min tea` in `⌘K`. It rings when the time is up, and goes on if Dockyard was closed.
 - **🍅 Pomodoro**, with rounds, breaks and a sound as you like them, and the minutes you did each day.
 - **🎯 Focus mode** hides the apps you marked and keeps notifications quiet until you are done.
 - **📝 Notes** for each workspace. They float over whatever page is open: write, search, change, delete, and bring back what you deleted by mistake.
@@ -173,7 +176,8 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | `⌥⌘G`, `⌥⌘Y`, `⌥⌘C` | Games, the typing test, the calculator. `Ctrl+Shift+G`, `Y`, `U` |
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next and previous app or tab |
 | `⌘T`, `⌘N` | Add an app, new workspace |
-| `⌘\`, `⌘;` | Split view, and go to its other side |
+| `⌘\`, `⌘;` | Split view, and go to its next side |
+| Shift and a click on a link | Peek at it |
 | `⌥⌘L`, `⌥⌘U` | Read this page later, view its source. `Alt+L`, `Alt+U` |
 | `⌘F`, `⌘R`, `⌘P` | Find in page, reload, print or save as a PDF |
 | `⌘[`, `⌘]`, `⌘⇧H` | Back, forward, the start page of the app |

@@ -185,7 +185,7 @@ async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMen
   for (const word of p.dictionarySuggestions.slice(0, 5)) items.push({ label: word, click: () => wc.replaceMisspelling(word) });
   if (p.misspelledWord) items.push({ label: 'Add to dictionary', click: () => wc.session.addWordToSpellCheckerDictionary(p.misspelledWord) }, { type: 'separator' });
   const tabs = to.tabs.on && /^https?:/.test(p.linkURL) ? to.tabs.placeOf(wc) : null;
-  if (tabs) items.push({ label: 'Open link in a tab', click: () => void to.tabs.follow(tabs, p.linkURL, true) }, ...(tabs.secret ? [] : [{ label: 'Open link in a private tab', click: () => void to.tabs.follow(tabs, p.linkURL, false, true) }]));
+  if (tabs) items.push({ label: 'Peek at the link', click: () => to.tabs.peek(tabs, p.linkURL) }, { label: 'Open link in a tab', click: () => void to.tabs.follow(tabs, p.linkURL, true) }, ...(tabs.secret ? [] : [{ label: 'Open link in a private tab', click: () => void to.tabs.follow(tabs, p.linkURL, false, true) }]));
   if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: 'Open link in your browser', click: () => void shell.openExternal(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, ...(later && /^https?:/.test(p.linkURL) ? [{ label: 'Read this link later', click: () => to.reads.keep(wc, p.linkURL, p.linkText) }] : []), { type: 'separator' });
   if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Copy image', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Save image', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });

@@ -1,0 +1,94 @@
+// What the page about Dockyard says: what it can do, how to do it, and what people ask.
+// `{split}` in a text becomes the keys of that shortcut, as this computer has them.
+
+import type { KeyId } from './keys.ts';
+import type { Tool } from './model.ts';
+import type { Command } from './view.ts';
+
+export type Act = Command;
+/** The drawings are those of the bar. `sign` is one for what has none */
+export interface Feature { name: string; what: string; art?: string; sign?: string; open?: Act; /** It is not there when this is turned off */ tool?: Tool }
+export const FEATURES: readonly (readonly [string, string, readonly Feature[]])[] = [
+  ['Your apps, in order', 'Every web app that you work in, in one window.', [
+    { name: 'One login', sign: 'link', what: 'The apps of a profile share one login, as in a browser. Sign in to Gmail, and Google Docs knows you too.', open: 'profiles' },
+    { name: 'Identities', sign: 'person', what: 'A second Gmail, a client or a test account gets a login, a name and a face of its own.', open: 'identities' },
+    { name: 'Workspaces and profiles', sign: 'workspace', what: 'Workspaces group the apps for one kind of work. Profiles are separate lives, each with a window of its own.', open: 'workspace' },
+    { name: 'Split view', sign: 'split', what: 'Up to four apps beside each other. Drag between them to give one more room. Each workspace remembers its own.' },
+    { name: 'Peek', sign: 'larger', what: 'Look at a link over the page that you are on, and then close it or keep it as a tab.' },
+    { name: 'Sleep', sign: 'moon', what: 'Apps that you don’t look at are closed after a while and give their memory back. A click wakes them, still signed in.' },
+    { name: 'Browser tabs', art: 'tabs', tool: 'tabs', what: 'For everything that isn’t an app. They close by themselves when nobody looks at them for a day.', open: 'tabs' },
+    { name: 'Your look', art: 'theme', what: 'Light or dark, colours and gradients, and the app list on any side.', open: 'theme' },
+  ]],
+  ['Your day', 'What you would open another app for.', [
+    { name: 'Home', sign: 'home', what: 'The time as you like to see it, one aim for today, your mantra, the weather, your calendar, and something special on holidays.', open: 'home' },
+    { name: 'Timer', art: 'count', tool: 'count', what: 'An hour, or ten minutes, and then it rings. One click starts it.', open: 'count' },
+    { name: 'Pomodoro and focus', art: 'timer', tool: 'timer', what: 'Rounds and breaks. Focus hides the apps that you marked and holds back notifications.', open: 'timer' },
+    { name: 'Tasks', art: 'tasks', tool: 'tasks', what: 'What there is to do, for each workspace.', open: 'tasks' },
+    { name: 'Notes', art: 'jots', tool: 'jots', what: 'They float over any page, and a search finds them again.', open: 'jots' },
+    { name: 'Read later', art: 'later', tool: 'later', what: 'Keep a page or a link for when there is time.', open: 'later' },
+    { name: 'Games and typing', art: 'games', tool: 'games', what: 'Eleven games and a typing test, also without the internet.', open: 'games' },
+  ]],
+  ['Tools', 'They work on your computer, without an upload.', [
+    { name: 'PDF editor', art: 'pdf', tool: 'pdf', what: 'Write, draw, highlight, sign, and put pages in order.', open: 'pdf' },
+    { name: 'Markdown', art: 'docs', tool: 'docs', what: 'Documents with maths, tables and diagrams, on real pages.', open: 'docs' },
+    { name: 'Data viewer', art: 'json', tool: 'json', what: 'CSV, JSON, XML, YAML and more, as tables and trees.', open: 'json' },
+    { name: 'Calculator', art: 'calc', tool: 'calc', what: 'Basic, scientific, for programmers and for money.', open: 'calc' },
+    { name: 'Converter', art: 'convert', tool: 'convert', what: 'Units, 160 currencies, and what time it is elsewhere.', open: 'convert' },
+    { name: 'Invoice maker', art: 'bills', tool: 'bills', what: 'Invoices, quotes and receipts, with your logo, as a PDF.', open: 'bills' },
+    { name: 'Image tools', art: 'image', tool: 'image', what: 'Smaller, cut, turned or converted, many at once.', open: 'image' },
+    { name: 'Drawing board', art: 'draw', tool: 'draw', what: 'A quick sketch on a board without an edge.', open: 'draw' },
+    { name: 'Screenshots', art: 'shot', tool: 'shot', what: 'What you see, a part of it, or the whole page.' },
+    { name: 'QR codes', art: 'qr', tool: 'qr', what: 'Of the page that you are on, or of any words.', open: 'qr' },
+  ]],
+  ['For those who build websites', 'Look at a page as others do.', [
+    { name: 'SEO audit', art: 'seo', tool: 'seo', what: 'About 80 checks of a page or a whole site, and what to mend first.' },
+    { name: 'Link preview', art: 'preview', tool: 'preview', what: 'How a link looks on WhatsApp, X, LinkedIn, Slack and others.' },
+    { name: 'Developer kit', art: 'devkit', tool: 'devkit', what: 'Tokens, Base64, JSON, patterns, hashes, IDs, times and cron.', open: 'devkit' },
+    { name: 'View source', art: 'source', tool: 'source', what: 'The source of any page, tidied up, with a search.' },
+    { name: 'Fake data', art: 'fill', tool: 'fill', what: 'Fill a form with a made-up person, in one click.' },
+  ]],
+  ['Safe, and yours', 'No account, and no server of ours.', [
+    { name: 'Sync', sign: 'sync', what: 'Everything on all your computers, through a database that you own, locked with your password.', open: 'sync' },
+    { name: 'Encrypted backup', sign: 'safe', what: 'One locked file with all of it, by hand or every week.', open: 'backup' },
+    { name: 'Passwords', art: 'pass', tool: 'pass', what: 'Kept when you sign in, and filled in only on the exact site.', open: 'pass' },
+    { name: 'A lock', sign: 'lock', what: 'A PIN or a password in front of a profile.', open: 'lock' },
+    { name: 'Ad blocking', art: 'ads', tool: 'ads', what: 'Fewer ads and trackers in every app. Off until you turn it on.', open: 'ads' },
+  ]],
+];
+
+export interface HowTo { q: string; steps: readonly string[]; /** A button that begins it */ go?: readonly [string, Act] }
+export const HOWTOS: readonly HowTo[] = [
+  { q: 'Add an app', steps: ['Press {catalogue}, or click “Add an app” in the list.', 'Search for it and choose it. If it isn’t there, paste its address.', 'Give it a name if you like, and sign in as you would in a browser.'], go: ['Open the catalogue', 'catalogue'] },
+  { q: 'Use two accounts of the same site', steps: ['Add the app a second time, such as Gmail.', 'Dockyard suggests another identity. Give it a name, such as “Work”.', 'Sign in with the second account. Both stay signed in, and the face on the icon tells them apart.', 'To switch an app that you have, right-click it and choose “Switch identity”.'], go: ['See your identities', 'identities'] },
+  { q: 'Go anywhere quickly', steps: ['Press {palette} and type a few letters: an app, a workspace, a note, a task or a command. Then press Enter.', 'Hold {appN} to jump to an app by its place in the list. While you hold the first key, the numbers are shown.', '{lastApp} goes back to the app that you were in before.'], go: ['Try it', 'palette'] },
+  { q: 'Put apps beside each other', steps: ['Press {split} and choose the second app, or drag one from the list onto the page.', 'For a third and a fourth, click the button for splitting above a page, or right-click an app and choose “Open beside”.', 'Drag the line between them to give one more room.', '{otherSide} goes to the next side. {split} closes the side that you are in.'] },
+  { q: 'Look at a link without leaving the page', steps: ['Hold Shift and click the link, or right-click it and choose “Peek at the link”.', 'It opens over the page. Esc closes it, and you are where you were.', 'To keep it, choose “Open as a tab” above it.'] },
+  { q: 'Set a timer', steps: ['Press {count} and click how long, such as “1 hour”. It starts at once.', 'Or press {palette} and type “timer 1h 20m”, or “20 min tea”.', 'It is in the bar at the top and on Home, and rings when the time is up, also if you are in another app.'], go: ['Set one now', 'count'] },
+  { q: 'Make Home your own', steps: ['Press {home}, and click the pencil in the corner.', '“What is on it” turns each part on or off for this workspace.', '“Clock” has the kind of clock, its dial, the seconds, AM and PM, the date, and how much of the day or the year is over.', '“Holidays” has the days on which Home dresses up, and “Words” your mantra and your own quotes.'], go: ['Go to Home', 'home'] },
+  { q: 'Open a website that isn’t one of your apps', steps: ['Press {address} and type an address, or words to search for.', 'It opens in a tab under your apps, as the identity of the workspace.', 'Tabs that nobody looks at close after a day. “Keep as app” makes one stay.'], go: ['Open a page', 'tabs'] },
+  { q: 'Keep an app awake, or let it sleep sooner', steps: ['Right-click the app and choose its settings.', 'Under “Sleep when out of view for”, choose a time, or “Never”.', 'An app that sleeps can’t notify you, so leave chat, email and calendars awake.'] },
+  { q: 'Have everything on another computer', steps: ['Open Sync, and follow the guide to a free database of your own.', 'Choose a password, and keep the recovery key somewhere safe. Nobody can help you without them.', 'On the other computer, open Sync and connect to the same database.', 'Sign in to your sites there once. Logins don’t travel with sync.'], go: ['Open Sync', 'sync'] },
+  { q: 'Move once, without sync', steps: ['Open Backup, choose a password, and save the file.', 'Bring the file to the other computer, open Backup there, and choose “Bring one back”.'], go: ['Open Backup', 'backup'] },
+  { q: 'Choose what is in the bar at the top', steps: ['Right-click the bar, or open “Top bar and tools” under the three dots.', 'Put tools in, take them out, and drag them into your order.', 'You can turn a tool off there too. Then it is nowhere, until you turn it on again.'], go: ['Arrange the bar', 'bar'] },
+];
+
+export const ASKED: readonly { q: string; a: string }[] = [
+  { q: 'Can I sign in to Google?', a: 'Yes. Google accepts Dockyard, because Dockyard says openly what it is and doesn’t pretend to be Chrome. Google may change its mind one day: officially it doesn’t want sign-ins inside other apps. You can always open a page in your usual browser instead.' },
+  { q: 'Do I sign in to every app?', a: 'No. The apps of a profile share one login, as the tabs of a browser do: sign in to Gmail, and Google Docs knows you too. For a second account, give an app or a workspace another identity.' },
+  { q: 'Do passkeys work?', a: 'Not on a Mac. Apple only allows Touch ID and iCloud passkeys in apps with a paid signature, and Dockyard is made on your own computer. Choose “Try another way” and use your password. Windows Hello, security keys and phones haven’t been tested yet.' },
+  { q: 'Where are my logins?', a: 'On your computer, in a folder of your own account, as with a browser. Dockyard sees your passwords only if you ask it to keep them, and then they are locked with a key that only you have. On Windows the cookies are encrypted with a key of your Windows account. On macOS and Linux they aren’t, so turn on FileVault or the disk encryption of your Linux.' },
+  { q: 'What can MLabs see?', a: 'Nothing. There is no account, no server of ours, and no tracking. Dockyard asks others only for what you use: the websites themselves, their icons, the weather of your town, exchange rates, the lists for blocking ads, and GitHub for new versions.' },
+  { q: 'Who can read what I sync?', a: 'You. Everything is locked on your computer with a key that only your password or your recovery key opens. Whoever runs the database sees how much there is and when it changes, and nothing else. If you lose both, nobody can help, so keep the recovery key.' },
+  { q: 'Why did an app reload when I came back to it?', a: 'It slept, to give its memory back. You are still signed in. If you want it to stay, choose “Never” under “Sleep when out of view for” in its settings.' },
+  { q: 'Why don’t I get notifications of an app?', a: 'It sleeps, or it is muted, or do not disturb or focus mode is on. Look at its settings, and at the bell. The website itself may also want you to turn them on. On a Mac, Dockyard needs your leave in the System Settings too.' },
+  { q: 'Does it block ads?', a: 'Yes, if you turn it on. It stops ads and trackers in all your apps with the open lists of EasyList and uBlock Origin. If a website doesn’t work with it, turn it off for that one. Ads inside a video, as on YouTube, may still play.' },
+  { q: 'What doesn’t work?', a: 'Films and music with copy protection, such as Netflix and Spotify, don’t play. Extensions from the Chrome store can’t be added. And Dockyard has no list of dangerous sites, as Chrome and Safari do, so look at the address before you type a password.' },
+  { q: 'What if my app isn’t in the catalogue?', a: 'Paste its address, and give it a name and an icon if you like. It stays on your computer. If others would use it too, a button opens a form on GitHub that is filled in already, and you send it from there.' },
+  { q: 'Which holidays does Home know?', a: 'Eleven, from New Year to Christmas, and only those that you choose. The days of Easter, Lunar New Year, Eid and Hanukkah are worked out for each year. Eid may be a day earlier or later where you are, because it depends on the moon. Diwali and Holi are missing: their days can’t be worked out in a way that we trust.' },
+  { q: 'How do I get a new version?', a: 'With a click, at the top of this page. Dockyard gets it while you go on working, and is closed for a few seconds when you choose “Restart now”. Nothing is installed before you say so.' },
+  { q: 'What does it cost?', a: 'Nothing. There is no paid version, no account and no limit on apps. The source is open under the MIT licence.' },
+];
+/** The shortcuts to learn first */
+export const FIRST_KEYS: readonly KeyId[] = ['palette', 'address', 'appN', 'nextApp', 'lastApp', 'home', 'split', 'count', 'jots', 'tasks', 'catalogue', 'shortcuts'];
+/** Whether each word that somebody types is in it somewhere */
+export const finds = (typed: string, ...within: readonly string[]): boolean => { const t = within.join(' ').toLowerCase(); return typed.toLowerCase().split(/\s+/).every((w) => t.includes(w)); };

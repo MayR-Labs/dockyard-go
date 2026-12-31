@@ -53,10 +53,14 @@ export interface Workspace {
   apps: SavedApp[];
   open: string | null;
   second: string | null;
-  /** The pane that a click in the list changes: 0 or 1 */
-  side: 0 | 1;
+  /** The third and the fourth, if there are as many */
+  rest: string[];
+  /** The pane that a click in the list changes: its place in `shown` */
+  side: number;
   /** How much of the width the first pane has, in percent */
   ratio: number;
+  /** How much of the height the upper ones have, with three or four */
+  low: number;
   home: Home;
   jots: Jot[];
 }
@@ -64,12 +68,12 @@ export interface Workspace {
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
 
 /** What can be in the bar at the top. The person chooses which, and in which order. */
-export const PINS = { home: 'Home', timer: 'Pomodoro', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', bills: 'Invoices', devkit: 'Developer kit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
+export const PINS = { home: 'Home', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', bills: 'Invoices', devkit: 'Developer kit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
 export type Pin = keyof typeof PINS;
-export const USUAL_PINS: readonly Pin[] = ['timer', 'tasks', 'jots', 'later', 'typing', 'games', 'notifications', 'layout', 'theme'];
+export const USUAL_PINS: readonly Pin[] = ['timer', 'count', 'tasks', 'jots', 'later', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
 /** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
-export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', timer: 'Pomodoro and focus mode', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', bills: 'Invoices', devkit: 'Developer kit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
+export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', bills: 'Invoices', devkit: 'Developer kit', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
 export type Tool = keyof typeof TOOLS;
 export const isTool = (x: string): x is Tool => Object.hasOwn(TOOLS, x);
 /** The tool that a button of the bar, or a command, belongs to */
@@ -211,7 +215,7 @@ export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usua
 
 export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL, pins: [...USUAL_PINS] });
 
-export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, identity: null, apps: [], open: null, second: null, side: 0, ratio: 50, home: newHome(), jots: [] });
+export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, identity: null, apps: [], open: null, second: null, rest: [], side: 0, ratio: 50, low: 50, home: newHome(), jots: [] });
 
 export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
   const first = newWorkspace('Main');
@@ -241,8 +245,19 @@ export function findApp(s: Saved, id: string): { profile: Profile; workspace: Wo
   return null;
 }
 
+type Split = Pick<Workspace, 'open' | 'second' | 'rest' | 'side'>;
+/** As many fit beside each other: two in a row, and two more under them */
+export const MOST_PANES = 4;
 /** The apps on screen when this workspace is */
-export const shown = (w: Workspace): string[] => [w.open, w.second].filter((id): id is string => id !== null);
+export const shown = (w: Omit<Split, 'side'>): string[] => [w.open, w.second, ...w.rest].filter((id): id is string => id !== null);
+/** The one of them that was used last */
+export const active = (w: Split): string | null => shown(w)[w.side] ?? w.open;
+function show(w: Workspace, ids: string[], side: number): void {
+  w.open = ids[0] ?? null;
+  w.second = ids[1] ?? null;
+  w.rest = ids.slice(2, MOST_PANES);
+  w.side = Math.max(0, Math.min(side, ids.length - 1));
+}
 
 // ---------- identities ----------
 
@@ -299,25 +314,17 @@ export const loginUsers = (s: Saved, login: string) => s.profiles.flatMap(appsOf
 
 /** Shows an app, in the pane that has the focus */
 export function openApp(w: Workspace, id: string): void {
-  if (!w.apps.some((a) => a.id === id) || shown(w).includes(id)) {
-    if (w.open === id) w.side = 0;
-    else if (w.second === id) w.side = 1;
-    return;
-  }
-  if (w.second !== null && w.side === 1) w.second = id;
-  else {
-    w.open = id;
-    w.side = 0;
-  }
+  const now = shown(w);
+  const at = now.indexOf(id);
+  if (at >= 0) w.side = at;
+  else if (w.apps.some((a) => a.id === id)) show(w, now.length ? now.with(Math.min(w.side, now.length - 1), id) : [id], w.side);
 }
 
-/** Puts an app beside the one that is open */
+/** Puts an app beside those that are open. When no more fit, it takes the place of the one that was used last */
 export function splitWith(w: Workspace, id: string): void {
-  if (!w.apps.some((a) => a.id === id)) return;
-  if (w.open === null) return openApp(w, id);
-  if (id === w.open) return;
-  w.second = id;
-  w.side = 1;
+  const now = shown(w);
+  if (!now.length || now.includes(id) || now.length >= MOST_PANES) return openApp(w, id);
+  if (w.apps.some((a) => a.id === id)) show(w, [...now, id], now.length);
 }
 
 export const iconSize = (px: number) => Math.round(Math.max(ICON.min, Math.min(ICON.max, px)));
@@ -329,15 +336,17 @@ export function widthFor(px: number, names: boolean): Partial<Look> {
   return names ? { names: false } : { icon: iconSize(px - ROOM.side) };
 }
 
-export function closeSide(w: Workspace, side: 0 | 1): void {
-  if (w.second === null) return;
-  if (side === 0) w.open = w.second;
-  w.second = null;
-  w.side = 0;
+export function closeSide(w: Workspace, side: number): void {
+  const now = shown(w);
+  if (now.length < 2 || !now[side]) return;
+  show(w, now.toSpliced(side, 1), w.side > side ? w.side - 1 : w.side);
 }
 
-export function setRatio(w: Workspace, ratio: number): void {
-  if (Number.isFinite(ratio)) w.ratio = Math.round(Math.max(RATIO.min, Math.min(RATIO.max, ratio)) * 10) / 10;
+/** Closes all the others */
+export function onlySide(w: Workspace): void { const id = active(w); if (id) show(w, [id], 0); }
+
+export function setRatio(w: Workspace, ratio: number, of: 'ratio' | 'low' = 'ratio'): void {
+  if (Number.isFinite(ratio)) w[of] = Math.round(Math.max(RATIO.min, Math.min(RATIO.max, ratio)) * 10) / 10;
 }
 
 export interface NewApp { name: string; label?: string; url: string; color: string; category?: string; login?: string; art?: string | null }
@@ -373,11 +382,9 @@ export function removeApp(s: Saved, id: string): string | null {
 function leave(w: Workspace, id: string): void {
   const i = w.apps.findIndex((a) => a.id === id);
   w.apps.splice(i, 1);
-  if (w.second === id) closeSide(w, 1);
-  else if (w.open === id) {
-    if (w.second !== null) closeSide(w, 0);
-    else w.open = (w.apps[i] ?? w.apps[i - 1])?.id ?? null;
-  }
+  const now = shown(w);
+  if (now.length > 1) closeSide(w, now.indexOf(id));
+  else if (w.open === id) w.open = (w.apps[i] ?? w.apps[i - 1])?.id ?? null;
 }
 
 /** Moves an app within its profile. Its login goes with it. */
@@ -459,9 +466,10 @@ export function readState(raw: unknown): Saved {
       }));
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
-      const second = has(w.second) === open ? null : has(w.second);
-      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), identity: identities.some((y) => y.id === w.identity) ? (w.identity as string) : null, apps, open, second, side: second && w.side === 1 ? 1 : 0, ratio: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
+      const beside = [...new Set([w.second, ...list(w.rest)].map(has))].filter((x): x is string => x !== null && x !== open).slice(0, MOST_PANES - 1);
+      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), identity: identities.some((y) => y.id === w.identity) ? (w.identity as string) : null, apps, open, second: beside[0] ?? null, rest: beside.slice(1), side: Math.max(0, Math.min(beside.length, Math.trunc(num(w.side, 0)))), ratio: 50, low: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
       setRatio(made, num(w.ratio, 50));
+      setRatio(made, num(w.low, 50), 'low');
       return made;
     });
     if (workspaces.length === 0) workspaces.push(newWorkspace('Main'));

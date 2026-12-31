@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState } from 'preact/hooks';
-import { type Edge, ICON, iconSize, type Look, ROOM, WIDTH, widthFor } from '../shared/model.ts';
+import { type Edge, ICON, iconSize, type Look, ROOM, shown, WIDTH, widthFor } from '../shared/model.ts';
 import type { Held } from '../shared/held.ts';
 import type { AppView, TabView, View, WorkspaceView } from '../shared/view.ts';
 import { act, beside as besideOf, full, Icon, keysFor, Moon, Nth, type Point } from './parts.tsx';
@@ -74,7 +74,7 @@ export function AppList({ v, w, catalogue, covered, home, tab, tabs, goHome, nar
   const wasMoved = useRef(false);
   const nav = useRef<HTMLElement>(null);
   useEffect(() => () => cancel.current?.(), []);
-  useEffect(() => list.current?.querySelector('.app.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [w.open, w.second, w.side, tab, look.list, look.names, look.icon]);
+  useEffect(() => list.current?.querySelector('.app.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }), [w.open, w.second, w.rest.join(), w.side, tab, look.list, look.names, look.icon]);
 
   const seen = w.apps.filter((a) => !(v.focusing && a.away));
   const { box: list, grab } = useSort<HTMLDivElement>({
@@ -174,7 +174,7 @@ export function AppList({ v, w, catalogue, covered, home, tab, tabs, goHome, nar
         <button class={`app goes-home ${home ? 'on' : ''}`} aria-label="Home" aria-current={home} title={`Home ${keysFor('home')}`} onClick={goHome}><span class="house" aria-hidden="true" style={{ width: `${tile}px`, height: `${tile}px` }}><svg width="70%" height="70%" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4" /></svg></span>{names && <span class="name">Home</span>}{held === 'workspaces' && <Nth n={0} />}</button>
         {w.apps.map((a: AppView, i) => {
           if (v.focusing && a.away) return null;
-          const on = !covered && (a.id === w.open || a.id === w.second);
+          const on = !covered && shown(w).includes(a.id);
           const tip = `${full(a)}${as(a)}${a.awake ? '' : ', asleep'}${a.badge ? `, ${a.badge} new` : ''}`;
           return (
             <button key={a.id} class={`app ${on ? 'on' : ''}`} aria-label={tip} aria-current={on} title={names ? '' : tip} {...grab(a.id)} onKeyDown={(e) => reorder(e, i, a.id)}

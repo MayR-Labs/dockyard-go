@@ -9,7 +9,7 @@
 // never taken for something that the person deleted.
 
 import type { Doc } from '../docs.ts';
-import type { Home, Jot, Me } from '../home.ts';
+import { type Home, type Jot, type Me, newMe } from '../home.ts';
 import { type Look, mainLogin, type Mine, type Profile, readState, type Saved, type SavedApp, type Workspace } from '../model.ts';
 import { cleanName, newId, num, rec, str } from '../read.ts';
 import type { Days } from '../timer.ts';
@@ -102,12 +102,18 @@ const otherTitle = (title: string, text: string, from: string) => `${(title.trim
 /** Of how the window is laid out. A computer may keep its own */
 const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'bar', 'count', 'pins'] as const satisfies readonly (keyof Look)[];
 const THEME = ['mode', 'color', 'blend', 'tint'] as const satisfies readonly (keyof Look)[];
-const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars'] as const satisfies readonly (keyof Me)[];
+const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'clock', 'mantra', 'seasons'] as const satisfies readonly (keyof Me)[];
 const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound', 'away', 'art'] as const satisfies readonly (keyof SavedApp)[];
 const MINE = ['name', 'url', 'category', 'color', 'art'] as const satisfies readonly (keyof Mine)[];
 const DOC = ['title', 'text', 'at', 'style'] as const satisfies readonly (keyof Doc)[];
 const JOT = ['title', 'text', 'at'] as const satisfies readonly (keyof Jot)[];
 const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.fromEntries(keys.map((k) => [as + k, (from as Fields)[k]]));
+
+/** What came with 0.10, and how it is until somebody changes it. That is no news to other computers, and what they say about it is new here after an update */
+export const NEWER: Record<string, Fields> = {
+  workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
+  me: { clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
+};
 
 export interface How {
   /** This computer, for what belongs to it alone, such as the minutes of focus that were spent here */
@@ -124,12 +130,13 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
     const order = words(all.map((x) => x.id), (id) => str(before[`${kind}:${id}`]?.order, '') || undefined);
     all.forEach((x, i) => { out[`${kind}:${x.id}`] = { ...fields(x), order: order[i] }; });
   };
+  const usual = (kind: string, id: string, f: Fields): Fields => Object.fromEntries(Object.entries(f).filter(([k, v]) => !(k in (NEWER[kind] ?? {})) || before[`${kind}:${id}`]?.[k] !== undefined || JSON.stringify(v) !== JSON.stringify(NEWER[kind]![k])));
   // A Dockyard from before 0.10 knows nothing of these. What it left empty is no news, or it would undo what another computer chose
   const since = (key: string, name: string, value: Value): Fields => (value !== null || before[key]?.[name] !== undefined ? { [name]: value } : {});
   lists('profile', s.profiles, (p) => ({ name: p.name, ...since(`profile:${p.id}`, 'art', p.art), ...pick(p.look, THEME, 'look.'), ...(how.ownLayout ? {} : pick(p.look, LAYOUT, 'look.')) }));
   for (const p of s.profiles) {
     lists('identity', p.identities, (x) => ({ profile: p.id, name: x.name, color: x.color, art: x.art }));
-    lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, ...since(`workspace:${w.id}`, 'identity', w.identity), first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...pick(w.home.show, Object.keys(w.home.show), 'show.') }));
+    lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, ...since(`workspace:${w.id}`, 'identity', w.identity), first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...usual('workspace', w.id, pick(w.home.show, Object.keys(w.home.show), 'show.')) }));
     for (const w of p.workspaces) {
       lists('app', w.apps, (a) => ({ workspace: w.id, ...pick(a, APP) }));
       lists('task', w.home.tasks, (t) => ({ workspace: w.id, text: t.text, done: t.done, ...(t.url ? { url: t.url } : {}) }));
@@ -142,7 +149,7 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
   for (const { id, ...x } of s.brands) out[`brand:${id}`] = { ...x };
   for (const x of s.signs) out[`sign:${x.id}`] = { name: x.name, at: x.at, safe: x.safe };
   for (const p of s.pics) out[`pic:${p.id}`] = { src: p.src, at: p.at };
-  const me = pick(s.me, ME);
+  const me = usual('me', 'me', pick(s.me, ME));
   if (s.me.photos === 'mine') delete me.photos; // those pictures are only on this computer
   out['me:me'] = { ...me, off: [...s.off].sort(), ...pick(s.pomodoro, Object.keys(s.pomodoro), 'timer.') };
   out[`days:${how.device}`] = Object.fromEntries(Object.entries(s.days).flatMap(([d, n]) => { const own = n - (how.others[d] ?? 0); return own > 0 ? [[d, own]] : []; }));
@@ -241,7 +248,7 @@ export function compose(all: Records, old: Saved, how: How): Saved {
         workspaces: spacesOf.get(p.id)!.map((w) => {
           const at: Workspace | undefined = wasSpace.get(w.id);
           return {
-            id: w.id, name: w.f.name, identity: w.f.identity, open: at?.open, second: at?.second, side: at?.side, ratio: at?.ratio,
+            id: w.id, name: w.f.name, identity: w.f.identity, open: at?.open, second: at?.second, rest: at?.rest, side: at?.side, ratio: at?.ratio, low: at?.low,
             apps: (apps.get(w.id) ?? []).map((a) => ({ ...a.f, id: a.id, zoom: wasApp.get(a.id)?.zoom ?? 0 })),
             home: { first: w.f.first, aim: w.f.aim ?? {}, skip: w.f.skip, show: under(w.f, 'show.'), tasks: (tasks.get(w.id) ?? []).map((t) => ({ ...t.f, id: t.id })) } satisfies Record<keyof Home, unknown>,
             jots: (jots.get(w.id) ?? []).map((j) => ({ ...j.f, id: j.id })),

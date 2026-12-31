@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type Mode, type Notify, type SavedApp, USUAL } from '../shared/model.ts';
+import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type Mode, type Notify, type SavedApp, shown as onScreen, USUAL } from '../shared/model.ts';
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { KEYS, type KeyId } from '../shared/keys.ts';
@@ -243,7 +243,7 @@ export function AppSettings({ v, a, at: point, close }: { v: View; a: AppView; a
 /** What a right-click on an app offers */
 export function AppMenu({ v, a, at, close, open, beside, settings, source }: { v: View; a: AppView; at: Point; open: () => void; beside: () => void; settings: () => void; source: () => void } & Close) {
   const w = v.workspaces.find((x) => x.apps.some((y) => y.id === a.id))!;
-  const shown = a.id === w.open || a.id === w.second;
+  const shown = onScreen(w).includes(a.id);
   const [sub, show] = useState<'move' | 'who' | null>(null);
   const others = v.workspaces.filter((x) => x.id !== w.id);
   const items: Item[] = sub === 'who' ? [

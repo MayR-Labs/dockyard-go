@@ -479,3 +479,28 @@ test('a computer that was too old to know identities doesn’t undo them when it
   both();
   for (const c of [a, b]) assert.deepEqual([c.state.profiles[0]!.identities.map((x) => x.name), c.state.profiles[0]!.workspaces[0]!.identity], [['Work'], work.id]);
 });
+test('the clock, the mantra and the holidays go along, and an older computer doesn’t undo them', () => {
+  const { a, b, both } = pair();
+  both();
+  assert.ok(!Object.values(a.r.kept.base).some((f) => 'seasons' in f || 'show.count' in f), 'what nobody changed isn’t written');
+  // What the old one had written down of itself knows nothing of these
+  a.state.me = { ...a.state.me, mantra: 'One thing at a time', clock: { ...a.state.me.clock, kind: 'analogue', dial: 'roman' }, seasons: { on: ['easter'], asked: true } };
+  a.state.profiles[0]!.workspaces[0]!.home.show.progress = true;
+  both();
+  both();
+  for (const c of [a, b]) assert.deepEqual([c.state.me.mantra, c.state.me.clock.dial, c.state.me.seasons.on, c.state.profiles[0]!.workspaces[0]!.home.show.progress], ['One thing at a time', 'roman', ['easter'], true]);
+  // And back to how it was at first, which is a change too
+  b.state.me = { ...b.state.me, mantra: '' };
+  b.state.profiles[0]!.workspaces[0]!.home.show.progress = false;
+  both();
+  both();
+  assert.deepEqual([a.state.me.mantra, a.state.profiles[0]!.workspaces[0]!.home.show.progress], ['', false]);
+  // It was updated only now: the records hold what its own notes don't
+  a.state.me = { ...a.state.me, mantra: 'Again' };
+  both();
+  for (const f of Object.values(b.r.kept.base)) delete f.mantra;
+  b.state.me = { ...b.state.me, mantra: '' };
+  both();
+  both();
+  assert.deepEqual([a.state.me.mantra, b.state.me.mantra], ['Again', 'Again']);
+});

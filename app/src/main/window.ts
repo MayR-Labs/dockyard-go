@@ -115,21 +115,33 @@ export class ProfileWindow {
   shows(id: string): boolean { return this.#layout.panes.some((p) => p.id === id); }
 
   /** The page that is in front in place of the apps: one to read, or a tab */
-  get apart(): string | null { return this.#layout.panes.find((p) => this.#to.isApart(p.id))?.id ?? null; }
+  get apart(): string | null { return this.#layout.panes.findLast((p) => this.#to.isApart(p.id))?.id ?? null; }
 
   /** Called by Dockyard's page, which knows where it left room */
   layout(l: Layout): void {
-    const was = this.#layout.over;
+    const { over: was, lift } = this.#layout;
     // Whatever it asks for, nothing of a locked profile is in sight
     if (this.#to.locks.is(this.profile)) l = { over: true, panes: [] };
     this.#layout = l;
-    if (l.over !== was) {
-      // Adding a view again puts it on top
-      if (l.over) this.win.contentView.addChildView(this.ui);
-      else this.win.contentView.addChildView(this.ui, 0);
-      if (this.focused) this.#focusRight();
-    }
+    // Adding a view again puts it at that place
+    if (l.over !== was && !l.over) this.win.contentView.addChildView(this.ui, 0);
     this.place();
+    if ((l.over !== was || l.lift !== lift) && this.focused) this.#focusRight();
+  }
+
+  /** The window's own things over the pages. A link that somebody peeks at is over those again, unless something else is open */
+  #stack(): void {
+    if (!this.#layout.over) return;
+    const peek = this.#peek;
+    const all = this.win.contentView.children;
+    const want = peek ? (this.#layout.lift ? [this.ui, peek.view] : [peek.view, this.ui]) : [this.ui];
+    if (want.every((x, i) => all[all.length - want.length + i] === x)) return;
+    for (const x of want) this.win.contentView.addChildView(x);
+  }
+  get #peek(): Page | undefined {
+    const id = this.#to.tabs.peekOf(this.profile);
+    const page = id && this.shows(id) ? this.#to.pages.get(id) : undefined;
+    return page?.gone ? undefined : page;
   }
 
   /** It was locked, or opened. The page draws the rest anew */
@@ -148,7 +160,7 @@ export class ProfileWindow {
     const { width, height } = this.win.getContentBounds();
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
-    for (const id of [...m.appsOf(p).map((a) => a.id), ...this.#to.reads.of(p.id), ...this.#to.tabs.of(p.id)]) {
+    for (const id of [...m.appsOf(p).map((a) => a.id), ...this.#to.reads.of(p.id), ...this.#to.tabs.of(p.id), ...[this.#to.tabs.peekOf(p.id)].filter((x) => x !== null)]) {
       const page = this.#to.pages.get(id);
       if (!page || page.gone) continue;
       const pane = this.#layout.panes.find((x) => x.id === id);
@@ -164,7 +176,7 @@ export class ProfileWindow {
       page.view.setVisible(Boolean(pane) && !page.failed);
       if (pane) page.hiddenSince = Date.now();
     }
-    if (this.#layout.over) this.win.contentView.addChildView(this.ui);
+    this.#stack();
   }
 
   /**
@@ -183,11 +195,13 @@ export class ProfileWindow {
 
   /** The keyboard belongs to what is on top, or to the pane that was used last */
   #focusRight(): void {
+    const peek = this.#layout.lift ? this.#peek : undefined;
+    if (peek && !peek.failed) return peek.contents.focus();
     if (this.#layout.over) return this.ui.webContents.focus();
     const p = m.profileOf(this.#to.state, this.profile);
     if (!p) return;
     const w = m.workspaceOf(p);
-    const id = this.apart ?? (w.side === 1 && w.second ? w.second : w.open);
+    const id = this.apart ?? m.active(w);
     const page = id ? this.#to.pages.get(id) : undefined;
     if (page && !page.gone && !page.failed && this.shows(id!)) page.contents.focus();
     else this.ui.webContents.focus();

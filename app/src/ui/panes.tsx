@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { RATIO } from '../shared/model.ts';
+import { MOST_PANES, RATIO, shown } from '../shared/model.ts';
 import type { AppView, FindResult, PassView, ReadView, Size, TabView, Toast, WorkspaceView } from '../shared/view.ts';
 import { hostOf } from '../shared/web.ts';
 import { DevBar } from './dev.tsx';
@@ -46,10 +46,12 @@ export interface Safe { v: PassView; key: (app: string) => void; unlock: (app: s
 export interface Reading { done: boolean; finish: () => void; close: () => void }
 /** What a browser tab has there */
 export interface Tabbing { secret: boolean; address: () => void; keep: () => void; later: (() => void) | null; close: () => void }
+/** What a link that somebody peeks at has there */
+export interface Peeking { keep: () => void; later: (() => void) | null; close: () => void }
 /** Whose source is shown, and what else a pane can open */
 export interface More { source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void }
 
-function Pane({ read, tab, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; tab?: Tabbing; more: More; dev: Dev | null; safe: Safe; a: AppView; side: 0 | 1; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; startSplit: () => void; settings: () => void }) {
+function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; tab?: Tabbing; peek?: Peeking; more: More; dev: Dev | null; safe: Safe; a: AppView; side: number; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; /** Null when no more fit */ startSplit: (() => void) | null; settings: () => void }) {
   const live = a.awake && !a.failed && !away;
   const source = live && more.source === a.id;
   const [room, hole] = useRoom();
@@ -66,7 +68,12 @@ function Pane({ read, tab, more, dev, safe, a, side, focus, split, roomy, bar, g
         {tab ? <button class="address_ grow" title={`Go somewhere else ${keysFor('address')}`} aria-label={`Address: ${a.address}`} onClick={tab.address}>{tab.secret && <span class="mask"><Icon name="lock" />Private</span>}<b>{hostOf(a.address)}</b>{!finding && <span class="cut">{a.name}</span>}</button> : <div class="title grow cut"><b>{a.name}</b>{a.label && <span style={{ marginLeft: '8px' }}>{a.label}</span>}{roomy && !finding && <span style={{ marginLeft: '14px', color: 'var(--ink2)' }}>{hostOf(a.address)}</span>}</div>}
         {finding && live && <FindBar a={a} result={result} close={endFind} />}
         {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
-        {tab ? <>
+        {peek ? <>
+          {peek.later && <button aria-label="Read this page later" title="Keep it for later" onClick={peek.later}><Icon name="note" /></button>}
+          <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
+          <button class="read_" title="It stays open, as a tab" onClick={peek.keep}><Icon name="plus" />Open as a tab</button>
+          <button aria-label="Close the peek" title="Close (Esc)" onClick={peek.close}><Icon name="close" /></button>
+        </> : tab ? <>
           {tab.later && <button aria-label="Read this page later" title="Keep it for later, and close the tab" onClick={tab.later}><Icon name="note" /></button>}
           <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
           {!tab.secret && <button class="read_ done" title="It stays in the list, with its login" onClick={tab.keep}><Icon name="plus" />Keep as app</button>}
@@ -75,8 +82,9 @@ function Pane({ read, tab, more, dev, safe, a, side, focus, split, roomy, bar, g
           <button aria-label="Open in your browser" title="Open in your browser" onClick={() => void act('outside', a.id)}><Icon name="out" /></button>
           <button class={`read_ ${read.done ? 'done' : ''}`} aria-pressed={read.done} title={read.done ? 'Put it back on the list' : 'It is done, and its tab closes'} onClick={read.finish}><Icon name="check" />{read.done ? 'Read' : 'Mark as read'}</button>
           <button aria-label="Close this page" title="Close it. It stays on the list" onClick={read.close}><Icon name="close" /></button>
-        </> : <><button aria-label={split ? 'Close this side' : 'Split view'} title={split ? 'Close this side' : 'Split view'} onClick={() => (split ? void act('closeSide', side) : startSplit())}><Icon name={split ? 'close' : 'split'} /></button>
-        <button aria-label={`Settings of ${full(a)}`} title="App settings" onClick={settings}><Dots /></button></>}
+        </> : <>{startSplit && <button aria-label={split ? 'Another one beside it' : 'Split view'} title={split ? 'Another one beside it' : 'Split view'} onClick={startSplit}><Icon name="split" /></button>}
+        <button aria-label={`Settings of ${full(a)}`} title="App settings" onClick={settings}><Dots /></button>
+        {split && <button aria-label="Close this side" title="Close this side" onClick={() => void act('closeSide', side)}><Icon name="close" /></button>}</>}
         {a.loading && live && <span class="busy" />}
       </div>}
       {ask && <AskBar key={ask.site} ask={ask} locked={safe.v.state !== 'open'} unlock={(user) => safe.unlock(a.id, user)} />}
@@ -98,31 +106,41 @@ function Pane({ read, tab, more, dev, safe, a, side, focus, split, roomy, bar, g
 }
 
 /** A browser tab */
-export const TabPane = ({ a, tab, more, dev, safe, finding, result, endFind }: { a: TabView; tab: Tabbing; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) => <main><Pane tab={tab} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={() => {}} settings={() => {}} /></main>;
+export const TabPane = ({ a, tab, more, dev, safe, finding, result, endFind }: { a: TabView; tab: Tabbing; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) => <main><Pane tab={tab} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={null} settings={() => {}} /></main>;
+
+/** A look at a link, over the page that it is on. The shadow is around it, and not under it: its own page may lie below this one */
+export function PeekPane({ a, peek, more, dev, safe, finding, result, endFind }: { a: TabView; peek: Peeking; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) {
+  return (
+    <div class="peek" role="dialog" aria-label={`Peek at ${a.name}`} onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.stopPropagation(); peek.close(); } }}>
+      <button class="scrim" aria-label="Back to the page" tabIndex={-1} onClick={peek.close} />
+      <Pane peek={peek} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={null} settings={() => {}} />
+    </div>
+  );
+}
 
 /** A page to read, in a tab of its own */
-export const ReadPane = ({ a, read, more, dev, safe, finding, result, endFind }: { a: ReadView; read: Reading; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) => <main><Pane read={read} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={() => {}} settings={() => {}} /></main>;
+export const ReadPane = ({ a, read, more, dev, safe, finding, result, endFind }: { a: ReadView; read: Reading; more: More; dev: Dev | null; safe: Safe; finding: boolean; result: FindResult | null; endFind: () => void }) => <main><Pane read={read} more={more} dev={dev} safe={safe} a={a} side={0} grow={1} away={false} split={false} focus={false} roomy bar finding={finding} result={result} endFind={endFind} startSplit={null} settings={() => {}} /></main>;
 
 export function Panes({ more, dev, safe, w, focusing, down, bar, finding, result, endFind, dragging, startSplit, settings }: { more: More; dev: Dev | null; safe: Safe; w: WorkspaceView; focusing: boolean; down: boolean; bar: boolean; finding: string | null; result: FindResult | null; endFind: () => void; dragging: (on: boolean) => void; startSplit: () => void; settings: (id: string) => void }) {
-  const [drag, setDrag] = useState<number | null>(null);
+  const [drag, setDrag] = useState<{ ratio?: number; low?: number }>({});
   const box = useRef<HTMLElement>(null);
   const ends = useRef<(() => void) | null>(null);
   useEffect(() => () => ends.current?.(), []);
-  const one = w.apps.find((a) => a.id === w.open);
-  const two = w.apps.find((a) => a.id === w.second);
-  if (!one) return null;
-  const ratio = drag ?? w.ratio;
+  const all = shown(w).map((id) => w.apps.find((a) => a.id === id)).filter((a): a is AppView => a !== undefined);
+  if (!all.length) return null;
+  const { ratio, low } = { ratio: w.ratio, low: w.low, ...drag };
 
-  const start = (e: PointerEvent) => {
+  /** `flat` is a divider that lies, and moves up and down */
+  const start = (of: 'ratio' | 'low', flat: boolean) => (e: PointerEvent) => {
     const handle = e.currentTarget as HTMLElement;
     const area = box.current!.getBoundingClientRect();
     handle.setPointerCapture(e.pointerId);
     dragging(true);
-    let last = ratio;
+    let last = of === 'low' ? low : ratio;
     const move = (x: PointerEvent) => {
-      const part = down ? (x.clientY - area.top) / (area.height - 10) : (x.clientX - area.left) / (area.width - 10);
+      const part = flat ? (x.clientY - area.top) / (area.height - 10) : (x.clientX - area.left) / (area.width - 10);
       last = Math.max(RATIO.min, Math.min(RATIO.max, part * 100));
-      setDrag(last);
+      setDrag({ [of]: last });
     };
     const end = () => {
       handle.removeEventListener('pointermove', move);
@@ -131,7 +149,7 @@ export function Panes({ more, dev, safe, w, focusing, down, bar, finding, result
       handle.removeEventListener('lostpointercapture', end);
       ends.current = null;
       dragging(false);
-      void act('ratio', last).then(() => setDrag(null));
+      void act('ratio', last, of).then(() => setDrag({}));
     };
     ends.current = end;
     handle.addEventListener('pointermove', move);
@@ -139,18 +157,23 @@ export function Panes({ more, dev, safe, w, focusing, down, bar, finding, result
     handle.addEventListener('pointercancel', end);
     handle.addEventListener('lostpointercapture', end);
   };
-  const nudge = (e: KeyboardEvent) => {
+  const nudge = (of: 'ratio' | 'low') => (e: KeyboardEvent) => {
     const by = { ArrowLeft: -4, ArrowUp: -4, ArrowRight: 4, ArrowDown: 4 }[e.key];
     if (!by) return;
     e.preventDefault();
-    void act('ratio', w.ratio + by);
+    void act('ratio', w[of] + by, of);
   };
-  const pane = (a: AppView, side: 0 | 1, grow: number) => <Pane key={side} more={more} dev={dev} safe={safe} a={a} side={side} grow={grow} away={focusing && a.away} split={Boolean(two)} focus={Boolean(two) && w.side === side} roomy={!two && !down} bar={bar || Boolean(dev) || Boolean(two) || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={startSplit} settings={() => settings(a.id)} />;
+  const split = all.length > 1;
+  const divider = (of: 'ratio' | 'low', flat: boolean, name: string) => <button class="divider" role="separator" aria-orientation={flat ? 'horizontal' : 'vertical'} aria-valuenow={Math.round(of === 'low' ? low : ratio)} aria-valuemin={RATIO.min} aria-valuemax={RATIO.max} aria-label={`${name}. Use the arrow keys`} onPointerDown={start(of, flat)} onKeyDown={nudge(of)}><span /></button>;
+  const pane = (side: number, grow: number) => { const a = all[side]!; return <Pane key={side} more={more} dev={dev} safe={safe} a={a} side={side} grow={grow} away={focusing && a.away} split={split} focus={split && w.side === side} roomy={!split && !down} bar={bar || Boolean(dev) || split || finding === a.id} finding={finding === a.id} result={result} endFind={endFind} startSplit={all.length < MOST_PANES ? startSplit : null} settings={() => settings(a.id)} />; };
+  /** One side of the window: one app, or two over each other. In a narrow window they are next to each other, and the sides over each other */
+  const half = (first: number, under: number, grow: number) => all[under] ? <div class={`half ${down ? '' : 'down'}`} style={{ flex: `${grow} 1 0` }}>{pane(first, low)}{divider('low', !down, first ? 'Resize the upper and the lower one' : 'Resize the ones on this side')}{pane(under, 100 - low)}</div> : pane(first, grow);
+  // The fourth goes under the first, so that the others stay where they are
   return (
     <main ref={box} class={down ? 'down' : ''}>
-      {pane(one, 0, two ? ratio : 1)}
-      {two && <button class="divider" role="separator" aria-orientation={down ? 'horizontal' : 'vertical'} aria-valuenow={Math.round(ratio)} aria-valuemin={RATIO.min} aria-valuemax={RATIO.max} aria-label="Resize the split. Use the arrow keys" onPointerDown={start} onKeyDown={nudge}><span /></button>}
-      {two && pane(two, 1, 100 - ratio)}
+      {half(0, 3, split ? ratio : 1)}
+      {split && divider('ratio', down, 'Resize the split')}
+      {split && half(1, 2, 100 - ratio)}
     </main>
   );
 }

@@ -5,7 +5,7 @@ import { type DocStyle, picturesIn } from '../docs.ts';
 import { newId, num, rec, str } from '../read.ts';
 import type { Saved } from '../model.ts';
 import { type Days, readDays } from '../timer.ts';
-import { alive, type Change, changes, Clock, compose, type Flat, flatten, type How, isWritten, joining, merge, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
+import { alive, type Change, changes, Clock, compose, type Flat, flatten, type How, isWritten, joining, merge, NEWER, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
 
 export interface Kept {
   device: string;
@@ -122,7 +122,7 @@ export class Replica {
   }
 
   /** Something came that an older Dockyard here didn't know, and kept for this one */
-  get unknown(): boolean { return Object.entries(this.kept.records).some(([key, r]) => alive(r) && ((/^(doc|pic|identity):/.test(key) && !this.kept.base[key]) || (key.startsWith('profile:') && r.f.art?.[0] && this.kept.base[key] && !this.kept.base[key]!.art))); }
+  get unknown(): boolean { return Object.entries(this.kept.records).some(([key, r]) => alive(r) && ((/^(doc|pic|identity):/.test(key) && !this.kept.base[key]) || (key.startsWith('profile:') && r.f.art?.[0] && this.kept.base[key] && !this.kept.base[key]!.art) || Object.keys(NEWER[key.split(':')[0]!] ?? {}).some((f) => r.f[f] && this.kept.base[key] && !(f in this.kept.base[key]!)))); }
 
   /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
   apply(state: Saved): Saved {

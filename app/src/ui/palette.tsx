@@ -2,18 +2,20 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Found, FoundKind } from '../shared/search.ts';
 import { ENGINES } from '../shared/tabs.ts';
-import type { Edge, Look, Tool } from '../shared/model.ts';
+import { type Edge, type Look, MOST_PANES, shown, type Tool } from '../shared/model.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
 import { addressFrom, hostOf } from '../shared/web.ts';
+import { inWords, timerFrom } from '../shared/count.ts';
+import { startCount } from './count.tsx';
 import { AppTile } from './identity.tsx';
 import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
 const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs' };
 interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts' | 'browse') => void }
+export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -33,6 +35,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
 
   const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a): Hit => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, app: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })).concat(v.off.includes('tabs') ? [] : w.tabs.map((t): Hit => ({ key: t.id, name: t.name, more: hostOf(t.address), where: `Tab in ${w.name}`, tile: t, run: go(() => doors.tab(t.id)) }))));
   const l = v.profile.look;
+  const panes = v.workspaces.filter((w) => w.id === v.open).flatMap(shown).length;
   const look = (x: Partial<Look>) => () => void act('look', x);
   const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
   const has = (t: Tool, ...hits: Hit[]) => (v.off.includes(t) ? [] : hits);
@@ -59,10 +62,11 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('calc', cmd('Calculator', () => doors.run('calc'), { art: 'calc' }, 'calc')),
     ...has('pdf', cmd('Edit a PDF', () => doors.run('pdf'), { art: 'pdf' })),
     ...has('timer', cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), { art: 'timer' }, 'Focus'), cmd('Pomodoro and focus mode', doors.timer, { art: 'timer' }, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'focus', 'Focus')),
+    ...has('count', cmd(v.count ? 'Timer: look at it' : 'Timer', () => doors.run('count'), { art: 'count' }, 'Focus'), ...(v.count ? [cmd('Stop the timer', () => void act('count', 'stop'), { art: 'count' }, 'Focus')] : [])),
     cmd('Add an app', doors.catalogue, 'add'), cmd('New workspace', () => doors.show('workspace'), 'workspace'),
     ...(current ? [
       ...has('later', cmd('Read this page later', () => void act('readLater', current.id), { art: 'later' })), ...has('source', cmd('View the source of this page', () => doors.run('source'), { art: 'source' })),
-      cmd('Back', () => void act('back', current.id), 'back'), cmd('Reload', () => void act('reload', current.id), 'reload'), cmd('Split view', doors.split, 'split'), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id), 'moon'), cmd(`Settings of ${full(current)}`, () => doors.show('settings'), 'settings'),
+      cmd('Back', () => void act('back', current.id), 'back'), cmd('Reload', () => void act('reload', current.id), 'reload'), ...(panes > 1 ? [...(panes < MOST_PANES ? [cmd('Split view with one more app', () => doors.show('split'), 'split' as const)] : []), cmd('Close this side of the split', doors.split, 'split' as const), cmd('Only this app, without the split', () => void act('onlySide'), 'split' as const)] : [cmd('Split view', doors.split, 'split' as const)]), cmd(`Sleep ${full(current)}`, () => void act('sleep', current.id), 'moon'), cmd(`Settings of ${full(current)}`, () => doors.show('settings'), 'settings'),
       ...has('fill', cmd('Fake fill the form', () => doors.run('fill'), { art: 'fill' })),
       cmd('Print, or save as a PDF', () => doors.run('print'), { art: 'print' }),
       ...has('shot', cmd('Take a screenshot', doors.shot, { art: 'shot' })),
@@ -96,7 +100,9 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const web: Hit[] = q.length > 1 && !v.off.includes('tabs') ? [{ key: 'web', name: `Search for “${text.trim()}”`, where: ENGINES[v.browse.engine][0], pic: { art: 'tabs' }, run: go(() => doors.go(page ? ENGINES[v.browse.engine][1] + encodeURIComponent(text.trim()) : text)) }] : [];
   const apps_ = new Map(v.workspaces.flatMap((w) => w.apps).map((a) => [a.id, a]));
   const written = (q.length > 1 ? found : []).map((f): Hit => ({ key: `${f.kind} ${f.id}`, name: f.name, text: f.text, where: f.where, ...(f.kind === 'note' ? { tile: apps_.get(f.id) ?? { name: f.name, color: '#26323a' } } : f.kind === 'visit' ? {} : { pic: { art: ART[f.kind] } }), run: go(() => doors.found(f)) }));
-  const hits = [...open, ...known, ...written, ...more].concat(task, later, web);
+  const time = timerFrom(text);
+  const count: Hit[] = time ? has('count', { key: 'count', name: `Start a timer of ${inWords(time.ms)}`, ...(time.name ? { more: time.name } : {}), where: 'Timer', pic: { art: 'count' }, run: go(() => void startCount(time.ms, time.name)) }) : [];
+  const hits = [...count, ...open, ...known, ...written, ...more].concat(task, later, web);
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
   const key = (e: KeyboardEvent) => {

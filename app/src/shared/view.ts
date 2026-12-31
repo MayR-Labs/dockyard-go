@@ -1,6 +1,7 @@
 // What the window is told, and what it can ask for
 
 import type { Identity, Look, Mine, SavedApp, Tool } from './model.ts';
+import type { Count } from './count.ts';
 import type { Browse } from './tabs.ts';
 import type { Held } from './held.ts';
 import type { Rules, Run } from './timer.ts';
@@ -38,8 +39,10 @@ export interface WorkspaceView {
   tabs: TabView[];
   open: string | null;
   second: string | null;
-  side: 0 | 1;
+  rest: string[];
+  side: number;
   ratio: number;
+  low: number;
   badge: number;
   /** Home comes first when this workspace opens */
   homeFirst: boolean;
@@ -58,6 +61,8 @@ export interface View {
   /** Notifications wait, and some apps are out of sight */
   focusing: boolean;
   timer: Run | null;
+  /** The plain one */
+  count: Count | null;
   profile: { id: string; name: string; look: Look; art: string | null };
   /** Who the person is in this profile. The main one is first */
   identities: IdentityView[];
@@ -65,6 +70,8 @@ export interface View {
   sort: boolean;
   workspaces: WorkspaceView[];
   reads: ReadView[];
+  /** A link that somebody has a look at, over the page that it is on */
+  peek: TabView | null;
   open: string;
   profiles: ProfileLine[];
   notes: Note[];
@@ -126,7 +133,7 @@ export interface SyncThere { passwords: number; profiles: string[]; apps: number
 export interface Rect { x: number; y: number; width: number; height: number }
 
 /** Where the pages go, and whether the window's own things are over them */
-export interface Layout { over: boolean; panes: { id: string; rect: Rect; /** The size the page is made to believe it has. It is drawn smaller if that doesn't fit */ size?: Size }[] }
+export interface Layout { over: boolean; /** The last of the panes is over those things again: a link that somebody peeks at */ lift?: boolean; panes: { id: string; rect: Rect; /** The size the page is made to believe it has. It is drawn smaller if that doesn't fit */ size?: Size }[] }
 export interface Size { w: number; h: number }
 
 /** The source of a page: as the site sent it, or as it is by now */
@@ -142,7 +149,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
+export type Command = 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

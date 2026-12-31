@@ -39,7 +39,7 @@ export const KEYS = {
   zoomReset: ['Page', 'Actual size', 'CmdOrCtrl+0'],
 
   split: ['Window', 'Split view', 'CmdOrCtrl+\\'],
-  otherSide: ['Window', 'Other side of the split', 'CmdOrCtrl+;'],
+  otherSide: ['Window', 'Next side of the split', 'CmdOrCtrl+;'],
   hideList: ['Window', 'Show or hide the app list', 'CmdOrCtrl+Shift+\\'],
   notifications: ['Window', 'Notifications', 'CmdOrCtrl+Shift+N'],
   theme: ['Window', 'Theme', 'CmdOrCtrl+,'],
@@ -52,6 +52,7 @@ export const KEYS = {
   tasks: ['Make', 'Tasks', alt('K', 'Ctrl+Shift+K')],
   jots: ['Make', 'Notes', alt('N', 'Ctrl+Shift+J')],
   timer: ['Make', 'Start or pause the Pomodoro', alt('T', 'Alt+T')],
+  count: ['Make', 'Timer', alt('R', 'Alt+R')],
   focus: ['Make', 'Focus mode on or off', alt('F', 'Ctrl+Shift+F')],
   catalogue: ['Make', 'Add an app', 'CmdOrCtrl+T'],
   workspace: ['Make', 'New workspace', 'CmdOrCtrl+N'],

@@ -4,9 +4,10 @@ import type { View } from '../shared/view.ts';
 import { Drawing } from './art.tsx';
 import { act, Icon, keysFor, Panel, type Point } from './parts.tsx';
 import { put as putBefore, useSort } from './sort.ts';
+import { CountPill } from './count.tsx';
 import { Pill } from './timer.tsx';
 
-const KEY: Partial<Record<Pin, KeyId>> = { home: 'home', tabs: 'address', timer: 'timer', tasks: 'tasks', jots: 'jots', typing: 'typing', games: 'games', notifications: 'notifications', shot: 'shot', print: 'print', calc: 'calc', focus: 'focus', catalogue: 'catalogue', layout: 'layout', theme: 'theme' };
+const KEY: Partial<Record<Pin, KeyId>> = { home: 'home', tabs: 'address', timer: 'timer', count: 'count', tasks: 'tasks', jots: 'jots', typing: 'typing', games: 'games', notifications: 'notifications', shot: 'shot', print: 'print', calc: 'calc', focus: 'focus', catalogue: 'catalogue', layout: 'layout', theme: 'theme' };
 const put = (pins: Pin[]) => void act('look', { pins });
 /** The ones whose tool isn't put away */
 export const inUse = (pins: Pin[], off: Tool[]) => pins.filter((p) => { const t = toolOf(p); return !t || !off.includes(t); });
@@ -32,9 +33,10 @@ export function Pins({ v, room, on, run, change }: { v: View; /** How many fit *
     <div ref={box} class="pins" onContextMenu={(e) => { e.stopPropagation(); change({ x: e.clientX, y: 58 }); }}>
       {/* The time of a round is there while one runs, also for those who have put its button away */}
       {!shown.includes('timer') && (v.timer || v.focusing) && <Pill v={v} open={() => run('timer')} />}
+      {!shown.includes('count') && v.count && <CountPill v={v} open={() => run('count')} />}
       {shown.map((p) => (
         <span key={p} {...grab(p)}>
-          {p === 'timer' ? <Pill v={v} open={() => run('timer')} /> : line(p)}
+          {p === 'timer' ? <Pill v={v} open={() => run('timer')} /> : p === 'count' ? <CountPill v={v} open={() => run('count')} /> : line(p)}
         </span>
       ))}
     </div>

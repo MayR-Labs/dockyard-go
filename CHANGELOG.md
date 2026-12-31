@@ -12,8 +12,15 @@ All notable changes to this project are documented here. The format follows
 - **A screen for identities**, under **More → Identities**: names, pictures, which apps use them, and signing out of everything at once.
 - **Pictures for profiles and identities.** Your own, or a face that Dockyard draws. They are made on your computer.
 
+- **Peek.** Hold Shift and click a link to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [How it works](docs/tabs.md#peek).
+- **Split view with three or four apps.** Add one with the button above a page, or with “Open beside”.
+- **A timer**, without rounds or breaks. One click starts an hour, and `⌘K` knows “timer 1h 20m” and “20 min tea”. If you arranged your top bar before, put it in there with a right-click. It is also on Home, under the three dots, and on `⌥⌘R` or `Alt+R`.
+- **A Home that you can change**: digital, analogue with six dials, percent or words, with seconds, AM and PM, a `:` that blinks, and seven choices for the date. It can show how much of the day, week, month and year is over, and a mantra. [All of it](docs/home.md).
+- **Home dresses up on holidays**, if you want: New Year, Lunar New Year, Valentine's Day, Women's Day, St Patrick's Day, Easter, Eid, Earth Day, Halloween, Hanukkah and Christmas. You choose which ones.
+
 ### Changed
 
+- **The page about Dockyard** says what it can do and opens it, shows how in steps with the keys of your computer, and answers what people ask, with a search.
 - **The apps of a profile share one login**, as in a browser. Sign in to Gmail, and Google Docs knows you too. Apps that you have already keep the login they have. Dockyard offers to sort them out, and then most sites stay signed in.
 - **Sign out** clears only the site of that app, and not all that shares its login.
 - Removing an app leaves you signed in to its site. **Remove and sign out** does both.

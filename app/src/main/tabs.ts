@@ -18,11 +18,13 @@ interface Tab {
   secret: boolean;
   /** The page that it was opened from. That comes back when it closes */
   from: string | null;
+  /** Only a look at a link, over the page that it was on. It is in no list, and goes when somebody turns to something else */
+  peek: boolean;
   app: m.SavedApp;
 }
 /** Where a link that is clicked on a page goes */
 export interface Place { profile: string; workspace: string; login: string; secret: boolean; from: string | null; address: string }
-interface How { login?: string; secret?: boolean; behind?: boolean; from?: string | null; name?: string }
+interface How { login?: string; secret?: boolean; behind?: boolean; from?: string | null; name?: string; peek?: boolean }
 
 const DAY = 86_400_000;
 
@@ -43,12 +45,12 @@ export class Tabs {
 
   /** Those that were open when Dockyard ended. They sleep until somebody looks */
   load(): void {
-    for (const p of this.#to.state.profiles) for (const w of p.workspaces) for (const t of this.#to.state.tabs[w.id] ?? []) this.#all.set(t.id, { profile: p.id, workspace: w.id, at: t.at, secret: false, from: null, app: asApp(t.id, t.name, t.url, t.login || this.#pick(p, w, t.url)) });
+    for (const p of this.#to.state.profiles) for (const w of p.workspaces) for (const t of this.#to.state.tabs[w.id] ?? []) this.#all.set(t.id, { profile: p.id, workspace: w.id, at: t.at, secret: false, from: null, peek: false, app: asApp(t.id, t.name, t.url, t.login || this.#pick(p, w, t.url)) });
     this.old();
   }
   #write(): void {
     const all: Record<string, SavedTab[]> = {};
-    for (const [id, t] of this.#all) if (!t.secret) (all[t.workspace] ??= []).push({ id, url: t.app.url, name: t.app.name, login: t.app.login, at: t.at });
+    for (const [id, t] of this.#all) if (!t.secret && !t.peek) (all[t.workspace] ??= []).push({ id, url: t.app.url, name: t.app.name, login: t.app.login, at: t.at });
     this.#to.state.tabs = all;
     this.#to.changed(true);
   }
@@ -60,7 +62,7 @@ export class Tabs {
     const profile = t && m.profileOf(this.#to.state, t.profile);
     return profile ? { profile, workspace: m.workspaceOf(profile, t.workspace), app: t.app } : null;
   }
-  of(profile: string, workspace?: string): string[] { return [...this.#all].filter(([, t]) => t.profile === profile && (!workspace || t.workspace === workspace)).map(([id]) => id); }
+  of(profile: string, workspace?: string): string[] { return [...this.#all].filter(([, t]) => !t.peek && t.profile === profile && (!workspace || t.workspace === workspace)).map(([id]) => id); }
   using(login: string): string[] { return [...this.#all].filter(([, t]) => t.app.login === login).map(([id]) => id); }
 
   // ---------- which login ----------
@@ -100,6 +102,25 @@ export class Tabs {
     if (!p || !w) return null;
     return this.open(at.profile, at.workspace, url, { behind, secret, from: at.from, ...(secret ? {} : { login: this.#pick(p, w, url, at) }) });
   }
+  /** Opens a link over the page that it is on. There is one at a time */
+  peek(at: Place, url: string): void {
+    const p = m.profileOf(this.#to.state, at.profile);
+    const w = p?.workspaces.find((x) => x.id === at.workspace);
+    if (!p || !w || !this.on || !isPage(url) || p.open !== w.id) return;
+    const was = this.peekOf(p.id);
+    this.open(p.id, w.id, url, { peek: true, behind: true, secret: at.secret, from: was && at.from === was ? this.#all.get(was)!.from : at.from, ...(at.secret ? {} : { login: this.#pick(p, w, url, at) }) });
+    if (was) this.close(was);
+    this.#to.changed();
+  }
+  peekOf(profile: string): string | null { return [...this.#all].findLast(([, t]) => t.peek && t.profile === profile)?.[0] ?? null; }
+  endPeek(profile: string): void { const id = this.peekOf(profile); if (id) this.close(id); }
+  /** It becomes a tab, as it is */
+  keepPeek(profile: string): void {
+    const id = this.peekOf(profile);
+    if (!id) return;
+    this.#all.get(id)!.peek = false;
+    this.show(id);
+  }
   search(wc: WebContents, text: string): void {
     const at = this.placeOf(wc);
     if (at) this.follow(at, searchFor(text.slice(0, 1000), this.#to.state.browse.engine));
@@ -127,7 +148,7 @@ export class Tabs {
     const there = this.of(profile, workspace);
     if (there.length >= MOST_TABS) { const oldest = there.filter((x) => !this.#to.inView(x)).sort((a, b) => this.#all.get(a)!.at - this.#all.get(b)!.at)[0]; if (oldest) this.close(oldest); }
     const id = `t${m.newId()}`;
-    this.#all.set(id, { profile, workspace, at: Date.now(), secret: how.secret === true, from: how.from ?? null, app: asApp(id, m.cleanName(how.name ?? '', linkName(url), 200), url, how.secret ? this.#private(profile) : (how.login ?? this.#pick(p, w, url))) });
+    this.#all.set(id, { profile, workspace, at: Date.now(), secret: how.secret === true, from: how.from ?? null, peek: how.peek === true, app: asApp(id, m.cleanName(how.name ?? '', linkName(url), 200), url, how.secret ? this.#private(profile) : (how.login ?? this.#pick(p, w, url))) });
     this.#write();
     return id;
   }
@@ -137,6 +158,7 @@ export class Tabs {
     const t = this.#all.get(id);
     const at = this.find(id);
     if (!t || !at) return;
+    this.endPeek(t.profile);
     at.profile.open = at.workspace.id;
     t.at = Date.now();
     this.#to.wake(id);
@@ -212,14 +234,14 @@ export class Tabs {
   close(id: string): void {
     const t = this.#all.get(id);
     if (!t) return;
-    if (!t.secret) this.#closed = [...this.#closed, { profile: t.profile, workspace: t.workspace, url: t.app.url, name: t.app.name, login: t.app.login }].slice(-25);
+    if (!t.secret && !t.peek) this.#closed = [...this.#closed, { profile: t.profile, workspace: t.workspace, url: t.app.url, name: t.app.name, login: t.app.login }].slice(-25);
     const front = this.#to.inView(id);
     this.#to.sleep(id);
     this.#all.delete(id);
     this.#to.icons.forget(id);
     this.#write();
     if (t.secret && !this.using(t.app.login).length) this.#wipe(t.app.login);
-    if (front && t.from && this.has(t.from)) this.show(t.from);
+    if (front && !t.peek && t.from && this.has(t.from)) this.show(t.from);
   }
   /** Nothing of the private ones stays, and the next one starts anew */
   #wipe(login: string): void {
@@ -229,7 +251,7 @@ export class Tabs {
     void clearLogin(login);
   }
   /** The window of a profile closes. Its tabs stay for the next time, but not the private ones */
-  left(profile: string): void { for (const id of this.of(profile)) if (this.secret(id)) this.close(id); else this.#to.sleep(id); }
+  left(profile: string): void { this.endPeek(profile); for (const id of this.of(profile)) if (this.secret(id)) this.close(id); else this.#to.sleep(id); }
   /** Brings back the one that was closed last */
   again(profile: string): boolean {
     const i = this.#closed.findLastIndex((c) => c.profile === profile);
@@ -287,8 +309,12 @@ export class Tabs {
     return made.id;
   }
 
+  viewPeek(workspace: string, app: (a: m.SavedApp) => AppView): TabView | null {
+    const t = [...this.#all.values()].findLast((x) => x.peek && x.workspace === workspace);
+    return t ? { ...app(t.app), secret: t.secret } : null;
+  }
   view(workspace: string, app: (a: m.SavedApp) => AppView): TabView[] {
-    return [...this.#all].filter(([, t]) => t.workspace === workspace).map(([, t]) => ({ ...app(t.app), secret: t.secret }));
+    return [...this.#all].filter(([, t]) => t.workspace === workspace && !t.peek).map(([, t]) => ({ ...app(t.app), secret: t.secret }));
   }
 }
 

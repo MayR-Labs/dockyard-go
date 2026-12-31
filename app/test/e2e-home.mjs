@@ -59,11 +59,12 @@ await step('Home asks for a name, and has tasks, one thing for today, a photo an
   await until(() => ui.run(`!document.querySelector('canvas.confetti')`), 'the confetti away');
   await click('Change Home');
   await until(() => ui.run(`Boolean(document.querySelector('.panel .switch'))`), 'its panel');
-  await click('Show it when this workspace opens');
+  await click('Show Home when this workspace opens');
   await click('Quote');
   await home((h) => h.first && !h.show.quote, 'the choices');
   await ui.run(`(async () => { const c = document.createElement('canvas'); c.width = 900; c.height = 600; c.getContext('2d').fillRect(0, 0, 900, 600); return dockyard.act('addPhoto', c.toDataURL('image/jpeg')); })()`);
   assert.equal(await ui.run(`dockyard.act('addPhoto', 'data:image/jpeg;base64,bm90IGEgcGljdHVyZQ==')`), false, 'only pictures');
+  await click('Photos');
   await click('My own');
   await until(() => ui.run(`document.querySelector('.home .back.here')?.naturalWidth === 900 && document.querySelectorAll('.mine .shot').length === 1`), 'an own photo');
   await click('Dockyard’s');
@@ -147,11 +148,11 @@ await step('the bar at the top is arranged, and tasks open from it', async () =>
   await click('Put Screenshot in');
   await pins((p) => p.endsWith('theme shot'), 'with screenshots');
   await click('Move Notes to the left');
-  await pins((p) => p.startsWith('timer jots tasks'), 'another order');
-  assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 3).join()`), 'Pomodoro,Notes,Tasks');
+  await pins((p) => p.startsWith('timer count jots tasks'), 'another order');
+  assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 4).join()`), 'Pomodoro,Timer,Notes,Tasks');
   await ui.shot('bar');
   await click('Back to how it was at first');
-  await pins((p) => p === 'timer tasks jots later typing games notifications layout theme', 'as at first');
+  await pins((p) => p === 'timer count tasks jots later typing games notifications layout theme', 'as at first');
   await ui.key('Escape', 'Escape', 27);
 });
 await step('a round runs, rings, is written down, and focus mode hides an app', async () => {

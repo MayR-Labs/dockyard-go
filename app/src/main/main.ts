@@ -84,6 +84,15 @@ function start(): void {
   ipcMain.on('page:unnotify', page((p, n: number) => dockyard.unnotify(p, n)));
   ipcMain.on('page:badge', page((p, n: number) => p.setBadge(Math.max(0, Math.min(99_999, Math.trunc(Number(n)) || 0)), true)));
 
+  // Shift and a click on a link: a look at it, over the page
+  ipcMain.on('page:peek', (e, url: unknown) => {
+    if (typeof url !== 'string' || !/^https?:/.test(url)) return;
+    const at = dockyard.tabs.on ? dockyard.tabs.placeOf(e.sender) : null;
+    if (at) dockyard.tabs.peek(at, url);
+    else void shell.openExternal(url);
+  });
+  ipcMain.on('page:unpeek', page((p) => { const at = dockyard.find(p.id); if (at && dockyard.tabs.peekOf(at.profile.id) === p.id) dockyard.tabs.close(p.id); }));
+
   // A page that is only data or Markdown is shown so that one can read it. It is asked from behind the page, and may copy and save what is on it
   const reading = new Map<number, Worker>();
   ipcMain.handle('page:viewer', (e) => {

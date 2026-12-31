@@ -90,8 +90,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     openApp(id: string) {
       const at = own(id);
       const now = m.workspaceOf(p());
-      const was = now.side === 1 && now.second ? now.second : now.open;
+      const was = m.active(now);
       if (was && was !== id) w.before = was;
+      to.tabs.endPeek(w.profile);
       p().open = at.workspace.id;
       m.openApp(at.workspace, id);
       to.notes = to.notes.filter((n) => n.app !== id);
@@ -102,26 +103,33 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (w.before && to.find(w.before)?.profile.id === w.profile) this.openApp(w.before);
     },
     openWorkspace(id: string) {
+      to.tabs.endPeek(w.profile);
       if (p().workspaces.some((x) => x.id === id)) p().open = id;
       done();
     },
     split(id: string) {
       const at = own(id);
+      to.tabs.endPeek(w.profile);
       p().open = at.workspace.id;
       m.splitWith(at.workspace, id);
       done();
     },
     closeSide(side: number) {
-      m.closeSide(m.workspaceOf(p()), side === 1 ? 1 : 0);
+      m.closeSide(m.workspaceOf(p()), Number(side));
+      done();
+    },
+    /** The others of the split go, and the one that was used last stays */
+    onlySide() {
+      m.onlySide(m.workspaceOf(p()));
       done();
     },
     side(side: number) {
       const x = m.workspaceOf(p());
-      if (x.second) x.side = side === 1 ? 1 : 0;
+      if (m.shown(x)[side]) x.side = side;
       to.changed(true);
     },
-    ratio(n: number) {
-      m.setRatio(m.workspaceOf(p()), Number(n));
+    ratio(n: number, of?: 'low') {
+      m.setRatio(m.workspaceOf(p()), Number(n), of === 'low' ? 'low' : 'ratio');
       to.changed(true);
     },
 
@@ -336,6 +344,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     showTab: (id: string) => to.tabs.show(tab(id)),
     closeTab: (id: string) => to.tabs.close(tab(id)),
+    keepPeek: () => to.tabs.keepPeek(w.profile),
+    endPeek: () => to.tabs.endPeek(w.profile),
     /** All but one, or all, of the workspace that is open */
     closeTabs(but: string | null = null) { for (const id of to.tabs.of(w.profile, m.workspaceOf(p()).id)) if (id !== but) to.tabs.close(id); },
     reopenTab() { if (!to.tabs.again(w.profile)) w.tell('toast', { text: 'There is no closed tab to bring back' }); },
@@ -703,6 +713,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     timer(what: string) {
       if (what === 'toggle' || what === 'skip' || what === 'stop') to.timer[what]();
     },
+    /** The plain timer */
+    count(what: string, ms?: number, name?: string) {
+      if (what === 'start') to.counter.start(Number(ms), String(name ?? ''));
+      else if (what === 'more') to.counter.more(Number(ms));
+      else if (what === 'toggle' || what === 'again' || what === 'stop') to.counter[what]();
+    },
     focus: (on: boolean) => to.timer.focus(Boolean(on)),
 
     // ---------- games ----------
@@ -818,6 +834,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       s().off = on ? s().off.filter((x) => x !== id) : [...new Set([...s().off, id])];
       if (id === 'ads') to.ads.apply();
       if (id === 'tabs' && !on) to.tabs.end();
+      if (id === 'count' && !on) to.counter.stop();
       if (id === 'timer' && !on) { to.timer.stop(); to.timer.focus(false); }
       to.changed(true);
     },

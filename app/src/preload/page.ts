@@ -8,6 +8,16 @@ import './sign.ts';
 
 interface Wish { title: string; body: string; tag: string; silent: boolean }
 
+// Shift and a click is a look at a link, and Escape ends it. A page that has its own use for them comes first
+window.addEventListener('click', (e) => {
+  if (!e.isTrusted || e.defaultPrevented || e.button || !e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
+  const a = e.composedPath().find((x): x is HTMLAnchorElement => x instanceof HTMLAnchorElement && x.href !== '');
+  if (!a || a.hasAttribute('download') || !/^https?:$/.test(a.protocol)) return;
+  e.preventDefault();
+  ipcRenderer.send('page:peek', a.href);
+});
+window.addEventListener('keydown', (e) => { if (e.isTrusted && e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && !document.fullscreenElement) ipcRenderer.send('page:unpeek'); });
+
 // Sign-in pages are left exactly as they are
 if (location.hostname !== 'accounts.google.com' && location.protocol.startsWith('http')) {
   contextBridge.executeInMainWorld({
