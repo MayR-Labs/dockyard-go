@@ -29,7 +29,15 @@ const FACES: Record<Dial, () => ComponentChildren> = {
 /** How long and how wide the hands are */
 const HANDS: Record<Dial, [hour: number, minute: number, w: number, m: number]> = { simple: [46, 70, 7, 4.5], numbers: [40, 60, 7, 4.5], roman: [38, 62, 6, 3.5], station: [54, 80, 11, 8], dots: [46, 72, 7, 5], bold: [48, 74, 13, 13] };
 
-function Analogue({ d, dial, seconds }: { d: Date; dial: Dial; seconds: boolean }) {
+/** The system turns the hand, so that it glides without any work for Dockyard. It is set right again each minute */
+function Second({ d, glide, children }: { d: Date; glide: boolean; children: ComponentChildren }) {
+  const [from] = useState(() => { const now = new Date(); return now.getSeconds() + now.getMilliseconds() / 1000; });
+  // Counted from midnight, so that it never turns back from 59 to 0
+  const turn = d.getHours() * 60 * 360 + d.getMinutes() * 360 + d.getSeconds() * 6;
+  return <g class={`sec_ ${glide ? 'glide_' : 'jump_'}`} style={glide ? { animationDelay: `${-from}s` } : { transform: `rotate(${turn}deg)` }}>{children}</g>;
+}
+
+function Analogue({ d, dial, seconds, glide }: { d: Date; dial: Dial; seconds: boolean; glide: boolean }) {
   const at = hands(d);
   const [h, m, w, w2] = HANDS[dial];
   const back = dial === 'station' ? 20 : 0;
@@ -38,20 +46,38 @@ function Analogue({ d, dial, seconds }: { d: Date; dial: Dial; seconds: boolean 
     <svg class={`face_ ${dial}`} role="img" aria-label={`Clock: ${inSpeech(d)}`} viewBox="0 0 200 200" fill="none" stroke="currentColor" stroke-linecap={dial === 'station' ? 'butt' : 'round'}>
       {FACES[dial]()}
       {hand(at.hour, h, w)}{hand(at.minute, m, w2)}
-      {seconds && <g class="sec_" transform={`rotate(${at.second} 100 100)`}><line x1="100" y1="122" x2="100" y2={dial === 'station' ? 48 : 22} stroke-width="2.4" />{dial === 'station' && <circle cx="100" cy="46" r="7" />}</g>}
+      {seconds && <Second key={glide ? `${d.getHours()}:${d.getMinutes()}` : 'jump'} d={d} glide={glide}><line x1="100" y1="122" x2="100" y2={dial === 'station' ? 48 : 22} stroke-width="2.4" />{dial === 'station' && <circle cx="100" cy="46" r="7" />}</Second>}
       <circle cx="100" cy="100" r={dial === 'bold' ? 3.5 : 5} class={seconds ? 'sec_ pin_' : 'pin_'} />
     </svg>
   );
 }
 
+/** How much of today is over, as a ring with the figure in it, or as a circle that fills up and says nothing */
+function Part({ part, full, letters, digits }: { part: number; full: boolean; letters: Clock['letters']; digits: number }) {
+  // A circle is a line as wide as its radius
+  const [r, wide] = full ? [44, 88] : [90, 11];
+  const long = 2 * Math.PI * r;
+  return (
+    <div class="part_" role="img" aria-label={`${percent(part, digits)} percent of today is over`}>
+      <svg viewBox="0 0 200 200" fill="none" stroke="currentColor" aria-hidden="true">
+        {full && <circle cx="100" cy="100" r="96" stroke-width="2.5" opacity=".75" />}
+        <circle cx="100" cy="100" r={r} stroke-width={wide} opacity=".2" />
+        <circle class="fill_" cx="100" cy="100" r={r} stroke-width={wide} stroke-linecap={full ? 'butt' : 'round'} stroke-dasharray={`${long * part} ${long}`} transform="rotate(-90 100 100)" />
+      </svg>
+      {!full && <time class={letters}>{percent(part, digits)}<small>%</small></time>}
+    </div>
+  );
+}
+
 /** The clock as somebody chose it */
 export function ClockFace({ d, clock, h24 }: { d: Date; clock: Clock; h24: boolean }) {
-  if (clock.kind === 'analogue') return <Analogue d={d} dial={clock.dial} seconds={clock.seconds} />;
+  if (clock.kind === 'analogue') return <Analogue d={d} dial={clock.dial} seconds={clock.seconds} glide={clock.sweep === 'glide'} />;
   const f = figures(d, h24);
   const wide = `${clock.kind} ${clock.letters}`;
+  if (clock.kind === 'percent' && clock.part !== 'number') return <Part part={partOf(d, 'day')} full={clock.part === 'circle'} letters={clock.letters} digits={clock.seconds ? 1 : 0} />;
   if (clock.kind === 'percent') return <time class={wide} dateTime={d.toISOString()}>{percent(partOf(d, 'day'), clock.seconds ? 1 : 0)}<small>%</small><small class="of_">of today</small></time>;
   if (clock.kind === 'words') return <time class={wide} dateTime={d.toISOString()}>{inSpeech(d)}</time>;
-  const colon = <span class={clock.blink ? 'blink_' : ''}>:</span>;
+  const colon = <span class={`colon_ ${clock.colon}`}>:</span>;
   return <time class={wide} dateTime={d.toISOString()}>{f.hours}{colon}{f.minutes}{clock.seconds && <small>{colon}{f.seconds}</small>}{!h24 && clock.ampm && <small class="half_">{f.half}</small>}</time>;
 }
 

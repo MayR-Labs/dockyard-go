@@ -21,6 +21,8 @@ const page = `<!doctype html><title>Shop</title><body style="font:16px system-ui
 <label><input type="checkbox" name="terms" id="terms" required> I agree to the terms</label>
 <label><input type="radio" name="size" value="s"> S</label><label><input type="radio" name="size" value="m"> M</label>
 <input id="trap" name="website" style="position:absolute;left:-5000px"><input id="ro" name="ref" readonly value="keep"><input type="hidden" id="tok" value="keep">
+<div style="height:0;overflow:hidden"><input name="folded"></div><input name="clear" style="opacity:0"><input name="gone" type="checkbox" style="display:none"><fieldset disabled style="border:0;padding:0"><input name="off"></fieldset><div inert><input name="inert"></div>
+<label>Town <input name="town" value="Ibadan"></label><label>Plan <select name="plan"><option value="a">A</option><option value="b" selected>B</option></select></label><label><input type="checkbox" name="news" checked> News</label>
 <input type="file" id="pic" accept="image/*"><div id="bio" contenteditable data-placeholder="About you" style="border:1px solid"></div>
 <input id="tracked" name="username"><button>Send</button></form>
 <div><form id="b"><label>Coupon <input id="other" name="coupon"></label><label>City <input name="town"></label></form>
@@ -69,9 +71,25 @@ await step('the menu over a form fills that form, and no other', async () => {
   assert.ok(['Lagos', 'Kano'].includes(v.state), `the state: ${v.state}`);
   assert.equal(v.terms, true);
   assert.deepEqual([v.website, v.ref, v.tok], ['', 'keep', 'keep']);
+  assert.deepEqual([v.folded, v.clear, v.gone, v.off, v.inert], ['', '', false, '', ''], 'nobody sees these, or can type in them');
+  assert.deepEqual([v.town, v.plan, v.news], ['Ibadan', 'b', true], 'the page had filled these');
   assert.deepEqual(await web.run(`[document.querySelectorAll('[name=size]:checked').length, document.querySelector('#pic').files[0]?.name, document.querySelector('#bio').textContent.length > 20, heard.length, heard[0] === document.querySelector('#tracked').value, window.sent ?? 0]`), [1, 'picture.png', true, 1, true, 0]);
   assert.deepEqual(await values('#b'), { coupon: '', town: '' });
   await web.shot('fill-1');
+});
+await step('what somebody typed stays, and only the rest is filled', async () => {
+  await web.run(`(document.querySelector('#a').reset(), document.querySelector('[name=first]').value = 'Zainab', document.querySelector('[name=pass]').value = 'my own words 7', document.querySelector('[name=size][value=m]').checked = true)`);
+  await menu('#blank');
+  await choose('Fake fill form');
+  const v = await until(async () => { const x = await values(); return x.last && x.mail && x.pass2 ? x : null; }, 'the rest');
+  assert.deepEqual([v.first, v.pass, v.pass2, v.town], ['Zainab', 'my own words 7', 'my own words 7', 'Ibadan']);
+  assert.equal(await web.run(`document.querySelector('[name=size]:checked').value`), 'm');
+  await wait(1100);
+  const before = await values();
+  await menu('#blank');
+  await choose('Fake fill form');
+  await until(async () => (await text()).includes('Nothing left to fill'), 'word of it');
+  assert.deepEqual(await values(), before);
 });
 await step('one field by itself', async () => {
   const items = await menu('#other');

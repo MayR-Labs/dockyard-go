@@ -18,6 +18,11 @@ test('all fields of a form are about the same person', () => {
     for (let i = 0; i < 12; i++) assert.ok(v(i).length > (region === 'JP' ? 0 : 1), `${region} ${i}`);
   }
 });
+test('the second line of an address is not the street again', () => {
+  const a = fill([{ auto: 'shipping address-line1' }, { auto: 'shipping address-line2' }, { name: 'address_line_2' }, { name: 'address2' }, { name: 'addressLine1' }, { name: 'address' }]);
+  for (const i of [1, 2, 3]) assert.match(a(i).value!, /^Flat \d+$/, String(i));
+  for (const i of [4, 5]) assert.equal(a(i).value, a(0).value, String(i));
+});
 test('what a field allows is kept to', () => {
   for (let n = 0; n < 60; n++) {
     const a = fill([{ type: 'number', min: '3', max: '9', step: '0.5' }, { type: 'range', min: '0', max: '100', step: '25' }, { name: 'bio', tag: 'textarea', most: 30 }, { least: 40 }, { pattern: '[A-Z]{3}-\\d{4}' }, { name: 'phone', pattern: '\\+?\\d{10,15}' }, { type: 'date', min: '2020-01-01', max: '2020-01-31' }, { type: 'email', most: 12 }, { name: 'otp', most: 6 }, { type: 'number', max: '-5' }, { type: 'time', min: '09:00', max: '09:30' }, { type: 'number', name: 'age', min: '18' }]);

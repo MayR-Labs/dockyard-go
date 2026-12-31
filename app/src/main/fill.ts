@@ -32,6 +32,7 @@ export async function fill(to: Dockyard, wc: WebContents, frame: WebFrameMain | 
     const where = region(to);
     const fields = readFields(await work(wc, frame, { do: 'read', whole }));
     let n = fields.length ? Number(await work(wc, frame, { do: 'put', whole, answers: make(fields, where) })) || 0 : 0;
+    if (!n && whole && (await placeOf(wc, frame)).form) return to.toast(wc, { text: 'Nothing left to fill', detail: 'What is filled already stays as it is' });
     if (!n) return to.toast(wc, whole ? { text: 'No form to fill here', detail: 'Click into a field of the form first' } : { text: 'This field can’t be filled' });
     // The states come after the country, and the cities after the state
     if (whole) for (const ms of [450, 900]) {

@@ -30,6 +30,11 @@ test('the date in every way', () => {
 });
 test('settings of a clock that somebody changed by hand are put right', () => {
   assert.deepEqual(readClock({ kind: 'sundial', dial: 7, spans: ['year', 'age', 'day'], seconds: 'yes' }, newClock()), { ...newClock(), spans: ['day', 'year'] });
+  assert.equal(readClock({ blink: true }, newClock()).colon, 'fade', 'as it was called until 0.10');
+  assert.deepEqual([readClock({ colon: 'grow', blink: false }, newClock()).colon, readClock({ sweep: 'glide', part: 'pie' }, newClock())], ['grow', { ...newClock(), sweep: 'glide' }]);
+  const once = ['newyear', 'lunar', 'valentine', 'women', 'patrick', 'easter', 'eid', 'earth', 'halloween', 'hanukkah', 'christmas'];
+  assert.deepEqual(readSeasons({ on: once, asked: true }, { on: [], asked: false }).on, SEASON_IDS, 'who had them all gets the new ones');
+  assert.deepEqual(readSeasons({ on: ['patrick', 'women'] }, { on: [], asked: true }).on, ['women']);
   assert.deepEqual(readSeasons({ on: ['easter', 'x', 'easter', 'christmas'], asked: 1 }, { on: [], asked: false }), { on: ['easter', 'christmas'], asked: false });
 });
 test('holidays fall on the right days', () => {
@@ -38,7 +43,7 @@ test('holidays fall on the right days', () => {
   assert.deepEqual([2026, 2027, 2028, 2030].map((y) => first('lunar', y)), [['2026-02-17'], ['2027-02-06'], ['2028-01-26'], ['2030-02-03']]);
   assert.deepEqual([first('eid', 2026), first('eid', 2027)], [['2026-03-20', '2026-05-27'], ['2027-03-09', '2027-05-16']]);
   assert.deepEqual([first('hanukkah', 2026), first('hanukkah', 2027)], [['2026-12-04'], ['2027-12-24']]);
-  for (const [day, id] of [[d(2026, 12, 31), 'newyear'], [d(2027, 1, 1), 'newyear'], [d(2027, 1, 2), null], [d(2026, 12, 25), 'christmas'], [d(2027, 12, 26), 'hanukkah'], [d(2026, 4, 6), 'easter'], [d(2026, 7, 1), null]] as const) assert.equal(seasonOf(day), id);
+  for (const [day, id] of [[d(2026, 12, 31), 'newyear'], [d(2027, 1, 1), 'newyear'], [d(2027, 1, 2), null], [d(2026, 12, 25), 'christmas'], [d(2027, 12, 26), 'hanukkah'], [d(2026, 4, 6), 'easter'], [d(2026, 7, 1), null], [d(2027, 3, 26), 'friday'], [d(2027, 3, 28), 'easter'], [d(2027, 3, 29), 'easter'], [d(2027, 3, 8), 'women'], [d(2027, 5, 1), 'workers'], [d(2027, 12, 10), 'rights'], [d(2026, 12, 10), 'rights'], [d(2027, 3, 17), null]] as const) assert.equal(seasonOf(day), id);
   assert.equal(seasonOf(d(2027, 12, 26), ['christmas']), 'christmas');
   assert.equal(seasonOf(d(2026, 12, 25), []), null, 'nothing that nobody chose');
   assert.equal(dayOf(nextDay('valentine', d(2026, 12, 31))!), '2027-02-14');

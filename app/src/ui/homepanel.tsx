@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { type Clock, CLOCKS, DATES, dateText, DIALS, LETTERS, SIZES, type Span, SPANS } from '../shared/clock.ts';
+import { type Clock, CLOCKS, COLONS, DATES, PARTS, SWEEPS, dateText, DIALS, LETTERS, SIZES, type Span, SPANS } from '../shared/clock.ts';
 import { HOME_PARTS, type HomePart, LIMIT, type PhotoFrom } from '../shared/home.ts';
 import type { Tool } from '../shared/model.ts';
 import { nextDay, SEASON_IDS, type SeasonId, SEASONS } from '../shared/season.ts';
@@ -79,14 +79,16 @@ export function HomePanel({ v, w, close }: { v: View; w: WorkspaceView; close: (
         {!home.show.clock && <div class="row"><p class="hint grow">The clock isn’t on this Home.</p><button class="calm" onClick={() => void changeHome(w.id, { show: { ...home.show, clock: true } })}>Show it</button></div>}
         {faces('Kind of clock', CLOCKS, clock.kind, (kind) => ({ ...few, kind: kind as Clock['kind'] }), (kind) => set({ kind: kind as Clock['kind'] }))}
         {clock.kind === 'analogue' && faces('Dial', DIALS, clock.dial, (dial) => ({ ...clock, dial: dial as Clock['dial'] }), (dial) => set({ dial: dial as Clock['dial'] }))}
-        {clock.kind !== 'analogue' && faces('Letters', LETTERS, clock.letters, (letters) => ({ ...few, letters: letters as Clock['letters'] }), (letters) => set({ letters: letters as Clock['letters'] }))}
+        {clock.kind === 'percent' && faces('Percentage', PARTS, clock.part, (part) => ({ ...few, part: part as Clock['part'] }), (part) => set({ part: part as Clock['part'] }))}
+        {clock.kind !== 'analogue' && !(clock.kind === 'percent' && clock.part === 'circle') && faces('Letters', LETTERS, clock.letters, (letters) => ({ ...few, letters: letters as Clock['letters'] }), (letters) => set({ letters: letters as Clock['letters'] }))}
         <Choice title="Size" value={clock.size} options={SIZES} pick={(size) => set({ size })} />
         {clock.kind === 'digital' && <>
           <Choice title="Hours" value={me.h24} options={[['24 hours', true], ['12 hours', false]]} pick={(h24) => void changeMe({ h24 })} />
           {!me.h24 && <Toggle title="AM and PM" on={clock.ampm} set={(ampm) => set({ ampm })} />}
         </>}
-        {clock.kind !== 'words' && <Toggle title={clock.kind === 'percent' ? 'One more figure' : clock.kind === 'analogue' ? 'Second hand' : 'Seconds'} on={clock.seconds} set={(seconds) => set({ seconds })} />}
-        {clock.kind === 'digital' && <Toggle title="The : blinks" on={clock.blink} set={(blink) => set({ blink })} />}
+        {clock.kind !== 'words' && !(clock.kind === 'percent' && clock.part === 'circle') && <Toggle title={clock.kind === 'percent' ? 'One more figure' : clock.kind === 'analogue' ? 'Second hand' : 'Seconds'} on={clock.seconds} set={(seconds) => set({ seconds })} />}
+        {clock.kind === 'digital' && <Choice title="The : between the figures" value={clock.colon} options={COLONS} pick={(colon) => set({ colon })} />}
+        {clock.kind === 'analogue' && clock.seconds && <Choice title="How it moves" value={clock.sweep} options={SWEEPS} pick={(sweep) => set({ sweep })} />}
         <label for="me-date">Date</label>
         <select id="me-date" class="field" value={clock.date} onChange={(e) => set({ date: e.currentTarget.value as Clock['date'] })}>{DATES.map(([, x]) => <option key={x} value={x}>{x === 'none' ? 'No date' : dateText(now, x)}</option>)}</select>
         <h3>How much is over</h3>
@@ -95,7 +97,7 @@ export function HomePanel({ v, w, close }: { v: View; w: WorkspaceView; close: (
       </>}
 
       {tab === 'days' && <>
-        <p class="lead">On the days that you choose, something drifts over Home, and it greets you for the day.</p>
+        <p class="lead">On the days that you choose, something drifts behind what is on Home, and it greets you for the day.</p>
         <div class="row" style={{ margin: '0 0 10px' }}><button class="calm" disabled={seasons.on.length === SEASON_IDS.length} onClick={() => choose([...SEASON_IDS])}>All of them</button><button class="calm" disabled={!seasons.on.length} onClick={() => choose([])}>None</button></div>
         {SEASON_IDS.map((id) => {
           const [s, on, next] = [SEASONS[id], seasons.on.includes(id), nextDay(id, now)];

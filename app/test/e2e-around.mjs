@@ -89,7 +89,9 @@ await step('the clock looks as somebody wants it, with a date, a mantra, and how
   await click('12 hours');
   await click('AM and PM');
   await click('Seconds');
-  await click('The : blinks');
+  await click('Grows');
+  await until(() => ui.run(`getComputedStyle(document.querySelector('.watch_ .colon_')).animationName === 'grows_'`), 'a : that breathes');
+  await click('Fades');
   await until(() => ui.run(`/^3:20:?:?\\d\\dPM$/.test(document.querySelector('.watch_ time').textContent)`), 'half past three, with its seconds');
   await ui.run(`(() => { const s = document.querySelector('#me-date'); s.value = 'week'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await until(async () => (await text()).includes('Sunday, week 6, day 45'), 'the date');
@@ -102,6 +104,12 @@ await step('the clock looks as somebody wants it, with a date, a mantra, and how
   await click('Percent');
   await until(() => ui.run(`document.querySelector('.watch_ time').textContent.startsWith('63.9%')`), 'the percentage');
   await ui.shot('home-percent');
+  await click('Ring');
+  await until(() => ui.run(`document.querySelector('.watch_ .part_ time').textContent.startsWith('63.9%')`), 'the ring');
+  await click('Circle');
+  await until(() => ui.run(`Boolean(document.querySelector('.watch_ .part_')) && !document.querySelector('.watch_ time') && document.querySelector('.watch_ .part_').getAttribute('aria-label').startsWith('63')`), 'only the circle');
+  await wait(900);
+  await ui.shot('home-circle');
   await click('In words');
   await until(() => ui.run(`document.querySelector('.watch_ time').textContent === 'twenty past three'`), 'the words');
   await ui.key('Escape', 'Escape', 27);
@@ -115,8 +123,10 @@ await step('the clock looks as somebody wants it, with a date, a mantra, and how
     await until(() => ui.run(`Boolean(document.querySelector('.watch_ .face_.${dial.toLowerCase()} .sec_'))`), dial);
   }
   await ui.shot('home-panel-dials');
+  await click('Glides');
+  await until(() => ui.run(`(() => { const s = document.querySelector('.watch_ .sec_.glide_'); if (!s) return false; const now = new Date(); const m = new DOMMatrix(getComputedStyle(s).transform); const at = ((Math.atan2(m.b, m.a) * 30) / Math.PI + 60) % 60; const by = Math.abs(at - now.getSeconds() - now.getMilliseconds() / 1000); return Math.min(by, 60 - by) < 0.5; })()`), 'a hand that glides, at the right time');
   await click('Station');
-  await me((m) => m.clock.kind === 'analogue' && m.clock.dial === 'station' && m.clock.ampm && m.clock.blink && m.clock.date === 'week', 'all of it');
+  await me((m) => m.clock.kind === 'analogue' && m.clock.dial === 'station' && m.clock.ampm && m.clock.colon === 'fade' && m.clock.sweep === 'glide' && m.clock.part === 'circle' && m.clock.date === 'week', 'all of it');
   await ui.key('Escape', 'Escape', 27);
   await wait(300);
   await ui.shot('home-analogue');
@@ -134,15 +144,15 @@ await step('the clock looks as somebody wants it, with a date, a mantra, and how
 await step('every holiday can be seen first, and all of them chosen', async () => {
   await click('Change Home');
   await click('Holidays');
-  await until(() => ui.run(`document.querySelectorAll('.season_').length === 11`), 'the list');
+  await until(() => ui.run(`document.querySelectorAll('.season_').length === 13`), 'the list');
   await ui.shot('home-panel-days');
-  for (const [name, id] of [['New Year', 'newyear'], ['Lunar New Year', 'lunar'], ['Women', 'women'], ['St Patrick', 'patrick'], ['Easter', 'easter'], ['Eid', 'eid'], ['Earth', 'earth'], ['Halloween', 'halloween'], ['Hanukkah', 'hanukkah'], ['Christmas', 'christmas']]) {
+  for (const [name, id] of [['New Year', 'newyear'], ['Lunar New Year', 'lunar'], ['Women', 'women'], ['Good Friday', 'friday'], ['Workers', 'workers'], ['Human Rights', 'rights'], ['Easter', 'easter'], ['Eid', 'eid'], ['Earth', 'earth'], ['Halloween', 'halloween'], ['Hanukkah', 'hanukkah'], ['Christmas', 'christmas']]) {
     await click(`See ${name}`);
     await until(() => ui.run(`document.querySelector('.drift')?.dataset.season === '${id}'`), name);
     if (process.env.SHOTS) { await wait(500); await ui.shot(`season-${id}`); }
   }
   await click('All of them');
-  await me((m) => m.seasons.on.length === 11, 'all');
+  await me((m) => m.seasons.on.length === 13, 'all');
   await click('None');
   await me((m) => m.seasons.on.length === 0, 'none');
   await ui.key('Escape', 'Escape', 27);

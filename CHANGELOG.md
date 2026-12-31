@@ -11,13 +11,25 @@ All notable changes to this project are documented here. The format follows
 - **Dockyard can be your default browser.** Under **More → Default browser** you make it that. A link from your mail, a chat or a document then opens in the profile, the workspace and the identity that you choose. Dockyard guesses by the apps that you have, and remembers your answer for a site if you want. [How it works](docs/browser.md).
 - **A link can go to another browser** from the same question, once or always for that site.
 - **A warning before dangerous sites.** Pages that are known to steal passwords or money don't open until you say so. The list is on your computer, so nobody is told what you visit. It is on for everybody, and can be turned off under **More → Default browser**. [Where the list comes from](docs/browser.md#warnings-about-dangerous-sites).
+- **Three more holidays** on Home: Good Friday, Workers' Day and Human Rights Day. If you had all of them on, the new ones are on as well.
+- **A smoother clock.** The `:` between the figures can fade or grow, slowly. The second hand can glide around. The percentage can be a ring, or a circle that fills up.
+- **[Pages and files to try things with](https://dockyard.mlabs.ng/example)**: forms, links, dialogs, sound, and a sample of each kind of file that Dockyard shows.
 
 ### Changed
 
+- What drifts over Home on a holiday is now behind the clock and the cards.
+- At New Year, rockets fly up from the corners before they burst, and it all goes slower.
+- The `:` of the clock no longer blinks. It fades in and out, once in three seconds.
+- **Fake fill** leaves alone what you can't see, what is disabled or read only, and what is filled already. To replace one field, choose “Fake fill field” on it.
 - While Dockyard is the default browser, **Open in browser** goes to your other browser. You can choose which.
+
+### Removed
+
+- St Patrick's Day, which isn't a holiday everywhere.
 
 ### Fixed
 
+- **Fake fill** wrote the street a second time into the second line of an address.
 - **Fill in five new words** sometimes said that a field was too short, when five short words would have fitted.
 - `Esc` closes a panel also after you clicked something in it that went away, such as the ✕ of a site.
 

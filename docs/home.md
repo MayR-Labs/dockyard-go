@@ -4,9 +4,9 @@ Every workspace has a Home: `⌥⌘0`, or `Alt+0` on Windows and Linux. The penc
 
 ## The clock
 
-- **Digital**, in four kinds of letters, with 24 or 12 hours, AM and PM, seconds, and a `:` that blinks.
-- **Analogue**, with six dials: simple, numbers, Roman, station, dots and bold. The second hand is up to you.
-- **Percent**: how much of today is over.
+- **Digital**, in four kinds of letters, with 24 or 12 hours, AM and PM, and seconds. The `:` between the figures stands still, fades or grows, slowly.
+- **Analogue**, with six dials: simple, numbers, Roman, station, dots and bold. The second hand is up to you: it jumps from one second to the next, or glides.
+- **Percent**: how much of today is over, as a number, as a ring, or as a circle that fills up.
 - **In words**: “twenty to four”, to the nearest five minutes.
 
 It comes in three sizes. The date can be written in six ways, one of them with the week and the day of the year, or be left out.
@@ -19,7 +19,7 @@ A **mantra** is under the greeting. With several, one on each line, every day ha
 
 ## Holidays
 
-Something drifts over Home on a holiday, and it greets you for the day. Nothing is on until you choose it. On the first holiday that comes, Home asks once. Under **Holidays** each has a switch, and the eye shows what it looks like.
+Something drifts behind what is on Home on a holiday, and Home greets you for the day. Nothing is on until you choose it. On the first holiday that comes, Home asks once. Under **Holidays** each has a switch, and the eye shows what it looks like.
 
 | Holiday | When |
 | --- | --- |
@@ -27,11 +27,13 @@ Something drifts over Home on a holiday, and it greets you for the day. Nothing 
 | Lunar New Year | Its first three days, worked out |
 | Valentine's Day | 14 February |
 | Women's Day | 8 March |
-| St Patrick's Day | 17 March |
+| Good Friday | The Friday before Easter |
 | Easter | Sunday and Monday of the western churches, worked out |
 | Eid al-Fitr and Eid al-Adha | Three days each, by the Umm al-Qura calendar. Where you are it may be a day earlier or later |
 | Earth Day | 22 April |
+| Workers' Day | 1 May |
 | Halloween | 30 and 31 October |
+| Human Rights Day | 10 December |
 | Hanukkah | Its eight evenings, worked out |
 | Christmas | 18 to 26 December |
 

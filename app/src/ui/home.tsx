@@ -191,6 +191,7 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
       onPointerDown={(e) => { if (open && !(e.target as Element).closest('.opened_, [data-chip]')) setOpen(null); }}
       onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); shut(); } }}>
       <Back key={`${w.id} ${photo?.src.slice(-40)}`} photo={photo} />
+      {season && <Drift key={season} of={season} />}
       <div class="inner">
         <div class="centre">
           {hello ? <Hello me={me} done={() => setNaming(false)} /> : (
@@ -236,7 +237,6 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
           </div>
         </div>
       )}
-      {season && <Drift key={season} of={season} calm={open !== null} />}
       <div class="tools">
         {photo && (photo.by || photo.note) && <button class="icon" data-chip="credit" aria-label="Who took this photo" title="Who took this photo" aria-expanded={open === 'credit'} onClick={() => setOpen(open === 'credit' ? null : 'credit')}><Icon name="info" /></button>}
         {me.photos !== 'none' && <button class="icon" aria-label="Another photo" title="Another photo and quote" onClick={() => void changeHome(w.id, { skip: home.skip + 1 })}><Icon name="photo" /></button>}

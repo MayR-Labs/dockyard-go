@@ -5,6 +5,9 @@ import { bool, list, oneOf, rec } from './read.ts';
 export const CLOCKS = [['Digital', 'digital'], ['Analogue', 'analogue'], ['Percent', 'percent'], ['In words', 'words']] as const;
 export const DIALS = [['Simple', 'simple'], ['Numbers', 'numbers'], ['Roman', 'roman'], ['Station', 'station'], ['Dots', 'dots'], ['Bold', 'bold']] as const;
 export const LETTERS = [['Round', 'round'], ['Thin', 'thin'], ['Classic', 'classic'], ['Typewriter', 'mono']] as const;
+export const COLONS = [['Still', 'still'], ['Fades', 'fade'], ['Grows', 'grow']] as const;
+export const SWEEPS = [['Jumps', 'jump'], ['Glides', 'glide']] as const;
+export const PARTS = [['Number', 'number'], ['Ring', 'ring'], ['Circle', 'circle']] as const;
 export const SIZES = [['Small', 'small'], ['Usual', 'usual'], ['Large', 'large']] as const;
 export const DATES = [['Thursday 31 December', 'long'], ['Thu 31 Dec 2026', 'short'], ['31/12/2026', 'day'], ['12/31/2026', 'month'], ['2026-12-31', 'iso'], ['Week and day of the year', 'week'], ['None', 'none']] as const;
 export const SPANS = { day: 'Day', week: 'Week', month: 'Month', year: 'Year' } as const;
@@ -16,8 +19,12 @@ export interface Clock {
   /** With 12 hours */
   ampm: boolean;
   seconds: boolean;
-  /** The sign between hours and minutes comes and goes */
-  blink: boolean;
+  /** What the sign between hours and minutes does */
+  colon: (typeof COLONS)[number][1];
+  /** How the second hand moves */
+  sweep: (typeof SWEEPS)[number][1];
+  /** How the percentage looks */
+  part: (typeof PARTS)[number][1];
   dial: Dial;
   letters: (typeof LETTERS)[number][1];
   size: (typeof SIZES)[number][1];
@@ -25,13 +32,15 @@ export interface Clock {
   /** Of what Home says how much is over */
   spans: Span[];
 }
-export const newClock = (): Clock => ({ kind: 'digital', ampm: false, seconds: false, blink: false, dial: 'simple', letters: 'round', size: 'usual', date: 'long', spans: ['day', 'week', 'month', 'year'] });
+export const newClock = (): Clock => ({ kind: 'digital', ampm: false, seconds: false, colon: 'still', sweep: 'jump', part: 'number', dial: 'simple', letters: 'round', size: 'usual', date: 'long', spans: ['day', 'week', 'month', 'year'] });
 
 const ids = <T extends string>(all: readonly (readonly [string, T])[]): T[] => all.map((x) => x[1]);
 export function readClock(raw: unknown, was: Clock): Clock {
   const c = rec(raw);
   return {
-    kind: oneOf(c.kind, ids(CLOCKS), was.kind), ampm: bool(c.ampm, was.ampm), seconds: bool(c.seconds, was.seconds), blink: bool(c.blink, was.blink),
+    kind: oneOf(c.kind, ids(CLOCKS), was.kind), ampm: bool(c.ampm, was.ampm), seconds: bool(c.seconds, was.seconds), 
+    // Until 0.10 it was only on or off
+    colon: oneOf(c.colon, ids(COLONS), typeof c.blink === 'boolean' ? (c.blink ? 'fade' : 'still') : was.colon), sweep: oneOf(c.sweep, ids(SWEEPS), was.sweep), part: oneOf(c.part, ids(PARTS), was.part),
     dial: oneOf(c.dial, ids(DIALS), was.dial), letters: oneOf(c.letters, ids(LETTERS), was.letters), size: oneOf(c.size, ids(SIZES), was.size), date: oneOf(c.date, ids(DATES), was.date),
     spans: Array.isArray(c.spans) ? (Object.keys(SPANS) as Span[]).filter((s) => list(c.spans).includes(s)) : was.spans,
   };

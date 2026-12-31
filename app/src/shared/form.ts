@@ -15,12 +15,23 @@ export async function formWork(wish: FormWish): Promise<unknown> {
   const labels = (e: El) => [...((e as HTMLInputElement).labels ?? [])];
   const usable = (e: El): boolean => {
     const i = e as HTMLInputElement;
-    if (NO.has(i.type) || i.disabled || i.readOnly || e.matches(':disabled')) return false;
-    const seen = (x: Element) => { const r = x.getBoundingClientRect(); return x.checkVisibility({ visibilityProperty: true }) && r.right + scrollX > 0 && r.bottom + scrollY > 0; };
-    // Boxes and files are often drawn by something else. A text that nobody sees is a trap for robots
-    if (['checkbox', 'radio', 'file'].includes(i.type)) return seen(e) || labels(e).some(seen) || Boolean(e.parentElement && seen(e.parentElement));
-    const r = e.getBoundingClientRect();
-    return seen(e) && r.width > 1 && r.height > 1 && !near(e, '[aria-hidden="true"]');
+    if (NO.has(i.type) || i.disabled || i.readOnly || e.matches(':disabled') || near(e, '[inert], [aria-disabled="true"]')) return false;
+    /** Nothing of it is seen if it is left out, off the page, cut away, or in something that is folded up */
+    const seen = (x: Element, clear = false) => {
+      const r = x.getBoundingClientRect();
+      if (r.width <= 1 || r.height <= 1 || r.right + scrollX <= 0 || r.bottom + scrollY <= 0 || !x.checkVisibility({ visibilityProperty: true, opacityProperty: !clear })) return false;
+      for (let p: Element | null = x; p; p = up(p)) {
+        const s = getComputedStyle(p);
+        if (/^inset\((?:[5-9]\d|100)(?:\.\d+)?%/.test(s.clipPath) || /^rect\(0px,? 0px,? 0px,? 0px\)$/.test(s.clip)) return false;
+        const b = p === x ? null : p.getBoundingClientRect();
+        if (b && ((s.overflowX !== 'visible' && b.width <= 1) || (s.overflowY !== 'visible' && b.height <= 1))) return false;
+      }
+      return true;
+    };
+    // Boxes and files are often clear, and drawn by something else that is right there, or by their label.
+    // A field that nobody sees is a trap for robots, or not meant to be filled yet
+    if (['checkbox', 'radio', 'file'].includes(i.type)) return seen(e, true) || labels(e).some((l) => seen(l));
+    return seen(e) && !near(e, '[aria-hidden="true"]');
   };
 
   const last = (globalThis as { dockyardAt?: WeakRef<Element> }).dockyardAt?.deref();
@@ -39,8 +50,32 @@ export async function formWork(wish: FormWish): Promise<unknown> {
   };
   if (wish.do === 'where') return { field: Boolean(field), form: (form || field ? group() : []).length > 0 } satisfies FormPlace;
 
-  const blank = (e: El) => { const i = e as HTMLInputElement; return !['checkbox', 'radio', 'file', 'color', 'range'].includes(i.type) && (e.isContentEditable ? !e.textContent?.trim() : !i.value); };
-  const all = (wish.whole ? group() : field ? [field] : []).filter((x) => !wish.rest || blank(x)).slice(0, 500);
+  /** Whether nobody has answered it yet. `rest` is for what comes after the first round, such as the states of a country */
+  const blank = (e: El): boolean => {
+    const i = e as HTMLInputElement;
+    if (e.isContentEditable) return !e.textContent?.trim();
+    if (wish.rest) return !['checkbox', 'radio', 'file', 'color', 'range'].includes(i.type) && !i.value;
+    if (i.type === 'checkbox') return !i.checked;
+    if (i.type === 'radio') return !i.checked && (!i.name || ![...(i.getRootNode() as Document).querySelectorAll<HTMLInputElement>('input[type="radio"]')].some((x) => x.name === i.name && x.form === i.form && x.checked));
+    if (i.type === 'file') return !i.files?.length;
+    if (e.tagName === 'SELECT') {
+      const s = e as unknown as HTMLSelectElement;
+      if (s.multiple) return !s.selectedOptions.length;
+      // The first one is there by itself, unless the page chose it
+      return !s.value || (s.selectedIndex <= 0 && !s.options[0]?.defaultSelected);
+    }
+    // These always have a value. One that nobody moved has the one that it is born with
+    if (i.type === 'color' || i.type === 'range') {
+      if (i.hasAttribute('value')) return false;
+      const born = document.createElement('input');
+      born.type = i.type;
+      for (const k of ['min', 'max', 'step'] as const) if (i[k]) born[k] = i[k];
+      return i.value === born.value;
+    }
+    return !i.value && !i.validity?.badInput;
+  };
+  // A whole form keeps what is in it already. A single field was asked for by itself, and gets something new
+  const all = (wish.whole ? group().filter(blank) : field ? [field] : []).slice(0, 500);
   const text = (x: string | null | undefined, most = 200) => (x ?? '').replace(/\s+/g, ' ').trim().slice(0, most);
   if (wish.do === 'read') {
     return all.map((e, i): Field => {
@@ -82,6 +117,9 @@ export async function formWork(wish: FormWish): Promise<unknown> {
     g.beginPath(); g.ellipse(320, 430, 160, 130, 0, 0, 7); g.fill();
     return new File([await c.convertToBlob({ type: 'image/png' })], f.name, { type: 'image/png' });
   };
+  // The one field that is left to repeat a password repeats the one that is there
+  const secrets = wish.whole ? group().filter((x) => (x as HTMLInputElement).type === 'password') as HTMLInputElement[] : [];
+  const known = secrets.filter((x) => !x.value).length === 1 ? secrets.findLast((x) => x.value)?.value : undefined;
   let count = 0;
   const was = document.activeElement as El | null;
   for (const a of wish.answers) {
@@ -106,7 +144,7 @@ export async function formWork(wish: FormWish): Promise<unknown> {
       document.execCommand('insertText', false, a.value);
     } else {
       tell(e, 'focus', 'focusin');
-      set(e, 'value', a.value);
+      set(e, 'value', x.type === 'password' && known ? known : a.value);
       tell(e, 'input', 'change', 'blur', 'focusout');
     }
     count++;
