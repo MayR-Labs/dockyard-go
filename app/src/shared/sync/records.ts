@@ -116,7 +116,7 @@ const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.
 export const NEWER: Record<string, Fields> = {
   profile: { 'look.tidy': true },
   workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
-  bill: { client: '', sale: false },
+  bill: { client: '', sale: false, mailed: null },
   brand: { currency: '' },
   me: { clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
 };

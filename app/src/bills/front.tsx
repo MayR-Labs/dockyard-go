@@ -37,13 +37,13 @@ function Logo({ b, set, say }: { b: Brand; set: (x: Partial<Brand>) => void; say
   );
 }
 
-const STEPS = ['name', 'reach', 'pay', 'sync'] as const;
+const STEPS = ['name', 'reach', 'pay', 'sync', 'mail'] as const;
 /** A new business, one question after the other. Nothing is kept before the end */
-export function Begin({ first, synced, done, stop, go, say }: { first: boolean; synced: boolean; done: (b: Brand) => void; stop: (() => void) | null; go: () => void; say: (x: string) => void }) {
+export function Begin({ first, synced, mails, done, stop, say }: { first: boolean; synced: boolean; /** Email is set up */ mails: boolean; /** And what they want to set up after it */ done: (b: Brand, after?: 'sync' | 'mail') => void; stop: (() => void) | null; say: (x: string) => void }) {
   const [b, setB] = useState<Brand>({ id: '', name: '', lines: '', email: '', phone: '', web: '', taxId: '', logo: '', pay: '', currency: guessed(), at: Date.now() });
   const [i, setI] = useState(0);
   const set = (x: Partial<Brand>) => setB({ ...b, ...x });
-  const steps = STEPS.filter((x) => x !== 'sync' || !synced);
+  const steps = STEPS.filter((x) => (x !== 'sync' || !synced) && (x !== 'mail' || !mails));
   const step = steps[i]!;
   const next = () => (i + 1 < steps.length ? setI(i + 1) : done(b));
   const back = <button type="button" class="calm" onClick={() => setI(i - 1)}>Back</button>;
@@ -69,11 +69,16 @@ export function Begin({ first, synced, done, stop, go, say }: { first: boolean; 
           <p>It stands at the bottom of an invoice until it is paid. Dockyard takes no payments itself.</p>
           <Field label="How to pay you"><textarea class="in_" rows={4} maxLength={1000} placeholder={'The bank, the name on the account\nand its number, or a link'} value={b.pay} onInput={(e) => set({ pay: e.currentTarget.value })} /></Field>
           <div class="row">{back}<button class="main">{i + 1 < steps.length ? 'Next' : 'Begin'}</button></div>
-        </> : <>
+        </> : step === 'sync' ? <>
           <h1>Don’t lose it with your computer</h1>
           <p>All of this is on this computer only. With sync it is in a database of your own too, locked with your password.</p>
           <ul class="points_"><li>A computer that is lost or broken takes nothing with it.</li><li>The same business on all your computers.</li><li>Nobody else can read it, not even whoever runs the database. There are good ones at no cost.</li></ul>
-          <div class="row">{back}<button type="button" class="calm" onClick={next}>Maybe later</button><button type="button" class="main" onClick={() => { done(b); go(); }}>Set up sync</button></div>
+          <div class="row">{back}<button type="button" class="calm" onClick={next}>Maybe later</button><button type="button" class="main" onClick={() => done(b, 'sync')}>Set up sync</button></div>
+        </> : <>
+          <h1>Send invoices from here?</h1>
+          <p>Connect the email that you have, once, and an invoice goes to your customer with two clicks.</p>
+          <ul class="points_"><li>From your own address, with the PDF on it. Customers see you, and not us.</li><li>You see and change each message before it goes.</li><li>It works with Gmail, with an address of your own domain, and with Resend. Dockyard shows you how, step by step.</li></ul>
+          <div class="row">{back}<button type="button" class="calm" onClick={() => done(b)}>Maybe later</button><button type="button" class="main" onClick={() => done(b, 'mail')}>Set up email</button></div>
         </>}
       </form>
     </main>
@@ -82,7 +87,7 @@ export function Begin({ first, synced, done, stop, go, say }: { first: boolean; 
 
 const monthName = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 /** How it is going: who owes what, what is running low, and what is left at the end of the month */
-export function Front({ s, brand, open, show, synced, asked, later, go }: Does & { brand: Brand; show: (where: 'clients' | 'goods' | 'costs' | 'bills', id: string | null) => void; synced: boolean; /** They said maybe later */ asked: boolean; later: () => void; go: () => void }) {
+export function Front({ s, brand, open, show, asks, later, go }: Does & { brand: Brand; show: (where: 'clients' | 'goods' | 'costs' | 'bills', id: string | null) => void; /** What isn't set up, and what they didn't say no to */ asks: 'sync' | 'mail' | null; later: (x: 'sync' | 'mail') => void; go: (x: 'sync' | 'mail') => void }) {
   const now = today();
   const coins = coinsOf(s, brand.currency || s.bills.at(-1)?.currency || 'USD');
   const [picked, setCoin] = useState(coins[0]!);
@@ -95,14 +100,14 @@ export function Front({ s, brand, open, show, synced, asked, later, go }: Does &
   const add = (k: 'much' | 'late') => mine.reduce((n, d) => n + d[k], 0);
   const most = Math.max(1, ...by.flatMap((m) => [m.came, m.went]));
   const m = (n: number) => moneyText(n, coin);
-  const late = s.bills.filter((b) => isLate(b, now)).length;
+  const late = all.flatMap((d) => d.bills).filter((b) => isLate(b, now)).length;
   const begin = (kind: 'invoice' | 'receipt') => { const b = newBill(s.bills, brand.id, now, kind, Date.now(), brand.currency); open(kind === 'receipt' ? { ...b, state: 'paid' } : b); };
   return (
     <main class="front_">
       <div class="wide">
         <div class="head_"><h1>{brand.name || 'Your business'}</h1>{coins.length > 1 && <select class="in_" aria-label="Currency" value={coin} onChange={(e) => setCoin(e.currentTarget.value)}>{coins.map((c) => <option key={c} value={c}>{c}</option>)}</select>}</div>
         <div class="acts_"><button class="main" onClick={() => begin('invoice')}><Glyph d="M9 3.500v11M3.500 9h11" />New invoice</button><button class="calm" onClick={() => begin('receipt')}>Record a sale</button><button class="calm" onClick={() => show('costs', 'new')}>Add an expense</button></div>
-        {!synced && !asked && <div class="hint_" role="note"><p><b>It is only on this computer.</b> With sync it is safe in a database of your own, and on your other computers.</p><button class="calm" onClick={later}>Not now</button><button class="main" onClick={go}>Set up sync</button></div>}
+        {asks && <div class="offer_" role="note"><p>{asks === 'sync' ? <><b>It is only on this computer.</b> With sync it is safe in a database of your own, and on your other computers.</> : <><b>Send invoices from here.</b> Connect your own email, and they go to your customers with two clicks.</>}</p><button class="calm" onClick={() => later(asks)}>Not now</button><button class="main" onClick={() => go(asks)}>{asks === 'sync' ? 'Set up sync' : 'Set up email'}</button></div>}
         <div class="tiles_">
           <div><small>To come</small><b>{m(add('much'))}</b></div>
           <div class={add('late') ? 'late_' : ''}><small>Late</small><b>{m(add('late'))}</b></div>

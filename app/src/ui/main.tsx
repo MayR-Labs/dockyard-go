@@ -17,6 +17,7 @@ import { ring } from './sounds.ts';
 import { BarPanel, inUse, Pins } from './bar.tsx';
 import { ToolMenu, ToolPane } from './tools.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
+import { MailPanel } from './mail.tsx';
 import { needsYou, SyncPanel } from './sync.tsx';
 import { AdsPanel } from './ads.tsx';
 import { LinkPanel, LinksPanel } from './links.tsx';
@@ -55,7 +56,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'pass' | 'manage' | 'you' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string } | { tool: string };
 
-type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'tasks' | 'later' | 'games' | 'timer' | 'count' | 'shot' | 'qr' | 'calc' | 'convert' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
+type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'games' | 'timer' | 'count' | 'shot' | 'qr' | 'calc' | 'convert' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { jots: string | null } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -382,6 +383,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
       {(over === 'backup' || over === 'weekly') && <Backup key={over} v={v} first={over === 'weekly' ? 'weekly' : 'make'} close={close} say={setToast} kept={v.pass.count} />}
       {over === 'sync' && <SyncPanel v={v} close={close} say={setToast} />}
+      {over === 'mail' && <MailPanel v={v} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
       {over === 'more' && <More locks={v.lock.on} dev={v.dev} news={v.news} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} shoot={shoot} close={close} show={(o) => setOver(o)} go={(x) => { close(); setScreen(x); }} />}

@@ -15,4 +15,4 @@ A quote becomes an invoice, and an invoice gets its receipt, with one click. If 
 
 They are kept on your computer, not encrypted, as your notes are. With [sync](sync.md) they go to your other computers, locked like all the rest, and a [backup](backup.md) has them too.
 
-Dockyard doesn't send invoices and doesn't take payments. Rules for invoices differ from country to country, so check what has to be on yours.
+With your own email connected, an invoice goes to your customer [from Dockyard](email.md). It takes no payments. Rules for invoices differ from country to country, so check what has to be on yours.

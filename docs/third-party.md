@@ -30,6 +30,7 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) | MIT, Copyright (c) 2018-2026 Phishing.Database contributors | Which sites Dockyard warns about. Our repository makes a short list of it every night, and Dockyard fetches that |
 | [Majestic Million](https://majestic.com/reports/majestic-million) | CC BY 3.0 | The sites that most others link to, which are never on that list as a whole. It isn’t in Dockyard, only used to make the list |
 | [Open-Meteo](https://open-meteo.com) | CC BY 4.0 | The weather on Home, for a place that you choose. Dockyard asks for it over the internet, and only then |
+| [Nodemailer](https://nodemailer.com) | MIT-0 | Sends your email to the server of your provider |
 | [Exchange Rate API](https://www.exchangerate-api.com) | Free with its name shown | The exchange rates of the calculator and the converter. Dockyard asks for all of them at once, at most once a day, and only when you open Currency in one of them |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |
 | [ENABLE word list](https://github.com/dolph/dictionary) | Public domain | Which words the game Five Letters knows |

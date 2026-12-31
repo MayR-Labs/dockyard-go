@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -157,6 +157,11 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="k1" a="#c4b5fd" b="#6d28d9" /><G id="k2" a="#fff" b="#eee7ff" up /><G id="k3" a="#4ade80" b="#0f8a57" up /><Ground r={22} />
     <rect x="6" y="9" width="47" height="42" rx="9" fill={on('k1')} /><Shine d="M15 10.200h29" /><rect x="11" y="14" width="37" height="32" rx="5" fill={on('k2')} /><circle cx="21" cy="23" r="4" fill="#ffb648" /><path d="m11 42 11-12 8 8 6-6 12 11a5 5 0 0 1-5 3H16a5 5 0 0 1-5-4z" fill={on('k3')} />
     <path d="M60 60H47M60 60V47M60 60 47.500 47.500" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M59 59H48.500M59 59V48.500M59 59 48 48" stroke="#4c1d95" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  </>,
+  mail: <>
+    <G id="m1" a="#fff" b="#dbe7f3" up /><G id="m2" a="#38bdf8" b="#1d4ed8" /><G id="m3" a="#fb7185" b="#be123c" /><Ground r={22} />
+    <rect x="5" y="13" width="54" height="40" rx="8" fill={on('m2')} /><path d="M9 19a4 4 0 0 1 4-4h38a4 4 0 0 1 4 4L32 38z" fill={on('m1')} stroke="#a9bed3" stroke-width="1.200" stroke-linejoin="round" /><path d="M7 50 25 33M57 50 39 33" stroke="#fff" stroke-opacity=".6" stroke-width="2.400" stroke-linecap="round" />
+    <circle cx="50" cy="16" r="9" fill={on('m3')} /><path d="M50 20.500v-9M46.500 15l3.500-3.500 3.500 3.500" fill="none" stroke="#fff" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" />
   </>,
   bills: <>
     <G id="n1" a="#fff" b="#e4ebf2" up /><G id="n2" a="#38bdf8" b="#0b5f78" /><G id="n3" a="#4ade80" b="#0f8a57" /><Ground r={19} />

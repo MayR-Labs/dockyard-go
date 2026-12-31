@@ -3,6 +3,7 @@ import path from 'node:path';
 import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
 import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
+import { Mail } from './mail.ts';
 import { shopOf } from '../shared/shop.ts';
 import { Fresh } from './fresh.ts';
 import { dayNumber, hereToday, idles, tidied } from '../shared/bar.ts';
@@ -62,6 +63,7 @@ export class Dockyard {
   readonly asks = new Asks(this);
   readonly locks: Locks;
   readonly weekly: Weekly;
+  readonly mail: Mail;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
   readonly #calls = new Set<number>();
@@ -96,6 +98,7 @@ export class Dockyard {
     this.tabs.load();
     this.counter.load();
     this.weekly = new Weekly(this, dir);
+    this.mail = new Mail(dir, () => this.state);
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
   }
@@ -609,7 +612,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

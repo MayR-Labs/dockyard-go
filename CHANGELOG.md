@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows
 - **A new profile is set up step by step**, in a window of its own: a name and a picture, colours, the first apps and a lock. Nothing is kept until you are done. [Profiles](docs/profiles.md).
 - **A screen to manage your profiles**, and one for **you and your connections**, with what belongs to you and not to one profile.
 - **Business**, in place of the invoice maker: customers, products with their stock, payments in parts, expenses, and a page with who owes you what, what is running low and what is left each month. Your invoices are in it already. It belongs to you, so all your profiles have it, and you can have several. [Your business](docs/business.md).
+- **Send invoices, PDFs, pictures and documents by email**, from your own address: Gmail, your own domain, Resend or any SMTP server. Dockyard shows you how to set it up, sends you a test first, and you see each message before it goes. [Email](docs/email.md).
 - **Two invoices with the same number** are noticed, with a button to give one the next.
 - **Several PDFs at once**, beside each other in one window. So can Image tools, the data viewer, the SEO audit and the link preview.
 - **A dot under each tool that is open**, in the top bar. It is there until you close the tool, also if you never put it in the bar. Right-click it to close it or move it.

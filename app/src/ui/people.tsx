@@ -77,6 +77,7 @@ export function YouScreen({ v, run, close }: { v: View; run: (c: Command) => voi
       <p class="lead">Services of your own that Dockyard works with. MLabs has no part in them, and never sees what goes through them.</p>
       <div class="ties_">
         <Tie art="convert" name="Database, for sync" on={synced} word={synced ? 'Manage' : 'Connect'} text={synced ? `${sync.kind ? KINDS[sync.kind] : 'Database'}${sync.place ? ` at ${sync.place}` : ''}. ${TITLES[sync.state]}` : 'The same Dockyard on all your computers, through a database that is yours'} go={() => run('sync')} />
+        {!v.off.includes('bills') && <Tie art="mail" name="Email" on={v.mail.senders.length > 0} word={v.mail.senders.length ? 'Manage' : 'Connect'} text={v.mail.senders.length ? v.mail.senders.map((x) => x.from).join(', ') : 'Send invoices, PDFs and pictures from your own address'} go={() => run('mail')} />}
       </div>
       <h2>Safe keeping</h2>
       <div class="ties_">

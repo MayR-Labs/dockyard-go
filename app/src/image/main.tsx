@@ -1,7 +1,9 @@
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { bytesText, type Crop, formatOf, type Hidden, type ImageKind, type ImageLook, isSame, kindOf, lookInto, NEW_OWN, newName, type Own, planOf, READY, type Ready as ReadySize, readImageLook, SHAPES, strip } from '../shared/images.ts';
+import { MOST_MAIL } from '../shared/mail.ts';
 import { newId } from '../shared/read.ts';
+import { type FileOut, LetterBox } from '../pdf/letter.tsx';
 import { Field, Glyph, NumberIn, Pick, useKit, useSays, varsOf } from '../pdf/room.tsx';
 
 const { image: bridge, docs } = window as unknown as { image: { save(files: { name: string; data: Uint8Array }[]): Promise<string>; copy(png: Uint8Array): Promise<void>; /** What was open in a page */ wanted(): Promise<{ name: string; type: string; data: Uint8Array<ArrayBuffer> }[]> }; docs: { on(run: (what: string) => void): void } };
@@ -133,17 +135,26 @@ function Tools() {
     }, 180);
     return () => { gone = true; clearTimeout(t); };
   }, [l, all, one?.id]);
+  const [letter, setLetter] = useState<FileOut[] | null>(null);
   if (!ready || !l) return null;
 
   const own = (o: One, x: Partial<Own>) => setAll((y) => y.map((z) => (z.id === o.id ? { ...z, own: { ...z.own, ...x } } : z)));
   const drop = (o: One) => { URL.revokeObjectURL(o.url); if (made[o.id]) URL.revokeObjectURL(made[o.id]!.url); setAll((x) => x.filter((y) => y.id !== o.id)); setMade(({ [o.id]: _, ...rest }) => rest); if (one === o) setAt(null); };
+  const outOf = async (list: One[]) => {
+    const taken = new Set<string>();
+    const out: FileOut[] = [];
+    for (const o of list) { const m = made[o.id]?.key === keyOf(o, l) ? made[o.id]! : await make(o, l); out.push({ name: newName(o.name, m.format, taken), data: m.data }); }
+    return out;
+  };
+  const mail = async () => {
+    setBusy('One moment');
+    try { setLetter(await outOf(all)); } catch (e) { console.error(e); say({ text: 'That didn’t work. Try it again.' }); }
+    setBusy('');
+  };
   const save = async (list: One[]) => {
     setBusy('Saving');
     try {
-      const taken = new Set<string>();
-      const out: { name: string; data: Uint8Array }[] = [];
-      for (const o of list) { const m = made[o.id]?.key === keyOf(o, l) ? made[o.id]! : await make(o, l); out.push({ name: newName(o.name, m.format, taken), data: m.data }); }
-      const name = await bridge.save(out);
+      const name = await bridge.save(await outOf(list));
       say({ text: `${list.length > 1 ? `${list.length} pictures are` : 'It is'} in your Downloads as ${name}`, file: true });
     } catch (e) { console.error(e); say({ text: 'It couldn’t be saved. Is the disk full?' }); }
     setBusy('');
@@ -191,6 +202,7 @@ function Tools() {
                 <button class="tool" disabled={!fresh} onClick={() => void copy()}><Glyph d="M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3" /><span>Copy</span></button>
                 <span class="grow" />
                 {all.length > 1 && <button class="calm" disabled={Boolean(busy)} onClick={() => void save([one])}>Save this one</button>}
+                <button class="icon" aria-label="Send by email" title={all.length > MOST_MAIL.files ? `${MOST_MAIL.files} pictures at most go with one email` : 'Send by email'} disabled={Boolean(busy) || all.length > MOST_MAIL.files} onClick={() => void mail()}><Glyph d="M2.500 4.500h13v9.500h-13zM2.500 5l6.500 5 6.500-5" /></button>
                 <button class="main" disabled={Boolean(busy)} onClick={() => void save(all)}>{busy || (all.length > 1 ? `Save all ${all.length}` : 'Save it')}</button>
               </div>
             </div>
@@ -218,6 +230,7 @@ function Tools() {
           </aside>
         </div>
       )}
+      {letter && <LetterBox start={{ to: [], subject: letter.length > 1 ? 'Pictures' : letter[0]!.name.replace(/\.\w+$/, ''), text: `Hello,\n\nHere ${letter.length > 1 ? 'are the pictures' : 'is the picture'}.\n\nBest wishes` }} files={letter} close={() => setLetter(null)} sent={(to) => { setLetter(null); say({ text: `On the way to ${to}` }); }} />}
       {says}
     </div>
   );

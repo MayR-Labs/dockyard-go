@@ -10,7 +10,7 @@ import { BillPaper } from './paper.tsx';
 import { CROSS, Currency, type Does, PLUS, Plus, today } from './parts.tsx';
 
 type Tab = 'on' | 'look';
-export interface Paper { pdf(b: Bill): Promise<void>; print(): void; busy: boolean }
+export interface Paper { pdf(b: Bill): Promise<void>; print(): void; /** Shows the email that would go */ mail(b: Bill): void; busy: boolean }
 
 export function Invoices({ s, all, brand, put, drop, say, open, at, choose, paper, business }: Does & { /** Of every business, for the choice of which it is from */ all: Shop; brand: Brand; at: string | null; choose: (id: string | null) => void; paper: Paper; business: () => void }) {
   const [tab, setTab] = useState<Tab>('on');
@@ -58,8 +58,9 @@ export function Invoices({ s, all, brand, put, drop, say, open, at, choose, pape
       </main>
       {b && ready && (
         <aside aria-label="Change it">
-          <div class="does_"><button class="main" disabled={paper.busy} onClick={() => void paper.pdf(b)}>{paper.busy ? 'One moment' : 'Save as PDF'}</button><button class="icon" aria-label="Print it" title="Print it" onClick={paper.print}><Glyph d="M5 7V2.500h8V7M5 13H2.500V7h13v6H13M5 10.500h8v5H5z" /></button><button class="icon" aria-label="Make a copy" title="Make a copy" onClick={() => open(again(b, s.bills, now))}><Glyph d="M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3" /></button><button class="icon" aria-label="Delete it" title="Delete it" onClick={() => setSure(b.id)}><Glyph d="M3 5h12M7 5V3h4v2M4.500 5l.7 10h7.600l.7-10" /></button></div>
+          <div class="does_"><button class="main" disabled={paper.busy} onClick={() => void paper.pdf(b)}>{paper.busy ? 'One moment' : 'Save as PDF'}</button><button class="icon" aria-label="Send it by email" title="Send it by email" disabled={paper.busy} onClick={() => paper.mail(b)}><Glyph d="M2.500 4.500h13v9.500h-13zM2.500 5l6.500 5 6.500-5" /></button><button class="icon" aria-label="Print it" title="Print it" onClick={paper.print}><Glyph d="M5 7V2.500h8V7M5 13H2.500V7h13v6H13M5 10.500h8v5H5z" /></button><button class="icon" aria-label="Make a copy" title="Make a copy" onClick={() => open(again(b, s.bills, now))}><Glyph d="M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3" /></button><button class="icon" aria-label="Delete it" title="Delete it" onClick={() => setSure(b.id)}><Glyph d="M3 5h12M7 5V3h4v2M4.500 5l.7 10h7.600l.7-10" /></button></div>
           {sure === b.id && <div class="sure_" role="alert"><p>Delete {b.number || 'it'}? It is gone here and on your other computers{paysOf(s.pays, b.id).length ? ', with its payments' : ''}.</p><div class="row"><button class="calm" onClick={() => setSure(null)}>Cancel</button><button class="main" onClick={() => void drop('bills', b.id).then(() => { choose(null); setSure(null); })}>Delete it</button></div></div>}
+          {b.mailed && <p class="mailed_">Sent to {b.mailed.to} on {new Date(b.mailed.at).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Your provider took it. Whether it arrived, only they know.</p>}
           <Choose<Tab> label="What to change" value={tab} options={[['on', 'What’s on it'], ['look', 'Look']]} set={setTab} />
           {tab === 'on' ? <On key={b.id} b={b} s={s} set={set} put={put} drop={drop} say={say} open={open} brands={all.brands} />
             : <Look b={ready} brand={brand} look={look} business={business} />}

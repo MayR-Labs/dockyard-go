@@ -69,7 +69,7 @@ await step('an invoice is written, adds up, and is a PDF with words in it', asyn
   await fill('How to pay you', 'First Bank\n0123456789');
   await click('Next');
   await says('Don’t lose it');
-  await click('Maybe later');
+  for (const _ of [1, 2]) await click('Maybe later');
   await click('New invoice');
   await until(() => ui.run(`Boolean(document.querySelector('.sheet_ .logo'))`), 'the logo on the paper');
   await fill('Name', 'Ada Obi');

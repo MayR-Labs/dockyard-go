@@ -10,6 +10,10 @@ A business belongs to you and not to one [profile](profiles.md), so it is there 
 - **Products**: what you sell, for how much, and how many there are.
 - **Expenses**: what you spent, when, and on what.
 
+## Sending them
+
+Connect the email that you have, and an invoice or a receipt goes to your customer with two clicks, from your own address. You see the message first. [How to set it up](email.md).
+
 ## Payments
 
 **Record a payment** on an invoice, all of it or a part. Each payment is kept by itself, with its day and how it was paid. The invoice says what is still due, and is marked as paid with the last one. If you mark it as paid yourself, what was missing is written down as a payment of today.

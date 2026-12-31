@@ -6,6 +6,7 @@ import { type Ink, MOST_PHOTO } from '../shared/signs.ts';
 import { put, useSort } from '../ui/sort.ts';
 import { bake } from './bake.ts';
 import { Drawn, even, Hold, isPlaced, type Look, lookOf, newShape, pictured, place, restyled, sizeOf, Styles, useFaces, Writing } from './items.tsx';
+import { type FileOut, LetterBox } from './letter.tsx';
 import { KeepSign, Sign } from './signs.tsx';
 import { type Doc, Locked, openPdf, Paper } from './paper.tsx';
 import { type ImageItem, inkBox, type InkItem, type Item, LINE, type PageState, plan, type Point, scaled, shifted, straight, type TextItem, turned, unturn } from './model.ts';
@@ -353,15 +354,27 @@ function Editor() {
     add(here, { id: newId(), kind: 'ink', strokes: at, width: 1.6, color: '#14233b', marker: false } satisfies InkItem);
   };
 
+  /** All of it as one file, with what was changed */
+  const whole = async (): Promise<Uint8Array> => {
+    const parts = plan(pages, docs.current.map((d) => d.sizes.length));
+    const base = parts?.[0]?.doc ?? 0;
+    const data = parts ? await docs.current[base]!.pdf.extractPages(parts.map((t) => ({ document: t.doc === base ? null : docs.current[t.doc]!.data.slice(), includePages: t.pages, pageIndices: t.to }))) : docs.current[0]!.data;
+    return bake(data, pages.map((p) => ({ items: p.items.filter((i) => i.kind !== 'text' || i.text.trim()), turn: p.turn, view: docs.current[p.doc]!.sizes[p.n]!.view })), pictured);
+  };
+  const [letter, setLetter] = useState<FileOut[] | null>(null);
+  const mail = async () => {
+    if (!pages.length || busy) return;
+    stopWriting(null);
+    setBusy('One moment');
+    try { const file = docs.current[0]!.name.replace(/\.pdf$/i, ''); setLetter([{ name: `${file}.pdf`, data: new Uint8Array(await whole()) }]); } catch (e) { console.error(e); say({ text: 'That didn’t work. Is the file protected?' }); }
+    setBusy('');
+  };
   const save = async () => {
     if (!pages.length || busy) return;
     stopWriting(null);
     setBusy('Saving a copy');
     try {
-      const parts = plan(pages, docs.current.map((d) => d.sizes.length));
-      const base = parts?.[0]?.doc ?? 0;
-      const data = parts ? await docs.current[base]!.pdf.extractPages(parts.map((t) => ({ document: t.doc === base ? null : docs.current[t.doc]!.data.slice(), includePages: t.pages, pageIndices: t.to }))) : docs.current[0]!.data;
-      const made = await bake(data, pages.map((p) => ({ items: p.items.filter((i) => i.kind !== 'text' || i.text.trim()), turn: p.turn, view: docs.current[p.doc]!.sizes[p.n]!.view })), pictured);
+      const made = await whole();
       const name = await bridge.save(docs.current[0]!.name, made);
       clean.current = pages;
       void bridge.dirty(false);
@@ -413,6 +426,7 @@ function Editor() {
   const toolButton = (t: Tool, name: string, key: string) => <button key={t} class={`tool ${tool === t ? 'on' : ''}`} aria-pressed={tool === t} title={`${name} (${key})`} onClick={() => choose(t)}><Icon name={t} /><span>{name}</span></button>;
   return (
     <div class={`editor ${ready.dark ? 'dark' : ''}`} style={vars} onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const all = [...(e.dataTransfer?.files ?? [])]; const image = all.find((f) => f.type.startsWith('image/')); if (image && pages.length) void picture(image); else void take(all.filter((f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'))); }}>
+      {letter && <LetterBox start={{ to: [], subject: letter[0]!.name.replace(/\.pdf$/, ''), text: 'Hello,\n\nHere is the document.\n\nBest wishes' }} files={letter} close={() => setLetter(null)} sent={(to) => { setLetter(null); say({ text: `It is on its way to ${to}` }); }} />}
       <input ref={files} type="file" id="pdf-file" class="gone" tabIndex={-1} aria-hidden="true" accept="application/pdf,.pdf" multiple onChange={(e) => { const all = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; void take(all); }} />
       <input ref={pictures} type="file" id="picture-file" class="gone" tabIndex={-1} aria-hidden="true" accept="image/png,image/jpeg,image/webp,image/gif" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; const sign = signs.current; signs.current = false; if (f) { setAsks(null); void picture(f, sign); } }} />
       {!pages.length ? (
@@ -437,6 +451,7 @@ function Editor() {
             <button class="icon" aria-label="Smaller" title={`Smaller ${mod}-`} onClick={() => zoomBy(1 / 1.2)}><Icon name="minus" /></button>
             <button class="zoom" aria-label="As wide as the window" title={`As wide as the window ${mod}0`} onClick={() => setZoom(null)}>{Math.round(scale * 100)}%</button>
             <button class="icon" aria-label="Larger" title={`Larger ${mod}+`} onClick={() => zoomBy(1.2)}><Icon name="plus" /></button>
+            <button class="icon" aria-label="Send it by email" title="Send it by email" disabled={Boolean(busy)} onClick={() => void mail()}><svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2.500 4.500h13v9.500h-13zM2.500 5l6.500 5 6.500-5" /></svg></button>
             <button class="main" disabled={Boolean(busy)} title={`${mod}S`} onClick={() => void save()}>{busy || 'Save a copy'}</button>
           </header>
           <div class="under">

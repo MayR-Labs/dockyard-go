@@ -2,6 +2,7 @@ import { type ComponentChildren, render } from 'preact';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Doc, docName, type DocStyle, fileBase, merged, MOST, type Pic, readStyle, slim } from '../shared/docs.ts';
 import { newId } from '../shared/read.ts';
+import { type FileOut, LetterBox, paperOf } from '../pdf/letter.tsx';
 import type { Command, Editor } from './commands.ts';
 import { LookPanel } from './look.tsx';
 import { finished, inspect, knowPictures, splitFront, withPictures } from './md.ts';
@@ -234,8 +235,10 @@ function App() {
   const saved = (file: string) => ({ text: `Saved in your Downloads as ${file}.`, file: true });
   const base = () => fileBase(docName(now.current!));
   const paper = () => does(() => onPages(async () => { say(null); await kept.paper(); return null; }));
+  const [letter, setLetter] = useState<FileOut[] | null>(null);
   const OUT: [string, string, () => Promise<unknown>][] = [
     ['PDF', 'With real text, links and contents', () => does(() => onPages(async () => saved(await kept.pdf(base()))))],
+    ['Email', 'As a PDF, from your own address', () => does(() => onPages(async () => { setLetter(await paperOf(base())); return null; }))],
     ['Web page', 'One HTML file with everything in it', () => does(async () => saved(await kept.file('html', base(), await makeFile(source()))))],
     ['Markdown', 'The source, with its pictures', () => does(async () => saved(await kept.file('md', base(), withPictures(source().text))))],
     ['Copy as text with its form', 'For a mail or a word processor', () => does(async () => { const s = source(); await kept.copy(await finished(s.text), s.text); return { text: 'Copied.' }; })],
@@ -286,6 +289,7 @@ function App() {
         {look && doc && <LookPanel style={style} change={(s) => change({ style: slim({ ...readStyle(now.current?.style), ...s }) })} picture={picture} close={() => setLook(false)} />}
       </div>
       {seen && <footer>{seen.words === 1 ? '1 word' : `${seen.words.toLocaleString()} words`}<span>{saving ? 'Saving…' : 'Saved'}</span></footer>}
+      {letter && <LetterBox start={{ to: [], subject: letter[0]!.name.replace(/\.pdf$/, ''), text: 'Hello,\n\nHere is the document.\n\nBest wishes' }} files={letter} close={() => setLetter(null)} sent={(to) => { setLetter(null); say({ text: `It is on its way to ${to}.` }); }} />}
       {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={() => void room.show()}>Show it</button>}{says.back && <button class="calm" onClick={async () => { const d = says.back!; say(null); await store(); put(await kept.save(d, null)); show(d); }}>Bring it back</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}>{ICON.close}</button></div>}
     </div>
   );

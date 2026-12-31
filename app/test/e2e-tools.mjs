@@ -31,12 +31,17 @@ await step('a newer Dockyard is told of, and that can be turned off', async () =
   await click('Done');
 });
 await step('every button of the bar opens what it says', async () => {
-  for (const [name, what] of [['Pomodoro', '.dial'], ['Tasks', '.panel .tasks'], ['Notes', '.float'], ['Typing Test', '.float'], ['Games', '.float'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['QR code', '.qr'], ['Calculator', '.calc'], ['Passwords', '.panel.pass_'], ['Layout', '.panel'], ['Theme', '.panel']]) {
+  for (const [name, what] of [['Pomodoro', '.dial'], ['Tasks', '.panel .tasks'], ['Notes', '.float'], ['Typing Test', '.float'], ['Games', '.float'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['QR code', '.qr'], ['Calculator', '.calc'], ['Layout', '.panel'], ['Theme', '.panel']]) {
     await click(name);
     await there(what).catch((e) => { throw new Error(`${name}: ${e.message}`); });
     await ui.key('Escape', 'Escape', 27);
-    await gone('.panel, .float');
+    await gone('.panel, .float').catch((e) => { throw new Error(`${name}: ${e.message}`); });
   }
+  // This one is a screen, which only its own button closes
+  await click('Passwords');
+  await there('.whole_ .panel.pass_');
+  await click('Close Passwords');
+  await gone('.whole_');
   await click('Home');
   await there('.home');
   await click('Home');

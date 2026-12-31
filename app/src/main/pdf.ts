@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, BaseWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents, WebContentsView } from 'electron';
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
+import { type Attached, MailTrouble } from './mail.ts';
 import { isShopKind, putIn, shopOf, takeOut } from '../shared/shop.ts';
 import { small } from '../shared/games/index.ts';
 import * as m from '../shared/model.ts';
@@ -196,10 +197,13 @@ export class Rooms {
       this.#to.store.save();
       return true;
     });
+    const printed = (o: Open) => {
+      o.view.setBackgroundColor('#ffffff'); // it is under the page on paper too
+      return o.view.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true, generateTaggedPDF: true, generateDocumentOutline: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+    };
     ipcMain.handle('docs:pdf', async (e, name: unknown) => {
       const o = of(e, 'docs', 'seo', 'bills');
-      o.view.setBackgroundColor('#ffffff'); // it is under the page on paper too
-      const made = await e.sender.printToPDF({ printBackground: true, preferCSSPageSize: true, generateTaggedPDF: true, generateDocumentOutline: true, margins: { top: 0, bottom: 0, left: 0, right: 0 } });
+      const made = await printed(o);
       o.saved = null;
       return keep(o, `${fileBase(String(name))}.pdf`, made);
     });
@@ -227,13 +231,26 @@ export class Rooms {
       of(e, 'seo', 'data');
       this.write(String(title), String(text));
     });
-    // ---------- the business ----------
-    const shop = () => ({ ...shopOf(state()), sync: this.#to.sync.on });
-    ipcMain.handle('bills:load', (e) => { of(e, 'bills'); return shop(); });
-    ipcMain.handle('bills:put', (e, kind: unknown, raw: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), { [kind]: putIn(state(), kind, raw) }); this.#to.store.save(); });
-    ipcMain.handle('bills:drop', (e, kind: unknown, id: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), takeOut(shopOf(state()), kind, String(id))); this.#to.store.save(); return shop(); });
+    // ---------- email ----------
+    const MAILS = ['bills', 'pdf', 'image', 'docs'] as const;
+    ipcMain.handle('mail:ready', (e, brand: unknown) => { of(e, ...MAILS); return this.#to.mail.ready(String(brand)); });
+    ipcMain.handle('mail:paper', async (e) => { const o = of(e, 'bills', 'docs'); return new Uint8Array(await printed(o)); });
+    ipcMain.handle('mail:send', (e, from: unknown, letter: unknown, raw: unknown) => {
+      of(e, ...MAILS);
+      return this.#to.mail.answer(() => {
+        const files = list(raw).map(rec).map((f) => ({ name: path.basename(String(f.name).replace(/[/\\:]/g, '-')), data: f.data }));
+        // Only what a tool makes: PDFs and pictures
+        if (files.some((f) => !(f.data instanceof Uint8Array) || !(f.name.endsWith('.pdf') ? Buffer.from(f.data.subarray(0, 5)).toString('latin1') === '%PDF-' : /\.(jpg|png|webp)$/.test(f.name) && ['jpeg', 'png', 'webp'].includes(kindOf(f.data) ?? '')))) throw new MailTrouble('That file can’t go with an email.');
+        return this.#to.mail.send(from, letter, files as Attached[]);
+      });
+    });
     /** What is set up in the window itself */
-    ipcMain.handle('bills:go', (e, where: unknown) => { const o = of(e, 'bills'); const w = this.#to.windows.get(o.profile); if (!w || where !== 'sync') return; if (o.own) w.show(); w.tell('command', where); });
+    ipcMain.handle('room:go', (e, where: unknown) => { const o = of(e, ...MAILS); const w = this.#to.windows.get(o.profile); if (!w || (where !== 'sync' && where !== 'mail')) return; if (o.own) w.show(); w.tell('command', where); });
+    // ---------- the business ----------
+    const shop = () => ({ ...shopOf(state()), sync: this.#to.sync.on, mail: this.#to.mail.view().senders.length > 0 });
+    ipcMain.handle('bills:load', (e) => { of(e, 'bills'); return shop(); });
+    ipcMain.handle('bills:put', (e, kind: unknown, raw: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), { [kind]: putIn(state(), kind, raw) }); this.#to.store.save(); if (kind === 'brands') this.#to.changed(); });
+    ipcMain.handle('bills:drop', (e, kind: unknown, id: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), takeOut(shopOf(state()), kind, String(id))); this.#to.store.save(); return shop(); });
     // ---------- pictures ----------
     ipcMain.handle('image:wanted', (e) => { of(e, 'image'); return this.#pictures.splice(0); });
     /** One goes to the Downloads. Many go into a folder of their own there */

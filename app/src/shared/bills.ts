@@ -26,6 +26,7 @@ export interface Bill {
   items: Line[]; currency: string; off: { is: 'percent' | 'amount'; n: number }; taxes: { name: string; rate: number }[]; delivery: number; paid: number;
   notes: string; look: BillLook; at: number;
   /** Among the customers, if it is one of them */ client: string; /** A receipt for something that was sold at once, without an invoice */ sale: boolean;
+  /** Where it was sent by email the last time, and when */ mailed: { to: string; at: number } | null;
 }
 export const MOST_BILLS = { bills: 3000, brands: 20, items: 200, taxes: 4, logo: 450_000 } as const;
 
@@ -55,7 +56,7 @@ export function readBill(raw: unknown): Bill {
     items: list(b.items).slice(0, MOST_BILLS.items).map(rec).map((x) => ({ id: id(x.id), text: words(x.text, 1000), qty: within(x.qty, -1e6, 1e6, 1), price: money(x.price), ...(isId(x.good) ? { good: x.good } : {}) })),
     currency: isCoin(b.currency) ? b.currency : 'USD', off: { is: off.is === 'amount' ? 'amount' : 'percent', n: Math.max(0, money(off.n)) },
     taxes: list(b.taxes).slice(0, MOST_BILLS.taxes).map(rec).map((x) => ({ name: words(x.name, 40), rate: within(x.rate, -100, 100, 0) })), delivery: money(b.delivery), paid: Math.max(0, money(b.paid)),
-    notes: words(b.notes, 2000), look: readBillLook(b.look), at: num(b.at, 0), client: isId(b.client) ? b.client : '', sale: b.sale === true,
+    notes: words(b.notes, 2000), look: readBillLook(b.look), at: num(b.at, 0), client: isId(b.client) ? b.client : '', sale: b.sale === true, mailed: typeof rec(b.mailed).to === 'string' && rec(b.mailed).to ? { to: words(rec(b.mailed).to, 1300), at: num(rec(b.mailed).at, 0) } : null,
   };
 }
 
@@ -108,7 +109,7 @@ export function newBill(all: Bill[], brand: string, today: string, kind: BillKin
   return readBill({ id: newId(), brand, kind, number: nextNumber(all, brand, kind), date: today, due: plusDays(today, Math.max(0, days)), items: [{ id: newId(), text: '', qty: 1, price: 0 }], currency: last?.currency ?? (currency || 'USD'), sale: kind === 'receipt', taxes: last?.taxes ?? [], notes: last?.notes ?? '', look: last?.look ?? {}, at: now });
 }
 /** The same work again, or a receipt for an invoice */
-export const again = (b: Bill, all: Bill[], today: string, kind = b.kind, now = Date.now()): Bill => ({ ...structuredClone(b), id: newId(), kind, number: nextNumber(all, b.brand, kind), state: kind === 'receipt' ? 'paid' : 'draft', date: today, due: kind === 'receipt' ? '' : newBill(all, b.brand, today).due, paid: 0, sale: false, look: { ...b.look, title: kind === b.kind ? b.look.title : '' }, at: now });
+export const again = (b: Bill, all: Bill[], today: string, kind = b.kind, now = Date.now()): Bill => ({ ...structuredClone(b), id: newId(), kind, number: nextNumber(all, b.brand, kind), state: kind === 'receipt' ? 'paid' : 'draft', date: today, due: kind === 'receipt' ? '' : newBill(all, b.brand, today).due, paid: 0, sale: false, mailed: null, look: { ...b.look, title: kind === b.kind ? b.look.title : '' }, at: now });
 export const isLate = (b: Bill, today: string): boolean => b.state === 'sent' && b.kind === 'invoice' && b.due !== '' && b.due < today;
 export const billName = (b: Bill): string => cleanName([b.look.title || BILL_KINDS[b.kind], b.number, b.to.name].filter(Boolean).join(' '), 'Invoice', 120);
 /** What is still to come, in each currency */

@@ -1363,3 +1363,6 @@ button.item > svg { flex: none; color: var(--ink2); }
 .first .picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 22px; max-height: max(130px, calc(100vh - 540px)); overflow-y: auto; padding: 4px; text-align: left; }
 .first .picks button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 12px; border-radius: 14px; background: color-mix(in srgb, var(--on) 12%, transparent); font-weight: 600; } .first .picks button:hover { background: color-mix(in srgb, var(--on) 22%, transparent); } .first .picks .cut { flex: 1; text-align: left; } .first .picks .on { background: var(--on); color: var(--off); }
 .first .panel.pin_ { width: min(460px, 100%); margin: 22px auto 0; text-align: left; } .first .panel .hint { color: var(--ink2); opacity: 1; }
+
+/* Email that Dockyard sends from */
+.mail_ .how_ { margin: 4px 0 14px; padding-left: 22px; line-height: 1.6; } .mail_ .how_ li { padding: 3px 0; } .mail_ .how_ a, .mail_ .hint a { color: var(--accentInk); text-decoration: underline; } .mail_ .pair_ { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 10px; margin: 0; } .mail_ .items { max-height: none; } .mail_ div.item b { overflow-wrap: anywhere; }

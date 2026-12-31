@@ -1,24 +1,27 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { type Bill, billName } from '../shared/bills.ts';
+import { billLetter } from '../shared/mail.ts';
 import { bool, newId, rec, str } from '../shared/read.ts';
 import { emptyShop, inBrand, putIn, type Shop, type ShopKind } from '../shared/shop.ts';
+import { type FileOut, LetterBox, paperOf } from '../pdf/letter.tsx';
 import { useKit, useSays, varsOf } from '../pdf/room.tsx';
 import { Begin, Business, Front } from './front.tsx';
 import { Invoices } from './invoices.tsx';
 import type { Does } from './parts.tsx';
 import { Clients, Costs, Goods } from './shop.tsx';
 
-type Loaded = Shop & { sync: boolean };
+type Loaded = Shop & { sync: boolean; mail: boolean };
 const w = window as unknown as {
-  bills: { load(): Promise<Loaded>; put(kind: ShopKind, x: unknown): Promise<void>; drop(kind: ShopKind, id: string): Promise<Loaded>; go(where: 'sync'): Promise<void> };
+  bills: { load(): Promise<Loaded>; put(kind: ShopKind, x: unknown): Promise<void>; drop(kind: ShopKind, id: string): Promise<Loaded> };
+  room: { go(where: 'sync' | 'mail'): Promise<void> };
   docs: { pdf(name: string): Promise<string>; paper(): Promise<void>; on(run: (what: string) => void): void };
   leave?: () => Promise<boolean>;
 };
 const PLACES = { front: 'Overview', bills: 'Invoices', clients: 'Customers', goods: 'Products', costs: 'Expenses', brand: 'Your business' } as const;
 type Place = keyof typeof PLACES;
 /** The business that was open last, and whether they want to hear of the sync again */
-const readKit = (raw: unknown) => { const k = rec(raw); return { brand: str(k.brand, ''), later: bool(k.later, false) }; };
+const readKit = (raw: unknown) => { const k = rec(raw); return { brand: str(k.brand, ''), later: bool(k.later, false), noMail: bool(k.noMail, false) }; };
 
 function Shopkeeper() {
   const [ready, kit, keep] = useKit(readKit);
@@ -32,7 +35,9 @@ function Shopkeeper() {
   const [says, say] = useSays();
   const waits = useRef(new Map<string, () => Promise<void>>());
   const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const take = ({ sync, ...x }: Loaded) => { setAll(x); setSynced(sync); };
+  const [mails, setMails] = useState(true);
+  const [letter, setLetter] = useState<{ b: Bill; files: FileOut[] } | null>(null);
+  const take = ({ sync, mail, ...x }: Loaded) => { setAll(x); setSynced(sync); setMails(mail); };
 
   const flush = async (): Promise<boolean> => {
     clearTimeout(later.current);
@@ -56,6 +61,13 @@ function Shopkeeper() {
     if (busy) return;
     setBusy(true);
     try { await flush(); const name = await w.docs.pdf(billName(b)); say({ text: `It is in your Downloads as ${name}`, file: true }); } catch (e) { console.error(e); say({ text: 'It couldn’t be saved. Is the disk full?' }); }
+    setBusy(false);
+  };
+
+  const mail = async (b: Bill) => {
+    if (busy) return;
+    setBusy(true);
+    try { await flush(); setLetter({ b, files: await paperOf(billName(b)) }); } catch (e) { console.error(e); say({ text: 'That didn’t work. Try it again.' }); }
     setBusy(false);
   };
 
@@ -84,7 +96,7 @@ function Shopkeeper() {
     if (where === 'goods') does.put('goods', { ...x, name: '', code: '', unit: '', price: 0, cost: 0, is: 'thing', low: 0 });
     setAt(x.id);
   };
-  const sync = () => void flush().then(() => w.bills.go('sync'));
+  const go = (where: 'sync' | 'mail') => void flush().then(() => w.room.go(where));
   const part = { ...does, at, choose: setAt };
   return (
     <div class={`editor bills ${ready.dark ? 'dark' : ''}`} style={varsOf(ready)}>
@@ -95,14 +107,20 @@ function Shopkeeper() {
         </header>
       )}
       <div class="under">
-        {!brand || adding ? <Begin key={String(adding)} first={!brand} synced={synced} say={does.say} go={sync} stop={brand ? () => setAdding(false) : null} done={(b) => { const id = newId(); does.put('brands', { ...b, id }); keep({ brand: id, ...(synced ? {} : { later: true }) }); setAdding(false); setPlace('front'); }} />
-          : place === 'front' ? <Front {...does} brand={brand} show={show} synced={synced} asked={kit.later} later={() => keep({ later: true })} go={sync} />
-          : place === 'bills' ? <Invoices {...part} all={all} brand={brand} paper={{ pdf, print, busy }} business={() => setPlace('brand')} />
+        {!brand || adding ? <Begin key={String(adding)} first={!brand} synced={synced} mails={mails} say={does.say} stop={brand ? () => setAdding(false) : null} done={(b, after) => { const id = newId(); does.put('brands', { ...b, id }); keep({ brand: id, ...(synced ? {} : { later: true }), ...(mails || after === 'sync' ? {} : { noMail: true }) }); setAdding(false); setPlace('front'); if (after) go(after); }} />
+          : place === 'front' ? <Front {...does} brand={brand} show={show} asks={!synced && !kit.later ? 'sync' : !mails && !kit.noMail ? 'mail' : null} later={(x) => keep(x === 'sync' ? { later: true } : { noMail: true })} go={go} />
+          : place === 'bills' ? <Invoices {...part} all={all} brand={brand} paper={{ pdf, print, mail: (b) => void mail(b), busy }} business={() => setPlace('brand')} />
           : place === 'clients' ? <Clients {...part} brand={brand} />
           : place === 'goods' ? <Goods {...part} brand={brand} />
           : place === 'costs' ? <Costs {...part} brand={brand} />
           : <Business {...does} s={all} brand={brand} another={() => setAdding(true)} />}
       </div>
+      {letter && <LetterBox start={billLetter(letter.b, brand!, all.pays)} files={letter.files} brand={letter.b.brand} close={() => setLetter(null)} sent={(to) => {
+        const b = all.bills.find((x) => x.id === letter.b.id) ?? letter.b;
+        does.put('bills', { ...b, state: b.state === 'draft' ? 'sent' : b.state, mailed: { to, at: Date.now() } });
+        setLetter(null);
+        say({ text: `It is on its way to ${to}` });
+      }} />}
       {says}
     </div>
   );

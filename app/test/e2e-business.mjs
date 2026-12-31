@@ -39,6 +39,8 @@ await step('the first visit sets the business up, and says what sync is good for
   await says('Don’t lose it with your computer');
   await ui.shot('business-sync');
   await click('Maybe later');
+  await says('Send invoices from here?');
+  await click('Maybe later');
   await says('Who owes you');
   await saved((s) => s.brands[0]?.name === 'Lampery' && s.brands[0].currency === 'NGN', 'the business');
   assert.ok(!(await text()).includes('It is only on this computer'), 'they said later, so it doesn’t ask at once again');
@@ -120,7 +122,7 @@ await step('expenses, a second business, and nothing of one in the other', async
   await click('Another business');
   await fill('What is it called?', 'Bakery');
   for (const _ of [1, 2, 3]) await click('Next');
-  await click('Maybe later');
+  for (const _ of [1, 2]) await click('Maybe later');
   await until(() => ui.run(`document.querySelector('.front_ h1')?.textContent === 'Bakery'`), 'the other one');
   assert.ok(!(await text()).includes('Solar lamp'));
   await tab('Your business');

@@ -798,6 +798,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     syncAgain: () => to.sync.answer(async () => { await to.sync.again(); return true; }),
     syncMove: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.move(String(url), trusted && String(trusted))),
     syncChange: (x: { computer?: string; ownLayout?: boolean; ask?: boolean }) => to.sync.change(x ?? {}),
+    mailTest: (raw: unknown, address: unknown) => to.mail.answer(() => to.mail.test(raw, address)),
+    mailKeep: (raw: unknown) => to.mail.answer(() => { to.mail.keep(raw); to.changed(); return true; }),
+    mailForget: (id: string) => to.mail.answer(() => { to.mail.forget(String(id)); to.changed(); return true; }),
     syncLeave: (wipe: boolean) => to.sync.answer(async () => {
       if (!(await (wipe === true ? sure('Delete your Dockyard from the database?', 'It can’t be brought back from there. Every computer keeps what it has now, and they no longer sync.', 'Delete it') : sure('Stop syncing on this computer?', 'Everything stays on this computer and in your database. You can connect again with the address and your password.', 'Stop syncing')))) return false;
       await to.sync.leave(wipe === true);
