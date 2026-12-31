@@ -2,7 +2,7 @@
 
 # Dockyard
 
-<sub>Made by [MLabs](https://opensource.mlabs.ng) · free and open source</sub>
+<sub>[dockyard.mlabs.ng](https://dockyard.mlabs.ng) · made by [MLabs](https://opensource.mlabs.ng) · free and open source</sub>
 
 **Dockyard** keeps your web apps in one window: Gmail twice, Slack, WhatsApp, GitHub and whatever else you use. Sign in once and all of them know you, keep a second account apart with an identity of its own, and let the ones you aren't using sleep.
 
