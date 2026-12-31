@@ -40,24 +40,31 @@ jobs:
           scoop uninstall dockyard
 
   script:
-    name: The script for Windows
+    name: The script, from ${{ matrix.shell }}
     runs-on: windows-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The PowerShell that everybody has, the Command Prompt, and the newer PowerShell
+        shell: [powershell, cmd, pwsh]
     env:
       DOCKYARD_AS_ADMIN: 1 # this machine's user is one
       DOCKYARD_NO_OPEN: 1
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     steps:
-      # The PowerShell that everybody has on Windows, and the line from the site
-      - name: Install
-        shell: powershell
-        run: |
-          Remove-Item Env:\SCOOP -ErrorAction SilentlyContinue
-          irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex
-          "$HOME\scoop\shims" >> $env:GITHUB_PATH
+      - name: Install, with the line from the site
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex"
+
+      # As a window that is opened afterwards has it
+      - name: Find the command
+        shell: pwsh
+        run: '"$HOME\scoop\shims" >> $env:GITHUB_PATH'
 
       - name: Check it
         run: dockyard doctor
 
       - name: Again, as for a newer version
-        shell: powershell
-        run: irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex"

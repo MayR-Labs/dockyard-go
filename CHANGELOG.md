@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **A signature from a photo can be kept** also if there was no paper that Dockyard could take away, such as a picture that is see-through already.
+
+### Changed
+
+- On Windows, the line that installs Dockyard is the same for PowerShell and the Command Prompt: `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex"`.
+- Kept photos of signatures are smaller, so that they are light for the sync.
+
+### Fixed
+
+- With a photo of a signature, “Keep it for next time” and the bin stuck out of the bar below the page.
+
+## [0.7.0] - 2026-12-31
+
+### Added
+
 - **Browser tabs.** Apps stay, and tabs pass. A link to another site opens in a tab under your apps, and not in another browser. `⌘L` goes to an address or searches the web, `⌘W` closes a tab and `⌘⇧T` brings it back. A page of a site that you have as an app opens with its login. Tabs that nobody looks at close after a day, or after a week, or never. “Keep as app” makes an app of one, and “Read later” puts it on your list. A private tab has none of your logins and leaves nothing behind. Links can go to your browser as before: that is under More → Browser tabs. [How it works](docs/tabs.md).
 - **`⌘K` finds what you wrote**: notes, tasks, pages to read later, documents, notifications and pages that you were on, in all workspaces of the profile.
 - **A lock for a profile**, with a PIN or a password. It locks when you press `⌥⌘X`, when nobody used it for a while, when the computer sleeps and when its window closes. A recovery key opens it if you forget the PIN. [What it protects, and what not](docs/lock.md).

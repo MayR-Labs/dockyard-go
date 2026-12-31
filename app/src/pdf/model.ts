@@ -9,7 +9,7 @@ export type Face = 'sans' | 'serif' | 'mono' | 'round' | 'hand';
 export interface Type { face?: Face; bold?: boolean; italic?: boolean; under?: boolean; strike?: boolean }
 export interface TextItem extends Any, Type { kind: 'text'; x: number; y: number; size: number; color: string; text: string; /** So that it was upright for whoever wrote it on a page that had been turned */ turn: Turn }
 export interface InkItem extends Any { kind: 'ink'; strokes: Point[][]; width: number; color: string; /** A marker: what is under it can still be read */ marker: boolean }
-export interface ImageItem extends Any { kind: 'image'; x: number; y: number; w: number; h: number; src: string; turn: Turn; /** With its paper taken away: how it was before, and how much was taken */ cut?: { from: string; how: number } }
+export interface ImageItem extends Any { kind: 'image'; x: number; y: number; w: number; h: number; src: string; turn: Turn; /** With its paper taken away: how it was before, and how much was taken */ cut?: { from: string; how: number }; /** It was brought as a signature, so it can be kept as one, also if there was no paper to take away */ sign?: true }
 export const SHAPES = { box: 'Rectangle', oval: 'Ellipse', triangle: 'Triangle', diamond: 'Diamond', line: 'Line', arrow: 'Arrow' } as const;
 export type Shape = keyof typeof SHAPES;
 /** From one corner to the other one. A line may go up or to the left, so w and h can be less than zero */

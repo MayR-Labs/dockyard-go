@@ -2,7 +2,7 @@ import { render } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { cutPaper, USUAL_CUT } from '../shared/ink.ts';
 import { newId } from '../shared/read.ts';
-import type { Ink } from '../shared/signs.ts';
+import { type Ink, MOST_PHOTO } from '../shared/signs.ts';
 import { put, useSort } from '../ui/sort.ts';
 import { bake } from './bake.ts';
 import { Drawn, even, Hold, isPlaced, type Look, lookOf, newShape, pictured, place, restyled, sizeOf, Styles, useFaces, Writing } from './items.tsx';
@@ -147,7 +147,7 @@ function Paperless({ i, cut, keep, remove }: { i: ImageItem; cut: (i: ImageItem,
     <div class="styles" role="group" aria-label="The picture">
       <button type="button" class={`size ${i.cut ? 'on' : ''}`} aria-pressed={Boolean(i.cut)} disabled={busy} title="For something written on paper: only the ink stays" onClick={() => does(i.cut ? null : how)}>{busy ? 'One moment' : 'Remove the paper'}</button>
       {i.cut && <label class="much">How much<input type="range" min={0} max={100} step={5} value={Math.round(how * 100)} aria-valuetext={`${Math.round(how * 100)} percent`} disabled={busy} onInput={(e) => setHow(Number(e.currentTarget.value) / 100)} onChange={(e) => does(Number(e.currentTarget.value) / 100)} /></label>}
-      {i.cut && <button type="button" class="size" disabled={busy} title="As a signature, locked with a password" onClick={keep}>Keep it for next time</button>}
+      {(i.cut || i.sign) && <button type="button" class="size keep_" disabled={busy} title="As a signature, locked with a password. With sync also on your other computers" onClick={keep}>Keep it for next time</button>}
       <i /><button type="button" class="icon" aria-label="Delete it" title="Delete it" onClick={remove}><Icon name="bin" /></button>
     </div>
   );
@@ -296,7 +296,7 @@ function Editor() {
     const c = canvas(bitmap.width * k, bitmap.height * k);
     c.getContext('2d', { willReadFrequently: true })!.drawImage(bitmap, 0, 0, c.width, c.height);
     const ink = sign ? withoutPaper(c, USUAL_CUT, true) : null;
-    if (sign && !ink) say({ text: 'There was no paper to take away from that picture, so it is as it was.' });
+    if (sign && !ink) say({ text: 'There was no paper to take away from that picture, so it is as it was. You can still keep it for next time.' });
     const src = ink?.src ?? (f.type === 'image/jpeg' ? c.toDataURL('image/jpeg', 0.9) : c.toDataURL('image/png'));
     const [wide, high] = ink ? [ink.w, ink.h] : [c.width, c.height];
     const seen = here.turn % 180 ? size.h : size.w;
@@ -304,7 +304,8 @@ function Editor() {
     const h = (w * high) / wide;
     const m = middle(here);
     const [x, y] = unturn([m[0] - w / 2, m[1] - h / 2], here.turn, size.w, size.h);
-    add(here, { id: newId(), kind: 'image', x, y, w, h, src, turn: here.turn, ...(ink ? { cut: { from: ink.from, how: USUAL_CUT } } : {}) });
+    add(here, { id: newId(), kind: 'image', x, y, w, h, src, turn: here.turn, ...(ink ? { cut: { from: ink.from, how: USUAL_CUT } } : {}), ...(sign ? { sign: true } : {}) });
+    if (ink) say({ text: 'To sign with it again, choose “Keep it for next time” above.' });
   };
   /** Takes the paper of a picture away, more or less of it, or puts it back with `null` */
   const cut = async (i: ImageItem, how: number | null) => {
@@ -325,10 +326,13 @@ function Editor() {
     const image = new Image();
     image.src = i.src;
     await image.decode();
-    const k = Math.min(1, 1000 / image.naturalWidth, 600 / image.naturalHeight);
-    const c = canvas(image.naturalWidth * k, image.naturalHeight * k);
-    c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height);
-    setAsks({ keep: { kind: 'image', src: c.toDataURL('image/png'), w: c.width, h: c.height } });
+    // It also goes through the sync, so one that has a lot in it is made smaller still
+    for (let k = Math.min(1, 1000 / image.naturalWidth, 600 / image.naturalHeight); ; k *= 0.8) {
+      const c = canvas(image.naturalWidth * k, image.naturalHeight * k);
+      c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height);
+      const src = c.toDataURL('image/png');
+      if (src.length <= MOST_PHOTO || c.width < 100) return setAsks({ keep: { kind: 'image', src, w: c.width, h: c.height } });
+    }
   };
   const signed = (ink: Ink) => {
     setAsks(null);

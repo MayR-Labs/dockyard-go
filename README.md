@@ -67,7 +67,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
-- **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, also from a photo of it without the paper, and kept for the next time [behind a password](docs/signatures.md), and arrange their pages. Dockyard saves a copy.
+- **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, also from a photo of it without the paper, and kept for the next time, on all your computers, [behind a password](docs/signatures.md), and arrange their pages. Dockyard saves a copy.
 - **🔖 Read later**: keep any link or page as a task. It opens in a tab of its own, and marking it as read finishes the task.
 - **🔎 View source** of any page, as it was sent or as it is now, tidied up and searchable.
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
@@ -99,10 +99,10 @@ dockyard          # makes the app on your computer the first time, then opens it
 | **winget** (Windows) | `winget install MayRLabs.Dockyard` |
 | **Go** 1.26+ | `go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest` |
 
-On **Windows**, open PowerShell (the Windows key, then type PowerShell), paste this and press Enter. It gets [Scoop](https://scoop.sh) and Git if they aren't there, then Dockyard, and opens it. Paste it again later for a newer version:
+On **Windows**, open the Command Prompt or PowerShell (the Windows key, then type `cmd`), paste this and press Enter. The line is the same for both. It gets [Scoop](https://scoop.sh) and Git if they aren't there, then Dockyard, and opens it. Paste it again later for a newer version:
 
-```powershell
-irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex"
 ```
 
 If you have **Scoop** already:

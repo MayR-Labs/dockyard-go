@@ -1,8 +1,9 @@
 # Dockyard for Windows, for everybody.
 #
-# Open PowerShell (press the Windows key, type PowerShell, press Enter), paste this and press Enter:
+# Open PowerShell or the Command Prompt (press the Windows key, type cmd, press Enter),
+# paste this and press Enter. The line is the same for both:
 #
-#   irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex
+#   powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex"
 #
 # It gets Scoop and Git if they aren't there, installs Dockyard with them, and opens it.
 # Everything goes into your own user folder, and no administrator is needed.
@@ -37,7 +38,7 @@ function Install-Dockyard {
     $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     $admin = $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     if ($admin -and -not $env:DOCKYARD_AS_ADMIN) {
-        throw 'This window runs as administrator. Close it, open PowerShell the usual way (not "Run as administrator"), and paste the line again.'
+        throw 'This window runs as administrator. Close it, open a new one the usual way (not "Run as administrator"), and paste the line again.'
     }
 
     # Only for this window. The setting of the computer stays as it is
@@ -88,7 +89,7 @@ function Install-Dockyard {
         Say 'Getting Dockyard'
         if (-not (Run-Scoop install mayr-labs/dockyard)) { throw 'Dockyard could not be installed. What Scoop says above tells why.' }
     }
-    if (-not (Has 'dockyard')) { throw 'Dockyard was installed, but it is not found. Open a new PowerShell and type: dockyard' }
+    if (-not (Has 'dockyard')) { throw 'Dockyard was installed, but it is not found. Open a new window like this one and type: dockyard' }
 
     # It makes the app, puts it into the Start menu, and opens it
     $ErrorActionPreference = 'Continue'
@@ -98,6 +99,7 @@ function Install-Dockyard {
     Write-Host ''
     Good 'All done. From now on, open Dockyard from the Start menu.'
     Write-Host '   For a newer version, paste the same line again.'
+    Write-Host '   The command "dockyard" works in windows that you open from now on.'
 }
 
 # No "exit" anywhere: it would close the window, and nobody could read what went wrong

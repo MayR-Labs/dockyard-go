@@ -14,6 +14,8 @@ export type SignatureView = Pick<Signature, 'id' | 'name' | 'at'> & { hint: stri
 
 export const LEAST_SIGN = 8;
 export const MOST_SIGNS = 20;
+/** Letters of a photo that is kept. Enough for any handwriting, and light for the sync */
+export const MOST_PHOTO = 500_000;
 /** Letters of a locked one */
 const LONGEST = 3_000_000;
 

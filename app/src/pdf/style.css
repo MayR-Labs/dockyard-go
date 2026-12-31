@@ -70,7 +70,7 @@ li.on .small { box-shadow: 0 0 0 3px var(--accentInk); }
 .corner { fill: #fff; stroke: #1254c4; cursor: nwse-resize; }
 .flat textarea { position: absolute; margin: 0; padding: 0; border: 0; background: rgba(18, 84, 196, .07); outline: 1.5px solid #1254c4; outline-offset: 3px; box-shadow: none; resize: none; overflow: hidden; white-space: pre; field-sizing: content; transform-origin: 0 0; user-select: text; }
 
-.styles { position: absolute; left: calc(50% + 82px); bottom: 20px; translate: -50% 0; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 28px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 10px 34px rgba(4, 10, 16, .2); }
+.styles { position: absolute; left: calc(50% + 82px); bottom: 20px; translate: -50% 0; width: max-content; display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-radius: 28px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 10px 34px rgba(4, 10, 16, .2); }
 .styles > i { flex: none; width: 1px; height: 22px; margin: 0 4px; background: var(--line2); }
 .dot { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .25), 0 0 0 1px var(--line2); }
 .dot.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--accentInk); }

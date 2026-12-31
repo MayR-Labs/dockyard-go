@@ -6,7 +6,7 @@
 #
 # Shared by every MayR Labs Go tool. Other ways to install:
 #   macOS, Linux: brew install mayr-labs/tap/dockyard
-#   Windows:      irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex  (in PowerShell)
+#   Windows:      powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex"
 #   With Go:      go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest
 
 set -e
