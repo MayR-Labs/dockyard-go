@@ -190,6 +190,8 @@ await step('it is kept with a password, and signs another PDF, also one that nev
   const n = count();
   await click('Save a copy');
   await until(async () => count() > n, 'the signed copy');
+  // Dockyard asks before it closes a PDF that isn't saved yet, and that would hold up the end
+  for (const l of [ui, here]) await until(() => l.run(`document.body.innerText.includes('Saved in your Downloads')`), 'the word that it is saved');
   use(here);
   use(main);
 });
