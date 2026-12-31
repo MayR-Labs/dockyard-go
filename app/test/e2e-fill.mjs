@@ -91,11 +91,16 @@ await step('what somebody typed stays, and only the rest is filled', async () =>
   await until(async () => (await text()).includes('Nothing left to fill'), 'word of it');
   assert.deepEqual(await values(), before);
 });
-await step('one field by itself', async () => {
+await step('one field by itself, also right after another form', async () => {
+  await web.run(`document.querySelector('[name=last]').value = ''`);
+  await menu('#blank');
+  await choose('Fake fill form');
+  await until(async () => (await values()).last, 'the form');
   const items = await menu('#other');
   assert.ok(items.includes('Fake fill field'), items.join());
   await choose('Fake fill field');
   await until(async () => (await values('#b')).coupon, 'something in it');
+  await wait(1600); // it looks at the form two times more, for lists that come late
   assert.equal((await values('#b')).town, '');
 });
 await step('a form in a frame of the page', async () => {

@@ -103,6 +103,8 @@ await step('it is paid, gets a receipt, and the next has the next number', async
   await click('Paid');
   await until(() => ui.run(`Boolean(document.querySelector('.stamp'))`), 'the stamp');
   await ui.shot('kit-bills-paid');
+  // The word about the PDF may lie over the button in a small window
+  await ui.run(`(document.querySelector('.says [aria-label=Close]')?.click(), true)`);
   await click('Make a receipt for it');
   await says('REC-0001');
   await click('New invoice');

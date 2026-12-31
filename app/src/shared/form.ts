@@ -34,13 +34,17 @@ export async function formWork(wish: FormWish): Promise<unknown> {
     return seen(e) && !near(e, '[aria-hidden="true"]');
   };
 
-  const last = (globalThis as { dockyardAt?: WeakRef<Element> }).dockyardAt?.deref();
-  let start: Element | null = last?.isConnected ? last : null;
-  if (!start) for (start = document.activeElement; start?.shadowRoot?.activeElement; ) start = start.shadowRoot.activeElement;
+  const own = globalThis as { dockyardAt?: WeakRef<Element>; dockyardForm?: WeakRef<Element>[] };
+  // The later rounds are for the form that was asked for, also if somebody is in another one by now
+  const late = 'rest' in wish && wish.rest ? own.dockyardForm : undefined;
+  const last = own.dockyardAt?.deref();
+  let start: Element | null = late ? (late.map((x) => x.deref()).find((x) => x?.isConnected) ?? null) : last?.isConnected ? last : null;
+  if (!start && !late) for (start = document.activeElement; start?.shadowRoot?.activeElement; ) start = start.shadowRoot.activeElement;
   const label = near(start, 'label') as HTMLLabelElement | null;
   const direct = near(start, FIELD) ?? label?.control ?? null;
   const field = direct && usable(direct) ? direct : null;
   const form = ((direct as HTMLInputElement | null)?.form ?? near(start, 'form')) as HTMLFormElement | null;
+  if (last && start && wish.do === 'read' && wish.whole && !late) own.dockyardForm = [start, ...(form ? [form] : [])].map((x) => new WeakRef(x));
   // Without a form around it: the closest part of the page that has more than this field
   const group = (): El[] => {
     if (form) return [...new Set([...within(form), ...([...form.elements] as El[]).filter((x) => x.matches(FIELD))])].filter((x) => { const f = (x as HTMLInputElement).form; return (!f || f === form) && usable(x); });

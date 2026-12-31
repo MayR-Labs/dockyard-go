@@ -47,17 +47,22 @@ export function Qr({ a, close, say }: { a: AppView | undefined; close: () => voi
     setReads(null);
     if (!made) return;
     let gone = false;
+    const look = async (w: number): Promise<boolean> => {
+      const h = Math.round((w * made.h) / made.w);
+      try {
+        const c = await drawn(made.svg, w, h);
+        const p = document.createElement('canvas');
+        [p.width, p.height] = [w + 80, h + 80];
+        const x = p.getContext('2d', { willReadFrequently: true })!;
+        x.fillStyle = l!.paper;
+        x.fillRect(0, 0, p.width, p.height);
+        x.drawImage(c, 40, 40);
+        return decode(x.getImageData(0, 0, p.width, p.height)) === text.trim();
+      } catch { return false; /* it can't be read */ }
+    };
     const t = setTimeout(async () => {
-      const [w, h] = [500, Math.round((500 * made.h) / made.w)];
-      const c = await drawn(made.svg, w, h);
-      const p = document.createElement('canvas');
-      [p.width, p.height] = [w + 80, h + 80];
-      const x = p.getContext('2d', { willReadFrequently: true })!;
-      x.fillStyle = l!.paper;
-      x.fillRect(0, 0, p.width, p.height);
-      x.drawImage(c, 40, 40);
-      let ok = false;
-      try { ok = decode(x.getImageData(0, 0, p.width, p.height)) === text.trim(); } catch { /* it can't be read */ }
+      // A second look, a little larger, before anybody is told that it is bad
+      const ok = (await look(500)) || (await look(640));
       if (!gone) setReads(ok);
     }, 250);
     return () => { gone = true; clearTimeout(t); };

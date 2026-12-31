@@ -28,6 +28,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - The button of a tall dialog could be out of reach in a low window, such as when you keep a signature. The dialog scrolls now.
+- **Fake fill** stays with the form that you asked for. It could put made-up data into another one, if you clicked there within about a second.
 
 ## [0.13.0] - 2026-12-31
 
