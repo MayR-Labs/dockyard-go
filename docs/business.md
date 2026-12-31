@@ -34,7 +34,7 @@ Without sync everything is on this computer only. A computer that is lost takes 
 
 ## Where it is
 
-In `business.json`, beside `dockyard.json`, not encrypted, as your notes are. With sync it is locked before it leaves the computer. Once you have a business, a Dockyard from before 0.12 on the same computer doesn't open your data, so that it can't lose any of it.
+In `business.json`, beside `dockyard.json`, not encrypted, as your notes are. With sync it is locked before it leaves the computer. Once you have a business, a Dockyard from before 0.14 on the same computer doesn't open your data, so that it can't lose any of it.
 
 ## What it isn't
 

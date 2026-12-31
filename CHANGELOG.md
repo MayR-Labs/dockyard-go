@@ -6,15 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
+## [0.14.0] - 2026-12-31
 
-- **Edit PDF** is above a PDF that you opened. It opens a copy in the PDF editor, also when the file is behind a login.
-- **Image tools** is above a picture that you opened. Several pictures come together in one window.
-- **Markdown has a preview, its source, or both** beside each other. **Edit** opens a copy in the Markdown editor.
-- **Site permissions.** The button beside the address shows what a site may do: your location, notifications, the camera, the microphone, what you copied and music devices. Under **More → Site permissions** are all sites that you gave an answer to, to change or forget.
-- **Where you are, or only a town.** Under **More → Site permissions** you choose whether sites that you allow are told where your computer is, or a town. It can be another town than the one of the weather, by its name or by two numbers of a map.
-- **The whole address of an app.** Click its name above the page to read and copy it. In an app it can't be changed, and in a tab you type another one there, as before.
-- **Swipe to go back and forward**, with two fingers on a trackpad. A bubble follows your fingers, and the page turns only when you let go. Move back first, and you stay. The first steps ask whether you want it, and it can be turned off under **More → Browser tabs**. It is on for those who have Dockyard already.
+### Added
 
 - **A new profile is set up step by step**, in a window of its own: a name and a picture, colours, the first apps and a lock. Nothing is kept until you are done. [Profiles](docs/profiles.md).
 - **A screen to manage your profiles**, and one for **you and your connections**, with what belongs to you and not to one profile.
@@ -30,6 +24,24 @@ All notable changes to this project are documented here. The format follows
 - **Tools open in the window that you are in**, and no longer each in a window of its own: PDF, Image tools, Markdown, the drawing board, your business, the data viewer, the SEO audit, the link preview, the developer kit and your passwords. A button moves one into its own window. [Where tools open](docs/tools.md).
 - **Sync wakes your database far less.** Changes wait for each other and go together, and it looks for news less often while nothing comes, or if you have one computer. What waits still goes when you leave, lock the computer or quit. [When it talks to the database](docs/sync.md#when-it-talks-to-the-database).
 - **Businesses have a file of their own**, `business.json`. Once you have one, a Dockyard from before this one doesn't open your data on that computer, so go back only with a backup from before.
+
+## [0.13.0] - 2026-12-31
+
+### Changed
+
+- **The page turns only when you let go of a swipe.** A bubble follows your fingers. Move back first, and you stay.
+
+## [0.12.0] - 2026-12-31
+
+### Added
+
+- **Edit PDF** is above a PDF that you opened. It opens a copy in the PDF editor, also when the file is behind a login.
+- **Image tools** is above a picture that you opened. Several pictures come together in one window.
+- **Markdown has a preview, its source, or both** beside each other. **Edit** opens a copy in the Markdown editor.
+- **Site permissions.** The button beside the address shows what a site may do: your location, notifications, the camera, the microphone, what you copied and music devices. Under **More → Site permissions** are all sites that you gave an answer to, to change or forget.
+- **Where you are, or only a town.** Under **More → Site permissions** you choose whether sites that you allow are told where your computer is, or a town. It can be another town than the one of the weather, by its name or by two numbers of a map.
+- **The whole address of an app.** Click its name above the page to read and copy it. In an app it can't be changed, and in a tab you type another one there, as before.
+- **Swipe to go back and forward**, with two fingers on a trackpad. The first steps ask whether you want it, and it can be turned off under **More → Browser tabs**. It is on for those who have Dockyard already.
 
 ### Fixed
 

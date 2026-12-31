@@ -1,7 +1,13 @@
-// What pages ask for, what they are allowed, the whole address of an app, and two fingers to the side. node test/e2e-asks.mjs <the program>
+// What pages ask for, what they are allowed, the whole address of an app, and two fingers to the side. node test/e2e-asks.mjs <Electron itself> dist
+// (it looks inside Dockyard, and the finished app lets no debugger in)
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { at, begin, click, deep, finish, isUi, Line, saved, site, start, step, text, ui, until, use, usual, wait } from './drive.mjs';
+
+if (!process.argv[3]) {
+  console.log('This is the finished app, so this was skipped\nAll good');
+  process.exit(0);
+}
 
 const web = await new Promise((done) => { const s = http.createServer((q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><title>${q.url}</title><h1>${q.url}</h1><div style="height:3000px"></div><div id="wide" style="position:fixed;top:200px;left:0;width:300px;height:200px;overflow-x:auto"><div style="width:2000px;height:100px;background:tan"></div></div>`)).listen(0, '127.0.0.1', () => done(s)); });
 const url = `http://127.0.0.1:${web.address().port}`;

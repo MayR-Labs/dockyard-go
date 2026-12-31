@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents } from 'electron';
+import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents, safeStorage } from 'electron';
 import * as m from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import { Mail } from './mail.ts';
@@ -98,7 +98,7 @@ export class Dockyard {
     this.tabs.load();
     this.counter.load();
     this.weekly = new Weekly(this, dir);
-    this.mail = new Mail(dir, () => this.state);
+    this.mail = new Mail(dir, () => this.state, safeStorage);
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
   }

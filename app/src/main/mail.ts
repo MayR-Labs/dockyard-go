@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import * as electron from 'electron';
 import { isMail, lacks, type Letter, letterLacks, type MailView, MOST_MAIL, readLetter, readSender, readSenders, type Sender, senderFor, troubleOf, viewOfSender } from '../shared/mail.ts';
 import { rec, str } from '../shared/read.ts';
 import type { Saved } from '../shared/model.ts';
@@ -8,7 +7,8 @@ import { writeSafely } from './store.ts';
 
 export interface Attached { name: string; data: Uint8Array }
 export class MailTrouble extends Error {}
-const { safeStorage } = electron;
+/** What locks a text with the account of Windows */
+export interface Safe { isEncryptionAvailable(): boolean; encryptString(x: string): Buffer; decryptString(x: Buffer): string }
 /** This computer itself, where nobody is in between. It is for tests, and for a server that somebody runs here */
 const isHere = (host: string) => /^(localhost|127\.0\.0\.1)$/.test(host);
 
@@ -21,20 +21,22 @@ const isHere = (host: string) => /^(localhost|127\.0\.0\.1)$/.test(host);
 export class Mail {
   readonly #file: string;
   readonly #state: () => Saved;
+  readonly #safe: Safe | null;
   #senders: Sender[] = [];
 
-  constructor(dir: string, state: () => Saved) {
+  constructor(dir: string, state: () => Saved, safe: Safe | null = null) {
     this.#file = path.join(dir, 'mail.json');
     this.#state = state;
+    this.#safe = safe;
     try {
       const all = rec(JSON.parse(fs.readFileSync(this.#file, 'utf8')));
-      this.#senders = readSenders(rec(typeof all.locked === 'string' ? JSON.parse(safeStorage.decryptString(Buffer.from(all.locked, 'base64'))) : all).senders);
+      this.#senders = readSenders(rec(typeof all.locked === 'string' ? JSON.parse(this.#safe!.decryptString(Buffer.from(all.locked, 'base64'))) : all).senders);
     } catch { /* there are none yet, or they are from another computer */ }
   }
   #write(): void {
     const text = JSON.stringify({ version: 1, senders: this.#senders });
     // As with the sync: on a Mac the keychain would ask again after every update, and on Linux there may be none
-    writeSafely(this.#file, process.platform === 'win32' && safeStorage?.isEncryptionAvailable() ? JSON.stringify({ version: 1, locked: safeStorage.encryptString(text).toString('base64') }) : text);
+    writeSafely(this.#file, process.platform === 'win32' && this.#safe?.isEncryptionAvailable() ? JSON.stringify({ version: 1, locked: this.#safe.encryptString(text).toString('base64') }) : text);
   }
   view(): MailView { return { senders: this.#senders.map(viewOfSender), brands: this.#state().brands.map((b) => ({ id: b.id, name: b.name, email: b.email })) }; }
 
