@@ -18,3 +18,8 @@ const bridge: Bridge = {
   pathOf: (file) => webUtils.getPathForFile(file),
 };
 contextBridge.exposeInMainWorld('dockyard', bridge);
+// The AI that the person has set up. It is the same line for the windows and for the tools
+contextBridge.exposeInMainWorld('ai', {
+  ...Object.fromEntries(['view', 'told', 'run', 'stop', 'page', 'field', 'put'].map((x) => [x, (...all: unknown[]) => ipcRenderer.invoke(`ai:${x}`, ...all)])),
+  on: (run: (s: unknown) => void) => { ipcRenderer.on('ai:said', (_, s) => run(s)); },
+});

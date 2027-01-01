@@ -7,7 +7,7 @@ import type { Command, View } from '../shared/view.ts';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
 import { act, Keys, Switch } from './parts.tsx';
 
-const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
+export const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
 
 /** Whether there is a newer one, and the way to it */
 function Newer({ n }: { n: View['news'] }) {

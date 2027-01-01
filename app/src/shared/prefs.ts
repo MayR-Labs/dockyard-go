@@ -14,6 +14,7 @@ export const SETTINGS = {
   name: one('you', 'What Dockyard calls you', 'my name greeting hello'),
   h24: one('you', '24-hour clock', 'time am pm format home'),
   mail: one('you', 'Email', 'send smtp gmail address sender', 'bills'),
+  ai: one('you', 'AI', 'claude openai chatgpt gemini grok openrouter ollama lm studio cloudflare key model assistant summarise translate write limit cost'),
   pass: one('you', 'Passwords', 'vault login sign in autofill manager', 'pass'),
   profiles: one('profiles', 'Your profiles', 'new add rename delete remove picture photo avatar window'),
   identities: one('profiles', 'Identities', 'login account second accounts cookies sign in'),

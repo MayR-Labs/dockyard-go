@@ -20,3 +20,8 @@ contextBridge.exposeInMainWorld('docs', {
 });
 contextBridge.exposeInMainWorld('seo', Object.fromEntries(['start', 'get', 'visit', 'stop', 'keep'].map((x) => [x, ask(`seo:${x}`)])));
 contextBridge.exposeInMainWorld('paper', { look: ask('print:look'), make: ask('print:make'), save: ask('print:save'), edit: ask('print:edit'), send: ask('print:paper') });
+// The AI that the person has set up. It is the same line for the windows and for the tools
+contextBridge.exposeInMainWorld('ai', {
+  ...Object.fromEntries(['view', 'told', 'run', 'stop', 'page', 'field', 'put'].map((x) => [x, (...all: unknown[]) => ipcRenderer.invoke(`ai:${x}`, ...all)])),
+  on: (run: (s: unknown) => void) => { ipcRenderer.on('ai:said', (_, s) => run(s)); },
+});

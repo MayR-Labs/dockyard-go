@@ -4,6 +4,7 @@ import { newId } from '../shared/read.ts';
 import { ago, Icon } from './parts.tsx';
 import { Afloat } from './afloat.tsx';
 import { changeJots, useJots } from './saved.ts';
+import { NoteTasks } from './aitasks.tsx';
 
 const made = (): Jot => ({ id: newId(), title: '', text: '', at: Date.now() });
 const blank = (j: Jot) => !j.title.trim() && !j.text.trim();
@@ -75,7 +76,7 @@ export function Jots({ w, first, close }: { w: { id: string; name: string }; /**
             <div class="top" />
             <input class="title" aria-label="Title" placeholder="Title" maxLength={LIMIT.title} value={now.title} onInput={(e) => write({ title: e.currentTarget.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); body.current?.focus(); } }} />
             <textarea ref={body} aria-label="Note" placeholder="Write something down" maxLength={LIMIT.jot} value={now.text} onInput={(e) => write({ text: e.currentTarget.value })} />
-            <footer><span>{fresh ? 'It is kept as soon as you type' : `Kept on this computer, changed ${ago(now.at)}`}</span></footer>
+            <footer><NoteTasks key={now.id} text={now.text} workspace={w.id} /><span>{fresh ? 'It is kept as soon as you type' : `Kept on this computer, changed ${ago(now.at)}`}</span></footer>
           </article>
         ) : (
           <article class="none_"><div class="top" /><h2>No notes in {w.name} yet</h2><p>Each workspace has its own. They stay on this computer.</p><button class="main" onClick={add}>Write the first one</button></article>

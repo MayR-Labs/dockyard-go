@@ -1,14 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, clipboard, ClipboardItem, dialog, Menu, shell } from 'electron';
-import { happens } from '../shared/events.ts';
+import { happens, keepEv, readEv } from '../shared/events.ts';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
-import { isArt, isColor } from '../shared/read.ts';
+import { isArt, isColor, newId } from '../shared/read.ts';
+import { isWall, wallOf } from '../shared/remind.ts';
 import { formatOf, showsOf } from '../shared/data.ts';
 import { placeFrom } from '../shared/weather.ts';
 import { addressFrom, hostOf, onTheWeb, samePage, sameSite } from '../shared/web.ts';
@@ -887,6 +888,26 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     mailTest: (raw: unknown, address: unknown) => to.mail.answer(() => to.mail.test(raw, address)),
     mailKeep: (raw: unknown) => to.mail.answer(() => { to.mail.keep(raw); to.changed(); return true; }),
     mailForget: (id: string) => to.mail.answer(() => { to.mail.forget(String(id)); to.changed(); return true; }),
+    aiLook: (raw: unknown) => to.ai.answer(() => to.ai.look(raw)),
+    aiKeep: (raw: unknown) => to.ai.answer(() => { to.ai.keep(raw); return true; }),
+    aiPick: (maker: unknown) => to.ai.pick(maker),
+    aiForget: (maker: unknown) => to.ai.forget(maker),
+    aiLimit: (raw: unknown) => to.ai.limit(raw),
+    aiFocus: () => w.ui.webContents.focus(),
+    /** From words in ⌘K, after they were looked at */
+    newEvent(raw: unknown): string | null {
+      const x = raw as { text?: unknown; day?: unknown; time?: unknown; minutes?: unknown } | null;
+      const from = `${String(x?.day)}T${typeof x?.time === 'string' ? x.time : '00:00'}`;
+      if (!isWall(from)) return null;
+      const all = typeof x?.time !== 'string';
+      const end = new Date(new Date(from).getTime() + (Number(x?.minutes) || 60) * 60_000);
+      const e = readEv({ id: newId(), title: String(x?.text ?? '').slice(0, 200), from, to: all ? from : wallOf(end), all, at: Date.now() });
+      if (!e) return null;
+      s().events = keepEv(s().events, e);
+      to.changed(true);
+      to.rooms.arrived();
+      return e.id;
+    },
     syncLeave: (wipe: boolean) => to.sync.answer(async () => {
       if (!(await (wipe === true ? sure('Delete your Dockyard from the database?', 'It can’t be brought back from there. Every computer keeps what it has now, and they no longer sync.', 'Delete it') : sure('Stop syncing on this computer?', 'Everything stays on this computer and in your database. You can connect again with the address and your password.', 'Stop syncing')))) return false;
       await to.sync.leave(wipe === true);

@@ -1,4 +1,5 @@
 @import '../pdf/style.css';
+@import '../ui/ai.css';
 
 .s-room { --good: #1c7d4b; --warn: #9a6200; --bad: #c0301c; --goodSoft: #e3f4ea; --warnSoft: #fdf0d5; --badSoft: #fde7e3; }
 .s-room.dark { --good: #6fd39d; --warn: #f0bd5c; --bad: #ff9583; --goodSoft: #1b3527; --warnSoft: #3a2e14; --badSoft: #402019; }

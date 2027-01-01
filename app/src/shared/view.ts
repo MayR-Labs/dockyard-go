@@ -4,6 +4,7 @@ import type { Load } from './loads.ts';
 import type { Alarm, Part as ClockPart, Watch } from './clocktool.ts';
 import type { Afloat } from './float.ts';
 import type { DevLook } from './devlook.ts';
+import type { AiView } from './ai.ts';
 import type { MailView } from './mail.ts';
 import type { Emblem, Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
 import type { Used } from './bar.ts';
@@ -80,6 +81,7 @@ export interface Note { id: string; app: string; title: string; text: string; at
 export interface View {
   /** The addresses that email goes from */
   mail: MailView;
+  ai: AiView;
   platform: string;
   version: string;
   fullScreen: boolean;
@@ -221,7 +223,9 @@ export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
 /** `settings:` and an id are the settings of that app */
-export type Command = `settings:${string}` | 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | 'downloads' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'calendar' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
+/** What of the AI beside the page. The first is for the page, the others for the field that somebody was in */
+export type AiStart = 'page' | 'write' | 'shorten' | 'mend' | 'tone';
+export type Command = `settings:${string}` | 'ai' | 'aiset' | `ai:${AiStart}` | 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | 'downloads' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'calendar' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

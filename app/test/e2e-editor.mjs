@@ -202,6 +202,8 @@ await step('what was changed isn’t lost without a question', async () => {
   assert.ok(cell);
   await push('46', (x) => tag(x) === 'td' && words(x) === '46');
   await key('Delete');
+  // A busy computer is slower to take the key than to open the next file
+  await until(async () => !(await nodes()).some((x) => tag(x) === 'td' && words(x) === '46'), 'the empty cell');
   await give('#data-file', 'ci.yaml', mine('ci.yaml', '# why\na: 1\n'));
   await until(async () => (await text()).includes('Save what you changed in shop.csv?'), 'the question');
   await ui.shot('editor-leave');

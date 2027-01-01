@@ -552,6 +552,9 @@ export class Rooms {
     if ((o.room === 'seo' || o.room === 'preview') && ![...this.#open.values()].some((x) => x.room === 'seo' || x.room === 'preview')) stopAll();
     this.#to.changed();
   }
+  /** Which tool a page is, if it is one */
+  roomOf(wc: WebContents): Room | null { return this.#open.get(wc.id)?.room ?? null; }
+
   /** The window that they were in went without a question, such as when its profile was deleted at another computer */
   left(profile: string): void {
     for (const o of this.#in(profile)) {

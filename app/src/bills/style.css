@@ -1,5 +1,6 @@
 @import '../pdf/style.css';
 @import '../pdf/room.css';
+@import '../ui/ai.css';
 
 .under > main { flex: 1; min-width: 0; overflow: auto; padding: 24px; display: flex; flex-direction: column; } .sheet_ { flex: none; margin: 0 auto; box-shadow: 0 1px 3px rgba(4, 10, 16, .2), 0 10px 40px rgba(4, 10, 16, .14); }
 .bills .under > aside { width: 352px; }

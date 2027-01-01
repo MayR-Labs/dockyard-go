@@ -4,6 +4,7 @@ import { useMemo, useState } from 'preact/hooks';
 import { type Bill, BILL_KINDS, BILL_STATES, type Brand, dayText, digitsOf, isLate, moneyText, newBill, totals } from '../shared/bills.ts';
 import { newId } from '../shared/read.ts';
 import { billsOf, type Client, type Cost, COSTS, debts, dueOf, type Good, history, isLow, type MoveWhy, type Shop, stock, strangers } from '../shared/shop.ts';
+import { FromReceipt } from '../ui/aislip.tsx';
 import { Field, Glyph, NumberIn, Pick } from '../pdf/room.tsx';
 import { CROSS, Currency, type Does, Empty, Face, Fact, Form, Head, isMail, Nothing, Plus, PLUS, Search, Table, today, useForm } from './parts.tsx';
 
@@ -224,6 +225,10 @@ function CostForm({ s, old, brand, put, say, go, dirty, remove }: Part & { old: 
   return (
     <main><div class="page_ slim_">
       <Head title={old ? 'Edit expense' : 'New expense'} back={{ to: 'Expenses', go: back }} />
+      {!old && <FromReceipt kinds={[...new Set([...COSTS, ...s.costs.map((y) => y.kind)])].filter(Boolean)} fill={(r) => {
+        set({ ...(r.what ? { what: r.what } : {}), ...(r.to ? { to: r.to } : {}), ...(r.much ? { much: r.much } : {}), ...(r.currency ? { currency: r.currency } : {}), ...(r.day ? { day: r.day } : {}), ...(r.kind ? { kind: r.kind } : {}) });
+        return '';
+      }} />}
       <Form name="Expense" wrong={wrong} word={old ? 'Save changes' : 'Save expense'} cancel={back} more={old && <button type="button" class="calm away_" onClick={() => void remove(old)}>Delete</button>} save={() => { put('costs', { ...x, what: x.what.trim() }); dirty(false); say(old ? 'The changes are saved.' : 'The expense is saved.'); back(); }}>
         <Field label="What it was for"><input class="in_" data-first maxLength={200} value={x.what} placeholder="Fuel for the generator" onInput={(e) => set({ what: e.currentTarget.value })} /></Field>
         <div class="two_"><Field label="How much"><NumberIn label="How much" min={-1e12} max={1e12} step={10 ** -digitsOf(x.currency)} value={x.much} set={(much) => set({ much })} /></Field><Currency value={x.currency} set={(currency) => set({ currency })} />

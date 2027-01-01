@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'calendar' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'calendar' | 'contacts' | 'api' | 'mail' | 'ai' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -168,6 +168,12 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="k1" a="#c4b5fd" b="#6d28d9" /><G id="k2" a="#fff" b="#eee7ff" up /><G id="k3" a="#4ade80" b="#0f8a57" up /><Ground r={22} />
     <rect x="6" y="9" width="47" height="42" rx="9" fill={on('k1')} /><Shine d="M15 10.200h29" /><rect x="11" y="14" width="37" height="32" rx="5" fill={on('k2')} /><circle cx="21" cy="23" r="4" fill="#ffb648" /><path d="m11 42 11-12 8 8 6-6 12 11a5 5 0 0 1-5 3H16a5 5 0 0 1-5-4z" fill={on('k3')} />
     <path d="M60 60H47M60 60V47M60 60 47.500 47.500" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M59 59H48.500M59 59V48.500M59 59 48 48" stroke="#4c1d95" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  </>,
+  ai: <>
+    <G id="ai1" a="#a5f3fc" b="#0e7490" /><G id="ai2" a="#fff" b="#dff3f7" up /><G id="ai3" a="#fde047" b="#f59e0b" /><Ground r={20} />
+    <path d="M14 7h32a9 9 0 0 1 9 9v20a9 9 0 0 1-9 9H30L17 56V45h-3a9 9 0 0 1-9-9V16a9 9 0 0 1 9-9z" fill={on('ai1')} /><Shine d="M15 8.500h29" />
+    <path d="M28 13.500c1.600 7.600 4.900 10.900 12.500 12.500C32.900 27.600 29.600 30.900 28 38.500 26.400 30.900 23.100 27.600 15.500 26 23.100 24.400 26.400 21.100 28 13.500z" fill={on('ai2')} />
+    <path d="M49 39c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8z" fill={on('ai3')} stroke="#fff" stroke-width="1.600" stroke-linejoin="round" />
   </>,
   mail: <>
     <G id="m1" a="#fff" b="#dbe7f3" up /><G id="m2" a="#38bdf8" b="#1d4ed8" /><G id="m3" a="#fb7185" b="#be123c" /><Ground r={22} />

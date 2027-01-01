@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents, safeStorage } from 'electron';
+import { app as electron, dialog, Menu, nativeImage, nativeTheme, Notification, net, type WebContents, safeStorage } from 'electron';
 import * as m from '../shared/model.ts';
 import { type Dress, dressOf } from '../shared/pull.ts';
 import { palette } from '../shared/theme.ts';
 import { Mail } from './mail.ts';
+import { Ai } from './ai.ts';
+import { Desk } from './desk.ts';
 import { Nearing } from './diary.ts';
 import { Diary, People } from './people.ts';
 import { moneyOf } from '../shared/money.ts';
@@ -87,6 +89,9 @@ export class Dockyard {
   readonly locks: Locks;
   readonly weekly: Weekly;
   readonly mail: Mail;
+  /** The AI that the person has set up, if any */
+  readonly ai: Ai;
+  readonly desk: Desk;
   readonly people: People;
   readonly diary: Diary;
   readonly nearing: Nearing;
@@ -132,6 +137,8 @@ export class Dockyard {
     this.reminders.load();
     this.weekly = new Weekly(this, dir);
     this.mail = new Mail(dir, () => this.state, safeStorage);
+    this.ai = new Ai(dir, safeStorage, (url, how) => net.fetch(url, how), () => this.changed());
+    this.desk = new Desk(this);
     this.people = new People(dir, { all: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
     this.diary = new Diary(dir, { all: () => this.state.events, set: (all) => { this.state.events = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
     setTimeout(() => { void this.people.all(); void this.diary.all(); }, 15_000).unref(); // not while everything else starts
@@ -752,7 +759,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)), due: lock.locked ? [] : [...this.nearing.view(), ...this.reminders.view(p)], diary: lock.locked ? 0 : this.nearing.stamp,
       mine: this.state.mine,
-      dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, loads: lock.locked ? { on: 0, part: null, turn: 0 } : this.downloads.view(p.id), folder: { at: electron.getPath('downloads'), own: this.state.folder !== null, ask: this.state.askWhere }, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, loads: lock.locked ? { on: 0, part: null, turn: 0 } : this.downloads.view(p.id), folder: { at: electron.getPath('downloads'), own: this.state.folder !== null, ask: this.state.askWhere }, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), ai: lock.locked ? { on: null, lines: [], cap: null, used: {}, month: '', told: false } : this.ai.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

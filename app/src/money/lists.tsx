@@ -4,9 +4,10 @@ import { useMemo, useState } from 'preact/hooks';
 import { dayText, digitsOf, moneyText, round } from '../shared/bills.ts';
 import { type Entry, type EntryKind, inUse, isDebt, kindOf, type Purse, type PurseKind, PURSES, worth, coinsIn } from '../shared/money.ts';
 import { newId } from '../shared/read.ts';
+import { FromReceipt } from '../ui/aislip.tsx';
 import { Field, Glyph, Pick } from '../pdf/room.tsx';
 import { Currency, Empty, Face, Form, guessed, Head, Nothing, PLUS, Search, Table, today, useForm } from '../bills/parts.tsx';
-import { Amount, ARROWS, Category, coinOf, latest, Much, named, open, type Part, purseOf, Rows, titleOf, usual, WALLET, WhichPurse } from './parts.tsx';
+import { Amount, ARROWS, Category, coinOf, kindsOf, latest, Much, named, open, type Part, purseOf, Rows, titleOf, usual, WALLET, WhichPurse } from './parts.tsx';
 
 // ---------- what came in and went out ----------
 
@@ -52,6 +53,11 @@ function EntryForm({ m, old, put, say, go, dirty, remove, ...p }: Part & { is?: 
   return (
     <main><div class="page_ slim_">
       <Head title={old ? 'Edit transaction' : x.is === 'in' ? 'Add income' : x.is === 'move' ? 'Move money' : 'Add spending'} back={{ to: 'Transactions', go: back }} />
+      {!old && x.is === 'out' && <FromReceipt kinds={kindsOf(m, 'out')} fill={(s) => {
+        set({ ...(s.what || s.to ? { what: [s.to, s.what].filter(Boolean).join(', ').slice(0, 200) } : {}), ...(s.much ? { much: round(s.much, digitsOf(from)) } : {}), ...(s.day ? { day: s.day } : {}), ...(s.kind ? { kind: s.kind } : {}) });
+        if (s.kind) setChose(true);
+        return s.currency && from && s.currency !== from ? `The receipt is in ${s.currency}, but this account is in ${from}.` : '';
+      }} />}
       <Form name="Transaction" wrong={wrong} word={old ? 'Save changes' : 'Save'} cancel={back} save={save} more={old && <button type="button" class="calm away_" onClick={() => void remove(old)}>Delete</button>}>
         {/* What was paid regularly stays what it is, or the next one would be due on another day */}
         {x.is !== 'fix' && !x.plan && <Pick<EntryKind> label="It is" value={x.is} options={[['out', 'Spending'], ['in', 'Income'], ['move', 'A transfer']]} set={(is) => set({ is, kind: chose ? x.kind : '' })} />}

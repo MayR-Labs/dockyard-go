@@ -1,3 +1,5 @@
+import type { Order } from '../shared/aijobs.ts';
+import { OrderCard } from './aiorder.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Found, FoundKind } from '../shared/search.ts';
@@ -18,11 +20,12 @@ import { act, full, Icon, Panel, Tile } from './parts.tsx';
 type Pic = Sign | [Sign, string] | { art: Art };
 const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs', contact: 'contacts', event: 'calendar' };
 interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; emblem?: Emblem; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string, when: When | null) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'this-workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
+export interface Doors { order: (o: Order) => void; split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string, when: When | null) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'this-workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
   const [at, setAt] = useState(0);
+  const [order, setOrder] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const [found, setFound] = useState<Found[]>([]);
   // What is written in Dockyard is searched once somebody has stopped typing for a moment
@@ -97,6 +100,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'bar', 'Layout'),
     cmd(v.dev ? 'Turn off developer mode' : 'Turn on developer mode', () => void act('dev', !v.dev), 'code'),
     cmd('Share this workspace', () => doors.run('share'), 'share'), cmd('Open a shared workspace', () => doors.run('shared'), 'open'), cmd('Sync with my other computers', () => doors.run('sync'), 'sync'), cmd('Email that Dockyard sends from', () => doors.run('mail'), 'sync'), cmd('Make a backup', () => doors.run('backup'), 'safe'), cmd('Back up every week', () => doors.run('weekly'), 'safe'), cmd('Bring back a backup', () => doors.run('backup'), 'safe'),
+    ...(v.ai.on ? [cmd('Ask AI about this page', () => doors.run('ai'), { art: 'ai' })] : []), cmd(v.ai.on ? 'Settings of the AI' : 'Set up an AI with your own key', () => doors.run('aiset'), { art: 'ai' }),
     cmd('Keyboard shortcuts', () => doors.show('shortcuts'), 'keys'), cmd('About Dockyard and MLabs', doors.about, 'info'), cmd('Check for updates', () => { void act('askNews'); doors.about(); }, 'info'),
     cmd('Quit Dockyard', () => void act('quit'), 'quit'),
   ];
@@ -116,7 +120,9 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const written = (q.length > 1 ? found : []).map((f): Hit => ({ key: `${f.kind} ${f.id}`, name: f.name, text: f.text, where: f.where, ...(f.kind === 'note' ? { tile: apps_.get(f.id) ?? { name: f.name, color: '#26323a' } } : f.kind === 'visit' ? {} : { pic: { art: ART[f.kind] } }), run: go(() => doors.found(f)) }));
   const time = timerFrom(text);
   const count: Hit[] = time ? has('count', { key: 'count', name: `Start a timer of ${inWords(time.ms)}`, ...(time.name ? { more: time.name } : {}), where: 'Timer', pic: { art: 'count' }, run: go(() => void startCount(time.ms, time.name)) }) : [];
-  const hits = [...count, ...open, ...known, ...written, ...more].concat(task, later, web);
+  // Two words at least, or it would stand under every name of an app
+  const plain: Hit[] = v.ai.on && words.length > 1 && !page ? [{ key: 'order', name: `Ask AI what to do: “${text.trim()}”`, where: 'AI', pic: { art: 'ai' }, run: () => setOrder(text.trim()) }] : [];
+  const hits = [...count, ...open, ...known, ...written, ...more].concat(task, later, plain, web);
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
   const key = (e: KeyboardEvent) => {
@@ -132,6 +138,11 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
       if (h) ((e.metaKey || e.ctrlKey) && h.beside ? h.beside : h.run)();
     }
   };
+  if (order !== null) return (
+    <Panel name="Ask AI what to do" place="palette" close={close} dim>
+      <OrderCard v={v} text={order} back={() => setOrder(null)} run={(o) => { close(); doors.order(o); }} />
+    </Panel>
+  );
   return (
     <Panel name="Go to, find or do anything" place="palette" close={close} dim>
       <input data-first role="combobox" aria-expanded="true" aria-controls="hits" aria-activedescendant={hits[pick] ? `hit-${pick}` : undefined} aria-label="Search apps, workspaces and commands" value={text} placeholder="Go to, find or do anything" autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); setAt(0); }} onKeyDown={key} />
