@@ -285,6 +285,7 @@ function Dockyard({ v }: { v: View }) {
       if (f.kind === 'later') return reader.open(f.workspace, f.id);
       if (f.kind === 'doc') return void act('docs', f.id);
       if (f.kind === 'contact') return void act('person', f.id);
+      if (f.kind === 'event') { const [id, day] = f.id.split(' '); return void act('diary', Number(day), id); }
       if (f.kind === 'note') return openApp(f.id);
       if (f.kind === 'visit') return void act('go', f.id);
       if (f.workspace !== w.id) void act('openWorkspace', f.workspace);
@@ -444,7 +445,7 @@ function WeeklyBar({ is, open }: { is: WeeklyView; open: () => void }) {
 
 /** The tools by what they are for. In each group they go from A to Z */
 const KITS: [string, [Art, string, string, KeyId?][]][] = [
-  ['Every day', [['tasks', 'Tasks', 'Tasks', 'tasks'], ['jots', 'Notes', 'Notes', 'jots'], ['later', 'Read later', 'Read later'], ['clock', 'Clock', 'Clock', 'count'], ['tabs', 'Browser', 'Open a page', 'address'], ['calc', 'Calculator', 'Calculator', 'calc'], ['convert', 'Converter', 'Converter'], ['contacts', 'Contacts', 'Contacts'], ['pass', 'Passwords', 'Passwords']]],
+  ['Every day', [['tasks', 'Tasks', 'Tasks', 'tasks'], ['jots', 'Notes', 'Notes', 'jots'], ['later', 'Read later', 'Read later'], ['clock', 'Clock', 'Clock', 'count'], ['tabs', 'Browser', 'Open a page', 'address'], ['calc', 'Calculator', 'Calculator', 'calc'], ['convert', 'Converter', 'Converter'], ['contacts', 'Contacts', 'Contacts'], ['calendar', 'Calendar', 'Calendar'], ['pass', 'Passwords', 'Passwords']]],
   ['Work and files', [['pdf', 'PDF', 'Edit a PDF'], ['shot', 'Screenshot', 'Screenshot', 'shot'], ['print', 'Print', 'Print', 'print'], ['qr', 'QR code', 'QR code'], ['image', 'Image tools', 'Image tools'], ['words', 'Picture text', 'Text from pictures'], ['bills', 'Business', 'Business'], ['money', 'Finance', 'Personal finance'], ['draw', 'Drawing', 'Drawing board'], ['docs', 'Markdown', 'Markdown editor']]],
   ['For the web', [['fill', 'Fake fill', 'Fake fill the form'], ['json', 'Data viewer', 'Data viewer'], ['seo', 'SEO audit', 'SEO audit'], ['preview', 'Link preview', 'Link preview'], ['devkit', 'Dev kit', 'Developer kit'], ['api', 'API client', 'API client'], ['ads', 'Ad blocking', 'Ad blocking'], ['source', 'Source', 'View source', 'source']]],
   ['Play', [['typing', 'Typing', 'Typing Test', 'typing'], ['games', 'Games', 'Games', 'games']]],

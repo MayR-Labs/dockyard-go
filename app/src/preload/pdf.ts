@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('image', { save: ask('image:save'), copy: ask('i
 contextBridge.exposeInMainWorld('words', Object.fromEntries(['how', 'langs', 'get', 'wanted', 'save', 'write'].map((x) => [x, ask(`words:${x}`)])));
 contextBridge.exposeInMainWorld('api', Object.fromEntries(['load', 'keep', 'send', 'stop', 'save', 'look'].map((x) => [x, ask(`api:${x}`)])));
 contextBridge.exposeInMainWorld('mail', Object.fromEntries(['ready', 'send', 'paper', 'who'].map((x) => [x, ask(`mail:${x}`)])));
+contextBridge.exposeInMainWorld('calendar', Object.fromEntries(['load', 'put', 'drop', 'bring', 'save', 'wanted', 'tick', 'links', 'link', 'look', 'add', 'forget', 'again'].map((x) => [x, ask(`calendar:${x}`)])));
 contextBridge.exposeInMainWorld('contacts', Object.fromEntries(['load', 'put', 'drop', 'bring', 'save', 'wanted', 'look', 'add', 'forget', 'again'].map((x) => [x, ask(`contacts:${x}`)])));
 contextBridge.exposeInMainWorld('bills', Object.fromEntries(['load', 'put', 'drop'].map((x) => [x, ask(`bills:${x}`)])));
 contextBridge.exposeInMainWorld('money', Object.fromEntries(['load', 'put', 'drop'].map((x) => [x, ask(`money:${x}`)])));

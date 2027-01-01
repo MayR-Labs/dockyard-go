@@ -81,7 +81,8 @@ await step('the weather of a chosen place, and a calendar, open from the corner'
   await ui.shot('home-weather');
   await click('Calendar');
   await until(() => ui.run(`document.querySelectorAll('.weeks_ button').length >= 35 && document.querySelectorAll('.weeks_ .today').length === 1`), 'the month');
-  await click('Show your own events here');
+  await until(() => ui.run(`[...document.querySelectorAll('button')].some((b) => b.textContent === 'New event')`), 'a way to write one');
+  await click('Links');
   await ui.run(`document.querySelector('.links_ input').focus()`);
   await ui.type('webcal://calendar.example.com/private.ics');
   await ui.run(`document.querySelector('.links_ form button').click()`);

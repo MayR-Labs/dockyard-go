@@ -23,9 +23,9 @@ export const isWall = (x: unknown): x is Wall => {
 };
 export const isEvery = (x: unknown): x is Every => typeof x === 'string' && /^(day|weekdays|week|month ([1-9]|[12]\d|3[01]))$/.test(x);
 
-const plusDays = (w: Wall, n: number): Wall => { const [y, m, d] = parts(w); return `${new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)}${w.slice(10)}`; };
+export const plusDays = (w: Wall, n: number): Wall => { const [y, m, d] = parts(w); return `${new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10)}${w.slice(10)}`; };
 /** 0 is Sunday */
-const weekday = (w: Wall): number => { const [y, m, d] = parts(w); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
+export const weekday = (w: Wall): number => { const [y, m, d] = parts(w); return new Date(Date.UTC(y, m - 1, d)).getUTCDay(); };
 const inMonth = (w: Wall, more: number, day: number): Wall => {
   const [y, m] = parts(w);
   const [year, month] = [y + Math.floor((m - 1 + more) / 12), ((m - 1 + more) % 12) + 1];
@@ -70,10 +70,10 @@ export const withWhen = (t: Task, w: When | null): Task => {
 };
 
 // ---------- in words ----------
-const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+export const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+export const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 const big = (s: string) => s[0]!.toUpperCase() + s.slice(1);
-const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
+export const nth = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`;
 /** “today 14:00”, “Friday 09:00”, “3 May 09:00”, “3 May 2028 09:00” */
 export function dueText(w: Wall, now: Wall): string {
   const apart = Math.round((Date.parse(`${w.slice(0, 10)}Z`) - Date.parse(`${now.slice(0, 10)}Z`)) / 86_400_000);

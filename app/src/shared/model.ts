@@ -3,6 +3,7 @@
 
 import { emptyShop, readShop, type Shop } from './shop.ts';
 import { type Contact, readContacts } from './contacts.ts';
+import { type Ev, readEvents } from './events.ts';
 import { type Money, noMoney, readMoney } from './money.ts';
 import { type Doc, type Pic, readDocs, readPics } from './docs.ts';
 import { readGames, small } from './games/index.ts';
@@ -85,10 +86,10 @@ export interface Workspace {
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
 
 /** What can be in the bar at the top. The person chooses which, and in which order. */
-export const PINS = { home: 'Home', clock: 'Clock', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', downloads: 'Downloads', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
+export const PINS = { home: 'Home', clock: 'Clock', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', downloads: 'Downloads', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', calendar: 'Calendar', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
 export type Pin = keyof typeof PINS;
 /** The tools that open as a screen of the window. Each is a page of its own */
-export const ROOMS = ['pdf', 'image', 'words', 'docs', 'draw', 'bills', 'money', 'contacts', 'data', 'seo', 'preview', 'devkit', 'api'] as const;
+export const ROOMS = ['pdf', 'image', 'words', 'docs', 'draw', 'bills', 'money', 'contacts', 'calendar', 'data', 'seo', 'preview', 'devkit', 'api'] as const;
 export type RoomId = (typeof ROOMS)[number];
 /** These are about the page in front, so they float over it, as the notes do */
 export const FLOATS: readonly RoomId[] = ['seo', 'preview'];
@@ -99,7 +100,7 @@ export const MANY: readonly RoomId[] = ['pdf', 'image', 'data', 'seo', 'preview'
 export const USUAL_PINS: readonly Pin[] = ['timer', 'count', 'tasks', 'jots', 'later', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
 /** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
-export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', clock: 'Clock', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
+export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', clock: 'Clock', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', calendar: 'Calendar', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
 export type Tool = keyof typeof TOOLS;
 /** The Pomodoro and the timer were tools of their own before there was a clock. They are still written down as two, so that an older Dockyard on the same database keeps its buttons */
 const IN_CLOCK: readonly string[] = ['timer', 'count'] satisfies Tool[];
@@ -184,6 +185,8 @@ export interface Saved extends Shop, Money {
   pics: Pic[];
   /** The people that somebody knows. All profiles have the same ones */
   contacts: Contact[];
+  /** Their calendar, also the same in all profiles */
+  events: Ev[];
   /** Signatures for PDFs, each locked with its own password */
   signs: Signature[];
   mine: Mine[];
@@ -285,7 +288,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, here: [], games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], contacts: [], ...emptyShop(), ...noMoney(), mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, wakes: false, behind: false, askQuit: true, folder: null, askWhere: false, places: {}, passing: [], links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, here: [], games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], contacts: [], events: [], ...emptyShop(), ...noMoney(), mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, wakes: false, behind: false, askQuit: true, folder: null, askWhere: false, places: {}, passing: [], links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
 }
 
 // ---------- finding things ----------
@@ -518,7 +521,7 @@ export function readEmblem(raw: unknown): Emblem | null {
 /** Makes a whole state of what was in the file, whoever changed it. It throws if it is from a newer Dockyard. */
 export function readState(raw: unknown): Saved {
   const from = rec(raw);
-  if (num(from.version, 1) > 4) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
+  if (num(from.version, 1) > 5) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
   const taken = new Set<string>(); // an identity belongs to one profile
   const profiles = list(from.profiles).map((x): Profile => {
     const p = rec(x);
@@ -556,7 +559,7 @@ export function readState(raw: unknown): Saved {
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
   const resting = Object.fromEntries(Object.entries(rec(from.resting)).filter((e): e is [string, number] => /^[a-z0-9]{6,32}$/.test(e[0]) && num(e[1], 0) > 0 && !used.has(e[0]) && !trash.includes(e[0])));
   const kit = Object.fromEntries(Object.entries(rec(from.kit)).filter(([k, x]) => /^[a-z]{2,12}$/.test(k) && small(x)).slice(0, 40));
-  return { version: 1, here: list(from.here).filter(isDayNumber).slice(-20), kit, signs: readSigns(from.signs), ...readShop(from), ...readMoney(from), contacts: readContacts(from.contacts), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), behind: bool(from.behind, false), askQuit: bool(from.askQuit, true), folder: typeof from.folder === 'string' && from.folder && from.folder.length < 4000 ? from.folder : null, askWhere: bool(from.askWhere, false), wakes: bool(from.wakes, false), places: readPlaces(from.places, profiles), passing: [...new Set(list(from.passing))].filter(isFloat), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
+  return { version: 1, here: list(from.here).filter(isDayNumber).slice(-20), kit, signs: readSigns(from.signs), ...readShop(from), ...readMoney(from), contacts: readContacts(from.contacts), events: readEvents(from.events), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), behind: bool(from.behind, false), askQuit: bool(from.askQuit, true), folder: typeof from.folder === 'string' && from.folder && from.folder.length < 4000 ? from.folder : null, askWhere: bool(from.askWhere, false), wakes: bool(from.wakes, false), places: readPlaces(from.places, profiles), passing: [...new Set(list(from.passing))].filter(isFloat), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
 }
 
 /** Only of apps that are there, and only what can be opened */

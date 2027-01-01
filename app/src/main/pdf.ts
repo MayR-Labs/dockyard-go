@@ -4,6 +4,9 @@ import { app as electron, BaseWindow, safeStorage, clipboard, ClipboardItem, dia
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
 import { type Attached, MailTrouble } from './mail.ts';
 import { keepContact, mailsFor, MOST_CONTACTS, readContacts } from '../shared/contacts.ts';
+import { calendarFrom } from '../shared/calendar.ts';
+import { LIMIT } from '../shared/home.ts';
+import { keepEv, MOST_EVENTS, readEvents } from '../shared/events.ts';
 import { DavTrouble } from './dav.ts';
 import { isMoneyKind, keepIn, moneyOf, takeFrom } from '../shared/money.ts';
 import { isShopKind, putIn, shopOf, takeOut } from '../shared/shop.ts';
@@ -42,6 +45,7 @@ const ROOMS = {
   image: { title: 'Image tools', width: 1140, height: 780 },
   words: { title: 'Text from pictures', width: 1160, height: 800 },
   contacts: { title: 'Contacts', width: 1180, height: 820 },
+  calendar: { title: 'Calendar', width: 1280, height: 860 },
   api: { title: 'API client', width: 1320, height: 880 },
   bills: { title: 'Business', width: 1320, height: 880 },
   money: { title: 'Personal finance', width: 1240, height: 860 },
@@ -51,7 +55,7 @@ export type Room = m.RoomId | 'print';
 /** Of these there is one, because two would write over each other. Of the others there is one for each file, picture or page */
 const ONE: readonly Room[] = m.ROOMS.filter((r) => !m.MANY.includes(r));
 /** These save by themselves */
-const KEEPS: readonly Room[] = ['draw', 'docs', 'bills', 'money', 'contacts', 'api'];
+const KEEPS: readonly Room[] = ['draw', 'docs', 'bills', 'money', 'contacts', 'calendar', 'api'];
 const floats = (r: Room) => r !== 'print' && m.FLOATS.includes(r);
 interface Open {
   id: string; view: WebContentsView;
@@ -227,7 +231,7 @@ export class Rooms {
       return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
     });
     ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { const o = of(e, 'docs', 'seo', 'data'); if (o.room === 'data') return clipboard.writeText(String(text)); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
-    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview', 'contacts'); if (/^(https?|mailto|tel):/i.test(String(url))) this.#to.browsers.outside(String(url)); });
+    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview', 'contacts', 'calendar'); if (/^(https?|mailto|tel):/i.test(String(url))) this.#to.browsers.outside(String(url)); });
     // ---------- the SEO audit ----------
     ipcMain.handle('seo:start', (e) => { const { look } = of(e, 'seo', 'preview'); return { url: look?.url ?? '', app: look?.app ?? '' }; });
     ipcMain.handle('seo:get', (e, url: unknown, from: unknown, how: unknown) => { of(e, 'seo', 'preview'); return get(String(url), String(from), how === 'head' || how === 'picture' ? how : 'page'); });
@@ -284,6 +288,39 @@ export class Rooms {
     ipcMain.handle('contacts:add', (e, raw: unknown) => { of(e, 'contacts'); return tried(() => this.#to.people.add(raw)); });
     ipcMain.handle('contacts:forget', (e, id: unknown) => { of(e, 'contacts'); this.#to.people.forget(String(id)); return people(); });
     ipcMain.handle('contacts:again', async (e, id: unknown, answer: unknown) => { of(e, 'contacts'); if (typeof id === 'string') await this.#to.people.sync(id, answer === 'yes' || answer === 'no' ? answer : undefined); else await this.#to.people.all(); return people(); });
+    // ---------- the calendar ----------
+    const diary = (o: Open) => ({ events: state().events, accounts: this.#to.diary.view(), sync: this.#to.sync.on, tasks: this.#to.reminders.timed(o.profile), links: state().me.calendars.map((url, n) => ({ n, name: URL.parse(url)?.hostname.replace(/^(www|calendar|outlook)\./, '') ?? 'A link' })), h24: state().me.h24, behind: state().behind });
+    const keepDiary = (all: m.Saved['events']) => { state().events = all; this.#to.diary.changed(); this.#to.changed(true); this.#to.nearing.look(); };
+    ipcMain.handle('calendar:load', (e) => diary(of(e, 'calendar')));
+    ipcMain.handle('calendar:put', (e, _: unknown, raw: unknown) => { of(e, 'calendar'); keepDiary(keepEv(state().events, raw)); });
+    ipcMain.handle('calendar:drop', (e, _: unknown, raw: unknown) => { const o = of(e, 'calendar'); const gone = new Set(list(raw).length ? list(raw) : [raw]); keepDiary(state().events.filter((x) => !gone.has(x.id))); return diary(o); });
+    /** Several at once: of a file, or the two that one becomes */
+    ipcMain.handle('calendar:bring', (e, raw: unknown) => { const o = of(e, 'calendar'); const by = new Map(state().events.map((x) => [x.id, x])); for (const x of readEvents(raw)) by.set(x.id, x); if (by.size > MOST_EVENTS) return { error: `Dockyard keeps ${MOST_EVENTS.toLocaleString('en')} events at most.` }; keepDiary([...by.values()]); return diary(o); });
+    ipcMain.handle('calendar:save', (e, name: unknown, text: unknown) => { const o = of(e, 'calendar'); o.saved = null; const file = path.basename(String(name).replace(/[/\\:]/g, '-')); if (!/^[^.].*\.ics$/.test(file)) throw new Error('Not a file of a calendar'); return keep(o, file, Buffer.from(String(text))); });
+    ipcMain.handle('calendar:wanted', (e) => { of(e, 'calendar'); const x = this.#day; this.#day = null; return x; });
+    ipcMain.handle('calendar:tick', (e, id: unknown) => { const o = of(e, 'calendar'); this.#to.reminders.tick(o.profile, String(id)); return diary(o); });
+    /** What is in the calendars of links, which are only looked at */
+    ipcMain.handle('calendar:links', async (e, from: unknown, to: unknown, again: unknown) => {
+      of(e, 'calendar');
+      const { calendars } = state().me;
+      const each = await Promise.all(calendars.map(async (url, n) => { const x = await this.#to.online.events([url], Number(from), Number(to), again === true); return { n, bad: x.bad.length > 0, all: x.all }; }));
+      return { all: each.flatMap((x) => x.all.map((h) => ({ ...h, link: x.n }))), bad: each.filter((x) => x.bad).map((x) => x.n) };
+    });
+    ipcMain.handle('calendar:link', (e, text: unknown, drop: unknown) => {
+      const o = of(e, 'calendar');
+      const { me } = state();
+      const url = typeof text === 'string' ? calendarFrom(text) : null;
+      if (typeof drop === 'number') me.calendars = me.calendars.filter((_, n) => n !== drop);
+      else if (!url) return { error: 'That isn’t the link of a calendar. It begins with https:// or webcal://, and often ends in .ics' };
+      else if (me.calendars.length >= LIMIT.calendars) return { error: `There are ${LIMIT.calendars} already.` };
+      else me.calendars = [...new Set([...me.calendars, url])];
+      this.#to.changed(true);
+      return diary(o);
+    });
+    ipcMain.handle('calendar:look', (e, raw: unknown) => { of(e, 'calendar'); return tried(() => this.#to.diary.look(raw)); });
+    ipcMain.handle('calendar:add', (e, raw: unknown, books: unknown) => { of(e, 'calendar'); return tried(() => { for (const b of list(books)) this.#to.diary.add({ ...rec(raw), ...rec(b) }); return 'ok'; }); });
+    ipcMain.handle('calendar:forget', (e, id: unknown, drop: unknown) => { const o = of(e, 'calendar'); this.#to.diary.forget(String(id)); keepDiary(drop === true ? state().events.filter((x) => x.home !== id) : state().events.map((x) => (x.home === id ? { ...x, home: '' } : x))); return diary(o); });
+    ipcMain.handle('calendar:again', async (e, id: unknown, answer: unknown) => { const o = of(e, 'calendar'); if (typeof id === 'string') await this.#to.diary.sync(id, answer === 'yes' || answer === 'no' ? answer : undefined); else await this.#to.diary.all(); return diary(o); });
     // ---------- pictures ----------
     for (const room of ['image', 'words'] as const) ipcMain.handle(`${room}:wanted`, (e) => { of(e, room); return this.#pictures[room].splice(0); });
     ipcMain.handle('words:how', (e, x: unknown) => { of(e, 'image'); if (x && small(x)) { state().kit.words = x; this.#to.store.save(); } return state().kit.words ?? null; });
@@ -324,7 +361,7 @@ export class Rooms {
     ipcMain.handle('api:look', (e, name: unknown, data: unknown) => { of(e, 'api'); if (data instanceof Uint8Array && data.length < BIGGEST) this.open('data', { data: { name: `${stem(name)}.json`, data } }); });
     // ---------- the other tools ----------
     ipcMain.handle('room:kit', (e) => state().kit[of(e).room] ?? null);
-    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'api'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
+    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'calendar', 'api'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
     ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills', 'words', 'contacts', 'api'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
     /** Out of sight, and still open */
     ipcMain.handle('room:away', (e) => { const o = of(e, ...m.FLOATS); if (!o.own) this.#to.windows.get(o.profile)?.tell('command', 'away'); });
@@ -356,6 +393,10 @@ export class Rooms {
   /** Somebody that is opened by their name */
   #who: string | null = null;
   person(id: string): void { this.#who = id; this.open('contacts'); for (const o of this.#open.values()) if (o.room === 'contacts') o.view.webContents.send('docs:tell', 'open'); }
+
+  /** A day of the calendar that is opened, and an event on it. `new` writes one */
+  #day: { at: number; id: string | null } | null = null;
+  day(at: number, id: string | null): void { this.#day = { at, id }; this.open('calendar'); for (const o of this.#open.values()) if (o.room === 'calendar') o.view.webContents.send('docs:tell', 'open'); }
 
   /** A document that is opened by its name. Its window asks for it when it is there */
   #wanted: string | null = null;
@@ -546,7 +587,9 @@ export class Rooms {
   /** Closes what shows a page of a profile that is locked now */
   leave(is: (wc: WebContents) => boolean): void { for (const o of [...this.#open.values()]) if (o.paper && !o.paper.from.isDestroyed() && is(o.paper.from)) this.#remove(o); }
   /** Something came from another computer */
-  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills' || o.room === 'money' || o.room === 'contacts') o.view.webContents.send('docs:tell', 'changed'); }
+  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills' || o.room === 'money' || o.room === 'contacts' || o.room === 'calendar') o.view.webContents.send('docs:tell', 'changed'); }
+  /** Tasks with a time, and the links, are in the calendar too */
+  timed(): void { for (const o of this.#open.values()) if (o.room === 'calendar') o.view.webContents.send('docs:tell', 'changed'); }
   /** ⌘P in one of them */
   print(id: string): void { this.#of(id)?.view.webContents.send('docs:tell', 'print'); }
 }

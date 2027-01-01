@@ -91,7 +91,7 @@ A Dockyard before 0.4 carries them too and doesn't show them. If you use **I los
 
 ## Signatures, your business, your money and your contacts
 
-The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses, all of your [personal finance](money.md), and your [contacts](contacts.md). The passwords of accounts that contacts are synced with stay on each computer, and so do the requests of the [API client](api.md). A Dockyard from before these tools carries them and doesn't show them.
+The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses, all of your [personal finance](money.md), your [contacts](contacts.md), and your [calendar](calendar.md). The passwords of accounts that contacts and calendars are synced with stay on each computer, and so do the requests of the [API client](api.md). A Dockyard from before these tools carries them and doesn't show them.
 
 A backup is still a good idea: what you delete on one computer is deleted on all of them.
 

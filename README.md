@@ -98,6 +98,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **✉️ Email from your own address**: send an invoice, a PDF or a picture through your Gmail, your domain or Resend. You see it before it goes. [docs/email.md](docs/email.md).
 - **🖼️ Image tools**: make pictures smaller, cut, turn and convert them, many at once, and take out where they were made.
 - **🔤 Text from pictures**: the words of a photo, a screenshot or a scanned PDF, in 13 languages, read on your computer and sent nowhere. [docs/words.md](docs/words.md).
+- **📅 Calendar**: your events by day, week and month, with reminders, beside the tasks that have a time. Keep it the same as in iCloud, Fastmail, Nextcloud and others, look at Google's and Outlook's with their private link, and bring in or save `.ics` files. [docs/calendar.md](docs/calendar.md).
 - **📇 Contacts**: bring them from Google, Apple, Outlook or a phone, or keep them the same as in Google, iCloud, Fastmail, Nextcloud and others. Finds those that are there twice. [docs/contacts.md](docs/contacts.md).
 - **📡 An API client**: send requests, see what comes back, and keep them with variables and folders. Reads curl, Postman and OpenAPI. [docs/api.md](docs/api.md).
 - **🛠️ A developer kit** of 23 tools: tokens, JSON and YAML, patterns, hashes, key pairs, curl to code, networks, times, cron, colours and more. It all stays on your computer. [What is in it](docs/tools.md#the-developer-kit).

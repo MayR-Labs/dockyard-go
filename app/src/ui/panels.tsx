@@ -103,8 +103,8 @@ export function Notifications({ v, close }: { v: View } & Close) {
         <h3>Due</h3>
         {v.due.map((d) => (
           <div key={d.id} class="rm-one">
-            <b>{d.text}</b><small>{d.says}, {d.where}</small>
-            <div class="row">{([['done', 'Done'], ['ten', 'In 10 minutes'], ['tomorrow', 'Tomorrow']] as const).map(([how, name]) => <button key={how} class="calm soft_" aria-label={`${name}: ${d.text}`} onClick={() => void act('due', how, d.id)}>{name}</button>)}</div>
+            <b>{d.text}</b><small>{[d.says, d.where].filter(Boolean).join(', ')}</small>
+            <div class="row">{(d.kind === 'event' ? ([['ok', 'OK'], ['ten', 'In 10 minutes']] as const) : ([['done', 'Done'], ['ten', 'In 10 minutes'], ['tomorrow', 'Tomorrow']] as const)).map(([how, name]) => <button key={how} class="calm soft_" aria-label={`${name}: ${d.text}`} onClick={() => void act('due', how, d.id)}>{name}</button>)}</div>
           </div>
         ))}
       </section>}

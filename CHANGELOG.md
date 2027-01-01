@@ -18,6 +18,7 @@ All notable changes to this project are documented here. The format follows
 - **A list of downloads**, with progress, pause, go on, try again and a search. Choose the folder, or be asked for each file. [Downloads](docs/downloads.md).
 - **Your own CSS for an app.** The page changes while you type, and one command turns it off again. It is synced, and never in a workspace that you share. [Your own CSS](docs/tools.md#your-own-css-for-an-app).
 - **Picture in picture**: put the video of a page in a small window that stays on top while you work in another app. [Picture in picture](docs/tools.md#picture-in-picture).
+- **A calendar of your own**, by day, week, month and as a list, with events that repeat, reminders, and the tasks that have a time. Keep it the same as in iCloud, Fastmail, Nextcloud and others, and bring in or save `.ics` files. [Calendar](docs/calendar.md).
 
 ### Changed
 

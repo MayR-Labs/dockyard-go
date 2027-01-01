@@ -122,7 +122,7 @@ export class Replica {
   }
 
   /** Something came that an older Dockyard here didn't know, and kept for this one */
-  get unknown(): boolean { return Object.entries(this.kept.records).some(([key, r]) => alive(r) && ((/^(doc|pic|identity|client|good|move|pay|cost|purse|entry|plan|limit|goal|put|contact):/.test(key) && !this.kept.base[key]) || (key.startsWith('profile:') && r.f.art?.[0] && this.kept.base[key] && !this.kept.base[key]!.art) || Object.keys(NEWER[key.split(':')[0]!] ?? {}).some((f) => r.f[f] && this.kept.base[key] && !(f in this.kept.base[key]!)))); }
+  get unknown(): boolean { return Object.entries(this.kept.records).some(([key, r]) => alive(r) && ((/^(doc|pic|identity|client|good|move|pay|cost|purse|entry|plan|limit|goal|put|contact|event):/.test(key) && !this.kept.base[key]) || (key.startsWith('profile:') && r.f.art?.[0] && this.kept.base[key] && !this.kept.base[key]!.art) || Object.keys(NEWER[key.split(':')[0]!] ?? {}).some((f) => r.f[f] && this.kept.base[key] && !(f in this.kept.base[key]!)))); }
 
   /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
   apply(state: Saved): Saved {

@@ -7,6 +7,8 @@ import type { DueView } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 
 interface Found { profile: m.Profile; workspace: m.Workspace; task: Task; at: string }
+/** A task in the calendar */
+export interface TimedTask { id: string; where: string; text: string; at: string; done: boolean; /** It comes again */ again: boolean }
 /** So many at once are one notification */
 const MANY = 3;
 
@@ -18,7 +20,7 @@ export class Reminders {
   #were = '';
 
   constructor(to: Dockyard) { this.#to = to; }
-  load(): void { this.look(); setInterval(() => this.look(), 2000); }
+  load(): void { this.look(); this.#to.nearing.look(); setInterval(() => { this.look(); this.#to.nearing.look(); }, 2000); }
 
   get #away(): boolean { return this.#to.state.off.includes('tasks'); }
   #all(p?: m.Profile): Found[] {
@@ -72,7 +74,27 @@ export class Reminders {
     else for (const x of all) show(x.task.id, x.task.text, `${momentOfWall(now) - momentOfWall(x.at) > 120_000 ? `It was due ${dueText(x.at, now)}` : 'It is due now'}. ${x.workspace.name}`, true);
   }
 
+  /** What the calendar shows of a profile: the tasks that have a time */
+  timed(profile: string): TimedTask[] {
+    const p = m.profileOf(this.#to.state, profile);
+    return !p || this.#away ? [] : p.workspaces.flatMap((w) => w.home.tasks.flatMap((t) => { const at = sayAt(t) ?? t.due; return at ? [{ id: t.id, where: w.name, text: t.text, at, done: t.done, again: Boolean(t.rep) }] : []; }));
+  }
+  /** Ticks it off in the calendar, or takes that back */
+  tick(profile: string, id: string): void {
+    const now = wallOf(new Date());
+    for (const w of m.profileOf(this.#to.state, profile)?.workspaces ?? []) {
+      const task = w.home.tasks.find((t) => t.id === id);
+      if (!task) continue;
+      const next = task.done ? { ...task, done: false } : finished(task, now);
+      const rest = w.home.tasks.filter((t) => t !== task);
+      w.home.tasks = next.done ? [...rest, next] : task.done ? [next, ...rest] : w.home.tasks.map((t) => (t === task ? next : t));
+      this.#tell();
+      this.look();
+    }
+  }
+
   act(how: unknown, id: string): void {
+    if (this.#to.nearing.act(how, id)) return;
     const now = new Date();
     for (const { workspace, task } of this.#all()) {
       if (task.id !== id) continue;
@@ -86,5 +108,5 @@ export class Reminders {
       return;
     }
   }
-  #tell(): void { this.#to.changed(true); for (const w of this.#to.windows.values()) w.fresh(); }
+  #tell(): void { this.#to.rooms.timed(); this.#to.changed(true); for (const w of this.#to.windows.values()) w.fresh(); }
 }

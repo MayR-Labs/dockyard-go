@@ -1,4 +1,4 @@
-// Accounts that contacts are kept the same with. They speak CardDAV, which most of them do
+// Accounts that contacts and calendars are kept the same with. They speak CardDAV and CalDAV, which most of them do
 
 import { idFrom } from './contacts.ts';
 import { id, list, num, oneOf, rec, str } from './read.ts';
@@ -13,6 +13,15 @@ export const PROVIDERS = {
   nextcloud: { name: 'Nextcloud', user: 'Your name there', page: '', steps: ['In Nextcloud, open Settings, then Security, and make an app password.'], url: () => '' },
   other: { name: 'Another one', user: 'Name or email', page: '', steps: ['It has to speak CardDAV. Its help pages say so, and give an address.'], url: () => '' },
 } as const satisfies Record<string, Provider>;
+/** Those whose calendars can be written. Google wants another way to sign in for that, and Outlook doesn’t speak it at all */
+export const CALENDARS: Partial<Record<keyof typeof PROVIDERS, Provider>> = {
+  icloud: { ...PROVIDERS.icloud, url: () => 'https://caldav.icloud.com/' },
+  fastmail: { ...PROVIDERS.fastmail, steps: ['Make an app password that may use Calendars.'], url: () => 'https://caldav.fastmail.com/' },
+  yahoo: { ...PROVIDERS.yahoo, url: () => 'https://caldav.calendar.yahoo.com/' },
+  zoho: { ...PROVIDERS.zoho, url: () => 'https://calendar.zoho.com/' },
+  nextcloud: PROVIDERS.nextcloud,
+  other: { ...PROVIDERS.other, steps: ['It has to speak CalDAV. Its help pages say so, and give an address.'] },
+};
 export type ProviderKind = keyof typeof PROVIDERS;
 export const KINDS = Object.keys(PROVIDERS) as ProviderKind[];
 
@@ -20,14 +29,15 @@ export interface Account {
   id: string; kind: ProviderKind; user: string; secret: string; /** Where its contacts are */ book: string;
   /** Changes go both ways, or only from there to here */ way: 'both' | 'in';
   /** When it last worked */ at: number; error: string;
+  /** Of a calendar: what it is called there, and its colour */ name?: string; color?: string;
 }
 /** Many would be deleted at once. That may be a mistake, so somebody has to say yes */
 export interface Doubt { where: 'here' | 'there'; n: number }
-export type AccountView = Omit<Account, 'secret' | 'book'> & { name: string; count: number; busy: boolean; doubt: Doubt | null };
+export type AccountView = Omit<Account, 'secret' | 'book' | 'name'> & { name: string; count: number; busy: boolean; doubt: Doubt | null };
 /** The same on every computer, so that each knows which contacts belong to it */
 export const accountId = (book: string, user: string): string => idFrom(`${book.replace(/\/+$/, '')} ${user.trim().toLowerCase()}`);
-export const readAccount = (raw: unknown): Account => { const a = rec(raw); return { id: id(a.id), kind: oneOf(a.kind, KINDS, 'other'), user: str(a.user, '').trim().slice(0, 300), secret: str(a.secret, '').slice(0, 1000), book: str(a.book, '').slice(0, 2000), way: oneOf(a.way, ['both', 'in'] as const, 'both'), at: num(a.at, 0), error: str(a.error, '').slice(0, 500) }; };
-export const readAccounts = (raw: unknown): Account[] => list(raw).map(readAccount).filter((a) => a.user && a.secret && a.book).slice(0, 10);
-export const nameOfAccount = (a: Pick<Account, 'kind' | 'user'> & { book?: string }): string => (a.kind === 'other' ? (URL.parse(a.book ?? '')?.host ?? 'Account') : PROVIDERS[a.kind].name);
+export const readAccount = (raw: unknown): Account => { const a = rec(raw); return { id: id(a.id), kind: oneOf(a.kind, KINDS, 'other'), user: str(a.user, '').trim().slice(0, 300), secret: str(a.secret, '').slice(0, 1000), book: str(a.book, '').slice(0, 2000), way: oneOf(a.way, ['both', 'in'] as const, 'both'), at: num(a.at, 0), error: str(a.error, '').slice(0, 500), ...(typeof a.name === 'string' ? { name: a.name.slice(0, 100) } : {}), ...(typeof a.color === 'string' && /^#[\da-f]{6}$/i.test(a.color) ? { color: a.color } : {}) }; };
+export const readAccounts = (raw: unknown, most = 10): Account[] => list(raw).map(readAccount).filter((a) => a.user && a.secret && a.book).slice(0, most);
+export const nameOfAccount = (a: Pick<Account, 'kind' | 'user' | 'name'> & { book?: string }): string => a.name || (a.kind === 'other' ? (URL.parse(a.book ?? '')?.host ?? 'Account') : PROVIDERS[a.kind].name);
 /** What somebody typed as an address */
 export const addressOf = (x: string): string => { const t = x.trim(); return !t || /^[a-z]+:\/\//i.test(t) ? t : `${/^(localhost|127\.|10\.|192\.168\.)/.test(t) ? 'http' : 'https'}://${t}`; };

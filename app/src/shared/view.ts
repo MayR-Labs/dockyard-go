@@ -74,7 +74,7 @@ export interface ToolView { id: string; room: RoomId; /** The file or the page t
 /** `turn` goes up whenever something in the list is different */
 export interface LoadsView { on: number; part: number | null; turn: number }
 export interface LoadView extends Omit<Load, 'login' | 'profile' | 'url'> { /** It was moved or deleted */ gone: boolean; /** Bytes in a second */ speed: number; again: boolean; /** What can open it here */ tool: 'pdf' | 'data' | null }
-export interface DueView { id: string; workspace: string; /** The name of that workspace */ where: string; text: string; /** When it was due */ says: string }
+export interface DueView { id: string; /** An event of the calendar. Without, it is a task */ kind?: 'event'; workspace: string; /** The name of that workspace */ where: string; text: string; /** When it was due */ says: string }
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
 export interface View {
@@ -111,6 +111,8 @@ export interface View {
   notes: Note[];
   /** The tasks of this profile that are due */
   due: DueView[];
+  /** Changes with the calendar. 0 is that there is none */
+  diary: number;
   mine: Mine[];
   /** Developer mode */
   dev: boolean;
@@ -218,7 +220,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | 'downloads' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
+export type Command = 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | 'downloads' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'calendar' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

@@ -2,13 +2,14 @@
 
 import { type Doc, docName } from './docs.ts';
 import { type Contact, findIn, nameOf, sayOf } from './contacts.ts';
+import { type Ev, happens, repeatSays } from './events.ts';
 import { jotName } from './home.ts';
 import type { Profile } from './model.ts';
 import { hostOf } from './web.ts';
 
-export type FoundKind = 'contact' | 'jot' | 'task' | 'later' | 'doc' | 'note' | 'visit';
+export type FoundKind = 'contact' | 'event' | 'jot' | 'task' | 'later' | 'doc' | 'note' | 'visit';
 export interface Found { kind: FoundKind; id: string; /** Where it is, if it is in one */ workspace: string; name: string; /** What stands around the words */ text: string; where: string; at: number }
-export interface Places { profile: Profile; docs: Doc[]; contacts: readonly Contact[]; notes: { id: string; app: string; title: string; text: string; at: number }[]; visits: { url: string; title: string; at: number }[]; /** What isn't looked at */ off: readonly string[] }
+export interface Places { profile: Profile; docs: Doc[]; contacts: readonly Contact[]; events: readonly Ev[]; notes: { id: string; app: string; title: string; text: string; at: number }[]; visits: { url: string; title: string; at: number }[]; /** What isn't looked at */ off: readonly string[] }
 
 /** Small letters without accents, so that "cafe" finds "Café". As long as the text before, so that places stay the same */
 export const plain = (t: string): string => [...t].map((c) => { const p = c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return p.length === c.length ? p : c.toLowerCase().length === c.length ? c.toLowerCase() : c; }).join('');
@@ -44,6 +45,14 @@ export function search(p: Places, q: string, most = 12): Found[] {
   }
   if (on('docs')) for (const d of p.docs) look({ kind: 'doc', id: d.id, workspace: '', name: docName(d), where: 'Document', at: d.at }, d.text);
   if (on('contacts')) for (const c of findIn(p.contacts, q).slice(0, 40)) { const text = sayOf(c); all.push({ kind: 'contact', id: c.id, workspace: '', name: nameOf(c), text, where: 'Contact', at: c.at, rank: (words.every((w) => plain(nameOf(c)).includes(w)) ? 12 : 1) + (c.star ? 2 : 0) }); }
+  if (on('calendar')) for (const e of p.events) {
+    if (!has(`${e.title} ${e.where} ${e.note}`)) continue;
+    const now = Date.now();
+    const next = happens(e, now, now + 400 * 86_400_000)[0];
+    const day = next ? new Date(next.from) : new Date(`${e.from}:00`);
+    const when = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(day.getFullYear() === new Date().getFullYear() ? {} : { year: 'numeric' }) }).format(day);
+    all.push({ kind: 'event', id: `${e.id} ${day.getTime()}`, workspace: '', name: e.title, text: [when, e.rule && repeatSays(e.rule, e.from, e.zone), e.where].filter(Boolean).join(', '), where: 'Calendar', at: day.getTime(), rank: (words.every((w) => plain(e.title).includes(w)) ? 11 : 0) + (next ? 2 : -3) });
+  }
   for (const n of p.notes) look({ kind: 'note', id: n.app, workspace: '', name: n.title, where: 'Notification', at: n.at }, n.text, -1);
   if (on('tabs')) for (const v of p.visits) look({ kind: 'visit', id: v.url, workspace: '', name: v.title || v.url, where: 'Page you were on', at: v.at }, hostOf(v.url), -2);
   // One kind can't push all the others out

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, clipboard, ClipboardItem, dialog, Menu, shell } from 'electron';
+import { happens } from '../shared/events.ts';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
@@ -438,7 +439,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     },
     /** Everything that is written in this profile, for ⌘K */
-    search: (text: string) => search({ profile: p(), docs: s().docs, contacts: s().contacts, notes: to.notes.filter((n) => m.appsOf(p()).some((a) => a.id === n.app)), visits: to.tabs.history.of(w.profile), off: s().off }, String(text).slice(0, 200)),
+    search: (text: string) => search({ profile: p(), docs: s().docs, contacts: s().contacts, events: s().events, notes: to.notes.filter((n) => m.appsOf(p()).some((a) => a.id === n.app)), visits: to.tabs.history.of(w.profile), off: s().off }, String(text).slice(0, 200)),
 
     // ---------- the lock ----------
     lock: () => to.locks.shut(w.profile),
@@ -789,6 +790,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       x.home = next;
       to.changed(true);
       to.reminders.look();
+      to.rooms.timed();
       // Once: a reminder comes only while Dockyard runs
       return first ? 'offer' : null;
     },
@@ -812,7 +814,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return now;
     },
     weather: () => { const { place: at } = s().me; return at && to.online.weather(at); },
-    events: (from: number, until: number, again?: boolean) => to.online.events(s().me.calendars, Number(from), Number(until), Boolean(again)),
+    /** What is on, for Home: from the calendar, and from the links */
+    events: async (from: number, until: number, again?: boolean) => {
+      const own = s().off.includes('calendar') ? [] : s().events.flatMap((e) => happens(e, Number(from), Number(until))).map(({ mind: _, color: _1, ...h }) => h);
+      const { all, bad } = await to.online.events(s().me.calendars, Number(from), Number(until), Boolean(again));
+      return { all: [...own, ...all].sort((a, b) => a.from - b.from), bad };
+    },
+    /** Opens the calendar on a day, or at an event, or to write a new one */
+    diary: (day: unknown, id?: unknown) => to.rooms.day(Number(day) || Date.now(), id === undefined ? null : String(id)),
     myPhotos: () => to.photos.small(),
     addPhoto: (data: string) => to.photos.add(data),
     removePhoto: (name: string) => to.photos.remove(String(name)),

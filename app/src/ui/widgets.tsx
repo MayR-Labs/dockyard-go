@@ -114,14 +114,14 @@ const hour = (t: number, h24: boolean) => new Date(t).toLocaleTimeString('en-GB'
 /** Whether it is on a day that begins at `from` */
 const isOn = (h: Happening, from: number) => { const next = new Date(from); next.setDate(next.getDate() + 1); return h.from < next.getTime() && Math.max(h.to, h.from + 1) > from; };
 
-function useEvents(links: string[], from: number, to: number): { events: Events | null; again: () => void } {
+function useEvents(links: string[], stamp: number, from: number, to: number): { events: Events | null; again: () => void } {
   const [events, set] = useState<Events | null>(null);
   const key = `${links.join('\n')} ${from} ${to}`;
   const last = useRef(key);
   last.current = key;
   const ask = (again = false) => void act('events', from, to, again).then((x) => { if (last.current === key) set(x as Events); });
   useEffect(() => {
-    if (!links.length) return set(null);
+    if (!links.length && !stamp) return set(null);
     ask();
     const t = setInterval(() => ask(), 16 * 60_000);
     return () => clearInterval(t);
@@ -130,14 +130,14 @@ function useEvents(links: string[], from: number, to: number): { events: Events 
 }
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 
-export function CalendarChip({ me, now }: { me: Me; now: Date }) {
+export function CalendarChip({ me, now, stamp }: { me: Me; now: Date; /** Of their own calendar. 0 is that it is put away */ stamp: number }) {
   const today = midnight(now);
-  const { events } = useEvents(me.calendars, today, today + DAY);
+  const { events } = useEvents(me.calendars, stamp, today, today + DAY);
   const next = events?.all.find((h) => !h.all && h.from > now.getTime() - 5 * 60_000) ?? events?.all.find((h) => h.all);
   return (
     <>
       <span class="leaf" aria-hidden="true">{now.getDate()}</span>
-      {next ? <>{!next.all && <b>{hour(next.from, me.h24)}</b>}<span class="cut next_">{next.title}</span></> : <span>{me.calendars.length && events ? 'Nothing more today' : now.toLocaleDateString('en-GB', { month: 'long' })}</span>}
+      {next ? <>{!next.all && <b>{hour(next.from, me.h24)}</b>}<span class="cut next_">{next.title}</span></> : <span>{events && (me.calendars.length || events.all.length) ? 'Nothing more today' : now.toLocaleDateString('en-GB', { month: 'long' })}</span>}
     </>
   );
 }
@@ -170,17 +170,17 @@ export function CalendarLinks({ me, bad = [] }: { me: Me; bad?: string[] }) {
   );
 }
 
-export function CalendarCard({ me, now }: { me: Me; now: Date }) {
+export function CalendarCard({ me, now, stamp }: { me: Me; now: Date; stamp: number }) {
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
   const [day, setDay] = useState(() => midnight(now));
   const [linking, setLinking] = useState(false);
   // Six weeks, from the Monday before the first
   const days = Array.from({ length: 42 }, (_, i) => new Date(month.getFullYear(), month.getMonth(), 1 - ((month.getDay() + 6) % 7) + i));
-  const { events, again } = useEvents(me.calendars, days[0]!.getTime(), days[41]!.getTime() + DAY);
+  const { events, again } = useEvents(me.calendars, stamp, days[0]!.getTime(), days[41]!.getTime() + DAY);
   const go = (by: number) => { const m = new Date(month.getFullYear(), month.getMonth() + by, 1); setMonth(m); const t = midnight(now); setDay(m.getMonth() === now.getMonth() && m.getFullYear() === now.getFullYear() ? t : m.getTime()); };
   const on = events?.all.filter((h) => isOn(h, day)) ?? [];
   const weeks = days[35]!.getMonth() === month.getMonth() ? 42 : 35;
-  if (linking) return <><header><h2>Your calendars</h2><button class="take" aria-label="Back to the month" title="Back" onClick={() => { setLinking(false); again(); }}><Icon name="close" /></button></header><CalendarLinks me={me} bad={events?.bad ?? []} /></>;
+  if (linking) return <><header><h2>Calendars from links</h2><button class="take" aria-label="Back to the month" title="Back" onClick={() => { setLinking(false); again(); }}><Icon name="close" /></button></header><CalendarLinks me={me} bad={events?.bad ?? []} /></>;
   return (
     <>
       <header>
@@ -195,13 +195,13 @@ export function CalendarCard({ me, now }: { me: Me; now: Date }) {
           return <button key={d.getTime()} class={`${d.getMonth() === month.getMonth() ? '' : 'other'} ${dayOf(d) === dayOf(now) ? 'today' : ''} ${d.getTime() === day ? 'on' : ''}`} aria-pressed={d.getTime() === day} aria-label={`${d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}${n ? `, ${n} ${n === 1 ? 'event' : 'events'}` : ''}`} onClick={() => setDay(d.getTime())}>{d.getDate()}{n > 0 && <i />}</button>;
         })}
       </div>
-      {me.calendars.length > 0 && (
+      {(me.calendars.length > 0 || stamp > 0) && (
         <ul class="events_" aria-label="On this day">
-          {on.map((h, i) => <li key={i} class={h.to < now.getTime() && !h.all ? 'over_' : ''}><span>{h.all ? 'All day' : h.from < day ? 'Goes on' : hour(h.from, me.h24)}</span><b>{h.title}{h.where && <small class="cut">{h.where}</small>}</b></li>)}
+          {on.map((h, i) => <li key={i} class={h.to < now.getTime() && !h.all ? 'over_' : ''}><span>{h.all ? 'All day' : h.from < day ? 'Goes on' : hour(h.from, me.h24)}</span>{h.id ? <button class="evt_" aria-label={`Open ${h.title} in the calendar`} onClick={() => void act('diary', h.from, h.id)}>{h.title}{h.where && <small class="cut">{h.where}</small>}</button> : <b>{h.title}{h.where && <small class="cut">{h.where}</small>}</b>}</li>)}
           {!on.length && <li>{events ? 'Nothing on this day' : 'Asking your calendars'}</li>}
         </ul>
       )}
-      <button class="soft_" onClick={() => setLinking(true)}>{!me.calendars.length ? 'Show your own events here' : events?.bad.length ? 'A calendar didn’t answer' : 'Your calendars'}</button>
+      <div class="row evts_">{stamp > 0 && <><button class="soft_" onClick={() => void act('diary', day, 'new')}>New event</button><button class="soft_" onClick={() => void act('diary', day)}>Open the calendar</button></>}<button class="soft_" onClick={() => setLinking(true)}>{events?.bad.length ? 'A link didn’t answer' : 'Links'}</button></div>
     </>
   );
 }

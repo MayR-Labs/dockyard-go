@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'calendar' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -189,6 +189,11 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="z1" a="#c4b5fd" b="#6d28d9" /><G id="z2" a="#fff" b="#ede9fe" up /><G id="z3" a="#fde68a" b="#f59e0b" /><Ground r={22} />
     <rect x="6" y="10" width="40" height="34" rx="8" fill={on('z1')} /><Shine d="M14 11.200h24" /><circle cx="17" cy="21" r="4" fill={on('z3')} /><path d="m6 37 11-10 9 8 6-5 14 11v-1a8 8 0 0 1-8 4H14a8 8 0 0 1-8-7Z" fill="#4c1d95" fill-opacity=".55" />
     <rect x="25" y="26" width="33" height="29" rx="8" fill={on('z2')} stroke="#c4b5fd" stroke-width="1.200" /><path d="M32 33.500h12M38 33.500v15M34.500 48.500h7" stroke="#5b21b6" stroke-width="3.400" stroke-linecap="round" /><path d="M48 39h5M48 44h5M48 49h3" stroke="#a78bfa" stroke-width="2.600" stroke-linecap="round" />
+  </>,
+  calendar: <>
+    <G id="d7" a="#fff" b="#e0f2fe" up /><G id="d8" a="#fb7185" b="#e11d48" /><Ground r={21} />
+    <rect x="9" y="12" width="46" height="43" rx="10" fill={on('d7')} stroke="#bae6fd" stroke-width="1.200" /><path d="M9 26v-4a10 10 0 0 1 10-10h26a10 10 0 0 1 10 10v4Z" fill={on('d8')} /><Shine d="M19 13.400h26" /><path d="M21 7v9M43 7v9" stroke="#9f1239" stroke-width="4.400" stroke-linecap="round" />
+    <path d="M18 34h5M29.500 34h5M41 34h5M18 44h5" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round" /><rect x="27" y="38.500" width="20" height="11" rx="5" fill="#0ea5e9" />
   </>,
   contacts: <>
     <G id="k7" a="#fda4af" b="#e11d48" /><G id="k8" a="#fff" b="#ffe4e6" up /><Ground r={19} />

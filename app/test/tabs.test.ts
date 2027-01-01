@@ -63,7 +63,7 @@ test('⌘K finds what is written, in this profile only', () => {
   const w = p.workspaces[0]!;
   w.jots = [{ id: 'j1', title: 'Trip', text: `${'word '.repeat(60)}the Café in Lagos has the best jollof ${'word '.repeat(60)}`, at: 5 }] as never;
   w.home.tasks = [{ id: 'k1', text: 'Book the cafe', done: false }, { id: 'k2', text: 'An article', done: false, url: 'https://cafe.example/x' }] as never;
-  const at = { profile: p, contacts: [], docs: [{ id: 'd1', text: '# Menu\n\nCafé and tea', at: 7 }] as never, notes: [{ id: 'n1', app: 'a1', title: 'Ada', text: 'meet me at the cafe', at: 8 }], visits: [{ url: 'https://cafe.example/', title: 'Cafe', at: 9 }], off: [] };
+  const at = { profile: p, contacts: [], events: [], docs: [{ id: 'd1', text: '# Menu\n\nCafé and tea', at: 7 }] as never, notes: [{ id: 'n1', app: 'a1', title: 'Ada', text: 'meet me at the cafe', at: 8 }], visits: [{ url: 'https://cafe.example/', title: 'Cafe', at: 9 }], off: [] };
   const found = search(at, 'CAFE');
   assert.deepEqual(new Set(found.map((f) => f.kind)), new Set(['jot', 'task', 'later', 'doc', 'note', 'visit']));
   const jot = found.find((f) => f.kind === 'jot')!;

@@ -996,6 +996,8 @@ label.main.file { color: #fff; margin-top: 14px; min-height: 44px; font-size: 15
 .events_ b { min-width: 0; overflow-wrap: anywhere; }
 .events_ small { display: block; font-size: 13px; font-weight: 400; }
 .events_ .over_ { opacity: .65; }
+.evt_ { min-width: 0; text-align: left; font-weight: 700; overflow-wrap: anywhere; border-radius: 6px; } .evt_:hover { text-decoration: underline; text-underline-offset: 3px; }
+.evts_ { flex-wrap: wrap; gap: 6px; margin-top: 12px; } .evts_ > .soft_ { flex: none; width: auto; margin: 0; padding: 0 13px; white-space: nowrap; }
 .soft_ { flex: none; align-self: stretch; height: 40px; margin-top: 12px; border-radius: 20px; background: var(--soft); font-weight: 600; }
 .soft_:hover { background: rgba(255, 255, 255, .22); }
 

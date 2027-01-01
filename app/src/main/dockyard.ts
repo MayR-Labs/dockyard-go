@@ -5,7 +5,8 @@ import * as m from '../shared/model.ts';
 import { type Dress, dressOf } from '../shared/pull.ts';
 import { palette } from '../shared/theme.ts';
 import { Mail } from './mail.ts';
-import { People } from './people.ts';
+import { Nearing } from './diary.ts';
+import { Diary, People } from './people.ts';
 import { moneyOf } from '../shared/money.ts';
 import { shopOf } from '../shared/shop.ts';
 import { Fresh } from './fresh.ts';
@@ -87,6 +88,8 @@ export class Dockyard {
   readonly weekly: Weekly;
   readonly mail: Mail;
   readonly people: People;
+  readonly diary: Diary;
+  readonly nearing: Nearing;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
   readonly #calls = new Set<number>();
@@ -117,6 +120,7 @@ export class Dockyard {
     this.counter = new Counter(this, 60_000 / MINUTE);
     this.clock = new Clock(this);
     this.reminders = new Reminders(this);
+    this.nearing = new Nearing(this);
     this.icons = new Icons(dir, () => this.changed());
     this.locks = new Locks(this);
     this.tabs = new Tabs(this, dir);
@@ -128,9 +132,11 @@ export class Dockyard {
     this.reminders.load();
     this.weekly = new Weekly(this, dir);
     this.mail = new Mail(dir, () => this.state, safeStorage);
-    this.people = new People(dir, { contacts: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
-    setTimeout(() => void this.people.all(), 15_000).unref(); // not while everything else starts
+    this.people = new People(dir, { all: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
+    this.diary = new Diary(dir, { all: () => this.state.events, set: (all) => { this.state.events = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
+    setTimeout(() => { void this.people.all(); void this.diary.all(); }, 15_000).unref(); // not while everything else starts
     setInterval(() => void this.people.all(), 30 * 60_000).unref();
+    setInterval(() => void this.diary.all(), 10 * 60_000).unref(); // others put something in a calendar more often
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
   }
@@ -222,8 +228,9 @@ export class Dockyard {
     }
     if (moved.length) void this.#follow(moved, next);
     this.changed(true);
-    if (JSON.stringify([old.docs, old.pics.length, shopOf(old), moneyOf(old), old.contacts]) !== JSON.stringify([next.docs, next.pics.length, shopOf(next), moneyOf(next), next.contacts])) this.rooms.arrived();
+    if (JSON.stringify([old.docs, old.pics.length, shopOf(old), moneyOf(old), old.contacts, old.events]) !== JSON.stringify([next.docs, next.pics.length, shopOf(next), moneyOf(next), next.contacts, next.events])) this.rooms.arrived();
     if (old.contacts !== next.contacts) this.people.changed(); // an account here may have to hear of it
+    if (old.events !== next.events) this.diary.changed();
   }
 
   async #follow(moved: { id: string; url: string; from: string; into: string }[], next: m.Saved): Promise<void> {
@@ -316,7 +323,7 @@ export class Dockyard {
     return [
       ...(c?.ends ? [{ name: c.name || 'Timer', at: c.ends }] : []),
       ...(t?.ends ? [{ name: PHASES[t.phase], at: t.ends }] : []),
-      ...this.clock.next(), ...this.reminders.next(),
+      ...this.clock.next(), ...this.reminders.next(), ...this.nearing.next(),
     ].sort((a, b) => a.at - b.at)[0] ?? null;
   }
 
@@ -743,7 +750,7 @@ export class Dockyard {
       floats: lock.locked ? [] : (this.windows.get(profile)?.floats.view() ?? []),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
-      notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)), due: lock.locked ? [] : this.reminders.view(p),
+      notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)), due: lock.locked ? [] : [...this.nearing.view(), ...this.reminders.view(p)], diary: lock.locked ? 0 : this.nearing.stamp,
       mine: this.state.mine,
       dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, loads: lock.locked ? { on: 0, part: null, turn: 0 } : this.downloads.view(p.id), folder: { at: electron.getPath('downloads'), own: this.state.folder !== null, ask: this.state.askWhere }, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };

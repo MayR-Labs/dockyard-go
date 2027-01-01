@@ -42,6 +42,7 @@ export const FEATURES: readonly (readonly [string, string, readonly Feature[]])[
     { name: 'Personal finance', art: 'money', tool: 'money', what: 'What you have, what you spend it on, what is due next, budgets, and what you save for.', open: 'money' },
     { name: 'Image tools', art: 'image', tool: 'image', what: 'Smaller, cut, turned or converted, many at once.', open: 'image' },
     { name: 'Text from pictures', art: 'words', tool: 'words', what: 'The words of a photo, a screenshot or a scanned PDF, read on your computer.', open: 'words' },
+    { name: 'Calendar', art: 'calendar', tool: 'calendar', what: 'Your events and the tasks that have a time, by day, week and month. It can be the same as in iCloud and others.', open: 'calendar' },
     { name: 'Contacts', art: 'contacts', tool: 'contacts', what: 'The people you know, from a file, or kept the same as in Google, iCloud and others.', open: 'contacts' },
     { name: 'Drawing board', art: 'draw', tool: 'draw', what: 'A quick sketch on a board without an edge.', open: 'draw' },
     { name: 'Screenshots', art: 'shot', tool: 'shot', what: 'What you see, a part of it, or the whole page.' },

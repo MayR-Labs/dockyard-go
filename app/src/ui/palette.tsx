@@ -16,7 +16,7 @@ import { AppTile } from './identity.tsx';
 import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
-const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs', contact: 'contacts' };
+const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs', contact: 'contacts', event: 'calendar' };
 interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; emblem?: Emblem; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
 export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string, when: When | null) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'this-workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
 
@@ -60,6 +60,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('convert', cmd('Converter: units, currencies and time zones', () => doors.run('convert'), { art: 'convert' })),
     ...has('image', cmd('Image tools: resize, compress, convert', () => doors.run('image'), { art: 'image' })),
     ...has('words', cmd('Text from a picture', () => doors.run('words'), { art: 'words' })),
+    ...has('calendar', cmd('Calendar', () => doors.run('calendar'), { art: 'calendar' }), cmd('New event in the calendar', () => void act('diary', 0, 'new'), { art: 'calendar' })),
     ...has('contacts', cmd('Contacts', () => doors.run('contacts'), { art: 'contacts' })),
     ...has('api', cmd('API client', () => doors.run('api'), { art: 'api' })),
     ...has('bills', cmd('Business', () => doors.run('bills'), { art: 'bills' })),

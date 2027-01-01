@@ -8,12 +8,12 @@ import { KINDS } from '../shared/shop.ts';
 /** Lists that have a file of their own beside the first one. `key` is where that one says which of them it belongs to */
 class Apart {
   readonly file: string;
-  readonly key: 'pair' | 'purse' | 'book';
+  readonly key: 'pair' | 'purse' | 'book' | 'diary';
   readonly #kinds: readonly (keyof Saved)[];
   /** What is in the file now */
   #kept: readonly unknown[] = [];
   pair = '';
-  constructor(file: string, key: 'pair' | 'purse' | 'book', kinds: readonly (keyof Saved)[]) { this.file = file; this.key = key; this.#kinds = kinds; }
+  constructor(file: string, key: 'pair' | 'purse' | 'book' | 'diary', kinds: readonly (keyof Saved)[]) { this.file = file; this.key = key; this.#kinds = kinds; }
 
   /** What is in it, or nothing if there is no such file, as before there were any. `spared`: the first file is the spare one, which may be from then */
   read(from: Record<string, unknown>, spared: boolean): { lists: Record<string, unknown>; pairs: boolean; broken: string | null } | null {
@@ -51,7 +51,7 @@ class Apart {
 /**
  * Keeps the state in a file. There is never half a file, and one from before is kept beside it.
  *
- * The businesses are in a second one, the money of the person in a third, and the people they know in a fourth. They may be large, and most of what is
+ * The businesses are in a second one, the money of the person in a third, the people they know in a fourth, and their calendar in a fifth. They may be large, and most of what is
  * saved has nothing to do with them. Each has the same `pair` as the first file, so one that is older than the other
  * is noticed: then the sync, which would take what is missing for deleted, begins anew with what it has.
  */
@@ -67,6 +67,7 @@ export class Store {
   readonly #shop: Apart;
   readonly #money: Apart;
   readonly #people: Apart;
+  readonly #diary: Apart;
 
   /** The folder of everything that is kept */
   readonly dir: string;
@@ -77,6 +78,7 @@ export class Store {
     this.#shop = new Apart(path.join(dir, 'business.json'), 'pair', KINDS);
     this.#money = new Apart(path.join(dir, 'money.json'), 'purse', MONEY_KINDS);
     this.#people = new Apart(path.join(dir, 'contacts.json'), 'book', ['contacts']);
+    this.#diary = new Apart(path.join(dir, 'calendar.json'), 'diary', ['events']);
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     this.state = this.#read();
   }
@@ -103,7 +105,7 @@ export class Store {
   /** Puts them together. The spare one may be from before there was a second file, and that has more in it by now */
   #whole(raw: unknown, spared = false): Saved {
     const from = rec(raw);
-    const all = [this.#shop, this.#money, this.#people].map((a) => ({ a, is: a.read(from, spared) }));
+    const all = [this.#shop, this.#money, this.#people, this.#diary].map((a) => ({ a, is: a.read(from, spared) }));
     const s = readState(Object.assign({}, from, ...all.map(({ is }) => is?.lists)));
     for (const { a, is } of all) {
       if (is?.broken) this.broken = is.broken;
@@ -116,7 +118,7 @@ export class Store {
   /** The files as they are now stay, under another name */
   copy(why: string): void {
     this.flush();
-    for (const f of [this.#file, this.#shop.file, this.#money.file, this.#people.file]) if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.${why}-${Date.now()}`);
+    for (const f of [this.#file, this.#shop.file, this.#money.file, this.#people.file, this.#diary.file]) if (fs.existsSync(f)) fs.copyFileSync(f, `${f}.${why}-${Date.now()}`);
   }
 
   /** Takes another state */
@@ -149,11 +151,11 @@ export class Store {
   flush(): void {
     if (this.#timer) clearTimeout(this.#timer);
     this.#timer = null;
-    for (const a of [this.#shop, this.#money, this.#people]) a.write(this.state);
-    const rest = this.#people.without(this.#money.without(this.#shop.without({ ...this.state })));
-    const [pair, purse, book] = [this.#shop.pair, this.#money.pair, this.#people.pair];
+    for (const a of [this.#shop, this.#money, this.#people, this.#diary]) a.write(this.state);
+    const rest = this.#diary.without(this.#people.without(this.#money.without(this.#shop.without({ ...this.state }))));
+    const [pair, purse, book, diary] = [this.#shop.pair, this.#money.pair, this.#people.pair, this.#diary.pair];
     // An older Dockyard would open it without what it doesn't know, and take all of that for deleted. It leaves alone what has a higher number
-    writeSafely(this.#file, `${JSON.stringify({ ...rest, ...(pair ? { version: 2, pair } : {}), ...(purse ? { version: 3, purse } : {}), ...(book ? { version: 4, book } : {}) }, null, 1)}\n`);
+    writeSafely(this.#file, `${JSON.stringify({ ...rest, ...(pair ? { version: 2, pair } : {}), ...(purse ? { version: 3, purse } : {}), ...(book ? { version: 4, book } : {}), ...(diary ? { version: 5, diary } : {}) }, null, 1)}\n`);
   }
 }
 

@@ -17,7 +17,7 @@ const card = (uid: string, first: string, more = '') => `BEGIN:VCARD\r\nVERSION:
 function computer(start: Contact[] = [], dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-people-'))) {
   dirs.push(dir);
   const x = { all: start, dir, people: null as unknown as People, names: () => x.all.map(nameOf).sort(), at: (n: string) => x.all.find((c) => nameOf(c) === n)!, set: (n: string, y: Partial<Contact>) => { x.all = x.all.map((c) => (nameOf(c) === n ? { ...c, ...y } : c)); }, drop: (...n: string[]) => { x.all = x.all.filter((c) => !n.includes(nameOf(c))); } };
-  x.people = new People(dir, { contacts: () => x.all, set: (all) => { x.all = all; }, told: () => {} });
+  x.people = new People(dir, { all: () => x.all, set: (all) => { x.all = all; }, told: () => {} });
   return x;
 }
 async function pair(how: object = {}, start: Contact[] = [], more: object = {}) {
