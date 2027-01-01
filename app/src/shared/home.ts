@@ -3,11 +3,12 @@
 import { calendarFrom } from './calendar.ts';
 import { type Clock, newClock, readClock } from './clock.ts';
 import { bool, cleanName, id, list, num, oneOf, rec, str, within } from './read.ts';
+import { type Every, readWhen, type Wall } from './remind.ts';
 import { newSeasons, readSeasons, type Seasons } from './season.ts';
 import { type Place, readPlace } from './weather.ts';
 import { addressFrom, decoded, hostOf } from './web.ts';
 
-export interface Task { id: string; text: string; done: boolean; /** A page to read later. Reading it is the task */ url?: string }
+export interface Task { id: string; text: string; done: boolean; /** A page to read later. Reading it is the task */ url?: string; /** When it is due, by the clock on the wall */ due?: Wall; rep?: Every; /** Put off until then */ again?: Wall; /** It comes through do not disturb and focus mode */ through?: true }
 /** A note of the person's own. What sites send are notifications. */
 export interface Jot { id: string; title: string; text: string; at: number }
 
@@ -83,7 +84,7 @@ export function readHome(raw: unknown, was: Home): Home {
   const show = rec(h.show);
   return {
     first: bool(h.first, was.first),
-    tasks: Array.isArray(h.tasks) ? h.tasks.slice(0, LIMIT.tasks).map(rec).map((t) => ({ id: id(t.id), text: line(t.text, LIMIT.task), done: bool(t.done, false), ...withUrl(linkFrom(t.url)) })).filter((t) => t.text) : was.tasks,
+    tasks: Array.isArray(h.tasks) ? h.tasks.slice(0, LIMIT.tasks).map(rec).map((t) => ({ id: id(t.id), text: line(t.text, LIMIT.task), done: bool(t.done, false), ...withUrl(linkFrom(t.url)), ...readWhen(t) })).filter((t) => t.text) : was.tasks,
     aim: 'aim' in h ? { text: line(aim.text, LIMIT.aim), day: /^\d{4}-\d\d-\d\d$/.test(str(aim.day, '')) ? (aim.day as string) : '', done: bool(aim.done, false) } : was.aim,
     show: Object.fromEntries((Object.keys(HOME_PARTS) as HomePart[]).map((k) => [k, bool(show[k], was.show[k])])) as Home['show'],
     skip: Math.round(within(h.skip, 0, 1e6, was.skip)),

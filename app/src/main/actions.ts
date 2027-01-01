@@ -751,9 +751,17 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const x = place(id);
       const next = readHome(change, x.home);
       if (next.tasks !== x.home.tasks && Array.isArray(was)) next.tasks = followed(readHome({ tasks: was }, x.home).tasks, next.tasks, x.home.tasks);
+      const had = new Set(x.home.tasks.filter((t) => t.due).map((t) => t.id));
+      const first = !s().behind && !s().kit.offered && next.tasks.some((t) => t.due && !t.done && !had.has(t.id));
+      if (first) s().kit.offered = { behind: true };
       x.home = next;
       to.changed(true);
+      to.reminders.look();
+      // Once: a reminder comes only while Dockyard runs
+      return first ? 'offer' : null;
     },
+    /** Done, or put off */
+    due: (how: unknown, id: unknown) => to.reminders.act(how, String(id)),
     me: () => s().me,
     saveMe(change: unknown) {
       s().me = readMe(change, s().me);

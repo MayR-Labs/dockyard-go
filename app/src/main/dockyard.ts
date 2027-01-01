@@ -34,6 +34,7 @@ import type { Store } from './store.ts';
 import { Sync } from './sync/engine.ts';
 import { Tabs } from './tabs.ts';
 import { Clock } from './clocktool.ts';
+import { Reminders } from './reminders.ts';
 import { Counter } from './count.ts';
 import { Bell } from './bell.ts';
 import { Startup } from './startup.ts';
@@ -62,6 +63,7 @@ export class Dockyard {
   readonly timer: Timer;
   readonly counter: Counter;
   readonly clock: Clock;
+  readonly reminders: Reminders;
   readonly leave = new Leave(this);
   readonly tray = new Tray(this);
   readonly startup = new Startup();
@@ -113,12 +115,14 @@ export class Dockyard {
     this.timer = new Timer(this, 60_000 / MINUTE);
     this.counter = new Counter(this, 60_000 / MINUTE);
     this.clock = new Clock(this);
+    this.reminders = new Reminders(this);
     this.icons = new Icons(dir, () => this.changed());
     this.locks = new Locks(this);
     this.tabs = new Tabs(this, dir);
     this.tabs.load();
     this.counter.load();
     this.clock.load();
+    this.reminders.load();
     this.weekly = new Weekly(this, dir);
     this.mail = new Mail(dir, () => this.state, safeStorage);
     this.people = new People(dir, { contacts: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
@@ -308,7 +312,7 @@ export class Dockyard {
     return [
       ...(c?.ends ? [{ name: c.name || 'Timer', at: c.ends }] : []),
       ...(t?.ends ? [{ name: PHASES[t.phase], at: t.ends }] : []),
-      ...this.clock.next(),
+      ...this.clock.next(), ...this.reminders.next(),
     ].sort((a, b) => a.at - b.at)[0] ?? null;
   }
 
@@ -734,7 +738,7 @@ export class Dockyard {
       floats: lock.locked ? [] : (this.windows.get(profile)?.floats.view() ?? []),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
-      notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
+      notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)), due: lock.locked ? [] : this.reminders.view(p),
       mine: this.state.mine,
       dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };

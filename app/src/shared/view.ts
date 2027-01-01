@@ -68,6 +68,7 @@ export interface ProfileLine { id: string; name: string; art: string | null; /**
 /** A tool that is open, as a screen of the window or in a window of its own */
 export interface ToolView { id: string; room: RoomId; /** The file or the page that is in it. Empty if there is none */ title: string; /** It has changes that nobody saved */ dirty: boolean; own: boolean; used: number }
 
+export interface DueView { id: string; workspace: string; /** The name of that workspace */ where: string; text: string; /** When it was due */ says: string }
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
 export interface View {
@@ -102,6 +103,8 @@ export interface View {
   open: string;
   profiles: ProfileLine[];
   notes: Note[];
+  /** The tasks of this profile that are due */
+  due: DueView[];
   mine: Mine[];
   /** Developer mode */
   dev: boolean;
@@ -213,7 +216,7 @@ export interface NewsView { on: boolean; version: string | null; /** It can upda
 
 export interface ClockView { watch: Watch | null; alarms: (Alarm & { /** When it makes a sound next */ next: number | null })[] }
 
-export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean; /** They left the bar, and can go back there */ pins?: Pin[] }
+export interface Toast { text: string; detail?: string; file?: string; /** It can be written on */ pdf?: boolean; /** It can be looked at */ data?: boolean; /** They left the bar, and can go back there */ pins?: Pin[]; /** It offers to go on without a window */ stay?: boolean }
 
 export interface FindResult { app: string; at: number; of: number }
 

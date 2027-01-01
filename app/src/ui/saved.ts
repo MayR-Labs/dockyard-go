@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { type Home, type Jot, linkIn, linkName, type Me, type Task, withTask } from '../shared/home.ts';
 import { newId } from '../shared/read.ts';
+import { type When, withWhen } from '../shared/remind.ts';
 import { act } from './parts.tsx';
 
 // Things that only the window shows: it asks for them when they are needed, shows a change
@@ -42,8 +43,10 @@ export const useHome = (id: string) => useSaved<HomeOf>(homeKey(id), () => act('
 export function changeHome(id: string, change: Partial<Home>, was?: Task[]): Promise<unknown> {
   const now = cells.get(homeKey(id)) as HomeOf | undefined;
   if (now) put(homeKey(id), { ...now, home: { ...now.home, ...change } });
-  return act('saveHome', id, change, change.tasks && (was ?? now?.home.tasks));
+  return act('saveHome', id, change, change.tasks && (was ?? now?.home.tasks)).then((x) => { if (x === 'offer') offer.stay(); });
 }
+/** With the first reminder: Dockyard could go on without a window. The window says it */
+export const offer: { stay: () => void } = { stay: () => {} };
 export const useMe = () => useSaved<Me>('me', () => act('me'));
 export function changeMe(change: Partial<Me>): Promise<unknown> {
   const mine = cells.get('me') as Me | undefined;
@@ -51,11 +54,12 @@ export function changeMe(change: Partial<Me>): Promise<unknown> {
   for (const [k, v] of cells) if (k.startsWith('home ')) put(k, { ...(v as HomeOf), me: { ...(v as HomeOf).me, ...change } });
   return act('saveMe', change);
 }
-export async function addTask(id: string, text: string): Promise<void> {
+/** With a time if there is one. What was typed about it is not in the text any more */
+export async function addTask(id: string, text: string, when: When | null = null): Promise<void> {
   if (!text.trim()) return;
   const { home } = (await act('homeOf', id)) as HomeOf;
   const url = linkIn(text); // an address is a page to read
-  await changeHome(id, { tasks: withTask(home.tasks, { id: newId(), text: url ? linkName(url) : text.trim(), done: false, ...(url ? { url } : {}) }) }, home.tasks);
+  await changeHome(id, { tasks: withTask(home.tasks, withWhen({ id: newId(), text: url ? linkName(url) : text.trim(), done: false, ...(url ? { url } : {}) }, when)) }, home.tasks);
 }
 
 /** Opens a page to read in its tab. The window says how, because it has the tabs */

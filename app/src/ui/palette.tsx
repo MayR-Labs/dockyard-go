@@ -8,6 +8,7 @@ import { type Entry, find } from './catalogue.tsx';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
 import { addressFrom, hostOf } from '../shared/web.ts';
 import { inWords, timerFrom } from '../shared/count.ts';
+import { remindFrom, wallOf, type When, whenSays } from '../shared/remind.ts';
 import { startCount } from './count.tsx';
 import { EmblemIcon } from './emblem.tsx';
 import { emblemOf } from '../shared/emblems.ts';
@@ -17,7 +18,7 @@ import { act, full, Icon, Panel, Tile } from './parts.tsx';
 type Pic = Sign | [Sign, string] | { art: Art };
 const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs', contact: 'contacts' };
 interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; emblem?: Emblem; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
-export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'this-workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
+export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string, when: When | null) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'this-workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
   const [text, setText] = useState('');
@@ -102,7 +103,8 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const known = [...apps, ...commands].filter((h) => { const all = `${h.name} ${h.more ?? ''} ${h.where}`.toLowerCase(); return words.every((x) => all.includes(x)); }).sort((a, b) => (q ? rank(a) - rank(b) : 0)).slice(0, q ? 6 : 9);
   const more = q.length > 1 ? find(text, 3, v.mine).map((e): Hit => ({ key: `add ${e.url}`, name: `Add ${e.name}`, where: 'Catalogue', tile: e, run: go(() => doors.add(e)) })) : [];
   // What isn't an app or a command may be something to remember
-  const task: Hit[] = q.length > 2 && !addressFrom(text) ? [{ key: 'task', name: `Add the task “${text.trim()}”`, where: 'Home', pic: { art: 'tasks' as const }, run: go(() => doors.task(text.trim())) }] : [];
+  const due = q.length > 2 && !addressFrom(text) && !v.off.includes('tasks') ? remindFrom(text, new Date()) : null;
+  const task: Hit[] = q.length > 2 && !addressFrom(text) ? [...(due ? [{ key: 'remind', name: `Remind me: “${due.text}”`, more: whenSays(due.when, wallOf(new Date())), where: 'Tasks', pic: { art: 'tasks' as const }, run: go(() => doors.task(due.text, due.when)) }] : []), { key: 'task', name: `Add the task “${text.trim()}”`, where: due ? 'Without a time' : 'Home', pic: { art: 'tasks' as const }, run: go(() => doors.task(text.trim(), null)) }] : [];
   const page = addressFrom(text);
   const later = page ? has('later', { key: 'later', name: `Read ${hostOf(page)} later`, where: 'Read later', pic: { art: 'later' as const }, run: go(() => doors.later(page)) }) : [];
   const open: Hit[] = page && !v.off.includes('tabs') ? [{ key: 'open', name: `Open ${hostOf(page)}`, where: 'In a tab', pic: { art: 'tabs' }, run: go(() => doors.go(text)) }] : [];

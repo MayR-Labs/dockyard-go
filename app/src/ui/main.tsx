@@ -14,7 +14,8 @@ import { AppList } from './list.tsx';
 import { type Doors, Palette } from './palette.tsx';
 import { type Dev, type More as Extra, Panes, PeekPane, ReadPane, type Safe, TabPane } from './panes.tsx';
 import { Address, BrowsePanel, entryOf, TabMenu } from './tabs.tsx';
-import { addTask, reader, refresh } from './saved.ts';
+import { wallOf, whenSays } from '../shared/remind.ts';
+import { addTask, offer, reader, refresh } from './saved.ts';
 import { ring } from './sounds.ts';
 import { BarPanel, inUse, Pins } from './bar.tsx';
 import { ToolMenu, ToolFloat, ToolPane } from './tools.tsx';
@@ -170,6 +171,7 @@ function Dockyard({ v }: { v: View }) {
   const more: Extra = { address: (id) => setOver({ whole: id }), allowed: (id) => setOver({ site: id }), source, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, wakes: v.wakes, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
   const read = (workspace: string, task: string) => void act('read', workspace, task).then((id) => { if (id) { close(); setScreen({ read: id as string }); } else setToast({ text: 'That page couldn’t be opened' }); });
   reader.open = read;
+  offer.stay = () => setToast({ text: 'Dockyard has to run for a reminder', detail: 'It can go on when its last window closes', stay: true });
   const endRead = (id: string) => { if (reading?.id === id) setScreen(null); void act('closeRead', id); };
 
   const showTab = (id: string) => { close(); setScreen({ page: id }); void act('showTab', id); };
@@ -277,7 +279,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => jot(w.id, null), timer: () => run.current('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: playing, later: (address) => void act('addLater', w.id, address), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'this-workspace' ? { workspace: w.id } : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target && !apart ? { settings: target.id } : null) : p),
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => jot(w.id, null), timer: () => run.current('timer'), task: (text, when) => void addTask(w.id, text, when).then(() => setToast((t) => (t?.stay ? t : { text: 'Task added', detail: when ? `${text}: ${whenSays(when, wallOf(new Date()))}` : text }))), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: playing, later: (address) => void act('addLater', w.id, address), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'this-workspace' ? { workspace: w.id } : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target && !apart ? { settings: target.id } : null) : p),
     go: (text) => void act('go', text), tab: showTab, found: (f) => {
       if (f.kind === 'later') return reader.open(f.workspace, f.id);
       if (f.kind === 'doc') return void act('docs', f.id);
@@ -341,7 +343,7 @@ function Dockyard({ v }: { v: View }) {
           ))}
         </nav>
         {toast ? (
-          <>{toast.pdf && <button class="toast edit" onClick={() => { setToast(null); void act('pdf', toast.file); }}><b>Edit it</b></button>}{toast.pins && <button class="toast edit" onClick={() => { setToast(null); void act('pinBack', toast.pins); }}><b>Put it back</b></button>}{toast.data && <button class="toast edit" onClick={() => { setToast(null); void act('data', toast.file); }}><b>Look at it</b></button>}<button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button></>
+          <>{toast.stay && <button class="toast edit" onClick={() => { setToast(null); void act('goOn', true); }}><b>Keep it running</b></button>}{toast.pdf && <button class="toast edit" onClick={() => { setToast(null); void act('pdf', toast.file); }}><b>Edit it</b></button>}{toast.pins && <button class="toast edit" onClick={() => { setToast(null); void act('pinBack', toast.pins); }}><b>Put it back</b></button>}{toast.data && <button class="toast edit" onClick={() => { setToast(null); void act('data', toast.file); }}><b>Look at it</b></button>}<button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button></>
         ) : (
           <button class={`search ${wide ? '' : 'small'}`} aria-label="Go to, find or do anything" onClick={() => setOver('palette')}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
@@ -350,7 +352,7 @@ function Dockyard({ v }: { v: View }) {
         )}
         <div style={{ display: 'flex' }}>
           <Pins v={v} room={room} on={pinned} aloft={aloft} open={live} run={pin} change={(at) => setOver({ bar: at })} menu={(p, at) => setOver(liveMenu?.live === p ? null : { live: p, at })} shut={(p) => { if (p === 'pass') shutPass(); if (aloft.includes(p)) void act('sink', idOf(p)); for (const t of v.tools) if (pinOf(t.room) === p) shutTool(t); }} />
-          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{needsYou(v.sync) || v.news.version ? <span class="dot" /> : v.notes.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
+          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{needsYou(v.sync) || v.news.version ? <span class="dot" /> : v.notes.length + v.due.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
         </div>
       </header>
 

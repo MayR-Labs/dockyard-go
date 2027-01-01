@@ -27,8 +27,8 @@ export function Pins({ v, room, on, aloft, open, run, change, menu, shut }: { v:
   const guests = open.filter((p) => !shown.includes(p));
   const side = v.profile.look.hidden ? null : v.profile.look.list;
   const line = (p: Pin) => {
-    const news = p === 'notifications' && v.notes.length > 0 && !v.dnd;
-    const name = p === 'notifications' ? `Notifications${v.dnd ? ', do not disturb is on' : news ? `, ${v.notes.length} new` : ''}` : PINS[p];
+    const news = p === 'notifications' && v.notes.length + v.due.length > 0 && !v.dnd;
+    const name = p === 'notifications' ? `Notifications${v.dnd ? ', do not disturb is on' : news ? `, ${v.notes.length + v.due.length} new` : ''}` : PINS[p];
     const pressed = p === 'focus' ? v.focusing : p === on || aloft.includes(p);
     const active = open.includes(p);
     const days = v.idle[p] ?? 0;
