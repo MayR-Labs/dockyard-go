@@ -197,9 +197,12 @@ export const begin = (all, asked = true, what = { wakes: true, ...sized(all) }) 
 const sitePage = (name) => `<!doctype html><title>(3) ${name}</title><link rel="icon" href="/icon.svg"><body style="font:20px system-ui;padding:30px"><h1>${name}</h1><p>needle one, needle two</p><button id="n" onclick="window.note=new Notification('Hello from ${name}',{body:'A message'});note.onclick=()=>document.title='clicked'">notify</button><a id="out" href="https://example.org/" target="_blank">out</a>`;
 /** A small site on this computer */
 export const site = (name) => new Promise((done) => {
+  let gone = 0;
   const s = http.createServer((q, r) => {
     if (q.url === '/icon.svg') return r.writeHead(200, { 'content-type': 'image/svg+xml' }).end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><rect width="9" height="9" fill="green"/></svg>');
-    r.writeHead(200, { 'content-type': 'text/html' }).end(sitePage(name));
+    // This one is there only once
+    const lost = q.url === '/gone' && gone++ > 0;
+    r.writeHead(lost ? 404 : 200, { 'content-type': 'text/html' }).end(lost ? '<h1>Not here</h1>' : sitePage(name));
   }).listen(0, '127.0.0.1', () => done({ url: `http://127.0.0.1:${s.address().port}/`, close: () => s.close() }));
 });
 /** Three apps in a workspace, the first two of the same site. Nobody is asked who they are */

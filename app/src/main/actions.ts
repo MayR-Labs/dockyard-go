@@ -332,12 +332,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     stop: (id: string) => page(id)?.contents.stop(),
     home: (id: string) => void page(id)?.contents.loadURL(own(id).app.url).catch(() => {}),
-    outside: (id: string) => to.browsers.outside(page(id)?.address ?? own(id).app.url),
+    outside: (id: string) => to.browsers.outside(page(id)?.address ?? to.placeOf(own(id).app)),
     /** From the warning about a dangerous site */
     leaveDanger(id: string) { const { id: x } = own(id).app; if (page(x)?.leave() === false) { if (to.tabs.has(x)) to.tabs.close(x); else to.sleep(x); } },
     dareDanger: (id: string) => page(id)?.dare(),
     copyAddress(id: string) {
-      clipboard.writeText(page(id)?.address ?? own(id).app.url);
+      clipboard.writeText(page(id)?.address ?? to.placeOf(own(id).app));
       w.tell('toast', { text: 'Address copied' });
     },
     find(id: string, text: string, forward = true, next = false) {
@@ -411,7 +411,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const at = own(id);
       const x = page(id);
       if (x && !x.failed) to.reads.add(w, at.workspace, x.contents.getURL(), x.contents.getTitle());
-      else to.reads.add(w, at.workspace, x?.address ?? at.app.url, at.app.name);
+      else to.reads.add(w, at.workspace, x?.address ?? to.placeOf(at.app), at.app.name);
     },
     addLater: (id: string, address: string) => to.reads.add(w, place(id), String(address)),
     /** Opens it in a tab, and tells which */

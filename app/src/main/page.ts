@@ -26,6 +26,8 @@ export class Page {
   /** There was no internet for it. It stays so until the page is there, also while it is tried again */
   offline = false;
   address: string;
+  /** The site has this page. It isn't one that only says what went wrong */
+  #there = false;
   badge = 0;
   /** A page that sets its own badge is believed over its title */
   #ownBadge = false;
@@ -53,6 +55,8 @@ export class Page {
     this.number = wc.id;
     wc.setAudioMuted(!saved.sound);
     if (sameSite(saved.url, 'https://whatsapp.com/')) wc.setUserAgent(withoutName(wc.getUserAgent())); // only here, because its login has other sites in it too
+    /** It opens where it was before it slept */
+    let again = !given && address !== saved.url;
     const changed = () => to.changed();
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
     wc.on('did-stop-loading', () => { this.loading = false; changed(); });
@@ -61,10 +65,17 @@ export class Page {
     const moved = () => {
       this.address = wc.getURL() || this.address;
       to.tabs.moved(this.id, this.address);
+      if (this.#there) to.went(this.id, this.address);
       const hint = signInHint(this.address);
       if (hint) to.toast(wc, hint);
       changed();
     };
+    wc.on('did-navigate', (_, url, code) => {
+      this.#there = code < 400;
+      // The page that it was at is gone since, so it begins at its start
+      if ((code === 404 || code === 410) && again && url === address) { to.forgetPlace(this.id); void wc.loadURL(saved.url).catch(() => {}); }
+      again = false;
+    });
     wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
     wc.on('did-navigate-in-page', moved);
     // A page may close itself, if another one opened it

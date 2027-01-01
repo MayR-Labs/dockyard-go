@@ -90,6 +90,18 @@ export function signInHint(address: string): { text: string; detail: string } | 
   return null;
 }
 
+/** Pages on the way in or out. Who comes back to one later finds nothing there */
+const DOORS = /^\/(auth|callback|password|verify)(\/|$)|\/(wp-)?(log-?in|log-?out|log-?on|sign-?in|sign-?out|sign-?up|signin-\w+|sso|saml2?|oauth2?|openid|authorize)(\/|\.\w+$|$)/i;
+const KEYS = ['code', 'token', 'access_token', 'id_token', 'samlresponse', 'otp'];
+const LONGEST_PLACE = 2000;
+/** Where an app is opened again after it slept: where it was, as long as that is a page of its own site that one can come back to */
+export function placeIn(home: string, address: string): string | null {
+  const u = URL.parse(address);
+  if (!u || !/^https?:$/.test(u.protocol) || address.length > LONGEST_PLACE || u.username || u.password || !sameSite(home, address)) return null;
+  if (DOORS.test(u.pathname) || /access_token=|id_token=/i.test(u.hash) || [...u.searchParams.keys()].some((k) => KEYS.includes(k.toLowerCase()))) return null;
+  return address;
+}
+
 /** %C3%A9 as é. Some addresses have signs from before UTF-8, and those stay as they are */
 export const decoded = (s: string): string => { try { return decodeURIComponent(s.replace(/%(?![\da-f]{2})/gi, '%25')); } catch { return s; } };
 

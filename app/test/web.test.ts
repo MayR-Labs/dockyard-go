@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { addressFrom, atHome, countIn, decoded, nameFrom, onTheWeb, opensOutside, signInHint, sameSite, siteOf } from '../src/shared/web.ts';
+import { addressFrom, atHome, countIn, decoded, nameFrom, onTheWeb, opensOutside, signInHint, sameSite, siteOf, placeIn } from '../src/shared/web.ts';
 
 test('the site of an address', () => {
   assert.equal(siteOf('https://mail.google.com/mail/u/0'), 'google.com');
@@ -54,4 +54,10 @@ test('what is in somebody’s own network', () => {
   for (const u of ['http://localhost/', 'http://127.0.0.1/', 'http://10.1.2.3/', 'http://192.168.1.1/', 'http://172.20.0.1/', 'http://169.254.169.254/', 'http://100.100.1.1/', 'http://[::1]/', 'http://[fd00::1]/', 'http://[::ffff:10.0.0.1]/', 'http://2130706433/', 'http://nas.local/', 'http://router/']) assert.equal(atHome(u), true, u);
   for (const u of ['https://a.org/', 'http://8.8.8.8/', 'http://172.32.0.1/', 'http://[2606:4700::1111]/']) assert.equal(atHome(u), false, u);
   assert.deepEqual(['caf%C3%A9', 'caf%E9', '100%'].map(decoded), ['café', 'caf%E9', '100%']);
+});
+
+test('an app comes back to where it was, but not to a page on the way in', () => {
+  const git = 'https://github.com/';
+  for (const at of ['https://github.com/YoungMayor/dockyard-go/actions', 'https://github.com/issues?state=open#x', 'https://gist.github.com/ada/1', 'https://github.com/ada/login-form', 'https://github.com/ada/authors']) assert.equal(placeIn(git, at), at);
+  for (const at of ['https://github.com/login', 'https://github.com/login/oauth/authorize?x=1', 'https://github.com/session/sign-in', 'https://github.com/auth/callback?code=1', 'https://github.com/a?token=x', 'https://github.com/#access_token=1', 'https://github.com/wp-login.php', 'https://example.com/a', 'about:blank', '', `https://github.com/${'a'.repeat(3000)}`]) assert.equal(placeIn(git, at), null, at);
 });

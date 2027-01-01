@@ -119,6 +119,29 @@ await step('an app out of view falls asleep, and one that must stay awake does n
   await until(async () => (await targets()).length === 5, 'awake by itself');
   await ui.run(`dockyard.act('wakes', false)`);
 });
+await step('an app that slept is where it was, and at its start if that page is gone', async () => {
+  const { id } = apps(state()).find((x) => x.label === 'other');
+  const act = (...all) => ui.run(`dockyard.act(${all.map((x) => JSON.stringify(x)).join(', ')})`);
+  await act('changeApp', id, { sleep: 0 });
+  await act('wake', id);
+  const pageAt = async (way) => { const l = await Line.to((t) => t.url === two.url + way); await until(() => l.run(`document.readyState === 'complete'`), 'the page'); return l; };
+  const b = await pageAt('');
+  await b.run(`history.pushState({}, '', '/ada/dock/actions?page=2#now')`);
+  await saved((x) => x.places[id] === `${two.url}ada/dock/actions?page=2#now`, 'the place');
+  await b.run(`history.pushState({}, '', '/login')`); // nobody wants to come back to that
+  await act('sleep', id);
+  await until(async () => !(await targets()).some((t) => t.url.startsWith(two.url)), 'it to sleep');
+  await act('wake', id);
+  const c = await pageAt('ada/dock/actions?page=2#now');
+  void c.run(`location.href = '/gone'`);
+  await pageAt('gone');
+  await saved((x) => x.places[id] === `${two.url}gone`, 'the other place');
+  await act('sleep', id);
+  await until(async () => !(await targets()).some((t) => t.url.startsWith(two.url)), 'it to sleep again');
+  await act('wake', id);
+  await pageAt('');
+  await act('changeApp', id, { sleep: 5 });
+});
 await step('a page can be searched', async () => {
   const s = state().profiles[0].workspaces[0];
   await ui.run(`window.hits = null; dockyard.onFind((r) => { window.hits = r; })`);

@@ -11,7 +11,7 @@ import { shopOf } from '../shared/shop.ts';
 import { Fresh } from './fresh.ts';
 import { dayNumber, hereToday, idles, tidied } from '../shared/bar.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
-import { hostOf, sameSite } from '../shared/web.ts';
+import { hostOf, placeIn, sameSite } from '../shared/web.ts';
 import { Icons } from './icons.ts';
 import { Online } from './online.ts';
 import { Rooms } from './pdf.ts';
@@ -266,7 +266,7 @@ export class Dockyard {
     const there = this.pages.get(id);
     if (there) return there;
     this.#slept.delete(id);
-    const page = new Page(this, at.app, at.app.url, given);
+    const page = new Page(this, at.app, this.placeOf(at.app), given);
     this.pages.set(id, page);
     w.attach(page);
     this.changed();
@@ -284,6 +284,19 @@ export class Dockyard {
     page.close();
     this.changed();
   }
+  /** Where an app opens: where it was, or else at its start */
+  placeOf(app: m.SavedApp): string { return placeIn(app.url, this.state.places[app.id] ?? '') ?? app.url; }
+  /** An app went to another page. Only this computer knows */
+  went(id: string, address: string): void {
+    const app = m.findApp(this.state, id)?.app;
+    const at = app && placeIn(app.url, address);
+    if (!at || this.state.places[id] === at) return;
+    this.state.places[id] = at;
+    this.store.save();
+  }
+  /** It opens at its start again */
+  forgetPlace(id: string): void { delete this.state.places[id]; }
+
   /** Puts an app to sleep that isn't needed now. When somebody turns to it, it says so and has a button, unless they want it to wake by itself */
   doze(id: string): void {
     if (this.pages.has(id) && !this.isApart(id)) this.#slept.add(id);
@@ -498,7 +511,7 @@ export class Dockyard {
   /** Signs out of a login: closes its pages, forgets it, and opens again what was in view */
   async signOut(login: string): Promise<void> {
     const users = m.loginUsers(this.state, login).map((a) => a.id);
-    for (const id of [...users, ...this.reads.using(login), ...this.tabs.using(login)]) this.sleep(id);
+    for (const id of [...users, ...this.reads.using(login), ...this.tabs.using(login)]) { this.sleep(id); this.forgetPlace(id); }
     for (const w of popupsOf(login)) w.destroy();
     await clearLogin(login);
     this.forgetAnswers(login);
@@ -511,7 +524,7 @@ export class Dockyard {
     const here = (id: string) => { const app = this.find(id)?.app; return app && [app.url, this.pages.get(id)?.address ?? ''].some((x) => sameSite(x, url)); };
     const users = [...m.loginUsers(this.state, login).map((a) => a.id), ...this.reads.using(login), ...this.tabs.using(login)].filter(here);
     const known = users.flatMap((id) => [this.find(id)!.app.url, this.pages.get(id)?.address ?? '']);
-    for (const id of users) this.sleep(id);
+    for (const id of users) { this.sleep(id); this.forgetPlace(id); }
     for (const w of popupsOf(login)) if (sameSite(w.webContents.getURL(), url)) w.destroy();
     await forgetSite(login, url, known);
     this.forgetAnswers(login, url);
@@ -535,6 +548,7 @@ export class Dockyard {
     for (const { app } of all) {
       if (!m.findApp(this.state, app.id)) continue; // it went in the meantime
       this.sleep(app.id);
+      this.forgetPlace(app.id); // somebody else may not see that page
       was.add(app.login);
       app.login = login;
     }
@@ -547,6 +561,7 @@ export class Dockyard {
   /** Forgets logins that no app has any more, now and on the disk at the next start */
   async drop(logins: string[], apps: string[]): Promise<void> {
     for (const id of apps) {
+      this.forgetPlace(id);
       this.icons.forget(id);
       this.notes = this.notes.filter((n) => n.app !== id);
     }
@@ -585,6 +600,7 @@ export class Dockyard {
       // A lock stays as it is here. What a backup says of tabs is of another time
       next.locks = old.locks;
       next.tabs = old.tabs;
+      next.places = m.readPlaces(old.places, next.profiles);
       next.links = old.links;
       this.store.replace(next);
       this.tabs.tidy();
@@ -621,7 +637,7 @@ export class Dockyard {
     const app = (a: m.SavedApp): AppView => {
       const page = this.pages.get(a.id);
       const h = page && !page.gone ? page.contents.navigationHistory : null;
-      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? this.placeOf(a), shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const lock = this.locks.view(p.id);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
