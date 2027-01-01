@@ -20,9 +20,9 @@ await open();
 
 await step('an alarm from while Dockyard was closed is said, and doesn’t ring', async () => {
   await until(() => window_.run(`document.querySelector('.ck-pill')?.textContent.startsWith('Missed')`), 'what was missed');
-  const a = state().kit.alarms.all[0];
-  assert.equal(a.rang, null);
-  assert.equal(a.missed.n, 3);
+  // The window knows it before the file does
+  await saved((s) => s.kit.alarms.all[0].missed?.n === 3, 'how often it was missed');
+  assert.equal(state().kit.alarms.all[0].rang, null);
   await click('Alarm, missed');
   const c = await clock();
   await until(async () => /Missed: \d\d:\d\d (today|yesterday), and 2 more before that/.test(await text(c)), 'when it was');
