@@ -5,7 +5,10 @@ import path from 'node:path';
 import { add, apps, at, begin, click, finish, home, isUi, Line, saved, site, start, state, step, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
-begin(usual(one, two));
+const all = usual(one, two);
+// An error isn't a page that somebody sees, so on a slow computer the app would fall asleep while its step still goes on
+all.profiles[0].workspaces[0].apps[2].sleep = 0;
+begin(all);
 await start();
 use(await Line.to(isUi));
 await until(() => ui.run(`document.querySelectorAll('.list [data-sort]').length === 3`), 'the apps');

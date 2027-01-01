@@ -93,7 +93,8 @@ await step('an account is connected, and changes go both ways', async () => {
   await shut();
   await ui.shot('contacts-account');
   const secret = fs.readFileSync(path.join(home, 'accounts.json'), 'utf8');
-  assert.ok(/pass/.test(secret) && !fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8').includes(s.url));
+  assert.equal(/"pass"/.test(secret), process.platform !== 'win32', 'on Windows it is locked for this user');
+  assert.ok(!fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8').includes(s.url));
   await ui.run(`([...document.querySelectorAll('.people__ button')].find((b) => b.textContent.includes('Amaka')).click(), true)`);
   await click('Edit');
   await field('Company', 'Moon');

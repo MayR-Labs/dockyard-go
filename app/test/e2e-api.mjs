@@ -105,7 +105,9 @@ await step('a collection comes in, and what is kept is for this user only', asyn
   await has('Shop / Users');
   await click('Send');
   await until(async () => heard.at(-1).url === '/users', 'the request of the collection');
-  await until(async () => kept().asks.some((a) => a.name === 'All users') && kept().asks.some((a) => a.folder === 'Lamps'), 'it is kept');
+  // On Windows it is locked for this user, so what is in it can't be looked at from here
+  if (process.platform === 'win32') await until(async () => typeof kept().locked === 'string' && !('asks' in kept()), 'it is kept, and locked');
+  else await until(async () => kept().asks.some((a) => a.name === 'All users') && kept().asks.some((a) => a.folder === 'Lamps'), 'it is kept');
   if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(home, 'api.json')).mode & 0o77, 0);
   assert.ok(!fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8').includes('s3cret'), 'not where the sync could see it');
   await click('History');
