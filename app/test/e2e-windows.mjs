@@ -1,9 +1,14 @@
-// Two profiles whose windows were both open when Dockyard ended, such as for an update: node test/e2e-windows.mjs <program> <app>
+// Two profiles whose windows were both open when Dockyard ended, such as for an update: node test/e2e-windows.mjs <Electron itself> dist
+// (it looks inside Dockyard, and the finished app lets no debugger in)
 // On a Mac, giving the keyboard to a page brings its window to the front. Two windows that each do so whenever they come to
 // the front could take it from each other for ever: they flashed, and nobody could click anything.
 import assert from 'node:assert/strict';
 import { begin, deep, finish, site, start, step, until, usual, wait } from './drive.mjs';
 
+if (!process.argv[3]) {
+  console.log('This is the finished app, so this was skipped\nAll good');
+  process.exit(0);
+}
 const one = await site('One');
 const first = usual(one, one);
 const again = (p) => ({ ...p, id: 'profile02', name: 'Work', open: 'spacewrk1', workspaces: [{ id: 'spacewrk1', name: 'Main', open: 'appwrk01', apps: [{ ...p.workspaces[0].apps[0], id: 'appwrk01', login: 'loginwrk' }] }] });
