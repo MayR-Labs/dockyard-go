@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { app, clipboard, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
-import { Dockyard, emptyTrash } from './dockyard.ts';
+import { Dockyard, emptyTrash, ENDS } from './dockyard.ts';
 import { fill, mayOffer } from './fill.ts';
 import { Fingers } from './fingers.ts';
 import { setMenu } from './menu.ts';
@@ -176,8 +176,8 @@ function start(): void {
   arrive = (url) => dockyard.links.arrive(url);
   dockyard.links.from([...early.splice(0), ...process.argv.slice(1)]);
   app.on('activate', again);
-  app.on('window-all-closed', () => { if (process.platform !== 'darwin' && !store.state.behind) app.quit(); });
-  app.on('before-quit', () => { dockyard.quitting = true; });
+  app.on('window-all-closed', () => { if (ENDS && !store.state.behind) app.quit(); });
+  app.on('before-quit', () => { dockyard.quitting = true; dockyard.leave.over(); });
   let ended = false;
   app.on('will-quit', (e) => {
     store.flush();

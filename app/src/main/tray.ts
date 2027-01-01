@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app as electron, Menu, type MenuItemConstructorOptions, nativeImage, Tray as Icon } from 'electron';
+import { Menu, type MenuItemConstructorOptions, nativeImage, Tray as Icon } from 'electron';
 import type { Dockyard } from './dockyard.ts';
 
 const timeOf = (ms: number, h24: boolean): string => {
@@ -33,7 +33,7 @@ export class Tray {
       // Another computer may have sent a new state meanwhile
       { label: 'Pause notifications', type: 'checkbox', checked: state.dnd, click: () => { this.#to.state.dnd = !this.#to.state.dnd; this.#to.changed(true); } },
       { type: 'separator' },
-      { label: 'Quit Dockyard', click: () => electron.quit() },
+      { label: 'Quit Dockyard', click: () => void this.#to.leave.quit() },
     ]));
   }
 

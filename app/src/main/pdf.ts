@@ -460,6 +460,7 @@ export class Rooms {
   async #may(o: Open): Promise<boolean> {
     const wc = o.view.webContents;
     const ask = (message: string, detail: string) => {
+      if (this.sure) return true;
       const win = o.own ?? this.#to.windows.get(o.profile)?.win;
       if (!o.own) this.show(o.id);
       const options = { type: 'question' as const, message, detail, buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 };
@@ -471,6 +472,18 @@ export class Rooms {
       return kept !== false || ask(`Close ${ROOMS[o.room].title} without the last changes?`, 'They couldn’t be saved. Is the disk full?');
     }
     return !o.dirty || ask('Close it without saving?', `What you changed in ${o.title || 'this PDF'} is lost.`);
+  }
+  /** They have said that everything may go, when Dockyard asked */
+  sure = false;
+  /** What would be lost if all of them closed now. What saves by itself does so first */
+  async unsaved(): Promise<string[]> {
+    const said = await Promise.all([...new Set(this.#open.values())].map(async (o) => {
+      const name = this.#to.locks.is(o.profile) ? 'a tool' : o.title || ROOMS[o.room].title;
+      if (!KEEPS.includes(o.room)) return o.dirty ? `What you changed in ${name} isn’t saved.` : null;
+      const kept = await Promise.race([o.view.webContents.executeJavaScript('window.leave?.()').catch(() => undefined), new Promise((done) => setTimeout(done, 2000))]);
+      return kept === 'form' ? `What you typed in a form in ${name} isn’t saved.` : kept === false ? `The last changes in ${name} couldn’t be saved.` : null;
+    }));
+    return said.filter((x) => x !== null);
   }
   /** It says whether it is gone */
   close(id: string): Promise<boolean> {

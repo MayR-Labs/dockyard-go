@@ -67,7 +67,7 @@ const launch = async () => {
   use(await Line.to(isUi));
   await ui.ready();
 };
-const quit = async () => { void ui.run(`dockyard.act('quit')`).catch(() => {}); await until(async () => !running(), 'an end', 15_000); };
+const quit = async () => { void ui.run(`dockyard.act('quit', 'now')`).catch(() => {}); await until(async () => !running(), 'an end', 15_000); };
 
 const one = await site('One');
 begin(usual(one, one));

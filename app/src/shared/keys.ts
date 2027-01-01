@@ -49,6 +49,7 @@ export const KEYS = {
   shortcuts: ['Window', 'This list', 'CmdOrCtrl+/'],
   lock: ['Window', 'Lock this profile', alt('X', 'Alt+X')],
   closeWindow: ['Window', 'Close window', 'CmdOrCtrl+Shift+W'],
+  quit: ['Window', 'Quit Dockyard', 'CmdOrCtrl+Q'],
 
   tasks: ['Make', 'Tasks', alt('K', 'Ctrl+Shift+K')],
   jots: ['Make', 'Notes', alt('N', 'Ctrl+Shift+J')],

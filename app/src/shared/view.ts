@@ -117,6 +117,7 @@ export interface View {
   wakes: boolean;
   /** It goes on without a window, and starts with the computer. `able`: this one can */
   behind: boolean;
+  askQuit: boolean;
   startup: { on: boolean; able: boolean };
   /** Dockyard as the browser of the computer */
   links: LinksView;

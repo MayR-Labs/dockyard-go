@@ -5,7 +5,7 @@ import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
 import type { Behind, Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import { Holding, type Held } from '../shared/held.ts';
-import type { Dockyard } from './dockyard.ts';
+import { type Dockyard, ENDS } from './dockyard.ts';
 import { Floats } from './floats.ts';
 import type { Inside } from './inside.ts';
 import type { Page } from './page.ts';
@@ -84,9 +84,11 @@ export class ProfileWindow {
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
     // Windows shuts down without asking the app to quit
-    if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
+    if (process.platform === 'win32') this.win.on('query-session-end', () => { to.keep(); to.leave.ending = true; setTimeout(() => { to.leave.ending = false; }, 60_000).unref(); });
     // The tools that are screens in it go first, and may have something to save or to ask
     this.win.on('close', (e) => {
+      // Without this window, Dockyard would end
+      if (ENDS && !to.quitting && !to.state.behind && !to.restoring && !to.leave.ending && BaseWindow.getAllWindows().every((x) => x === this.win)) { e.preventDefault(); void to.leave.quit(); return; }
       if (!to.rooms.has(profile)) return;
       e.preventDefault();
       void to.rooms.leaveAll(profile).then((gone) => {

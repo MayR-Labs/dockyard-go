@@ -36,6 +36,7 @@ import { Tabs } from './tabs.ts';
 import { Counter } from './count.ts';
 import { Bell } from './bell.ts';
 import { Startup } from './startup.ts';
+import { Leave } from './leave.ts';
 import { Timer } from './timer.ts';
 import { Tray } from './tray.ts';
 import { Weekly } from './weekly.ts';
@@ -43,6 +44,9 @@ import { ProfileWindow } from './window.ts';
 
 /** A minute. The tests have shorter ones. */
 const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
+
+/** Without a window, Dockyard ends. A Mac keeps it. The tests can be as the others on a Mac too */
+export const ENDS = process.platform !== 'darwin' || Boolean(process.env.DOCKYARD_TEST_ENDS);
 
 /** Everything that is running: the windows, the pages that are awake, and what they said */
 export class Dockyard {
@@ -56,6 +60,7 @@ export class Dockyard {
   readonly rooms: Rooms;
   readonly timer: Timer;
   readonly counter: Counter;
+  readonly leave = new Leave(this);
   readonly tray = new Tray(this);
   readonly startup = new Startup();
   readonly #bell = new Bell();
@@ -85,7 +90,7 @@ export class Dockyard {
   quitting = false;
   readonly fresh = new Fresh(this);
   /** Something keeps it open after all */
-  stay(): void { this.quitting = false; this.news.stay(); }
+  stay(): void { this.quitting = false; this.rooms.sure = false; this.news.stay(); }
   /** Everything is being replaced by what is in a backup */
   restoring = false;
 
@@ -720,7 +725,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

@@ -33,6 +33,7 @@ export const SETTINGS = {
   each: one('apps', 'When each app sleeps and notifies', 'never minutes notifications mute badge off sleep'),
   dnd: one('apps', 'Do not disturb', 'notifications quiet mute silence focus'),
   behind: one('apps', 'Keep running when the last window is closed', 'background tray menu bar close quit alarm reminder'),
+  askQuit: one('apps', 'Ask before Dockyard quits', 'close exit end confirm question'),
   startup: one('apps', 'Start with the computer', 'login autostart boot launch open background'),
   dev: one('apps', 'Developer mode', 'inspect devtools console screen sizes'),
   links: one('browser', 'Links in your apps open', 'tab browser external outside', 'tabs'),

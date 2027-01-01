@@ -79,9 +79,10 @@ function AppsPage({ v, app, close }: Ways & { app: (id: string) => void }) {
         <Flip id="dnd" text="Nothing pops up. What apps send you is still under the bell." on={v.dnd} set={(on) => void act('dnd', on)} />
         <Flip id="dev" text="A bar above each page with screen sizes, the inspector, and more." on={v.dev} set={(on) => void act('dev', on)} />
       </Group>
-      <Group name="Without a window">
+      <Group name="Closing and starting">
         <Flip id="behind" text={`Alarms, reminders and downloads go on, and so do your apps that never sleep. Dockyard is then in the ${v.platform === 'darwin' ? 'menu bar' : 'tray'}.`} on={v.behind} set={(on) => void act('goOn', on)} />
         {v.startup.able && <Flip id="startup" text={v.behind ? 'It starts without a window.' : 'Its window opens as soon as you sign in to this computer.'} on={v.startup.on} set={(on) => void act('startup', on)} />}
+        <Flip id="askQuit" text={v.askQuit ? 'It says what would stop.' : 'It still asks when a download or a call would be cut off.'} on={v.askQuit} set={(on) => void act('askQuit', on)} />
       </Group>
       <section class="p-group" aria-label={`The apps of ${v.profile.name}`} data-set="each">
         <h2>The apps of {v.profile.name}</h2>

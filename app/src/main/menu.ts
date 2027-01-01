@@ -84,6 +84,8 @@ export function setMenu(to: Dockyard): void {
     else to.sleep(w.apart);
   };
 
+  const quit: MenuItemConstructorOptions = { ...k('quit'), click: () => void to.leave.quit() };
+
   Menu.setApplicationMenu(Menu.buildFromTemplate([
     ...(mac ? [{ label: 'Dockyard', submenu: [
       { role: 'about' as const, label: 'About Dockyard' },
@@ -97,7 +99,7 @@ export function setMenu(to: Dockyard): void {
       line,
       { role: 'hide' as const }, { role: 'hideOthers' as const }, { role: 'unhide' as const },
       line,
-      { role: 'quit' as const },
+      quit,
     ] satisfies MenuItemConstructorOptions[] }] : []),
     { label: 'File', submenu: [
       tell('catalogue', 'catalogue', '…'),
@@ -113,7 +115,7 @@ export function setMenu(to: Dockyard): void {
       line,
       { ...k('closeTab'), click: closeTab },
       { ...k('closeWindow'), click: () => (BaseWindow.getFocusedWindow() ?? to.front()?.win)?.close() },
-      ...(mac ? [] : [line, { role: 'quit' as const }]),
+      ...(mac ? [] : [line, quit]),
     ] },
     { role: 'editMenu' },
     { label: 'Tools', submenu: [

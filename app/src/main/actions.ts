@@ -316,6 +316,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     wake: (id: string) => void to.wake(own(id).app.id),
     sleep: (id: string) => to.doze(own(id).app.id),
     /** Without a window it goes on, and with the computer it starts */
+    askQuit(on: boolean) { s().askQuit = on === true; to.changed(true); },
     goOn: (on: boolean) => to.setBehind(on === true),
     startup(on: boolean) {
       if (!to.startup.set(on === true)) w.tell('toast', { text: 'The system didn’t allow it', detail: process.platform === 'darwin' ? 'Look in System Settings, General, Login Items' : 'Nothing was changed' });
@@ -921,7 +922,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       s().welcomed = true;
       to.changed(true);
     },
-    quit: () => electron.quit(),
+    /** `now`: without a question, for the tests */
+    quit: (now?: string) => (now === 'now' ? electron.quit() : void to.leave.quit()),
     versions: () => ({ electron: process.versions.electron, chrome: process.versions.chrome }),
     dnd(on: boolean) {
       s().dnd = Boolean(on);

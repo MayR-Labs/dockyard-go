@@ -53,7 +53,7 @@ export const failures = () => failed;
 export async function stop() {
   const gone = new Promise((r) => child.once('exit', r));
   // Windows has no such signal: it would end the app in the middle of its work
-  if (process.platform === 'win32') { const main = await Line.to(isUi); await until(() => main.run(`typeof dockyard === 'object' && document.readyState === 'complete'`), 'a window that hears it, also right after the start'); void main.send('Runtime.evaluate', { expression: `dockyard.act('quit')` }); }
+  if (process.platform === 'win32') { const main = await Line.to(isUi); await until(() => main.run(`typeof dockyard === 'object' && document.readyState === 'complete'`), 'a window that hears it, also right after the start'); void main.send('Runtime.evaluate', { expression: `dockyard.act('quit', 'now')` }); }
   else child.kill('SIGTERM');
   // Its windows are gone in a moment, but on a busy computer the system took 13 seconds to end the program
   await Promise.race([gone, wait(30_000).then(() => { throw new Error('Dockyard did not quit'); })]);
