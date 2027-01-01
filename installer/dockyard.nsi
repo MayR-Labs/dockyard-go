@@ -16,23 +16,15 @@ SetCompressor /SOLID lzma
 !include x64.nsh
 !include nsDialogs.nsh
 
-!define PROGRAMS "$LOCALAPPDATA\Programs"
-!define NEXT "${PROGRAMS}\.dockyard-setup"
+!define APPS_DIR "$LOCALAPPDATA\Programs"
+!define STAGE_DIR "${APPS_DIR}\.dockyard-setup"
 
 Name "Dockyard"
 BrandingText "Dockyard ${VERSION}"
 OutFile "${OUT}"
-InstallDir "${PROGRAMS}\Dockyard command"
+InstallDir "${APPS_DIR}\Dockyard command"
 ShowInstDetails nevershow
 ShowUninstDetails nevershow
-
-VIProductVersion "${NUMBER}.0"
-VIAddVersionKey ProductName "Dockyard"
-VIAddVersionKey ProductVersion "${VERSION}"
-VIAddVersionKey FileVersion "${NUMBER}"
-VIAddVersionKey FileDescription "Installs Dockyard"
-VIAddVersionKey CompanyName "MLabs Technologies Ltd"
-VIAddVersionKey LegalCopyright "MIT licence"
 
 !define MUI_ICON "../internal/desktop/icon.ico"
 !define MUI_UNICON "../internal/desktop/icon.ico"
@@ -40,7 +32,7 @@ VIAddVersionKey LegalCopyright "MIT licence"
 !define MUI_WELCOMEPAGE_TEXT "All your web apps in one window, each with its own login.$\r$\n$\r$\nIf Dockyard is here already, it is brought up to date. Your apps, logins and settings are kept.$\r$\n$\r$\nIf Dockyard is open, quit it first."
 !define MUI_FINISHPAGE_TITLE "Dockyard is ready"
 !define MUI_FINISHPAGE_TEXT "You find it in the Start menu. It tells you when there is a newer version."
-!define MUI_FINISHPAGE_RUN "${PROGRAMS}\Dockyard\Dockyard.exe"
+!define MUI_FINISHPAGE_RUN "${APPS_DIR}\Dockyard\Dockyard.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Open Dockyard"
 
 !insertmacro MUI_PAGE_WELCOME
@@ -49,6 +41,14 @@ VIAddVersionKey LegalCopyright "MIT licence"
 UninstPage custom un.ask un.asked
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
+
+VIProductVersion "${NUMBER}.0"
+VIAddVersionKey ProductName "Dockyard"
+VIAddVersionKey ProductVersion "${VERSION}"
+VIAddVersionKey FileVersion "${NUMBER}"
+VIAddVersionKey FileDescription "Installs Dockyard"
+VIAddVersionKey CompanyName "MLabs Technologies Ltd"
+VIAddVersionKey LegalCopyright "MIT licence"
 
 Var Box
 Var Data
@@ -65,8 +65,8 @@ FunctionEnd
 Section
   DetailPrint "Unpacking Dockyard"
   ; What an installer left that was stopped in the middle
-  RMDir /r "${NEXT}"
-  SetOutPath "${NEXT}\Dockyard"
+  RMDir /r "${STAGE_DIR}"
+  SetOutPath "${STAGE_DIR}\Dockyard"
   File /r "${FROM}/app/*"
   SetOutPath "$INSTDIR"
   File "${FROM}/dockyard.exe"
@@ -74,16 +74,16 @@ Section
 
   again:
   DetailPrint "Putting it in its place"
-  nsExec::ExecToStack '"$INSTDIR\dockyard.exe" settle "${NEXT}\Dockyard"'
+  nsExec::ExecToStack '"$INSTDIR\dockyard.exe" settle "${STAGE_DIR}\Dockyard"'
   Pop $0
   Pop $1
   ${If} $0 != 0
     MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$1" /SD IDCANCEL IDRETRY again
-    RMDir /r "${NEXT}"
+    RMDir /r "${STAGE_DIR}"
     SetErrorLevel 1
     Abort "Dockyard was not installed."
   ${EndIf}
-  RMDir /r "${NEXT}"
+  RMDir /r "${STAGE_DIR}"
 SectionEnd
 
 ; The question of the uninstaller. It deletes logins only when somebody says so

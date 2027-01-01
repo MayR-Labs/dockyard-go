@@ -77,15 +77,15 @@ const where = fs.mkdtempSync(path.join(os.tmpdir(), 'word-'));
 async function open(d: Paper): Promise<(name: string) => string> {
   const file = path.join(where, 'a.docx');
   fs.writeFileSync(file, await docx(d, 'en-GB'));
-  return (name) => execFileSync('tar', ['-xOf', file, name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  return (name) => execFileSync('unzip', ['-p', file, name], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 }
 
 test('a ZIP file is one that others can open', async () => {
   assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
   const file = path.join(where, 'a.zip');
   fs.writeFileSync(file, await zip([['one.txt', 'Ọ̀rọ̀ '.repeat(500)], ['deep/two.png', PNG]]));
-  assert.equal(execFileSync('tar', ['-xOf', file, 'one.txt'], { encoding: 'utf8' }), 'Ọ̀rọ̀ '.repeat(500));
-  assert.deepEqual(execFileSync('tar', ['-xOf', file, 'deep/two.png']), PNG);
+  assert.equal(execFileSync('unzip', ['-p', file, 'one.txt'], { encoding: 'utf8' }), 'Ọ̀rọ̀ '.repeat(500));
+  assert.deepEqual(execFileSync('unzip', ['-p', file, 'deep/two.png']), PNG);
 });
 test('a document becomes paragraphs, lists, tables and notes', () => {
   const b = read(nodes(TEXT), '#0c6485');
