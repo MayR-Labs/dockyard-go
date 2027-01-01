@@ -61,8 +61,10 @@ await step('one is moved by its top, and stays in the window', async () => {
   const calc = await small('calc');
   const was = await boundsOf('calc');
   const pull = (x, y) => calc.run(`(async () => { const t = document.querySelector('.calc > .top'); const e = (type, x, y) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, screenX: x, screenY: y }); const b = document.querySelector('.afloat_'); b.setPointerCapture = () => {}; t.dispatchEvent(e('pointerdown', 500, 500)); b.dispatchEvent(e('pointermove', 500 + ${x}, 500 + ${y})); await new Promise((r) => setTimeout(r, 120)); b.dispatchEvent(e('pointerup', 500 + ${x}, 500 + ${y})); })()`);
+  const room = await deep(`electron.BaseWindow.getAllWindows()[0].getContentBounds()`);
   await pull(-60, 20);
-  await until(async () => { const b = await boundsOf('calc'); return b.x === was.x - 60 && b.y === was.y + 20 && b.width === was.width; }, 'its new place');
+  // In a small window there may be less room than that below it
+  await until(async () => { const b = await boundsOf('calc'); return b.x === Math.max(8, was.x - 60) && b.y === Math.min(was.y + 20, room.height - was.height - 8) && b.width === was.width; }, 'its new place');
   await lie('ui page jots calc'); // whoever is taken hold of comes to the top
   await pull(-9000, -9000);
   await until(async () => { const b = await boundsOf('calc'); return b.x === 8 && b.y === 60; }, 'the corner');
