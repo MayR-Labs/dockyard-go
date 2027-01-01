@@ -129,7 +129,9 @@ export class Floats {
       const tools = o.id === 'games' ? (['typing', 'games'] as const) : ([o.id] as const);
       const place = v.workspaces.find((x) => x.id === o.wish.workspace);
       // Its tool was turned off, or the workspace of the notes is gone
-      if (tools.every((t) => v.off.includes(t)) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
+      if ((o.id !== 'css' && tools.every((t) => v.off.includes(t as m.Tool))) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
+      // The CSS of an app goes with that app
+      if (o.id === 'css' && !v.workspaces.some((w) => w.apps.some((a) => a.id === o.wish.app))) { this.end(o.id); continue; }
       if (!o.ready) continue;
       const all = [...v.workspaces.flatMap((x) => [...x.apps, ...x.tabs]), ...v.reads, ...(v.peek ? [v.peek] : [])];
       const was = o.sent ? (JSON.parse(o.sent) as FloatView) : null;

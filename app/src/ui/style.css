@@ -1489,3 +1489,7 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 .dl-list small { display: block; font-size: 13px; color: var(--ink2); font-variant-numeric: tabular-nums; } .dl-gone .dl-head b { color: var(--ink2); } .dl-list .row { flex-wrap: wrap; gap: 6px; margin-top: 8px; } .dl-list .soft_ { min-height: 34px; margin: 0; padding: 0 12px; font-size: 14px; }
 .dl-bar { height: 6px; margin: 8px 0 2px; border-radius: 3px; background: var(--line2); overflow: hidden; } .dl-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accentInk); transition: width .3s; }
 .dl-path { overflow-wrap: anywhere; }
+
+/* The CSS of an app */
+.css-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 16px 10px; } .css-pane > .top { flex: none; height: 62px; padding: 0 86px 0 2px; background: none; display: flex; align-items: center; }
+.css-pane textarea { flex: 1; min-height: 0; resize: none; padding: 12px; font: 14px/1.55 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; tab-size: 2; } .css-pane .hint { min-height: 20px; margin: 8px 2px; font-size: 13px; color: var(--ink2); } .css-pane .hint.bad { color: var(--danger); } .css-pane .switch { margin: 0; }

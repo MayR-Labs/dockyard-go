@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
-import type { SavedApp } from '../shared/model.ts';
+import { cssOf, type SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
 import { fileNameOf, type Shows, showsOf, unboxed } from '../shared/data.ts';
@@ -76,6 +76,7 @@ export class Page {
       if ((code === 404 || code === 410) && again && url === address) { to.forgetPlace(this.id); void wc.loadURL(saved.url).catch(() => {}); }
       again = false;
     });
+    wc.on('did-navigate', () => { this.#worn = ''; this.#key = null; this.wear(); });
     wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
     wc.on('did-navigate-in-page', moved);
     // A page may close itself, if another one opened it
@@ -103,6 +104,21 @@ export class Page {
     guard(to, wc, () => this.#saved?.url ?? saved.url);
     to.ads.dress(saved.id, wc);
     if (!given) void wc.loadURL(address).catch(() => {}); // did-fail-load tells
+  }
+
+  /** What the page has on of the person's own CSS, and the way to take it off */
+  #worn = '';
+  #key: Promise<string> | null = null;
+  /** Puts their CSS on, or the next one in its place. It is for each page anew, and is there before the page is drawn */
+  wear(): void {
+    const css = this.gone || !this.#saved ? '' : cssOf(this.#saved);
+    if (this.gone || css === this.#worn) return;
+    const wc = this.contents;
+    const old = this.#key;
+    this.#worn = css;
+    this.#key = css ? wc.insertCSS(css) : null;
+    this.#key?.catch(() => {});
+    void old?.then((key) => wc.removeInsertedCSS(key)).catch(() => {}); // the page it was on may be gone
   }
 
   get #saved() { return this.#to.find(this.id)?.app; }

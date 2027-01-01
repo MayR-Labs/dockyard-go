@@ -135,7 +135,7 @@ function Dockyard({ v }: { v: View }) {
   useEffect(() => { if (v.off.includes('pass') && passOn) { setPassOn(false); if (screen === 'pass') setScreen(null); } }, [v.off]);
   const liveMenu = over && typeof over === 'object' && 'live' in over ? over : null;
   /** The small windows over the apps, as the buttons that open them */
-  const aloft = v.floats.map((f): Pin => (f.id === 'games' ? (f.game === 'typing' ? 'typing' : 'games') : f.id));
+  const aloft = v.floats.filter((f) => f.id !== 'css').map((f): Pin => (f.id === 'games' ? (f.game === 'typing' ? 'typing' : 'games') : (f.id as Pin)));
   /** The tools that are open, in the order in which they were */
   const live = [...new Set<Pin>([...v.tools.map((t) => pinOf(t.room)), ...(passOn ? ['pass' as const] : []), ...aloft])];
   const showTool = (id: string) => { close(); void act('showTool', id); };

@@ -42,7 +42,15 @@ export interface SavedApp {
   away: boolean;
   /** The icon that the person chose, in place of the usual one */
   art: string | null;
+  /** CSS of the person's own, for every page of it. Nobody else gets it with a shared workspace */
+  css?: string;
+  /** It is kept, and not used */
+  cssOff?: true;
 }
+/** So much CSS fits for one app */
+export const MOST_CSS = 50_000;
+export const cssOf = (a: Pick<SavedApp, 'css' | 'cssOff'>): string => (a.cssOff ? '' : (a.css ?? ''));
+export const readCss = (a: Record<string, unknown>): Pick<SavedApp, 'css' | 'cssOff'> => (typeof a.css === 'string' && a.css.trim() ? { css: a.css.slice(0, MOST_CSS), ...(a.cssOff === true ? { cssOff: true as const } : {}) } : {});
 
 /** An app that the person added to the catalogue, for themself */
 export interface Mine { id: string; name: string; url: string; category: string; color: string; art: string | null }
@@ -521,7 +529,7 @@ export function readState(raw: unknown): Saved {
       const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
         id: id(a.id), name: cleanName(str(a.name, ''), 'App'), label: cleanName(str(a.label, ''), ''), url: a.url as string,
         color: color(a.color), login: id(a.login), sleep: oneOf(a.sleep, SLEEPS, 15), notify: oneOf(a.notify, ['on', 'badge', 'off'], 'on'),
-        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false), art: art(a.art),
+        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false), art: art(a.art), ...readCss(a),
       }));
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;

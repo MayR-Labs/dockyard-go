@@ -5,7 +5,7 @@ import type { GameId } from './games/index.ts';
 import type { Look } from './model.ts';
 import type { AppView, View } from './view.ts';
 
-export const FLOATING = ['jots', 'clock', 'calc', 'convert', 'qr', 'games'] as const;
+export const FLOATING = ['jots', 'clock', 'calc', 'convert', 'qr', 'games', 'css'] as const;
 export type FloatId = (typeof FLOATING)[number];
 export const isFloat = (x: unknown): x is FloatId => FLOATING.includes(x as FloatId);
 

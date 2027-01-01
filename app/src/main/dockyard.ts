@@ -165,6 +165,7 @@ export class Dockyard {
       this.#drawing = null;
       if (this.quitting) return;
       for (const w of this.windows.values()) w.draw();
+      for (const p of this.pages.values()) p.wear();
       this.tray.draw();
       this.#count();
     });

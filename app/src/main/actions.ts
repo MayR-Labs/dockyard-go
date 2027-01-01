@@ -155,7 +155,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (made[0]) m.openApp(x, made[0].id);
       done();
     },
-    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound' | 'away' | 'art'>>) {
+    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound' | 'away' | 'art'>> & { css?: unknown; cssOff?: unknown }) {
       const a = own(id).app;
       if (to_.name !== undefined) a.name = m.cleanName(String(to_.name), a.name);
       if (to_.label !== undefined) a.label = m.cleanName(String(to_.label), '');
@@ -163,6 +163,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (['on', 'badge', 'off'].includes(to_.notify as string)) a.notify = to_.notify!;
       if (typeof to_.away === 'boolean') a.away = to_.away;
       if (to_.art === null || isArt(to_.art)) a.art = to_.art;
+      if (to_.css !== undefined || to_.cssOff !== undefined) {
+        const next = m.readCss({ css: to_.css ?? a.css, cssOff: to_.cssOff ?? a.cssOff });
+        delete a.css;
+        delete a.cssOff;
+        Object.assign(a, next);
+      }
       if (typeof to_.sound === 'boolean') {
         a.sound = to_.sound;
         page(id)?.contents.setAudioMuted(!a.sound);
