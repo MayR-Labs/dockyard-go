@@ -53,6 +53,8 @@ await step('small light words on a dark window are read too', async () => {
 await step('the image tools read one as well', async () => {
   await open('Image tools');
   await draw('#image-file', 'Sign.png', ['Mind the step']);
+  // What is said of the new one moves the buttons down in a small window
+  await until(() => ui.run(`document.querySelector('[data-made]')?.dataset.made === 'yes'`), 'the picture as it becomes');
   await click('Text');
   await until(async () => /Mind the step/.test(await told()), 'its text', 30_000);
   await ui.shot('words-2');
