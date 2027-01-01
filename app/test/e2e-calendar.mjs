@@ -24,6 +24,8 @@ const room = await Line.to(at('dockyard-pdf:'));
 use(room);
 await until(() => ui.run(`Boolean(document.querySelector('.calendar_ .view-c'))`), 'the calendar');
 const field = (label, value) => ui.run(`(() => { const x = [...document.querySelectorAll('input, textarea, select')].find((y) => (y.ariaLabel ?? y.labels?.[0]?.firstChild?.textContent) === ${JSON.stringify(label)}); if (!x) throw new Error('No ' + ${JSON.stringify(label)}); if (x.type === 'checkbox') { if (x.checked !== ${JSON.stringify(value)}) x.click(); return true; } const was = x.value; x.value = ${JSON.stringify(value)}; x.dispatchEvent(new Event(x.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); return was; })()`);
+/** In a small window the calendars are folded away, and a button brings them */
+const aside = async () => { if (await ui.run(`!document.querySelector('.calendar_ nav[aria-label=Calendars]').checkVisibility()`)) await click('Calendars'); };
 const has = (x) => until(async () => (await text()).includes(x), x);
 const shut = () => ui.run(`(document.querySelector('.says [aria-label=Close]')?.click(), true)`);
 const key = (k) => ui.run(`(document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, bubbles: true })), true)`);
@@ -103,12 +105,14 @@ await step('a file comes in, and goes out', async () => {
   const e = await saved((x) => x.events.find((y) => y.title === 'Club days'), 'the days of the club');
   assert.deepEqual([e.all, e.from, e.to], [true, `${today}T00:00`, `${plus(1)}T00:00`]);
   await shut();
+  await aside();
   await click('More');
   await click('Save all as a file');
   await has('It is in your Downloads as Calendar.ics');
   await shut();
 });
 await step('an account is connected, and changes go both ways', async () => {
+  await aside();
   await click('Connect a calendar');
   await ui.shot('calendar-accounts');
   await click('Connect one');

@@ -120,8 +120,8 @@ export const use = (l) => { ui = l; };
 /** Presses a button as a hand does. A click that is made in code comes through even where a real one is swallowed */
 export const press = async (name) => {
   const [x, y] = await ui.run(`(async () => {
-    // What is in front comes first: a screen behind a panel may have a button of the same name
-    const all = [...document.querySelectorAll('button')].sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')));
+    // What is in front comes first: a screen behind a panel may have a button of the same name, and so may a side that is folded away
+    const all = [...document.querySelectorAll('button')].sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')) || b.checkVisibility() - a.checkVisibility());
     // What is only drawn, such as the first letter in a round picture, isn't part of the name
     const said = (x) => { const y = x.cloneNode(true); for (const e of y.querySelectorAll('[aria-hidden=true]')) e.remove(); return y.textContent; };
     const b = all.find((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].some((y) => y.trim().startsWith(${JSON.stringify(name)})));
