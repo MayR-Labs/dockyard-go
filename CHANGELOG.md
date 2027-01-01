@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.20.0] - 2027-01-01
+
 ### Added
 
 - **Dockyard can keep running when you close its last window**, in the menu bar or the tray. Alarms, reminders and downloads go on, and apps that never sleep, such as chat and email, stay awake. It is off until you turn it on in **Settings → Apps**. [When no window is open](docs/background.md).
