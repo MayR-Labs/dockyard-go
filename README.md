@@ -115,13 +115,15 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 ## 🔧 Installation
 
+On **Windows**, download [**Dockyard-Setup.exe**](https://github.com/MayR-Labs/dockyard-go/releases/latest/download/Dockyard-Setup.exe) and open it. It has everything in it, needs no administrator, and adds the `dockyard` command too. It isn't signed yet, so Windows may say that it protected your PC: choose **More info**, then **Run anyway**. Everywhere, you can install it from a terminal:
+
 | With | Run |
 |---|---|
 | **Homebrew** (macOS, Linux) | `brew install mayr-labs/tap/dockyard` |
 | **winget** (Windows) | `winget install MayRLabs.Dockyard` |
 | **Go** 1.26+ | `go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest` |
 
-On **Windows**, open the Command Prompt or PowerShell (the Windows key, then type `cmd`), paste this and press Enter. The line is the same for both. It gets [Scoop](https://scoop.sh) and Git if they aren't there, then Dockyard, and opens it. Paste it again later for a newer version:
+On **Windows without the installer**, open the Command Prompt or PowerShell (the Windows key, then type `cmd`), paste this and press Enter. The line is the same for both. It gets [Scoop](https://scoop.sh) and Git if they aren't there, then Dockyard, and opens it. Paste it again later for a newer version:
 
 ```bat
 powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.ps1 | iex"

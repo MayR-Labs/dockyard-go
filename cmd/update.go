@@ -71,6 +71,9 @@ Your apps, logins and settings are kept.`,
 	},
 }
 
+// setupURL is always the newest installer for Windows
+const setupURL = "https://github.com/MayR-Labs/dockyard-go/releases/latest/download/Dockyard-Setup.exe"
+
 var releasesURL = "https://api.github.com/repos/MayR-Labs/dockyard-go/releases/latest"
 
 // latest is empty if nothing was released
@@ -139,6 +142,8 @@ func upgrade(exe string) string {
 		return "winget upgrade MayRLabs.Dockyard"
 	case strings.Contains(p, "/go/bin/"):
 		return "go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest"
+	case strings.Contains(p, "/"+strings.ToLower(desktop.CommandDir)+"/"):
+		return "start " + setupURL // the browser gets the installer
 	}
 	return "curl -sSL https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.sh | bash"
 }

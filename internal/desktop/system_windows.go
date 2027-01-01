@@ -162,11 +162,14 @@ func register(at, version string) error {
 // app, this program is only there for the moment, and the one from before stays.
 func remover(k registry.Key) (string, error) {
 	if had, _, err := k.GetStringValue("UninstallString"); err == nil {
-		if exe, ok := strings.CutSuffix(had, `" remove`); ok {
-			if _, err := os.Stat(strings.TrimPrefix(exe, `"`)); err == nil && os.Getenv("DOCKYARD_UPDATING") != "" {
-				return had, nil
-			}
+		exe := strings.Trim(strings.TrimSuffix(had, " remove"), `"`)
+		if _, err := os.Stat(exe); err == nil && os.Getenv("DOCKYARD_UPDATING") != "" {
+			return had, nil
 		}
+	}
+	// The installer brings a window for it
+	if own := OwnUninstaller(); own != "" {
+		return `"` + own + `"`, nil
 	}
 	self, err := os.Executable()
 	return `"` + self + `" remove`, err

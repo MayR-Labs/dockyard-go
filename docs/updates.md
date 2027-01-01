@@ -17,7 +17,7 @@ The SHA-256 finds a damaged file. It comes from the same place as the file, so i
 
 ## The command
 
-The `dockyard` command in your terminal keeps its version, because Homebrew, Scoop or winget look after it. That is fine: it opens the newer app and doesn't replace it. `dockyard update` says how to update the command too.
+The `dockyard` command in your terminal keeps its version, because Homebrew, Scoop, winget or the installer for Windows look after it. That is fine: it opens the newer app and doesn't replace it. `dockyard update` says how to update the command too.
 
 ## When it can't
 

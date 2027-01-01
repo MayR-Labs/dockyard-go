@@ -23,6 +23,7 @@ All notable changes to this project are documented here. The format follows
 - **Markdown for Word and as RTF.** Headings, lists, tables, footnotes, pictures and equations can be changed there. What can't be kept is said before. [Word](docs/word.md).
 - **AI with your own key**, from Claude, OpenAI, Gemini, Grok, OpenRouter or Cloudflare, or on your own computer with Ollama or LM Studio. It explains, summarises and translates a page, helps you write in any text field, turns notes into tasks and receipts into expenses, and understands plain words in `⌘K`. It sees only what you hand it, you see what is sent, and it is off until you set it up. [AI](docs/ai.md).
 - **A recorder.** Make a film of a page, a window or the whole screen, with your camera in any corner, your voice and the sound of the page or the computer. Or record only your voice. Pause it, cut off the beginning and the end, and save it as an MP4. Nothing leaves your computer. [The recorder](docs/recorder.md).
+- **An installer for Windows**, `Dockyard-Setup.exe`, with no terminal and no administrator. It adds the `dockyard` command too, and uninstalls from the Windows settings. [Installation](README.md#-installation).
 
 ### Changed
 

@@ -40,6 +40,9 @@ This command stays. Uninstall it the way you installed it.`,
 		} else {
 			success("Removed %s", a.At)
 		}
+		if own := desktop.OwnUninstaller(); own != "" {
+			plain("   To take this command away too, open %s", own)
+		}
 		if removeData {
 			if err := desktop.RemoveData(); err != nil {
 				return err
