@@ -90,7 +90,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Dockyard and MLabs…', click: say('about') },
       { label: 'Check for updates…', click: check },
       line,
-      { label: 'Settings…', click: say('prefs') },
+      tell('prefs', 'prefs', '…'),
       tell('theme', 'theme', '…'),
       line,
       { role: 'services' as const },
@@ -184,7 +184,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Read later', click: say('later') },
       tell('notifications', 'notifications'),
       tell('settings', 'settings'),
-      ...(mac ? [] : [{ label: 'Settings of Dockyard', click: say('prefs') }, tell('theme', 'theme')]),
+      ...(mac ? [] : [{ ...tell('prefs', 'prefs'), label: 'Settings of Dockyard' }, tell('theme', 'theme')]),
       line,
       { label: 'App list', submenu: [
         ...([['On the left', 'left'], ['On the right', 'right'], ['On top', 'top'], ['At the bottom', 'bottom']] as const).map(([label, list]) => look(label, () => ({ list, hidden: false }))),

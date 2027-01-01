@@ -194,7 +194,8 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | `⌘[`, `⌘]`, `⌘⇧H` | Back, forward, the start page of the app |
 | `⌘+`, `⌘-`, `⌘0` | Zoom |
 | `⌘⇧S` | Put the app to sleep |
-| `⌘⇧P`, `⌘⇧N`, `⌘,`, `⌘⇧,` | Profiles, notifications, theme, settings of the app |
+| `⌘,`, `⌘⇧,` | Settings of Dockyard, settings of the app |
+| `⌘⇧P`, `⌘⇧N`, `⌥⌘,` | Profiles, notifications, theme. The last one is `Alt+,` on Windows and Linux |
 | `⌘⇧L`, `⌘⇧\` | Layout, and show or hide the app list |
 | `Alt+↑`, `Alt+↓` | Move the app in the list. `Alt+←` and `Alt+→` when it is on the top or at the bottom |
 

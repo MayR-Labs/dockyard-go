@@ -261,7 +261,7 @@ export function WorkspaceMenu({ v, w, at, close, open, home, rename, icon, share
     null,
     { name: 'Sleep all apps', run: () => void act('sleepAll', w.id), off: !w.apps.some((a) => a.awake) },
     null,
-    { name: 'Rename', run: rename, note: '…' }, { name: 'Icon and colour', run: icon, note: '…' }, { name: 'Move left', run: () => void act('moveWorkspace', w.id, -1), off: i === 0 }, { name: 'Move right', run: () => void act('moveWorkspace', w.id, 1), off: i === v.workspaces.length - 1 }, { name: 'Share', run: share, off: !w.apps.length, note: '…' },
+    { name: 'Name and identity', run: rename, note: '…' }, { name: 'Icon and colour', run: icon, note: '…' }, { name: 'Move left', run: () => void act('moveWorkspace', w.id, -1), off: i === 0 }, { name: 'Move right', run: () => void act('moveWorkspace', w.id, 1), off: i === v.workspaces.length - 1 }, { name: 'Share', run: share, off: !w.apps.length, note: '…' },
     null,
     { name: 'New workspace', run: make, key: 'workspace' },
     null,

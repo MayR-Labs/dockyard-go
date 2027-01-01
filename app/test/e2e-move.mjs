@@ -27,7 +27,7 @@ await step('a right-click on an app or a workspace opens its menu right there', 
   const other = workspaces.find((w) => w.id !== open);
   await near(await right(`[data-workspace="${other.id}"]`));
   await ui.shot('menu-workspace');
-  await item('Rename');
+  await item('Name and identity');
   await until(() => ui.run(`document.querySelector('#ws-name')?.value === ${JSON.stringify(other.name)}`), 'the name of the one that isn’t open');
   await ui.key('Escape', 'Escape', 27);
   assert.equal(state().profiles[0].open, open);
@@ -41,13 +41,15 @@ const press = async (what, button = 'left') => {
   await ui.mouse('mouseReleased', x, y, { ...how, buttons: 0 });
 };
 const panels = async (names) => until(async () => JSON.stringify(await ui.run(`[...document.querySelectorAll('.panel')].map((p) => p.getAttribute('aria-label'))`)) === JSON.stringify(names), `only ${names.join() || 'nothing'} to be open`);
-await step('a second click on a workspace closes what the first one opened', async () => {
+await step('only the other button opens the menu of a workspace, and either one closes it', async () => {
   const [one, two] = ['[data-workspace="spaceone1"]', '[data-workspace="spacetwo2"]'];
   await ui.run(`dockyard.act('openApp', 'appapp01')`);
-  await until(() => ui.run(`document.querySelector('${one}').title === 'Change this workspace' && document.querySelector('[data-id="appapp01"], [data-page]') !== null`), 'the app');
-  for (const [first, second] of [['left', 'left'], ['right', 'right'], ['right', 'left'], ['left', 'right']]) {
-    await press(one, first);
-    await panels([first === 'left' ? 'Workspace' : 'Menu of Main']);
+  await until(() => ui.run(`document.querySelector('[data-id="appapp01"], [data-page]') !== null`), 'the app');
+  await press(one);
+  await panels([]);
+  for (const second of ['right', 'left']) {
+    await press(one, 'right');
+    await panels(['Menu of Main']);
     await press(one, second);
     await panels([]);
   }
@@ -103,7 +105,7 @@ await step('a workspace gets an icon in a colour, which is found by a word', asy
 
   // From its settings, and away again
   await press(tab, 'right');
-  await click('Rename');
+  await click('Name and identity');
   await click('Change the icon');
   await click('No icon');
   await has(null);

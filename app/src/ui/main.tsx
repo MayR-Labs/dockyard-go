@@ -277,7 +277,7 @@ function Dockyard({ v }: { v: View }) {
     void act('layout', l);
   });
 
-  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => jot(w.id, null), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: playing, later: (address) => void act('addLater', w.id, address), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target && !apart ? { settings: target.id } : null) : p),
+  const doors: Doors = { split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => jot(w.id, null), timer: () => setOver('timer'), task: (text) => void addTask(w.id, text).then(() => setToast({ text: 'Task added', detail: text })), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: playing, later: (address) => void act('addLater', w.id, address), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'this-workspace' ? { workspace: w.id } : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target && !apart ? { settings: target.id } : null) : p),
     go: (text) => void act('go', text), tab: showTab, found: (f) => {
       if (f.kind === 'later') return reader.open(f.workspace, f.id);
       if (f.kind === 'doc') return void act('docs', f.id);
@@ -298,7 +298,7 @@ function Dockyard({ v }: { v: View }) {
   const sharing = over && typeof over === 'object' && 'share' in over ? v.workspaces.find((x) => x.id === over.share) : undefined;
   const pageMenu = over && typeof over === 'object' && 'page' in over ? w.tabs.find((t) => t.id === over.page) : undefined;
   const tab = over && typeof over === 'object' && 'tab' in over ? v.workspaces.find((x) => x.id === over.tab) : undefined;
-  /** The workspace whose menu or settings are open. A second click on it closes them, with either button */
+  /** The workspace whose menu or settings are open. Another click on it closes them, with either button */
   const opened = over && typeof over === 'object' ? ('tab' in over ? over.tab : 'workspace' in over ? over.workspace : 'emblem' in over ? over.emblem : null) : null;
   const other = (x: WorkspaceView) => v.identities.find((y) => y.id === x.identity);
   const goTo = (id: string) => { enter(); void act('openWorkspace', id); };
@@ -324,9 +324,9 @@ function Dockyard({ v }: { v: View }) {
             const on = x.id === w.id && !reading && !tool;
             const here = x.id === w.id;
             return (
-              <button key={x.id} class={`tab ${on ? 'on' : ''} ${x.emblem ? 'has_' : ''}`} aria-current={on} title={on ? 'Change this workspace' : i < 9 ? keyText('workspaceN', v.platform === 'darwin').replace('1…9', String(i + 1)) : ''} data-workspace={x.id} {...tabs.grab(x.id)} onKeyDown={(e) => slide(e, x.id)}
+              <button key={x.id} class={`tab ${on ? 'on' : ''} ${x.emblem ? 'has_' : ''}`} aria-current={on} title={i < 9 ? keyText('workspaceN', v.platform === 'darwin').replace('1…9', String(i + 1)) : ''} data-workspace={x.id} {...tabs.grab(x.id)} onKeyDown={(e) => slide(e, x.id)}
                 aria-expanded={x.id === opened} onContextMenu={(e) => setOver(x.id === opened ? null : { tab: x.id, at: beside(e, 'under') })}
-                onClick={(e) => { close(); if (x.id === opened) return; if (on && !screen && !page) setOver({ workspace: x.id, at: beside(e, 'under') }); else { if (here) setScreen(null); else enter(); void act('openWorkspace', x.id); } }}>
+                onClick={() => { close(); if (x.id === opened) return; if (here) setScreen(null); else enter(); void act('openWorkspace', x.id); }}>
                 <EmblemIcon of={x.emblem} />{other(x) && <Face of={other(x)!} size={18} />}<span>{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}{held === 'workspaces' && i < 9 && <Nth n={i + 1} />}
               </button>
             );

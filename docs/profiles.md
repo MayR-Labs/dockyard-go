@@ -10,7 +10,7 @@ A profile is one part of your life, such as Work or Personal. It has its own win
 
 ## Workspaces
 
-A workspace is a group of apps for one kind of work, such as Build or Talk. They are at the top of the window. A right-click on one has everything that you can do with it, and so has a click on the one that is open. Another click closes that again.
+A workspace is a group of apps for one kind of work, such as Build or Talk. They are at the top of the window. A right-click on one has everything that you can do with it, and another click closes that again. From the keyboard, type **Change this workspace** in `⌘K`.
 
 To tell them apart at a glance, give each an icon: right-click it and choose **Icon and colour**. Search by what the workspace is for, such as `law`, `travel` or `money`, or look through the groups. Then choose one of the colours, or make your own. **No icon** takes it away. A new workspace can have one from the start.
 
@@ -20,7 +20,7 @@ To tell them apart at a glance, give each an icon: right-click it and choose **I
 
 ## Settings
 
-**⋯ → Settings** has everything that you set once and then leave alone. It is also in the menu of your profile, at the top left, and in `⌘K`. Type a word such as `dark`, `mute` or `backup` in the search, and it takes you to the setting.
+**⋯ → Settings** has everything that you set once and then leave alone. It is also in the menu of your profile, at the top left, and in `⌘K`, or press `⌘,` (`Ctrl+,`). Type a word such as `dark`, `mute` or `backup` in the search, and it takes you to the setting.
 
 | Page | What is there |
 |---|---|
