@@ -35,7 +35,7 @@ export const FEATURES: readonly (readonly [string, string, readonly Feature[]])[
   ['Tools', 'They work on your computer, without an upload.', [
     { name: 'PDF editor', art: 'pdf', tool: 'pdf', what: 'Write, draw, highlight, sign, and put pages in order.', open: 'pdf' },
     { name: 'Markdown', art: 'docs', tool: 'docs', what: 'Documents with maths, tables and diagrams, on real pages.', open: 'docs' },
-    { name: 'Data viewer', art: 'json', tool: 'json', what: 'CSV, JSON, XML, YAML and more, as tables and trees.', open: 'json' },
+    { name: 'Data editor', art: 'json', tool: 'json', what: 'CSV, JSON, XML, YAML and more, as tables and trees that you can change, and save as another kind.', open: 'json' },
     { name: 'Calculator', art: 'calc', tool: 'calc', what: 'Basic, scientific, for programmers and for money.', open: 'calc' },
     { name: 'Converter', art: 'convert', tool: 'convert', what: 'Units, 160 currencies, and what time it is elsewhere.', open: 'convert' },
     { name: 'Business', art: 'bills', tool: 'bills', what: 'Invoices, quotes and receipts with your logo, customers, stock, payments and expenses.', open: 'bills' },

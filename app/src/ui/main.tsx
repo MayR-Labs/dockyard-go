@@ -447,7 +447,7 @@ function WeeklyBar({ is, open }: { is: WeeklyView; open: () => void }) {
 const KITS: [string, [Art, string, string, KeyId?][]][] = [
   ['Every day', [['tasks', 'Tasks', 'Tasks', 'tasks'], ['jots', 'Notes', 'Notes', 'jots'], ['later', 'Read later', 'Read later'], ['clock', 'Clock', 'Clock', 'count'], ['tabs', 'Browser', 'Open a page', 'address'], ['calc', 'Calculator', 'Calculator', 'calc'], ['convert', 'Converter', 'Converter'], ['contacts', 'Contacts', 'Contacts'], ['calendar', 'Calendar', 'Calendar'], ['pass', 'Passwords', 'Passwords']]],
   ['Work and files', [['pdf', 'PDF', 'Edit a PDF'], ['shot', 'Screenshot', 'Screenshot', 'shot'], ['print', 'Print', 'Print', 'print'], ['qr', 'QR code', 'QR code'], ['image', 'Image tools', 'Image tools'], ['words', 'Picture text', 'Text from pictures'], ['bills', 'Business', 'Business'], ['money', 'Finance', 'Personal finance'], ['draw', 'Drawing', 'Drawing board'], ['docs', 'Markdown', 'Markdown editor']]],
-  ['For the web', [['fill', 'Fake fill', 'Fake fill the form'], ['json', 'Data viewer', 'Data viewer'], ['seo', 'SEO audit', 'SEO audit'], ['preview', 'Link preview', 'Link preview'], ['devkit', 'Dev kit', 'Developer kit'], ['api', 'API client', 'API client'], ['ads', 'Ad blocking', 'Ad blocking'], ['source', 'Source', 'View source', 'source']]],
+  ['For the web', [['fill', 'Fake fill', 'Fake fill the form'], ['json', 'Data editor', 'Data editor'], ['seo', 'SEO audit', 'SEO audit'], ['preview', 'Link preview', 'Link preview'], ['devkit', 'Dev kit', 'Developer kit'], ['api', 'API client', 'API client'], ['ads', 'Ad blocking', 'Ad blocking'], ['source', 'Source', 'View source', 'source']]],
   ['Play', [['typing', 'Typing', 'Typing Test', 'typing'], ['games', 'Games', 'Games', 'games']]],
 ];
 

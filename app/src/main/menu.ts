@@ -136,7 +136,7 @@ export function setMenu(to: Dockyard): void {
       line,
       { label: 'SEO audit', click: say('seo') },
       { label: 'Link preview', click: say('preview') },
-      { label: 'Data viewer', click: say('json') },
+      { label: 'Data editor', click: say('json') },
       { label: 'Developer kit', click: say('devkit') },
       { label: 'API client', click: say('api') },
       { label: 'Fake fill the form', click: say('fill') },

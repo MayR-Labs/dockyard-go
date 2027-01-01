@@ -3,7 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 
 const ask = (what: string) => (...all: unknown[]) => ipcRenderer.invoke(what, ...all);
 contextBridge.exposeInMainWorld('pdf', { ready: ask('pdf:ready'), name: ask('pdf:name'), dirty: ask('pdf:dirty'), save: ask('pdf:save'), show: ask('pdf:show'), close: ask('room:close') });
-contextBridge.exposeInMainWorld('room', Object.fromEntries(['kit', 'keep', 'copy', 'go', 'away'].map((x) => [x, ask(`room:${x}`)])));
+contextBridge.exposeInMainWorld('room', Object.fromEntries(['kit', 'keep', 'copy', 'go', 'away', 'data'].map((x) => [x, ask(`room:${x}`)])));
 contextBridge.exposeInMainWorld('image', { save: ask('image:save'), copy: ask('image:copy'), wanted: ask('image:wanted') });
 contextBridge.exposeInMainWorld('words', Object.fromEntries(['how', 'langs', 'get', 'wanted', 'save', 'write'].map((x) => [x, ask(`words:${x}`)])));
 contextBridge.exposeInMainWorld('api', Object.fromEntries(['load', 'keep', 'send', 'stop', 'save', 'look'].map((x) => [x, ask(`api:${x}`)])));

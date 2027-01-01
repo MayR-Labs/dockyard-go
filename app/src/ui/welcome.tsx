@@ -36,7 +36,7 @@ const KIT: [Tool, string, string][] = [
   ['ads', 'Ad blocking', 'Fewer ads and trackers, once you turn it on'],
   ['pass', 'Passwords', 'Kept and filled in, locked with your key'],
   ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
-  ['json', 'Data viewer', 'CSV, JSON, YAML, Markdown and more, easy to read'],
+  ['json', 'Data editor', 'CSV, JSON, YAML and more, to read, change and turn into each other'],
   ['devkit', 'Developer kit', 'Tokens, hashes, patterns, times and more'],
   ['api', 'API client', 'Ask any API, and see what it answers'],
   ['source', 'View source', 'What a page is made of, tidied up'],

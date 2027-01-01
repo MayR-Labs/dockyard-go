@@ -1,4 +1,4 @@
-// The data viewer: node test/e2e-data.mjs <the program>
+// The data editor: node test/e2e-data.mjs <the program>
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -125,7 +125,7 @@ await step('and any file of one’s own', async () => {
   await give('#data-file', 'shop.xml', mine('shop.xml', '<?xml version="1.0"?><shop><item>Lamp</item></shop>'));
   await shows(ui, 'Lamp');
   await give('#data-file', 'broken.xml', mine('broken.xml', '<shop>\n<item>Lamp</shop>'));
-  await shows(ui, 'This isn’t valid XML. Line 2');
+  await shows(ui, 'Line 2, column');
   await give('#data-file', 'photo.png', mine('photo.png', 'x'));
   await until(async () => (await text()).includes('is another kind of file'), 'word of it');
   await give('#data-file', 'Notes.md', mine('Notes.md', MD));

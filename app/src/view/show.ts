@@ -1,6 +1,6 @@
 // Shows data and Markdown so that one can read them. It draws in a shadow, out of the reach of a page, asks the
 // internet for nothing, and doesn't know whether it is in a page or in a window of its own.
-import { type Bare, each, FORMATS, type Format, found, fromBare, fromCsv, moment, namesFirst, type Node, onlyText, openNear, pathOf, readCsv, type Row, rows, short, table, write } from '../shared/data.ts';
+import { type Bare, columnsOf, each, FORMATS, type Format, found, fromBare, fromCsv, isNumber, moment, namesFirst, type Node, node, onlyText, openNear, pathOf, readCsv, type Row, rows, type Sheet, short, table, write } from '../shared/data.ts';
 import type { Read, Wrong } from './read.ts';
 
 export interface Told { colors: Record<string, string>; dark: boolean; mac: boolean }
@@ -14,11 +14,40 @@ export interface Host {
   edit?(): void;
   open?(): void;
   link?(url: string): void;
+  work?: Work;
 }
-export interface Shown { roots?: Node[]; html?: string; wrong?: Wrong }
+export type How = 'tree' | 'table' | 'text' | 'page' | 'both';
+/** What is chosen: a value in the tree, or a cell. A row counts all of those in the file, also the one with the names */
+export interface Spot { how: How; n: Node | null; row: number; col: number; columns: string[]; /** The rows as they are shown */ order: number[]; /** They are all there, in their own order */ whole: boolean; names: boolean }
+/** What the window adds where data can also be changed. A page that only shows it has none of this */
+export interface Work {
+  looks: string;
+  /** The text, in an editor */
+  text: HTMLElement;
+  menus(): HTMLElement[];
+  tools(at: Spot): HTMLElement[];
+  /** The field that is in the place of a name or a value while somebody types */
+  field(part: 'name' | 'value', n: Node | null, row: number, col: number): HTMLElement | null;
+  /** The lines were drawn again */
+  drawn(): void;
+  key(e: KeyboardEvent, at: Spot): boolean;
+  start(at: Spot): void;
+  went(how: How): void;
+  mend(): void;
+}
+/** What is on the screen, for whoever changes it */
+export interface Screen {
+  /** There is something new to show */
+  renew(raw: string, is: Shown): void;
+  choose(n: Node | null, near?: boolean): void;
+  cell(row: number, col: number): void;
+  draw(): void; go(how: How): void; spot(): Spot; say(text: string): void; focus(): void;
+}
+export interface Shown { roots?: Node[]; html?: string; wrong?: Wrong; sheet?: Sheet }
 export const shownOf = (r: Read): Shown => ('tree' in r ? { roots: [fromBare(r.tree as Bare)] } : 'html' in r ? { html: r.html } : { wrong: r.wrong });
 
 const LINE = 24;
+const wideOf = (all: string[][]) => all.reduce((m, r) => Math.max(m, r.length), 0);
 const plural = (n: number, what: string) => `${n.toLocaleString()} ${what}${n === 1 ? '' : 's'}`;
 const HTML = 'http://www.w3.org/1999/xhtml';
 type Props = Record<string, unknown>;
@@ -32,39 +61,56 @@ export function h(tag: string, props: Props = {}, ...kids: (HTMLElement | SVGEle
   el.append(...kids.filter((x) => x !== null));
   return el;
 }
+/** A button with a small drawing in place of words */
+export function glyph(d: string, name: string, run: () => void, more = ''): HTMLElement {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 18 18', width: '18', height: '18', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.800', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(k, v);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', d);
+  svg.append(path);
+  return h('button', { type: 'button', class: `glyph ${more}`, title: name, 'aria-label': name.split(',')[0], onclick: run }, svg);
+}
 const sizeOf = (n: number) => (n < 1024 ? `${n} bytes` : n < 1024 ** 2 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 ** 2).toFixed(1)} MB`);
 
-export function show(host_: Host, format: Format, raw: string, is: Shown): void {
-  const { told } = host_;
-  const bad = is.wrong ?? null;
+export function show(host_: Host, format: Format, raw: string, is: Shown): Screen {
+  const { told, work } = host_;
+  let bad = is.wrong ?? null;
   const name = FORMATS[format];
-  const sheet_ = format === 'csv' || format === 'tsv' ? readCsv(raw, format === 'tsv') : null;
+  let sheet_ = format === 'csv' || format === 'tsv' ? (is.sheet ?? readCsv(raw, format === 'tsv')) : null;
   let names = sheet_ ? namesFirst(sheet_.rows) : false;
-  let roots = sheet_ ? [fromCsv(sheet_.rows, names)] : (is.roots ?? []);
-  let how: 'tree' | 'table' | 'text' | 'page' | 'both' = bad ? 'text' : is.html !== undefined ? 'page' : sheet_ ? 'table' : 'tree';
-  if (!sheet_) openNear(roots);
+  let given = is.roots ?? [];
+  /** Of a table, the tree is only made when somebody wants it. A cell of a large one would be a lot of work */
+  let tree: Node[] | null = null;
+  const roots = (): Node[] => (sheet_ ? (tree ??= [fromCsv(sheet_.rows, names)]) : given);
+  let how: How = bad ? 'text' : is.html !== undefined ? 'page' : sheet_ ? 'table' : 'tree';
+  if (!sheet_) openNear(given);
   let lines: Row[] = [];
-  let at: Node | null = roots[0] ?? null;
+  let at: Node | null = given[0] ?? null;
+  /** The cell that is chosen: its row in what the table has, and its column */
+  let cell_: [number, number] = [0, 0];
   let word = '';
   let hits: Node[] = [];
+  /** The cells where they are, in a table of text */
+  let places: [number, number][] = [];
   let hit = 0;
   let sort: [string, 1 | -1] | null = null;
   let values = 0;
-  each(roots, () => { values++; });
-  const size = () => (sheet_ ? `${plural(roots[0]!.kids!.length, 'row')}, ${plural(Math.max(0, ...sheet_.rows.map((x) => x.length)), 'column')}` : is.html !== undefined ? plural(raw.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu)?.length ?? 0, 'word') : `${values.toLocaleString()} ${format === 'xml' ? 'parts' : 'values'}`);
+  const count_ = () => { values = 0; each(given, () => { values++; }); };
+  count_();
+  const size = () => (sheet_ ? `${plural(Math.max(0, sheet_.rows.length - Number(names)), 'row')}, ${plural(wideOf(sheet_.rows), 'column')}` : is.html !== undefined ? plural(raw.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu)?.length ?? 0, 'word') : `${values.toLocaleString()} ${format === 'xml' ? 'parts' : 'values'}`);
   /** What the table is of: the nearest thing above that can be one */
-  const alike = (n: Node) => (sheet_ ? n === roots[0] && n.kids!.length > 0 : Boolean(table(n)));
+  const alike = (n: Node) => Boolean(table(n));
   const tableOf = (): Node | null => {
     for (let n = at; n; n = n.up) if (alike(n)) return n;
     let first: Node | null = null;
-    each(roots, (n) => { first ??= n.kids && alike(n) ? n : null; });
+    each(given, (n) => { first ??= n.kids && alike(n) ? n : null; });
     return first;
   };
 
   const host = h('div');
   const root = host.attachShadow({ mode: 'closed' });
   const sheet = new CSSStyleSheet();
-  sheet.replaceSync(LOOKS);
+  sheet.replaceSync(LOOKS + (work?.looks ?? ''));
   root.adoptedStyleSheets = [sheet];
   const say = h('span', { class: 'said', role: 'status' });
   const told_ = (text: string) => { say.textContent = text; setTimeout(() => { if (say.textContent === text) say.textContent = ''; }, 2500); };
@@ -78,20 +124,23 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
   const views = h('div', { class: 'views', role: 'group', 'aria-label': 'How it is shown' });
   const body = h('div', { class: 'body', tabindex: '0', role: how === 'page' ? 'document' : 'tree', 'aria-label': format === 'md' ? 'The page' : 'The data' });
   const foot = h('footer');
+  const about = h('span', {});
+  const tell = () => { about.textContent = bad && work ? sizeOf(new Blob([raw]).size) : `${size()}, ${sizeOf(new Blob([raw]).size)}`; };
+  tell();
   const header = h('header', {},
-    h('b', { class: 'kind' }, name), h('span', { class: 'from', title: host_.where }, ...(host_.open ? [h('b', {}, host_.name), ', '] : []), `${size()}, ${sizeOf(new Blob([raw]).size)}`), say, h('span', { class: 'grow' }),
+    h('b', { class: 'kind' }, name), h('span', { class: 'from', title: host_.where }, ...(host_.open ? [h('b', {}, host_.name), ', '] : []), about), say, h('span', { class: 'grow' }),
     h('div', { class: 'find' }, search, count, button('↑', 'The one before, ⇧↵', () => jump(-1), { 'aria-label': 'The one before' }), button('↓', 'The next one, ↵', () => jump(1), { 'aria-label': 'The next one' })),
-    views, ...(bad || !is.roots ? [] : [button('Open all', 'Open everything', () => all(true)), button('Close all', 'Close everything', () => all(false))]),
-    button('Copy', is.roots && !own ? 'Copy all of it, in neat lines' : 'Copy all of it as it came', () => copy(neat(), format === 'md' ? 'The Markdown' : `The ${name}`)),
-    ...(bad || !(sheet_ || own) ? [] : [button('Copy as JSON', 'For a program', () => copy(roots.map((n) => write(n)).join('\n'), 'The JSON'))]),
+    views, ...(!work && (bad || !is.roots) ? [] : [...(work ? [glyph('M4 6.500l5 5 5-5M4 2.500h10', 'Open all', () => all(true), 'treeonly'), glyph('M4 11l5-5 5 5M4 15h10', 'Close all', () => all(false), 'treeonly')] : [button('Open all', 'Open everything', () => all(true)), button('Close all', 'Close everything', () => all(false))])]),
+    ...(work ? work.menus() : [button('Copy', is.roots && !own ? 'Copy all of it, in neat lines' : 'Copy all of it as it came', () => copy(neat(), format === 'md' ? 'The Markdown' : `The ${name}`)),
+    ...(bad || !(sheet_ || own) ? [] : [button('Copy as JSON', 'For a program', () => copy(roots().map((n) => write(n)).join('\n'), 'The JSON'))]),
     ...(host_.edit && format === 'md' ? [button('Edit', 'In the Markdown editor, as a copy', host_.edit)] : []),
-    ...(host_.keep ? [button('Save', 'Save it in your Downloads', () => host_.keep!(format, raw))] : []), ...(host_.open ? [button('Open…', 'Another file', host_.open)] : []));
-  const box = h('div', { class: `viewer ${told.dark ? 'dark' : ''}` }, header, body, foot);
+    ...(host_.keep ? [button('Save', 'Save it in your Downloads', () => host_.keep!(format, raw))] : [])]), ...(host_.open ? [button('Open…', 'Another file', host_.open)] : []));
+  const box = h('div', { class: `viewer ${told.dark ? 'dark' : ''}` }, header, body, ...(work ? [h('div', { class: 'write' }, h('slot', { name: 'text' }))] : []), foot);
   for (const [k, v] of Object.entries(told.colors)) box.style.setProperty(`--${k}`, v);
   root.append(box);
 
-  const neat = () => (bad || !is.roots || own ? raw : roots.map((n) => write(n)).join('\n'));
-  const all = (open: boolean) => { each(roots, (n, d) => { n.open = open || d === 0; }); draw(); };
+  const neat = () => (bad || !is.roots || own || work ? raw : given.map((n) => write(n)).join('\n'));
+  const all = (open: boolean) => { each(roots(), (n, d) => { n.open = open || d === 0; }); draw(); };
 
   // ---------- the tree ----------
   const mark = (text: string): (HTMLElement | string)[] => {
@@ -114,6 +163,7 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     return el;
   };
   const xmlHead = (n: Node, closed: string) => h('span', {}, h('span', { class: 'mark' }, '<'), h('span', { class: 'name' }, ...mark(String(n.key))), ...n.attrs!.flatMap(([k, v]) => [' ', h('span', { class: 'attr' }, ...mark(k)), h('span', { class: 'mark' }, '='), h('span', { class: 'string' }, '"', ...mark(v.length > LONG ? `${v.slice(0, LONG)}…` : v), '"')]), h('span', { class: 'mark' }, closed));
+  const named = (el: HTMLElement, n: Node, sign: (t: string) => HTMLElement) => { if (n.key !== null) el.append(work?.field('name', n, -1, -1) ?? h('span', { class: typeof n.key === 'number' ? 'place' : 'key' }, ...mark(String(n.key))), sign(': ')); };
   const lineOf = (r: Row, i: number): HTMLElement => {
     const { n, depth, end } = r;
     const many = n.kids?.length ?? 0;
@@ -127,7 +177,7 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     if (n.kind === 'object' || n.kind === 'array') {
       const [a, b] = n.kind === 'array' ? '[]' : '{}';
       if (end) return el.append(sign(b!)), el;
-      if (n.key !== null) el.append(h('span', { class: typeof n.key === 'number' ? 'place' : 'key' }, ...mark(String(n.key))), sign(': '));
+      named(el, n, sign);
       if (!many) el.append(sign(`${a}${b}`));
       else if (n.open) el.append(sign(a!), h('span', { class: 'many' }, `${many.toLocaleString()} ${n.kind === 'array' ? (many === 1 ? 'item' : 'items') : many === 1 ? 'key' : 'keys'}`));
       else el.append(sign(`${a} `), h('span', { class: 'peek' }, n.kids!.slice(0, 6).map((k) => (n.kind === 'object' ? (k.kids ? String(k.key) : `${k.key}: ${k.text.slice(0, 30)}`) : k.kids ? short(k) : k.text.slice(0, 30))).join(', ') + (many > 6 ? ', …' : '')), sign(` ${b}`), h('span', { class: 'many' }, many.toLocaleString()));
@@ -138,7 +188,9 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
       else { el.append(xmlHead(n, many ? '>' : '/>')); if (many && !n.open) el.append(h('span', { class: 'peek' }, ' … '), h('span', { class: 'many' }, many.toLocaleString())); }
     } else if (n.kind === 'instruction') el.append(sign(`<?${n.key} ${n.text}?>`));
     else {
-      if (n.key !== null) el.append(h('span', { class: typeof n.key === 'number' ? 'place' : 'key' }, ...mark(String(n.key))), sign(': '));
+      named(el, n, sign);
+      const typing = work?.field('value', n, -1, -1);
+      if (typing) return el.append(typing), el;
       el.append(n.kind === 'comment' ? h('span', { class: 'comment' }, `<!-- ${n.text.replace(/\s+/g, ' ').slice(0, LONG)} -->`) : value(n));
       const when = moment(n);
       if (when) el.append(h('span', { class: 'many' }, when.toLocaleString()));
@@ -158,10 +210,11 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     if (!again && a === first && b === last) return;
     [first, last] = [a, b];
     space.replaceChildren(...lines.slice(a, b).map((r, i) => lineOf(r, a + i)));
+    work?.drawn();
   };
   const see = (n: Node) => {
     for (let u = n.up; u; u = u.up) u.open = true;
-    lines = rows(roots);
+    lines = rows(roots());
     space.style.height = `${lines.length * LINE}px`;
     const y = lines.findIndex((r) => r.n === n && !r.end) * LINE;
     if (y < 0) return;
@@ -183,28 +236,52 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     if (numbers.length && numbers.length === there.length) { const sum = numbers.reduce((a, b) => a + b, 0); out.unshift(`sum ${say(sum)}`, `average ${say(sum / numbers.length)}`, `${say(numbers.reduce((a, b) => Math.min(a, b)))} to ${say(numbers.reduce((a, b) => Math.max(a, b)))}`); }
     return out.join(', ');
   };
+  /** What a table is made of. A file may have a million rows, so a cell is only made when somebody looks at it */
+  interface Cells { of: Node | null; columns: string[]; many: number; at(r: number, c: number): Node | undefined }
+  const cells = (): Cells | null => {
+    if (sheet_) {
+      const { rows: all } = sheet_;
+      const first = Number(names);
+      if (all.length <= first && !(work && all.length)) return null;
+      const columns = columnsOf(all, names);
+      const top = node('array', null, null, '', []);
+      const row = (r: number) => node('object', r, top);
+      return { of: null, columns, many: all.length - first, at: (r, c) => { const t = all[r + first]?.[c]; return t === undefined ? undefined : node(isNumber(t) ? 'number' : 'string', columns[c]!, row(r), t); } };
+    }
+    const n = tableOf();
+    const t = n && table(n);
+    return n && t ? { of: n, columns: t.columns, many: t.rows.length, at: (r, c) => t.rows[r]?.[c] } : null;
+  };
+  let now: { t: Cells; seen: number[]; wide: number[]; numbered: number } | null = null;
   const grid = (): HTMLElement => {
     paintGrid = null;
-    const n = tableOf();
-    if (!n) return h('p', { class: 'none' }, sheet_ ? 'There is nothing in it.' : 'A list of things that are alike can be a table. There is none in here.');
-    const t = table(n) ?? sheetOf(n);
+    now = null;
+    const t = cells();
+    if (!t) return h('p', { class: 'none' }, sheet_ ? 'There is nothing in it.' : 'A list of things that are alike can be a table. There is none in here.');
     const by = sort ? t.columns.indexOf(sort[0]) : -1;
-    const ordered = by < 0 ? t.rows : [...t.rows].sort((a, b) => sort![1] * (a[by]?.kind === 'number' && b[by]?.kind === 'number' ? Number(a[by]!.text) - Number(b[by]!.text) : order_.compare(text(a[by]), text(b[by]))));
-    const seen = word ? ordered.filter((r) => r.some((c) => c && text(c).toLowerCase().includes(word))) : ordered;
+    const every = Array.from({ length: t.many }, (_, i) => i);
+    if (by >= 0) {
+      const keys = every.map((r) => { const x = t.at(r, by); return [text(x), x?.kind === 'number' ? Number(x.text) : null] as const; });
+      every.sort((a, b) => { const [x, y] = [keys[a]!, keys[b]!]; return sort![1] * (x[1] !== null && y[1] !== null ? x[1] - y[1] : order_.compare(x[0], y[0])); });
+    }
+    const seen = word ? every.filter((r) => t.columns.some((_, c) => text(t.at(r, c)).toLowerCase().includes(word))) : every;
     // As wide as what is in it, of what one sees first
-    const wide = t.columns.map((c, i) => Math.round(Math.min(46, Math.max(5, c.length + 3, ...seen.slice(0, 200).map((r) => text(r[i]).length))) * 7.9 + 24));
-    const numbered = String(t.rows.length).length * 9 + 26;
-    const cell = (c: Node | undefined): HTMLElement => {
+    const wide = t.columns.map((c, i) => Math.round(Math.min(46, Math.max(5, c.length + 3, ...seen.slice(0, 200).map((r) => text(t.at(r, i)).length))) * 7.9 + 24));
+    const numbered = String(t.many).length * 9 + 26;
+    now = { t, seen, wide, numbered };
+    const first = sheet_ ? Number(names) : 0;
+    const cell = (c: Node | undefined, r: number, i: number): HTMLElement => {
+      const typing = work?.field('value', c ?? null, sheet_ ? r + first : -1, i);
+      if (typing) return h('td', { class: 'typing' }, typing);
       const link = c && /^https?:\/\/\S+$/.test(text(c));
-      const el = h('td', { class: `${c?.kind ?? 'gone'} ${c && c === at ? 'at' : ''}`, title: c && text(c).length > 44 ? text(c).slice(0, 1000) : undefined, onclick: () => { if (c) { at = c; paint(true); footer(); } }, ondblclick: () => { if (c && !sheet_) { at = c; how = 'tree'; draw(); see(c); paint(true); } } },
+      const el = h('td', { class: `${c?.kind ?? 'gone'} ${r === cell_[0] && i === cell_[1] ? 'at' : ''}`, title: c && text(c).length > 44 ? text(c).slice(0, 1000) : undefined, onclick: () => pick(r, i), ondblclick: () => { pick(r, i); if (work) work.start(spot()); else if (c && !sheet_) { at = c; how = 'tree'; see(at); draw(); } } },
         ...(!c ? [] : link ? [h('a', { href: text(c), target: '_blank', rel: 'noreferrer' }, ...mark(text(c).slice(0, 300)))] : mark(text(c).slice(0, 300))));
       return el;
     };
-    const place = new Map(t.rows.map((r, i) => [r, i + 1]));
     const rowsHere = h('tbody');
     const gap = (many: number) => { const x = h('tr', { 'aria-hidden': 'true', class: 'gap' }, h('td', { colspan: t.columns.length + 1 })); x.style.height = `${many * HIGH}px`; return x; };
     const grid_ = h('table', { 'aria-rowcount': seen.length + 1 }, h('colgroup', {}, ...[numbered, ...wide].map((w) => h('col', { style: `width:${w}px` }))),
-      h('thead', {}, h('tr', {}, h('th', { class: 'no' }), ...t.columns.map((c) => h('th', { 'aria-sort': sort?.[0] === c ? (sort[1] === 1 ? 'ascending' : 'descending') : undefined }, button(`${c}${sort?.[0] === c ? (sort[1] === 1 ? ' ↑' : ' ↓') : ''}`, `Sort by ${c}`, () => { sort = sort?.[0] === c ? (sort[1] === 1 ? [c, -1] : null) : [c, 1]; draw(); }))))), rowsHere);
+      h('thead', {}, h('tr', {}, h('th', { class: 'no' }), ...t.columns.map((c, i) => { const typing = sheet_ && names ? work?.field('value', null, 0, i) : null; return typing ? h('th', { class: 'typing' }, typing) : h('th', { 'aria-sort': sort?.[0] === c ? (sort[1] === 1 ? 'ascending' : 'descending') : undefined }, button(`${c}${sort?.[0] === c ? (sort[1] === 1 ? ' ↑' : ' ↓') : ''}`, `Sort by ${c}`, () => { sort = sort?.[0] !== c ? [c, 1] : sort[1] === 1 ? [c, -1] : null; draw(); })); }))), rowsHere);
     grid_.style.width = `${numbered + wide.reduce((a, b) => a + b, 0)}px`;
     let [from, to] = [-1, -1];
     paintGrid = (again) => {
@@ -213,15 +290,30 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
       const b = Math.min(seen.length, Math.ceil((top + body.clientHeight) / HIGH) + 12);
       if (!again && a === from && b === to) return;
       [from, to] = [a, b];
-      rowsHere.replaceChildren(gap(a), ...seen.slice(a, b).map((r, i) => h('tr', { 'aria-rowindex': a + i + 2 }, h('td', { class: 'no' }, String(place.get(r))), ...r.map(cell))), gap(seen.length - b));
+      rowsHere.replaceChildren(gap(a), ...seen.slice(a, b).map((r, i) => h('tr', { 'aria-rowindex': a + i + 2 }, h('td', { class: 'no' }, String(r + 1)), ...t.columns.map((_, c) => cell(t.at(r, c), r, c)))), gap(seen.length - b));
+      work?.drawn();
     };
     const quoted = (c: string) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
-    return h('div', {}, h('p', { class: 'of' }, sheet_ ? null : h('b', {}, pathOf(n) || (format === 'xml' ? String(n.key) : 'The list')), `${seen.length.toLocaleString()} of ${plural(t.rows.length, 'row')}`, sort && by >= 0 ? h('span', {}, `${sort[0]}: ${sums(seen.map((r) => r[by]))}`) : null,
-      sheet_ ? h('label', {}, h('input', { type: 'checkbox', checked: names, onchange: () => { names = !names; roots = [fromCsv(sheet_.rows, names)]; at = roots[0]!; sort = null; draw(); } }), 'The first row has the names') : null,
-      button('Copy as CSV', 'For a spreadsheet, in this order', () => copy([t.columns, ...seen.map((r) => r.map(text))].map((r) => r.map(quoted).join(',')).join('\n'), 'The table'))), grid_);
+    return h('div', {}, h('p', { class: 'of' }, t.of ? h('b', {}, pathOf(t.of) || (format === 'xml' ? String(t.of.key) : 'The list')) : null, `${seen.length.toLocaleString()} of ${plural(t.many, 'row')}`, sort && by >= 0 ? h('span', {}, `${sort[0]}: ${sums(seen.map((r) => t.at(r, by)))}`) : null,
+      sheet_ ? h('label', {}, h('input', { type: 'checkbox', checked: names, onchange: () => { names = !names; tree = null; cell_ = [0, 0]; sort = null; tell(); draw(); } }), 'The first row has the names') : null,
+      button('Copy as CSV', 'For a spreadsheet, in this order', () => copy([t.columns, ...seen.map((r) => t.columns.map((_, c) => text(t.at(r, c))))].map((r) => r.map(quoted).join(',')).join('\n'), 'The table'))), grid_);
   };
-  /** Of a file with only one line, which isn't alike to anything */
-  const sheetOf = (n: Node) => { const columns = n.kids![0]!.kids!.map((k) => String(k.key)); return { columns, rows: n.kids!.map((r) => columns.map((_, i) => r.kids![i])) }; };
+  /** A cell is chosen, and it is in sight */
+  const pick = (r: number, c: number, near = false) => {
+    cell_ = [r, c];
+    at = now?.t.at(r, c) ?? null;
+    if (near && now) {
+      const y = now.seen.indexOf(r);
+      const head = (body.querySelector('thead')?.parentElement?.offsetTop ?? 0) + HIGH + 4;
+      const top = head + y * HIGH;
+      if (y >= 0 && top - head < body.scrollTop) body.scrollTop = Math.max(0, top - head); else if (y >= 0 && top + HIGH * 2 > body.scrollTop + body.clientHeight) body.scrollTop = top + HIGH * 2 - body.clientHeight;
+      const x = now.numbered + now.wide.slice(0, c).reduce((a, b) => a + b, 0);
+      if (x - now.numbered < body.scrollLeft) body.scrollLeft = x - now.numbered; else if (x + now.wide[c]! > body.scrollLeft + body.clientWidth) body.scrollLeft = x + now.wide[c]! - body.clientWidth;
+    }
+    paint(true);
+    footer();
+  };
+  const spot = (): Spot => ({ how, n: at, row: sheet_ ? cell_[0] + Number(names) : cell_[0], col: cell_[1], columns: now?.t.columns ?? [], order: now?.seen ?? [], whole: !word && !sort, names });
   /** Markdown, as it is meant to look. It was cleaned of everything that could do something */
   const pageOf = (): HTMLElement => {
     const el = h('article', { class: 'md' });
@@ -241,12 +333,13 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     return el;
   };
   const plain = (): HTMLElement => {
-    if (!bad) return h('pre', {}, raw);
-    if (!bad.line) return h('div', {}, h('div', { class: 'wrong', role: 'alert' }, h('b', {}, `This ${name} can only be shown as it came`), h('span', {}, bad.message)), h('pre', {}, raw));
+    const wrong = bad;
+    if (!wrong) return h('pre', {}, raw);
+    if (!wrong.line) return h('div', {}, h('div', { class: 'wrong', role: 'alert' }, h('b', {}, `This ${name} can only be shown as it came`), h('span', {}, wrong.message)), h('pre', {}, raw));
     const all_ = raw.split('\n');
-    const near = all_.slice(Math.max(0, bad.line - 6), bad.line + 5);
-    return h('div', {}, h('div', { class: 'wrong', role: 'alert' }, h('b', {}, `This isn’t valid ${name}. Line ${bad.line}, column ${bad.column}`), h('span', {}, bad.message)),
-      h('div', { class: 'near' }, ...near.map((l, i) => { const no = Math.max(0, bad.line - 6) + i + 1; const from = no === bad.line ? Math.max(0, bad.column - 90) : 0; return h('div', { class: no === bad.line ? 'here' : '' }, h('i', {}, String(no)), l.slice(from, from + 300), no === bad.line ? h('em', { style: `left:${bad.column - from - 1}ch` }) : null); })), h('pre', {}, raw));
+    const near = all_.slice(Math.max(0, wrong.line - 6), wrong.line + 5);
+    return h('div', {}, h('div', { class: 'wrong', role: 'alert' }, h('b', {}, `This isn’t valid ${name}. Line ${wrong.line}, column ${wrong.column}`), h('span', {}, wrong.message)),
+      work ? button(`Go to line ${wrong.line}`, 'Mend it in the text', () => { go('text'); work.mend(); }, { class: 'go' }) : null, h('div', { class: 'near' }, ...near.map((l, i) => { const no = Math.max(0, wrong.line - 6) + i + 1; const from = no === wrong.line ? Math.max(0, wrong.column - 90) : 0; return h('div', { class: no === wrong.line ? 'here' : '' }, h('i', {}, String(no)), l.slice(from, from + 300), no === wrong.line ? h('em', { style: `left:${wrong.column - from - 1}ch` }) : null); })), work ? null : h('pre', {}, raw));
   };
 
   /** Markdown beside how it looks. Each scrolls, and takes the other along */
@@ -265,17 +358,43 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     return h('div', { class: 'both' }, ...sides);
   };
 
+  const go = (to: How) => {
+    if (how === to) return;
+    how = to;
+    draw();
+    if (how === 'tree' && at && !sheet_ && !bad) { see(at); paint(true); }
+    if (how !== 'text' || !work) body.focus({ preventScroll: true });
+    work?.went(how);
+  };
+  const ways: readonly How[] = is.html !== undefined ? ['page', 'text', 'both'] : sheet_ ? ['table', 'tree', 'text'] : ['tree', 'table', 'text'];
   const draw = () => {
-    views.replaceChildren(...(bad ? [] : (is.html !== undefined ? (['page', 'text', 'both'] as const) : sheet_ ? (['table', 'tree', 'text'] as const) : (['tree', 'table', 'text'] as const)).map((x) => button({ page: 'Preview', tree: 'Tree', table: 'Table', text: is.html !== undefined ? 'Source' : 'As it came', both: 'Both' }[x], '', () => { how = x; draw(); body.focus(); }, { 'aria-pressed': how === x }))));
-    box.dataset.how = how;
-    if (how === 'tree') { lines = rows(roots); space.style.height = `${lines.length * LINE}px`; if (body.firstChild !== space) body.replaceChildren(space); paint(true); } else { body.replaceChildren(how === 'table' ? grid() : how === 'page' ? pageOf() : how === 'both' ? both() : plain()); if (how === 'table') paint(true); if (word && (how === 'page' || how === 'both')) toMark(0); }
+    const held = views.contains(root.activeElement) ? how : null;
+    views.replaceChildren(...(bad && !work ? [] : ways.map((x) => button({ page: 'Preview', tree: 'Tree', table: 'Table', text: is.html !== undefined ? 'Source' : work ? 'Text' : 'As it came', both: 'Both' }[x], '', () => go(x), { 'aria-pressed': how === x }))));
+    if (held) views.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
+    box.dataset.how = bad && how !== 'text' ? 'bad' : how;
+    if (bad && how !== 'text') body.replaceChildren(plain());
+    else if (how === 'tree') { lines = rows(roots()); space.style.height = `${lines.length * LINE}px`; if (body.firstChild !== space) body.replaceChildren(space); paint(true); } else if (how === 'table') {
+      const [x, y] = [body.scrollLeft, body.scrollTop];
+      body.replaceChildren(grid());
+      if (now) cell_ = [Math.min(cell_[0], Math.max(0, now.t.many - 1)), Math.min(cell_[1], Math.max(0, now.t.columns.length - 1))];
+      if (now && !at) at = now.t.at(...cell_) ?? null;
+      [body.scrollLeft, body.scrollTop] = [x, y];
+      paint(true);
+    } else if (work && how === 'text') body.replaceChildren(); else { body.replaceChildren(how === 'page' ? pageOf() : how === 'both' ? both() : plain()); if (word && (how === 'page' || how === 'both')) toMark(0); }
     footer();
   };
   const footer = () => {
-    const long = at && !at.kids && at.text.length > 80;
-    const path = at ? pathOf(at) : '';
-    const text = at ? (at.kids && onlyText(at) === null ? write(at) : at.kids ? onlyText(at)! : at.text) : '';
-    foot.replaceChildren(...((how === 'tree' || (how === 'table' && at && !at.kids)) && at ? [h('code', { title: path }, path || (format === 'xml' ? '/' : 'Everything')), ...(long ? [h('div', { class: 'whole' }, at.text)] : []), h('span', { class: 'grow' }), ...(path ? [button('Copy path', 'Where it is', () => copy(path, 'The path'))] : []), button('Copy value', 'What it is', () => copy(text, 'The value'))] : []));
+    if (bad || !['tree', 'table'].includes(how)) { foot.replaceChildren(); return; }
+    const n = how === 'table' && (!at || at.kids) && !sheet_ ? null : at;
+    const long = n && !n.kids && n.text.length > 80;
+    const path = n ? pathOf(n) : '';
+    // A large value is only written out when somebody wants it
+    const value_ = () => (!n ? '' : n.kids && onlyText(n) === null ? write(n) : n.kids ? onlyText(n)! : n.text);
+    const tools = work?.tools(spot()) ?? [];
+    // Whoever goes by keyboard stays on the button, or goes back to what it was about
+    const held = foot.contains(root.activeElement) ? (root.activeElement!.getAttribute('aria-label') ?? root.activeElement!.textContent) : null;
+    foot.replaceChildren(...(n ? [h('code', { title: path }, path || (format === 'xml' ? '/' : 'Everything')), ...(long ? [h('div', { class: 'whole' }, n.text)] : [])] : []), ...(n || tools.length ? [h('span', { class: 'grow' })] : []), ...tools, ...(n && path ? [button('Copy path', 'Where it is', () => copy(path, 'The path'))] : []), ...(n ? [button('Copy value', 'What it is', () => copy(value_(), 'The value'))] : []));
+    if (held !== null) ([...foot.querySelectorAll<HTMLElement>('button:not([disabled]), select')].find((x) => (x.getAttribute('aria-label') ?? x.textContent) === held) ?? body).focus({ preventScroll: true });
   };
   /** The marks on a page of Markdown */
   const toMark = (i: number) => { const all = [...body.querySelectorAll('mark')]; hit = all.length ? (i + all.length) % all.length : 0; all[hit]?.classList.add('now'); all[hit]?.scrollIntoView({ block: 'center' }); count.textContent = `${all.length ? hit + 1 : 0} of ${all.length.toLocaleString()}`; };
@@ -283,10 +402,15 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     word = search.value.trim().toLowerCase();
     if (is.html !== undefined) { if (!word) count.textContent = ''; else if (how !== 'both') how = 'page'; draw(); return; }
     hits = [];
-    if (word) each(roots, (n) => { if (hits.length < 5000 && found(n, word)) hits.push(n); });
+    places = [];
+    if (word && sheet_ && how === 'table') {
+      const first = Number(names);
+      for (let r = first; r < sheet_.rows.length && hits.length < 5000; r++) sheet_.rows[r]!.forEach((t, c) => { if (t.toLowerCase().includes(word)) { places.push([r - first, c]); hits.push(node('string', null, null, t)); } });
+    } else if (word && !bad && how !== 'text') each(roots(), (n) => { if (hits.length < 5000 && found(n, word)) hits.push(n); });
     hit = 0;
     count.textContent = word ? `${hits.length ? 1 : 0} of ${hits.length.toLocaleString()}` : '';
-    if (hits[0]) at = hits[0];
+    if (hits[0] && !places.length) at = hits[0];
+    if (places[0]) { cell_ = places[0]; at = null; }
     draw();
     if (hits[0] && how === 'tree') { see(hits[0]); paint(true); }
   };
@@ -295,8 +419,8 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     if (!hits.length) return;
     hit = (hit + by + hits.length) % hits.length;
     count.textContent = `${hit + 1} of ${hits.length.toLocaleString()}`;
+    if (places.length && how === 'table') { pick(...places[hit]!, true); return; }
     at = hits[hit]!;
-    if (sheet_ && how === 'table') { paint(true); return; }
     how = 'tree';
     see(at);
     draw();
@@ -311,14 +435,30 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
     if (!el || (e.target as Element).closest('a')) return;
     const r = lines[Number(el.dataset.i)];
     if (!r) return;
+    if ((e.target as Element).closest('input, textarea')) return;
     const again = at === r.n;
     at = r.n;
     const click = e as MouseEvent;
+    if (work && click.detail === 2 && !r.n.kids) { work.start(spot()); return; }
     // The arrow opens it, and so does a second click on the line. With Alt, everything in it goes along
     if (r.n.kids?.length && onlyText(r.n) === null && !r.end && ((e.target as Element).closest('.arrow') || again) && !getSelection()?.toString()) { const open = !r.n.open; if (click.altKey) each([r.n], (n) => { n.open = open; }); r.n.open = open; }
     draw();
   });
+  // Undo and the like also work from a button below
+  if (work) foot.addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && !bad && work.key(e, spot())) e.preventDefault(); });
   body.addEventListener('keydown', (e) => {
+    if ((e.target as Element).closest('input, textarea, select')) return;
+    if (work && ['tree', 'table'].includes(how) && !bad && work.key(e, spot())) { e.preventDefault(); return; }
+    if (how === 'table' && now && e.target === body && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const y = now.seen.indexOf(cell_[0]);
+      const far = Math.max(1, Math.floor(body.clientHeight / HIGH) - 3);
+      const to: Record<string, [number, number]> = { ArrowDown: [y + 1, cell_[1]], ArrowUp: [y - 1, cell_[1]], ArrowLeft: [y, cell_[1] - 1], ArrowRight: [y, cell_[1] + 1], PageDown: [y + far, cell_[1]], PageUp: [y - far, cell_[1]], Home: [y, 0], End: [y, now.t.columns.length - 1] };
+      const next = to[e.key];
+      if (!next || !now.seen.length) return;
+      e.preventDefault();
+      pick(now.seen[Math.max(0, Math.min(now.seen.length - 1, next[0]))]!, Math.max(0, Math.min(now.t.columns.length - 1, next[1])), true);
+      return;
+    }
     if (how !== 'tree' || !at || e.metaKey || e.ctrlKey) return;
     const i = lines.findIndex((r) => r.n === at && !r.end);
     const go = (n: Node | null | undefined) => { if (n) { at = n; see(n); } draw(); };
@@ -337,10 +477,24 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): void 
   window.addEventListener('afterprint', () => paper.remove());
 
   if (host_.link) root.addEventListener('click', (e) => { const a = (e.target as Element).closest('a'); const to = a?.getAttribute('href'); if (!to || to.startsWith('#')) return; e.preventDefault(); host_.link!(to); });
+  // Its place is there from the beginning, and only hidden. Chromium 150 crashes if a slot is put in later
+  if (work) { work.text.slot = 'text'; host.append(work.text); }
   host_.put(host);
   draw();
   if (at && how === 'tree') see(at);
-  body.focus({ preventScroll: true });
+  if (how !== 'text' || !work) body.focus({ preventScroll: true });
+  work?.went(how);
+  return {
+    renew(raw_, is_) {
+      [raw, is, bad] = [raw_, is_, is_.wrong ?? null];
+      if (!bad) { if (sheet_) sheet_ = is.sheet ?? sheet_; else given = is.roots ?? []; tree = null; count_(); at = sheet_ ? null : (given[0] ?? null); if (word) { hits = []; places = []; count.textContent = ''; } }
+      tell();
+      draw();
+    },
+    choose(n, near = true) { at = n; if (n && near && how === 'tree') see(n); draw(); },
+    cell(row, col) { cell_ = [row - (sheet_ ? Number(names) : 0), col]; at = null; draw(); pick(...cell_, true); },
+    draw, go, spot, say: told_, focus: () => body.focus({ preventScroll: true }),
+  };
 }
 
 const LOOKS = `
@@ -381,7 +535,7 @@ input { width: 190px; height: 32px; padding: 0 10px; border: 1.5px solid var(--l
 .swatch { display: inline-block; width: 12px; height: 12px; margin: 0 6px 0 0; border-radius: 4px; box-shadow: 0 0 0 1px var(--line2); vertical-align: -1px; }
 a { color: inherit; text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 45%, transparent); text-underline-offset: 2px; }
 mark { background: #ffd91c; color: #17242c; border-radius: 2px; }
-footer { flex: none; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 10px 2px 16px; border-top: 1px solid var(--line); }
+footer { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; min-height: 40px; padding: 2px 10px 2px 16px; border-top: 1px solid var(--line); }
 footer:empty { display: none; }
 footer code { flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12.5px ui-monospace, Menlo, Consolas, monospace; }
 .whole { flex: 1 1 40%; max-height: 120px; margin: 8px 0; padding: 0 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px/1.5 ui-monospace, Menlo, Consolas, monospace; user-select: text; }

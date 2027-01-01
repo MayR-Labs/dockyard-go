@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 export interface Ready { colors: Record<string, string>; dark: boolean; mac: boolean }
 const w = window as unknown as {
   pdf: { ready(): Promise<Ready>; show(): Promise<void>; dirty(on: boolean): Promise<void> };
-  room: { away(): Promise<void>; kit(): Promise<unknown>; keep(what: unknown): Promise<void>; copy(text: string): Promise<void> };
+  room: { away(): Promise<void>; kit(): Promise<unknown>; keep(what: unknown): Promise<void>; copy(text: string): Promise<void>; data(text: string): Promise<void> };
 };
 /** Escape puts a tool that floats out of sight, unless something in it had a use for the key */
 export const useEscape = () => useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented) void w.room.away(); }); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
@@ -37,6 +37,8 @@ export function useSays(): [ComponentChildren, (x: Says | null) => void] {
   return [says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={showFile}>Show it</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}><Glyph d="m5 5 8 8M13 5l-8 8" /></button></div>, say];
 }
 export const copyText = (text: string) => w.room.copy(text);
+/** On to the Data editor, as something new */
+export const toData = (text: string): void => void w.room.data(text);
 
 export const Glyph = ({ d, size = 18 }: { d: string; size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={d} /></svg>;
 /** One of a few, side by side */

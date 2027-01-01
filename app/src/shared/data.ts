@@ -14,6 +14,10 @@ export interface Node {
   up: Node | null;
   attrs?: [string, string][];
   open: boolean;
+  /** Where its value is in the text of JSON, and its name */
+  from?: number; to?: number; name?: number; nameTo?: number;
+  /** A value on each line, without a list around them */
+  lines?: boolean;
 }
 
 export class Bad extends Error {
@@ -29,13 +33,13 @@ export class Bad extends Error {
   }
 }
 
-const node = (kind: Kind, key: Node['key'], up: Node | null, text = '', kids: Node[] | null = null): Node => ({ kind, key, text, kids, up, open: true });
+export const node = (kind: Kind, key: Node['key'], up: Node | null, text = '', kids: Node[] | null = null): Node => ({ kind, key, text, kids, up, open: true });
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
 const PLAIN = /[^"\\\u0000-\u001f]*/y;
 const SPACE = /[ \t\r\n]*/y;
 
-/** One value, or several with a line for each, as logs have them */
-export function readJson(whole: string): Node {
+/** One value, or several with a line for each, as logs have them. If it is a part of a text, `base` is where it begins there */
+export function readJson(whole: string, base = 0): Node {
   // A byte order mark, and what some send so that a page can't run it as a script
   const start = /^\uFEFF?(?:\)\]\}'?,?\s*\n|while\s*\(1\);|for\s*\(;;\);)?/.exec(whole)![0].length;
   let i = start;
@@ -62,6 +66,13 @@ export function readJson(whole: string): Node {
   };
   const value = (key: Node['key'], up: Node | null): Node => {
     space();
+    const from_ = i;
+    const me = plain(key, up);
+    me.from = from_ + base;
+    me.to = i + base;
+    return me;
+  };
+  const plain = (key: Node['key'], up: Node | null): Node => {
     const c = whole[i];
     if (c === '{' || c === '[') {
       const list = c === '[';
@@ -73,14 +84,19 @@ export function readJson(whole: string): Node {
       for (;;) {
         space();
         let name: Node['key'] = me.kids!.length;
+        const at = i;
+        let to = i;
         if (!list) {
           if (whole[i] !== '"') throw bad(whole[i] === '}' ? 'There is a comma too many before this' : 'The name of a value has to be here, in double quotes');
           name = string();
+          to = i;
           space();
           if (whole[i] !== ':') throw bad(`A colon has to come after “${name}”`);
           i++;
         } else if (whole[i] === ']') throw bad('There is a comma too many before this');
-        me.kids!.push(value(name, me));
+        const kid = value(name, me);
+        if (!list) { kid.name = at + base; kid.nameTo = to + base; }
+        me.kids!.push(kid);
         space();
         if (whole[i] === ',') { i++; continue; }
         if (whole[i] === end) { i++; return me; }
@@ -93,18 +109,21 @@ export function readJson(whole: string): Node {
     NUMBER.lastIndex = i;
     const n = NUMBER.exec(whole)?.[0];
     if (n) { i += n.length; return node('number', key, up, n); }
-    throw bad(c === undefined ? 'It ends here, and a value is missing' : c === "'" ? 'Text has to be in double quotes' : `“${c}” can’t be here`);
+    throw bad(c === undefined ? 'It ends here, and a value is missing' : c === "'" ? 'Text has to be in double quotes' : c === '/' ? 'JSON can’t have comments' : `“${c}” can’t be here`);
   };
   const first = value(null, null);
   space();
   if (i >= whole.length) return first;
   const lines = node('array', null, null, '', []);
+  lines.lines = true;
   const after = i;
   if (whole.slice(start, after).includes('\n')) {
     first.key = 0;
     first.up = lines;
     lines.kids!.push(first);
     while (i < whole.length) { lines.kids!.push(value(lines.kids!.length, lines)); space(); }
+    lines.from = first.from!;
+    lines.to = lines.kids!.at(-1)!.to!;
     return lines;
   }
   throw bad('There is something after the end');
@@ -238,6 +257,20 @@ export type Format = keyof typeof FORMATS;
 const ENDS: [Format, RegExp][] = [['json', /\.(json|geojson|webmanifest|ndjson|jsonl|ipynb|har)$/], ['xml', /\.(xml|rss|atom|xsd|kml|gpx|plist)$/], ['csv', /\.csv$/], ['tsv', /\.(tsv|tab)$/], ['yaml', /\.ya?ml$/], ['toml', /\.toml$/], ['md', /\.(md|markdown|mdown|mkd)$/]];
 /** By the end of its name */
 export const formatOf = (name: string): Format | null => ENDS.find(([, end]) => end.test(name.toLowerCase()))?.[0] ?? null;
+/** What somebody pasted, as far as it can be told */
+export function guess(text: string): Format | null {
+  const t = text.trim();
+  if (/^[[{]/.test(t) && !/^\[[\w."' -]+\]\s*(#.*)?(\n|$)/.test(t)) return 'json';
+  if (/^<[?!\w]/.test(t)) return 'xml';
+  const lines = t.split(/\r?\n/).filter((l) => l.trim()).slice(0, 20);
+  const each = (by: string) => { const n = lines.map((l) => l.replace(/"(?:[^"]|"")*"/g, '').split(by).length); return n.length > 1 && n[0]! > 1 && n.every((x) => x === n[0]); };
+  if (each('\t')) return 'tsv';
+  if (lines.some((l) => /^\[\[?[\w."' -]+\]\]?/.test(l)) || (lines.length > 0 && lines.every((l) => /^(#|[\w."'-]+\s*=)/.test(l.trim())))) return 'toml';
+  if (lines.some((l) => /^(---|- |[\w"'.-]+:(\s|$))/.test(l)) && !each(',')) return 'yaml';
+  if (each(',') || each(';')) return 'csv';
+  if (/^("|-?\d|true\b|false\b|null\b)/.test(t) && lines.length === 1) return 'json';
+  return /^(#{1,6} |```)/m.test(t) ? 'md' : null;
+}
 /** What a site sent. Many say of everything that it is plain text, and then its name tells */
 export function formatOfPage(type: string, path: string): Format | null {
   if (isJson(type, path)) return 'json';
@@ -262,7 +295,8 @@ export function fileNameOf(url: string, title: string, type: string, told = ''):
 }
 
 /** The lines of a table in text. Commas are usual, and where a comma stands in numbers it is a semicolon */
-export function readCsv(whole: string, tabs = false): { rows: string[][]; by: string } {
+export interface Sheet { rows: string[][]; /** What stands between two cells */ by: string; /** Where each row begins and ends in the text */ from: number[]; to: number[] }
+export function readCsv(whole: string, tabs = false): Sheet {
   const text = whole.replace(/^\uFEFF/, '');
   const told = /^sep=(.)\r?\n/i.exec(text);
   let by = told?.[1] ?? '\t';
@@ -272,9 +306,11 @@ export function readCsv(whole: string, tabs = false): { rows: string[][]; by: st
     by = [',', ';', '\t', '|'].map((c) => [c, first.split(c).length] as const).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   }
   const rows: string[][] = [];
+  const [from, to]: number[][] = [[], []];
   let row: string[] = [];
   let i = told?.[0].length ?? 0;
   const n = text.length;
+  let begin = i;
   while (i < n) {
     let cell = '';
     if (text[i] === '"') {
@@ -295,19 +331,20 @@ export function readCsv(whole: string, tabs = false): { rows: string[][]; by: st
     row.push(cell);
     i = j;
     if (text[i] === by) { i++; if (i >= n) row.push(''); else if (text[i] === '\n' || text[i] === '\r') row.push(''); else continue; if (i >= n) break; }
+    if (row.length > 1 || row[0]!.trim() || text[begin] === '"') { rows.push(row); from!.push(begin); to!.push(i); }
     if (text[i] === '\r') i++;
     if (text[i] === '\n') i++;
-    if (row.length > 1 || row[0]!.trim()) rows.push(row);
     row = [];
+    begin = i;
   }
-  if (row.length) rows.push(row);
-  return { rows, by };
+  if (row.length) { rows.push(row); from!.push(begin); to!.push(n); }
+  return { rows, by, from: from!, to: to! };
 }
 /** Whether the first line has the names of the columns, and not something of its own already */
 export const namesFirst = (all: string[][]): boolean => all.length > 1 && all[0]!.every((c) => c.trim() && !isNumber(c)) && new Set(all[0]).size === all[0]!.length;
-const isNumber = (t: string) => { NUMBER.lastIndex = 0; return NUMBER.exec(t)?.[0].length === t.length && t !== ''; };
-/** Each line with its columns by name. Two of the same name get a number, and none gets lost because a line is longer */
-export function fromCsv(all: string[][], names: boolean): Node {
+export const isNumber = (t: string) => { NUMBER.lastIndex = 0; return NUMBER.exec(t)?.[0].length === t.length && t !== ''; };
+/** The names of the columns. Two of the same name get a number, and none gets lost because a line is longer */
+export function columnsOf(all: string[][], names: boolean): string[] {
   const wide = all.reduce((m, r) => Math.max(m, r.length), 0);
   const columns: string[] = [];
   const seen = new Set<string>();
@@ -318,6 +355,11 @@ export function fromCsv(all: string[][], names: boolean): Node {
     seen.add(name);
     columns.push(name);
   }
+  return columns;
+}
+/** Each line with its columns by name */
+export function fromCsv(all: string[][], names: boolean): Node {
+  const columns = columnsOf(all, names);
   const root = node('array', null, null, '', []);
   for (const r of names ? all.slice(1) : all) {
     const me = node('object', root.kids!.length, root, '', []);

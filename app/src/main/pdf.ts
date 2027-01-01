@@ -224,10 +224,11 @@ export class Rooms {
       return keep(o, `${fileBase(String(name))}.pdf`, made);
     });
     ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs', 'seo', 'bills'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
-    ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown) => {
+    ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown, again: unknown) => {
       const o = of(e, 'docs', 'seo', 'data');
-      if (!['html', 'md', 'csv'].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
-      o.saved = null;
+      if (!['html', 'md', 'csv', ...(o.room === 'data' ? ['json', 'yaml', 'toml', 'xml', 'tsv'] : [])].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
+      // Again means over the copy that this window made before
+      if (!again || !o.saved?.endsWith(`.${kind}`)) o.saved = null;
       return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
     });
     ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { const o = of(e, 'docs', 'seo', 'data'); if (o.room === 'data') return clipboard.writeText(String(text)); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
@@ -363,6 +364,8 @@ export class Rooms {
     ipcMain.handle('room:kit', (e) => state().kit[of(e).room] ?? null);
     ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'calendar', 'api'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
     ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills', 'words', 'contacts', 'api'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
+    // What was tried in the developer kit goes on in the Data editor
+    ipcMain.handle('room:data', (e, text: unknown) => { of(e, 'devkit'); if (typeof text === 'string' && text.length < BIGGEST && !state().off.includes('json')) this.open('data', { data: { name: 'Data.json', data: new Uint8Array(Buffer.from(text)) } }); });
     /** Out of sight, and still open */
     ipcMain.handle('room:away', (e) => { const o = of(e, ...m.FLOATS); if (!o.own) this.#to.windows.get(o.profile)?.tell('command', 'away'); });
     ipcMain.handle('room:close', (e) => { void this.close(of(e).id); });

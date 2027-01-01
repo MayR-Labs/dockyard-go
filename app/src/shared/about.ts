@@ -39,6 +39,7 @@ export const PARTS: readonly (readonly [name: string, licence: string, url: stri
   ['Ghostery Adblocker', 'MPL-2.0', 'https://github.com/ghostery/adblocker'],
   ['yaml', 'ISC', 'https://github.com/eemeli/yaml'],
   ['smol-toml', 'BSD-3-Clause', 'https://github.com/squirrelchat/smol-toml'],
+  ['@cfworker/json-schema', 'MIT', 'https://github.com/cfworker/cfworker/tree/main/packages/json-schema'],
   ['unified, remark and rehype', 'MIT', 'https://unifiedjs.com'],
   ['KaTeX', 'MIT', 'https://katex.org'],
   ['Mermaid', 'MIT', 'https://mermaid.js.org'],

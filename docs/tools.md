@@ -2,13 +2,13 @@
 
 ## Where tools open
 
-What you stay with for a while is a **screen** of the window, in place of the apps: PDF, Image tools, Markdown, the drawing board, your business, personal finance, contacts, text from pictures, the data viewer, the developer kit, the API client and your passwords.
+What you stay with for a while is a **screen** of the window, in place of the apps: PDF, Image tools, Markdown, the drawing board, your business, personal finance, contacts, text from pictures, the data editor, the developer kit, the API client and your passwords.
 
 What you need **beside** an app has a small window over it: [notes, the calculator, the converter, QR codes, games and the typing test](#small-windows-that-stay).
 
 The **SEO audit** and the **link preview** float too, because they are about the page behind them. They can be made larger, and a click beside them or Esc puts them away. They stay open, with what they found, until you close them.
 
-- **Several at once.** PDF, Image tools, text from pictures, the data viewer, the SEO audit and the link preview have tabs. **+** opens another one beside the first.
+- **Several at once.** PDF, Image tools, text from pictures, the data editor, the SEO audit and the link preview have tabs. **+** opens another one beside the first.
 - **Another window.** The arrow at the top right moves a tool into a window of its own, such as for a second screen. Right-click its icon in the top bar to bring it back. It stays as it was.
 - **Closing.** The cross, `⌘W` or a click on the icon with the middle button. A tool that has something to save saves it, or asks.
 

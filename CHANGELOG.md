@@ -19,12 +19,17 @@ All notable changes to this project are documented here. The format follows
 - **Your own CSS for an app.** The page changes while you type, and one command turns it off again. It is synced, and never in a workspace that you share. [Your own CSS](docs/tools.md#your-own-css-for-an-app).
 - **Picture in picture**: put the video of a page in a small window that stays on top while you work in another app. [Picture in picture](docs/tools.md#picture-in-picture).
 - **A calendar of your own**, by day, week, month and as a list, with events that repeat, reminders, and the tasks that have a time. Keep it the same as in iCloud, Fastmail, Nextcloud and others, and bring in or save `.ics` files. [Calendar](docs/calendar.md).
+- **The Data viewer is now the Data editor.** Change JSON as a tree or as text, and tables in their cells, rows and columns, with one undo for all. It marks mistakes on their line, checks against a JSON Schema, and saves as JSON, YAML, TOML, XML, CSV or TSV. What can't be kept is said before. [Data editor](docs/data.md).
 
 ### Changed
 
 - **`⌘,` (`Ctrl+,`) opens the settings.** The theme, which had that key, is now on `⌥⌘,` (`Alt+,`).
 - **Only a right-click opens the menu of a workspace** in the top bar. A click on a workspace goes to it, and does nothing if you are in it. From the keyboard, type **Change this workspace** in `⌘K`.
 - **The Pomodoro and the timer share one button in the top bar**, the clock. Their keys are the same as before.
+
+### Fixed
+
+- **Very large tables open.** A CSV file with more than about 100,000 rows stayed empty.
 
 ## [0.19.0] - 2027-01-01
 

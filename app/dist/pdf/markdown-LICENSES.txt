@@ -50,6 +50,12 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
+@cfworker/json-schema 4.1.1, MIT
+
+By Jeremy Danyow <jdanyow@gmail.com>. Its package has no text of the licence.
+
+--------------------------------------------------------------------------------
+
 @chevrotain/cst-dts-gen 13.2.0, Apache-2.0
 
 Apache License
