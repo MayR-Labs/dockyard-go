@@ -70,6 +70,7 @@ const PATHS = {
   loud: 'M3 7h2.500L9 4v10L5.500 11H3zM11.500 6.500a3.500 3.500 0 0 1 0 5M13.500 4.500a6.400 6.400 0 0 1 0 9', mute: 'M3 7h2.500L9 4v10L5.500 11H3zM12 7l4 4m0-4-4 4', bin: 'M3.500 5h11M7 5V3.200h4V5M5 5l.7 9.800h6.600L13 5', find: 'M8 3.500a4.500 4.500 0 1 0 0 9 4.500 4.500 0 0 0 0-9ZM11.300 11.300l3.500 3.500', photo: 'M2.500 4h13v10h-13zM2.700 12.500l3.800-4 3 3 2-2 3.800 3.500M11.800 7h.01',
   key: 'M3 12.200a3.200 3.200 0 1 0 6.400 0a3.200 3.200 0 1 0-6.400 0M8.500 10 15 3.500M12 6.500l2.200 2.200M14 4.500l1.300 1.300',
   past: 'M9 5v4.2l2.800 1.700M2.600 9a6.400 6.400 0 1 0 12.800 0a6.400 6.400 0 1 0-12.800 0', web: 'M2.600 9a6.400 6.400 0 1 0 12.800 0a6.400 6.400 0 1 0-12.800 0M2.800 9h12.400M9 2.600c4 4 4 8.800 0 12.800M9 2.600c-4 4-4 8.800 0 12.800', lock: 'M4.500 8.200h9v6.500h-9zM6.300 8V6a2.700 2.700 0 0 1 5.400 0v2',
+  pin: 'M6.300 2.800h5.400M7.200 2.800v4.400L4.800 10.200h8.400L10.800 7.200V2.800M9 10.200v5',
   copy: 'M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3',
   eye: 'M1.800 9S4.500 4.200 9 4.200 16.200 9 16.200 9 13.500 13.800 9 13.800 1.800 9 1.800 9ZM9 6.900a2.100 2.100 0 1 0 0 4.200 2.100 2.100 0 0 0 0-4.200Z',
   glass: 'M4.500 2.500h9M4.500 15.500h9M5.500 2.500v2.300C5.500 7 9 7.800 9 9s-3.500 2-3.500 4.200v2.300M12.500 2.500v2.300C12.500 7 9 7.800 9 9s3.500 2 3.500 4.200v2.300',
@@ -160,10 +161,10 @@ export function Glass() {
 
 let spot: Point | null = null;
 /**
- * A window of glass over wherever the person is, for games and notes. It can be moved by its top,
- * and stays there until Dockyard ends. Escape closes it, unless what is in it had a use for the key.
+ * A frame over the page that a tool is about, with the page of that tool in it, which has to follow. It can be moved by its top,
+ * and stays there until Dockyard ends. Escape closes it. The small windows that stay have another one, in afloat.tsx.
  */
-export function Float({ name, width, height, close, moved, children }: { name: string; width: number; height: number; close: () => void; /** It has a page in it, which has to follow. That one is seen through a hole, so there is no glass */ moved?: () => void; children: ComponentChildren }) {
+export function Float({ name, width, height, close, moved, children }: { name: string; width: number; height: number; close: () => void; moved: () => void; children: ComponentChildren }) {
   const box = useRef<HTMLElement>(null);
   const [at, setAt] = useState<Point | null>(spot);
   const [W, H] = [window.innerWidth, window.innerHeight];
@@ -173,7 +174,7 @@ export function Float({ name, width, height, close, moved, children }: { name: s
   const y = fit(at?.y ?? 56 + (H - 56 - h) * 0.42, 60, H - h - 8);
   const shut = useRef(close);
   shut.current = close;
-  useLayoutEffect(() => moved?.(), [x, y, w, h]);
+  useLayoutEffect(() => moved(), [x, y, w, h]);
   useLayoutEffect(() => {
     let gone = false;
     if (!box.current!.contains(document.activeElement)) box.current!.focus();
@@ -197,10 +198,8 @@ export function Float({ name, width, height, close, moved, children }: { name: s
   return (
     <>
       <button class="scrim low" aria-label="Close" tabIndex={-1} onClick={close} />
-      <section ref={box} role="dialog" aria-label={name} tabIndex={-1} class={`float ${moved ? 'pane tool_ hung_' : ''}`} style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }} onPointerDown={hold}>
-        {!moved && <Glass />}
+      <section ref={box} role="dialog" aria-label={name} tabIndex={-1} class="float pane tool_ hung_" style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }} onPointerDown={hold}>
         {children}
-        {!moved && <button class="icon shut" aria-label={`Close ${name}`} title="Close" onClick={close}><Icon name="close" /></button>}
       </section>
     </>
   );

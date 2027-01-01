@@ -308,6 +308,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     },
 
+    // ---------- small windows over the apps ----------
+    float: (id: unknown, wish?: object) => w.floats.open(id, wish),
+    sink: (id: unknown) => w.floats.end(id),
+
     // ---------- sleep ----------
     wake: (id: string) => void to.wake(own(id).app.id),
     sleep: (id: string) => to.doze(own(id).app.id),

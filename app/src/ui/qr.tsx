@@ -3,7 +3,8 @@ import decode from 'qr/decode.js';
 import { DOTS, EYES, MOST, type QrLook, qrSvg, readQr, USUAL_QR } from '../shared/qr.ts';
 import type { AppView, Toast } from '../shared/view.ts';
 import { Colour } from './colour.tsx';
-import { act, Choice, Float, full, Toggle } from './parts.tsx';
+import { act, Choice, full, Toggle } from './parts.tsx';
+import { Afloat } from './afloat.tsx';
 import { iconFrom } from './picture.ts';
 
 const INKS = [['#10394f', null], ['#111417', null], ['#0b7a56', '#0b5f78'], ['#5b2a86', '#c33c23'], ['#1d3fb8', '#8b2fc9'], ['#a3165d', '#e0662b']] as const;
@@ -78,7 +79,7 @@ export function Qr({ a, close, say }: { a: AppView | undefined; close: () => voi
   const choose = async (f: File | undefined) => { if (f) await iconFrom(f).then((mine) => change({ mine, logo: 'mine' }), () => say({ text: 'That file isn’t a picture that Dockyard can read' })); };
   const same = JSON.stringify(l) === JSON.stringify({ ...USUAL_QR, mine: l.mine });
   return (
-    <Float name="QR code" width={860} height={650} close={close}>
+    <Afloat name="QR code" width={860} height={650} close={close}>
       <div class="qr">
         <div class="show_">
           {made ? <div class="qrcard" role="img" aria-label={`QR code of ${text}`} dangerouslySetInnerHTML={{ __html: made.svg }} /> : <p>{text.length > MOST ? 'That is too much for one code. A shorter address is also easier to read.' : 'Write an address or some words, and the code is here.'}</p>}
@@ -111,6 +112,6 @@ export function Qr({ a, close, say }: { a: AppView | undefined; close: () => voi
           <button class="calm" disabled={same} onClick={() => change({ ...USUAL_QR, mine: l.mine })}>Back to how it was at first</button>
         </div></div>
       </div>
-    </Float>
+    </Afloat>
   );
 }

@@ -68,7 +68,7 @@ export function useSeconds(on: boolean, tick: () => void): void {
   f.current = tick;
   useEffect(() => {
     if (!on) return;
-    const t = setInterval(() => { if (document.visibilityState === 'visible' && !covered()) f.current(); }, 1000);
+    const t = setInterval(() => { if (document.visibilityState === 'visible' && !covered() && (!document.querySelector('.afloat_') || document.hasFocus())) f.current(); }, 1000); // one that floats stays there while somebody works in an app
     return () => clearInterval(t);
   }, [on]);
 }

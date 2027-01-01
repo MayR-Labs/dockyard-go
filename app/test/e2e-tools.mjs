@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import http from 'node:http';
-import { begin, click, finish, isUi, Line, press, saved, site, start, step, targets, text, ui, until, use, usual } from './drive.mjs';
+import { begin, click, finish, isUi, Line, press, saved, site, small, start, step, sunk, targets, text, ui, until, use, usual } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 const s = usual(one, two);
@@ -31,11 +31,19 @@ await step('a newer Dockyard is told of, and that can be turned off', async () =
   await click('Done');
 });
 await step('every button of the bar opens what it says', async () => {
-  for (const [name, what] of [['Pomodoro', '.dial'], ['Tasks', '.panel .tasks'], ['Notes', '.float'], ['Typing Test', '.float'], ['Games', '.float'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['QR code', '.qr'], ['Calculator', '.calc'], ['Layout', '.panel'], ['Theme', '.panel']]) {
+  for (const [name, what] of [['Pomodoro', '.dial'], ['Tasks', '.panel .tasks'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['Layout', '.panel'], ['Theme', '.panel']]) {
     await click(name);
     await there(what).catch((e) => { throw new Error(`${name}: ${e.message}`); });
     await ui.key('Escape', 'Escape', 27);
     await gone('.panel, .float').catch((e) => { throw new Error(`${name}: ${e.message}`); });
+  }
+  // These stay over the apps, and a second click on the button puts one away
+  for (const [name, id] of [['Notes', 'jots'], ['Typing Test', 'games'], ['Games', 'games'], ['QR code', 'qr'], ['Calculator', 'calc']]) {
+    await click(name);
+    await small(id);
+    await until(() => ui.run(`document.querySelector('.pins [aria-label="${name}, open"]')?.classList.contains('on')`), `${name}, pressed`);
+    await click(name);
+    await sunk(id);
   }
   // This one is a screen, which only its own button closes
   await click('Passwords');

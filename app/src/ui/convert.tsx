@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { apartText, clockAt, type ConvertKept, daysApart, findZones, momentOf, offsetAt, offsetText, placeOf, readConvert } from '../shared/zones.ts';
 import { readUnits, Units } from './calc.tsx';
-import { act, Float, Icon } from './parts.tsx';
+import { act, Icon } from './parts.tsx';
+import { Afloat } from './afloat.tsx';
 
 const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const PANES = { units: 'Units and currency', zones: 'Time zones' } as const;
@@ -14,12 +15,12 @@ export function Converter({ close, say }: { close: () => void; say: (t: { text: 
   const set = (x: Partial<ConvertKept>) => { const next = { ...k, ...x }; setK(next); void act('saveKit', 'convert', next); };
   const copy = (text: string) => { void act('copyText', text); say({ text: 'Copied' }); };
   return (
-    <Float name="Converter" width={820} height={620} close={close}>
+    <Afloat name="Converter" width={820} height={620} close={close}>
       <div class="calc">
         <header class="top"><div class="choice" role="group" aria-label="What to convert">{(Object.keys(PANES) as (keyof typeof PANES)[]).map((p) => <button key={p} class={k.pane === p ? 'on' : ''} aria-pressed={k.pane === p} onClick={() => set({ pane: p })}>{PANES[p]}</button>)}</div></header>
         {k.pane === 'units' ? <Units k={readUnits(k)} set={(x) => set({ ...(x.kind ? { kind: x.kind } : {}), ...(x.pairs ? { pairs: x.pairs } : {}) })} copy={copy} /> : <Zones k={k} set={set} copy={copy} />}
       </div>
-    </Float>
+    </Afloat>
   );
 }
 

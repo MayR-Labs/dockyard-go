@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { add, apps, at, begin, click, finish, home, isUi, Line, saved, site, start, state, step, text, ui, until, use, usual, wait } from './drive.mjs';
+import { add, apps, at, begin, click, finish, home, isUi, Line, saved, site, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 const all = usual(one, two);
@@ -17,6 +17,8 @@ await step('eleven games open, one can be won, and the typing test writes down i
   const letter = (c) => ui.key(c, c === ' ' ? 'Space' : `Key${c.toUpperCase()}`, c.toUpperCase().charCodeAt(0), 0, c);
   await ui.run(`document.querySelector('.app:not(.goes-home)').click()`);
   await click('Games');
+  const desk = ui;
+  use(await small('games'));
   const back = async () => { await ui.run(`document.querySelector('.backto').click()`); await until(() => ui.run(`Boolean(document.querySelector('.games'))`), 'the games again'); };
   const names = await until(async () => { const n = await ui.run(`[...document.querySelectorAll('.games .inner_ button b')].map((b) => b.textContent)`); return n.length === 11 && n; }, 'the games');
   for (const n of names) {
@@ -28,7 +30,7 @@ await step('eleven games open, one can be won, and the typing test writes down i
   await until(() => ui.run(`document.querySelectorAll('.sudoku .grid button').length === 81`), 'the puzzle');
   for (let i = 0; i < 60 && !(await ui.run(`Boolean(document.querySelector('.says_'))`)); i++) await click('Give me one');
   await saved((s) => s.games.sudoku?.done === true, 'the solved sudoku');
-  assert.ok(await ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the page stays where it is');
+  assert.ok(await desk.run(`document.querySelectorAll('[data-page]').length > 0`), 'the page stays where it is');
   await back();
   await open('Typing Test');
   await click('Whole text');
@@ -63,7 +65,8 @@ await step('eleven games open, one can be won, and the typing test writes down i
   await ui.key('Escape', 'Escape', 27);
   await until(() => ui.run(`Boolean(document.querySelector('.typing .text'))`), 'another test');
   await ui.key('Escape', 'Escape', 27);
-  await until(() => ui.run(`!document.querySelector('.float')`), 'nothing over the page');
+  use(desk);
+  await sunk('games');
 });
 await step('an app of one’s own has a name and an icon, and comes back in the catalogue', async () => {
   await ui.run(`dockyard.act('addWorkspace', 'Own')`);

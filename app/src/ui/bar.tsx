@@ -15,7 +15,7 @@ export const inUse = (pins: Pin[], off: Tool[]) => pins.filter((p) => { const t 
 const moved = (pins: Pin[], p: Pin, to: number) => pins.filter((x) => x !== p).toSpliced(Math.max(0, to), 0, p);
 
 /** What the person has in the bar. It can be dragged to another place there, and a right-click changes it. */
-export function Pins({ v, room, on, open, run, change, menu, shut }: { v: View; /** How many fit */ room: number; on: Pin | null; /** The tools that are open. They are here until somebody closes them, also if they aren't in the bar */ open: Pin[]; run: (p: Pin) => void; change: (at: Point) => void; menu: (p: Pin, at: Point) => void; shut: (p: Pin) => void }) {
+export function Pins({ v, room, on, aloft, open, run, change, menu, shut }: { v: View; /** How many fit */ room: number; on: Pin | null; /** Small windows over the apps */ aloft: Pin[]; /** The tools that are open. They are here until somebody closes them, also if they aren't in the bar */ open: Pin[]; run: (p: Pin) => void; change: (at: Point) => void; menu: (p: Pin, at: Point) => void; shut: (p: Pin) => void }) {
   const { pins } = v.profile.look;
   const mine = inUse(pins, v.off);
   // What is open is always in sight, so it takes the place of the last ones if there is no room
@@ -25,7 +25,7 @@ export function Pins({ v, room, on, open, run, change, menu, shut }: { v: View; 
   const line = (p: Pin) => {
     const news = p === 'notifications' && v.notes.length > 0 && !v.dnd;
     const name = p === 'notifications' ? `Notifications${v.dnd ? ', do not disturb is on' : news ? `, ${v.notes.length} new` : ''}` : PINS[p];
-    const pressed = p === 'focus' ? v.focusing : p === on;
+    const pressed = p === 'focus' ? v.focusing : p === on || aloft.includes(p);
     const active = open.includes(p);
     const days = v.idle[p] ?? 0;
     const faded = !active && days >= FADES;

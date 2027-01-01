@@ -651,6 +651,7 @@ export class Dockyard {
       reads: lock.locked ? [] : this.reads.view(p.id, app),
       tools: lock.locked ? [] : this.rooms.view(p.id), idle: p.look.tidy ? idles(p.look.pins, p.used, this.state.here) : {},
       peek: lock.locked ? null : this.tabs.viewPeek(m.workspaceOf(p).id, app),
+      floats: lock.locked ? [] : (this.windows.get(profile)?.floats.view() ?? []),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),

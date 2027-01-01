@@ -65,10 +65,10 @@ export function ToolFloat({ away, moved, ...p }: Shown & { away: () => void; mov
 }
 
 /** A right-click on a tool of the bar that is open */
-export function ToolMenu({ pin, tools, at, close, show, shut, bar, own }: { /** It has a screen here, and no page */ own: { show: () => void; shut: () => void; lock: (() => void) | null } | null; pin: Pin; tools: ToolView[]; at: Point; close: () => void; show: (id: string) => void; shut: (t: ToolView) => void; bar: () => void }) {
+export function ToolMenu({ pin, tools, at, close, show, shut, bar, own }: { /** It has a screen here, and no page */ own: { /** Null: it is in sight anyway */ show: (() => void) | null; shut: () => void; lock: (() => void) | null } | null; pin: Pin; tools: ToolView[]; at: Point; close: () => void; show: (id: string) => void; shut: (t: ToolView) => void; bar: () => void }) {
   const mine = tools.filter((t) => pinOf(t.room) === pin);
   const last = mine.toSorted((a, b) => b.used - a.used)[0];
-  const items: Item[] = own ? [{ name: 'Show it', run: own.show }, ...(own.lock ? [{ name: 'Lock them now', run: own.lock }] : []), { name: 'Close it', run: own.shut }, null, { name: 'Change the top bar', run: bar, keep: true }] : [
+  const items: Item[] = own ? [...(own.show ? [{ name: 'Show it', run: own.show }] : []), ...(own.lock ? [{ name: 'Lock them now', run: own.lock }] : []), { name: 'Close it', run: own.shut }, null, { name: 'Change the top bar', run: bar, keep: true }] : [
     ...mine.map((t): Item => ({ name: mine.length > 1 ? nameOf(t, mine) : 'Show it', run: () => show(t.id), ...(t.own ? { note: 'Own window' } : {}) })),
     null,
     ...(last ? [last.own ? { name: 'Bring it back into this window', run: () => void act('toolBack', last.id) } : { name: 'Open in a window of its own', run: () => void act('toolApart', last.id) }] : []),

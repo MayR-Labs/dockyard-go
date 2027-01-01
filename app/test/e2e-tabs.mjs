@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { at, begin, click, deep, finish, home, isUi, Line, saved, start, state, step, stop, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, click, deep, finish, home, isUi, Line, saved, small, start, state, step, stop, sunk, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 if (!process.argv[3]) {
   console.log('This is the finished app, so this was skipped\nAll good');
@@ -142,8 +142,10 @@ await step('⌘K finds notes and tasks of all workspaces', async () => {
   await until(async () => { const t = await text(); return t.includes('Trip to Lagos') && t.includes('Buy jollof rice'); }, 'both');
   await ui.shot('search-found');
   await ui.run(`[...document.querySelectorAll('.palette .hit')].find((x) => x.textContent.includes('Trip to Lagos')).click()`);
-  await until(() => ui.run(`[...document.querySelectorAll('.notes input, .notes textarea, .notes [contenteditable]')].some((x) => (x.value ?? x.textContent).includes('Trip to Lagos'))`), 'the note is open');
-  await ui.key('Escape', 'Escape', 27);
+  const notes = await small('jots');
+  await until(() => notes.run(`[...document.querySelectorAll('.notes input, .notes textarea, .notes [contenteditable]')].some((x) => (x.value ?? x.textContent).includes('Trip to Lagos'))`), 'the note is open');
+  await notes.key('Escape', 'Escape', 27);
+  await sunk('jots');
   await menu('Go to, find or do anything…');
   await write('zebra crossing');
   await wait(150);

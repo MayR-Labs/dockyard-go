@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { begin, click, deep, finish, home, isUi, Line, saved, site, start, state, step, stop, text, ui, until, use, usual, wait } from './drive.mjs';
+import { begin, click, deep, finish, home, isUi, Line, saved, site, small, start, state, step, stop, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 if (!process.argv[3]) {
   console.log('This is the finished app, so this was skipped\nAll good');
@@ -86,9 +86,12 @@ await step('a PIN goes on, and its key is shown once', async () => {
   await click('Done').catch(() => click('Go on'));
 });
 await step('while it is locked nothing of it is there, whatever is asked', async () => {
+  await ui.run(`dockyard.act('float', 'jots')`);
+  await small('jots');
   await deep(`(() => { const find = (m) => { for (const i of m.items) { if (i.label === 'Lock this profile') return i; const x = i.submenu && find(i.submenu); if (x) return x; } }; find(electron.Menu.getApplicationMenu()).click(); return true; })()`);
   await has('It is locked');
   await wait(300);
+  await sunk('jots');
   await ui.shot('lock-locked');
   assert.equal(await visible(), 0, 'no page');
   assert.ok(!(await text()).includes('Main') && !(await text()).includes('App 1'), 'no names');

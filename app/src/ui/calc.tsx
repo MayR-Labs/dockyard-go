@@ -5,7 +5,8 @@ import { type Every, irr, loan, PER_YEAR, savings, worth } from '../shared/calc/
 import { neat, work, Wrong } from '../shared/calc/sum.ts';
 import { convert, type Kind, KINDS, type Rates, unitsOf } from '../shared/calc/units.ts';
 import { bool, list, num, oneOf, rec, str } from '../shared/read.ts';
-import { act, Float } from './parts.tsx';
+import { act } from './parts.tsx';
+import { Afloat } from './afloat.tsx';
 
 const MODES = { basic: 'Basic', science: 'Scientific', code: 'Programmer', money: 'Money', units: 'Convert' } as const;
 type Mode = keyof typeof MODES;
@@ -37,12 +38,12 @@ export function Calc({ close, say }: { close: () => void; say: (t: { text: strin
   const copy = (text: string) => { void act('copyText', text); say({ text: 'Copied' }); };
   const P = { k, set, copy };
   return (
-    <Float name="Calculator" width={{ basic: 700, science: 860, code: 800, money: 860, units: 760 }[k.mode]} height={620} close={close}>
+    <Afloat name="Calculator" width={{ basic: 700, science: 860, code: 800, money: 860, units: 760 }[k.mode]} height={620} close={close}>
       <div class="calc">
         <header class="top"><div class="choice" role="group" aria-label="Which calculator">{(Object.keys(MODES) as Mode[]).map((m) => <button key={m} class={k.mode === m ? 'on' : ''} aria-pressed={k.mode === m} onClick={() => set({ mode: m })}>{MODES[m]}</button>)}</div></header>
         {k.mode === 'basic' || k.mode === 'science' ? <Sums {...P} /> : k.mode === 'code' ? <Code {...P} /> : k.mode === 'money' ? <Money {...P} /> : <Units {...P} />}
       </div>
-    </Float>
+    </Afloat>
   );
 }
 

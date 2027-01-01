@@ -14,13 +14,14 @@ const made = await Promise.all([
   build({ ...common, entryPoints: { adengine: 'src/main/adengine.ts' }, outdir: `${out}/ads`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
   build({ ...common, entryPoints: { worker: 'src/view/worker.ts' }, metafile: true, outdir: `${out}/view`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24', loader: { '.css': 'empty' } }),
   build({ ...common, entryPoints: { faker: 'src/main/faker.ts' }, outdir: `${out}/fake`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
-  build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
+  build({ ...common, entryPoints: { ui: 'src/ui/main.tsx', float: 'src/ui/float.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
   build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx', seo: 'src/seo/main.tsx', data: 'src/view/main.tsx', preview: 'src/preview/main.tsx', image: 'src/image/main.tsx', bills: 'src/bills/main.tsx', money: 'src/money/main.tsx', devkit: 'src/devkit/main.tsx', words: 'src/words/main.tsx', contacts: 'src/contacts/main.tsx', api: 'src/api/main.tsx', pattern: 'src/devkit/pattern.ts' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
   build({ ...common, entryPoints: { docs: 'src/docs/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'], loader: { '.woff2': 'file', '.woff': 'empty', '.ttf': 'empty' }, assetNames: 'type/[name]' }),
   build({ ...common, entryPoints: { style: 'src/pdf/style.css', seo: 'src/seo/style.css', preview: 'src/preview/style.css', image: 'src/image/style.css', bills: 'src/bills/style.css', money: 'src/money/style.css', devkit: 'src/devkit/style.css', words: 'src/words/style.css', contacts: 'src/contacts/style.css', api: 'src/api/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
 ]);
 fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
+fs.writeFileSync(`${out}/float.html`, fs.readFileSync('src/ui/index.html', 'utf8').replace('src="ui.js"', 'src="float.js"'));
 const fonts = 'node_modules/@fontsource-variable/hanken-grotesk';
 for (const set of ['latin', 'latin-ext', 'vietnamese']) fs.copyFileSync(`${fonts}/files/hanken-grotesk-${set}-wght-normal.woff2`, `${out}/font-${set}.woff2`);
 fs.copyFileSync(`${fonts}/LICENSE`, `${out}/font-LICENSE.txt`);

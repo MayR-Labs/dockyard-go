@@ -1,7 +1,7 @@
 // Home, tasks, notes, the bar at the top and Pomodoro: node test/e2e-home.mjs <the program>
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { apps, at, begin, click, finish, home, isUi, Line, saved, site, start, state, step, text, ui, until, use, usual, wait } from './drive.mjs';
+import { apps, at, begin, click, finish, home, isUi, Line, saved, site, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 // The internet, as far as Home asks it for something
@@ -112,11 +112,15 @@ await step('notes can be written, changed, found, deleted and brought back, over
   await (await Line.to(at(one.url))).ready();
   await wait(400); // until it is drawn, so that there is something behind the glass
   await click('Notes');
+  const desk = ui;
+  use(await small('jots'));
   await click('Write the first one');
   await until(() => ui.run(`document.activeElement?.getAttribute('aria-label') === 'Note'`), 'the note');
   await ui.type('a thing to remember');
   await jots((n) => n[0]?.text === 'a thing to remember', 'the note in the file');
-  await until(() => ui.run(`document.querySelector('.float .far_ img')?.naturalWidth === 320`), 'the page behind the glass');
+  await desk.run(`document.querySelector('[aria-label=More]').click()`);
+  await until(() => desk.run(`[...document.querySelectorAll('.panel .far_ img')].filter((x) => x.naturalWidth === 320).length === 2`), 'the page and the notes behind the glass of a menu');
+  await desk.key('Escape', 'Escape', 27);
   await click('New note');
   await until(() => ui.run(`document.querySelector('.notes textarea').value === '' && document.activeElement?.getAttribute('aria-label') === 'Note'`), 'an empty one');
   await ui.type('another');
@@ -135,7 +139,8 @@ await step('notes can be written, changed, found, deleted and brought back, over
   await click('Delete With a title');
   await jots((n) => n.length === 1, 'one left again');
   await ui.key('Escape', 'Escape', 27);
-  await until(() => ui.run(`!document.querySelector('.float')`), 'the pages again');
+  use(desk);
+  await sunk('jots');
 });
 await step('the bar at the top is arranged, and tasks open from it', async () => {
   const pins = (f, what) => saved((x) => f(x.profiles[0].look.pins.join(' ')), what);

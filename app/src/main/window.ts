@@ -6,6 +6,7 @@ import type { Rules } from '../shared/timer.ts';
 import type { Behind, Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import { Holding, type Held } from '../shared/held.ts';
 import type { Dockyard } from './dockyard.ts';
+import { Floats } from './floats.ts';
 import type { Inside } from './inside.ts';
 import type { Page } from './page.ts';
 
@@ -20,6 +21,7 @@ export class ProfileWindow {
   readonly win: BaseWindow;
   readonly ui: WebContentsView;
   readonly profile: string;
+  readonly floats: Floats;
   readonly #to: Dockyard;
   #layout: Layout = { over: true, panes: [] };
   #ready = false;
@@ -38,6 +40,7 @@ export class ProfileWindow {
   constructor(to: Dockyard, profile: string) {
     this.#to = to;
     this.profile = profile;
+    this.floats = new Floats(to, this);
     const p = m.profileOf(to.state, profile)!;
     const mac = process.platform === 'darwin';
     const { max = false, ...bounds } = p.bounds && onScreen(p.bounds) ? p.bounds : firstSize();
@@ -67,7 +70,7 @@ export class ProfileWindow {
     };
     // Not `resized` and `moved`: those are only for a person's own dragging, and not for
     // maximising, snapping to a side, or an app that arranges windows
-    this.win.on('resize', () => { this.#fit(); moved(); });
+    this.win.on('resize', () => { this.#fit(); this.floats.fit(); moved(); });
     this.win.on('move', moved);
     this.win.on('focus', () => {
       void to.browsers.look();
@@ -95,6 +98,7 @@ export class ProfileWindow {
       this.#holding.end();
       to.closed(profile, this);
       to.rooms.left(profile);
+      this.floats.left_();
       if (!wc.isDestroyed()) wc.close(); // a view isn't closed with its window
     });
   }
@@ -113,7 +117,10 @@ export class ProfileWindow {
   }
 
   /** The keyboard is in the window's own page or in that of an app, so the keys that are held are heard in each */
-  listen(wc: WebContents): void { wc.on('before-input-event', (_, x) => this.#holding.press(x)); }
+  listen(wc: WebContents): void {
+    wc.on('before-input-event', (_, x) => this.#holding.press(x));
+    wc.on('focus', () => this.floats.heard(wc));
+  }
 
   attach(page: Page): void {
     this.win.contentView.addChildView(page.view);
@@ -157,12 +164,17 @@ export class ProfileWindow {
     if ((l.over !== was || l.lift !== lift || this.tool !== tool) && this.focused) this.#focusRight();
   }
 
-  /** The window's own things over the pages. A link that somebody peeks at, or a tool that floats, is over those again, unless something else is open */
-  #stack(): void {
-    if (!this.#layout.over) return;
-    const high = this.#float ?? this.#peek?.view;
+  /**
+   * The window's own things over the pages. A link that somebody peeks at, or a tool that floats, is over those again, unless something else is open.
+   * The small windows are over all of it, but under what is opened for a moment, such as ⌘K or a menu
+   */
+  stack(): void {
+    if (this.win.isDestroyed()) return;
+    const { over, lift, under } = this.#layout;
+    const high = over ? (this.#float ?? this.#peek?.view) : undefined;
     const all = this.win.contentView.children;
-    const want = high ? (this.#layout.lift ? [this.ui, high] : [high, this.ui]) : [this.ui];
+    const own = !over ? [] : high ? (lift ? [this.ui, high] : [high, this.ui]) : [this.ui];
+    const want = under ? [...this.floats.views, ...own] : [...own, ...this.floats.views];
     if (want.every((x, i) => all[all.length - want.length + i] === x)) return;
     for (const x of want) this.win.contentView.addChildView(x);
   }
@@ -177,6 +189,7 @@ export class ProfileWindow {
     if (this.win.isDestroyed()) return;
     this.backup = null;
     this.#queue = [];
+    this.floats.endAll();
     this.layout({ over: true, panes: [] });
     this.focusPage();
     this.draw();
@@ -213,7 +226,7 @@ export class ProfileWindow {
       page.view.setVisible(Boolean(pane) && !page.failed);
       if (pane) page.hiddenSince = Date.now();
     }
-    this.#stack();
+    this.stack();
   }
 
   /**
@@ -228,11 +241,16 @@ export class ProfileWindow {
       const image = await wc.capturePage().catch(() => null);
       return !image || image.isEmpty() ? null : { rect, src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` };
     }));
+    for (const view of this.floats.views) {
+      const image = await view.webContents.capturePage().catch(() => null);
+      if (image && !image.isEmpty() && !view.webContents.isDestroyed()) all.push({ rect: view.getBounds(), src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` });
+    }
     return all.filter((x) => x !== null);
   }
 
   /** The keyboard belongs to what is on top, or to the pane that was used last */
   #focusRight(): void {
+    if (!this.#layout.under && this.floats.focus()) return;
     if (this.#layout.lift && this.#float) return this.#float.webContents.focus();
     const peek = this.#layout.lift ? this.#peek : undefined;
     if (peek && !peek.failed) return peek.contents.focus();
@@ -268,6 +286,7 @@ export class ProfileWindow {
     }
     this.win.setTitle(`${p.name}, Dockyard`);
     this.place();
+    this.floats.draw(v);
     const text = JSON.stringify(v);
     if (!this.#ready || text === this.#sent) return;
     this.#sent = text;
@@ -283,7 +302,7 @@ export class ProfileWindow {
   }
 
   /** What it asked for before may be different now */
-  fresh(): void { this.tell('command', 'fresh'); }
+  fresh(): void { this.tell('command', 'fresh'); this.floats.fresh(); }
 
   tell(channel: 'command', x: Command): void;
   tell(channel: 'show', x: string): void;

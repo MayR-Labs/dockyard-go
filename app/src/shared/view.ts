@@ -1,5 +1,6 @@
 // What the window is told, and what it can ask for
 
+import type { Afloat } from './float.ts';
 import type { DevLook } from './devlook.ts';
 import type { MailView } from './mail.ts';
 import type { Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
@@ -92,6 +93,8 @@ export interface View {
   idle: Used;
   /** A link that somebody has a look at, over the page that it is on */
   peek: TabView | null;
+  /** The small windows over the apps */
+  floats: Afloat[];
   open: string;
   profiles: ProfileLine[];
   notes: Note[];
@@ -179,7 +182,7 @@ export interface SyncThere { passwords: number; profiles: string[]; apps: number
 export interface Rect { x: number; y: number; width: number; height: number }
 
 /** Where the pages go, and whether the window's own things are over them */
-export interface Layout { over: boolean; /** The last of the panes is over those things again: a link that somebody peeks at */ lift?: boolean; panes: { id: string; rect: Rect; /** The size the page is made to believe it has. It is drawn smaller if that doesn't fit */ size?: Size }[] }
+export interface Layout { over: boolean; /** Something of the window is open that has to be over its small windows too */ under?: boolean; /** The last of the panes is over those things again: a link that somebody peeks at */ lift?: boolean; panes: { id: string; rect: Rect; /** The size the page is made to believe it has. It is drawn smaller if that doesn't fit */ size?: Size }[] }
 export interface Size { w: number; h: number }
 
 /** The source of a page: as the site sent it, or as it is by now */

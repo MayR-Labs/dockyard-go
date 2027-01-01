@@ -74,13 +74,17 @@ function start(): void {
 
   ipcMain.handle('act', (e, name: string, ...args: unknown[]) => {
     if (dockyard.fresh.owns(e.sender) && e.senderFrame === e.sender.mainFrame) return dockyard.fresh.act(name, args);
-    const w = [...dockyard.windows.values()].find((x) => x.ui.webContents === e.sender);
+    const w = [...dockyard.windows.values()].find((x) => x.ui.webContents === e.sender || x.floats.owns(e.sender));
     if (!w || e.senderFrame !== e.sender.mainFrame) throw new Error('Not for this page');
+    if (w.floats.act(e.sender, name, args)) return;
     const all = actions(dockyard, w) as unknown as Record<string, (...a: unknown[]) => unknown>;
     if (!Object.hasOwn(all, name)) throw new Error(`There is no ${name}`);
     // Whatever a locked window asks for, it gets no more than this
     if (dockyard.locks.is(w.profile) && !['ready', 'layout', 'unlock', 'openProfile', 'focusPage', 'quit'].includes(name)) throw new Error('This profile is locked');
-    return all[name]!(...args);
+    const said = all[name]!(...args);
+    // Home may show a note that is open in a small window too, and the other way round
+    if (['saveJots', 'saveMe'].includes(name)) { if (w.floats.owns(e.sender)) w.tell('command', 'fresh'); else w.floats.fresh(); }
+    return said;
   });
   const page = (run: (p: NonNullable<ReturnType<Dockyard['pageOf']>>, ...a: never[]) => void) => (e: Electron.IpcMainEvent, ...a: unknown[]) => {
     const p = dockyard.pageOf(e.sender);

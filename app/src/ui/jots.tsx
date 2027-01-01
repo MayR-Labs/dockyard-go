@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Jot, jotName, jotRest, LIMIT } from '../shared/home.ts';
 import { newId } from '../shared/read.ts';
-import type { WorkspaceView } from '../shared/view.ts';
-import { ago, Float, Icon } from './parts.tsx';
+import { ago, Icon } from './parts.tsx';
+import { Afloat } from './afloat.tsx';
 import { changeJots, useJots } from './saved.ts';
 
 const made = (): Jot => ({ id: newId(), title: '', text: '', at: Date.now() });
 const blank = (j: Jot) => !j.title.trim() && !j.text.trim();
 
 /** The notes of a workspace: all of them on the left, the open one on the right. Everything typed is kept at once. */
-export function Jots({ w, first, close }: { w: WorkspaceView; /** The one to open, or a new one */ first: string | 'new' | null; close: () => void }) {
+export function Jots({ w, first, close }: { w: { id: string; name: string }; /** The one to open, or a new one */ first: string | 'new' | null; close: () => void }) {
   const kept = useJots(w.id);
   const [at, setAt] = useState<string | null>(first === 'new' ? null : first);
   // One that was only just made isn't kept until something is in it
@@ -53,7 +53,7 @@ export function Jots({ w, first, close }: { w: WorkspaceView; /** The one to ope
   const words = q.trim().toLowerCase();
   const shown = [...(fresh ? [fresh] : []), ...all].filter((j) => !words || `${j.title} ${j.text}`.toLowerCase().includes(words));
   return (
-    <Float name="Notes" width={920} height={600} close={close}>
+    <Afloat name="Notes" width={920} height={600} close={close}>
       <div class="notes">
         <aside>
           <div class="top"><h1>Notes</h1><small class="cut">{w.name}</small></div>
@@ -81,6 +81,6 @@ export function Jots({ w, first, close }: { w: WorkspaceView; /** The one to ope
           <article class="none_"><div class="top" /><h2>No notes in {w.name} yet</h2><p>Each workspace has its own. They stay on this computer.</p><button class="main" onClick={add}>Write the first one</button></article>
         )}
       </div>
-    </Float>
+    </Afloat>
   );
 }

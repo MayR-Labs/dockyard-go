@@ -73,6 +73,8 @@ export function setMenu(to: Dockyard): void {
   const closeTab = () => {
     const win = BrowserWindow.getFocusedWindow(); // one that a page opened
     if (win) return win.close();
+    const small = here()?.win.isFocused() ? here()?.floats : undefined;
+    if (small?.front) return small.end(small.front);
     const tool = to.rooms.front();
     if (tool) return void to.rooms.close(tool.id);
     const w = here();

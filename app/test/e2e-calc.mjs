@@ -1,7 +1,7 @@
 // The calculator: node test/e2e-calc.mjs <the program>
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { begin, click, finish, isUi, Line, saved, site, start, step, ui, until, use, usual } from './drive.mjs';
+import { begin, click, finish, isUi, Line, saved, site, small, start, step, ui, until, use, usual } from './drive.mjs';
 
 const asked = [];
 const net = await new Promise((done) => { const s = http.createServer((q, r) => { asked.push(decodeURIComponent(q.url)); r.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ result: 'success', time_last_update_unix: Math.floor(Date.now() / 1000) - 3600, time_next_update_unix: Math.floor(Date.now() / 1000) + 3600, rates: { USD: 1, NGN: 1500, EUR: 0.9 } })); }).listen(0, '127.0.0.1', () => done(s)); });
@@ -21,6 +21,7 @@ const out = (what) => until(() => ui.run(`document.querySelector('.calc').innerT
 await step('sums with the keyboard and the buttons', async () => {
   await click('More');
   await click('Calculator');
+  use(await small('calc'));
   await until(() => ui.run(`document.activeElement?.closest('.show_') !== null && Boolean(document.querySelector('.show_ input'))`), 'the field');
   await type('12*3+0.5');
   assert.equal(await value(), '12×3+0.5');

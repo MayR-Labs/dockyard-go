@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { at, begin, click, finish, give, home, isUi, Line, saved, start, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, click, finish, give, home, isUi, Line, saved, small, start, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const icon = path.join(import.meta.dirname, '../dist/icon.png');
 const downloads = path.join(home, 'Downloads');
@@ -213,6 +213,7 @@ await step('the converter has units and the hours of the world', async () => {
   use(main);
   await click('More');
   await click('Converter');
+  use(await small('convert'));
   await until(async () => /Units and currency/.test(await text()), 'it');
   await wait(500);
   await ui.shot('kit-convert-1');

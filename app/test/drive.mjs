@@ -109,6 +109,11 @@ export async function until(f, what, ms = 10_000) {
 export const isUi = (t) => t.url.endsWith('/index.html');
 export const at = (u) => (t) => t.url.startsWith(u);
 
+/** A small window over the apps is a page of its own: `jots`, `calc`, `convert`, `qr` or `games` */
+const isSmall = (id) => (t) => t.url.endsWith(`/float.html#${id}`);
+export const small = async (id) => { const l = await Line.to(isSmall(id)); await until(() => l.run(`Boolean(document.querySelector('.afloat_'))`), `the small window ${id}`); return l; };
+export const sunk = (id) => until(async () => !(await targets()).some(isSmall(id)), `an end of the small window ${id}`);
+
 /** The window that is worked. A test sets it with `use` */
 export let ui;
 export const use = (l) => { ui = l; };
