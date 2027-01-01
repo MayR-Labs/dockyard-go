@@ -3,6 +3,7 @@ import type { Tool } from './model.ts';
 /** The pages of the settings */
 export const PREFS = { you: 'You', profiles: 'Profiles', look: 'Look', apps: 'Apps', browser: 'Browser', sync: 'Sync and backup', help: 'Help and updates' } as const;
 export type Prefs = keyof typeof PREFS;
+export const isPrefs = (x: unknown): x is Prefs => typeof x === 'string' && Object.hasOwn(PREFS, x);
 
 /** One setting: where it is, what it is called, and other words that people look for it with */
 interface Entry { page: Prefs; name: string; words: string; /** It goes when this tool was put away */ tool?: Tool }

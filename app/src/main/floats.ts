@@ -4,11 +4,12 @@
 
 import path from 'node:path';
 import { type WebContents, WebContentsView } from 'electron';
-import { type Afloat, type FloatId, type FloatView, isFloat, spotOf, type Wish } from '../shared/float.ts';
+import { type Afloat, type FloatId, type FloatView, grown, isFloat, spotOf, type Wish } from '../shared/float.ts';
 import { isPart } from '../shared/clocktool.ts';
 import { GAMES, type GameId } from '../shared/games/index.ts';
 import * as m from '../shared/model.ts';
-import type { Toast, View } from '../shared/view.ts';
+import { isPrefs } from '../shared/prefs.ts';
+import type { Command, Toast, View } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
 
@@ -26,6 +27,8 @@ export class Floats {
   readonly #going = new Map<number, One>();
   /** Where somebody put them. Until Dockyard ends */
   readonly #spots = new Map<FloatId, { x: number; y: number }>();
+  /** How large somebody made them, as long */
+  readonly #sizes = new Map<FloatId, { w: number; h: number }>();
   /** The one that has the keyboard */
   #front: FloatId | null = null;
 
@@ -43,7 +46,7 @@ export class Floats {
   open(id: unknown, raw: Wish = {}): void {
     if (!isFloat(id)) return;
     const p = m.profileOf(this.#to.state, this.#w.profile)!;
-    const wish: Required<Wish> = { workspace: p.workspaces.some((x) => x.id === raw.workspace) ? raw.workspace! : m.workspaceOf(p).id, first: text(raw.first, 40), game: gameOf(raw.game), part: isPart(raw.part) ? raw.part : null, app: text(raw.app, 60) };
+    const wish: Required<Wish> = { workspace: p.workspaces.some((x) => x.id === raw.workspace) ? raw.workspace! : m.workspaceOf(p).id, first: text(raw.first, 40), game: gameOf(raw.game), part: isPart(raw.part) ? raw.part : null, app: text(raw.app, 60), page: isPrefs(raw.page) ? raw.page : null };
     let o = this.#all.get(id);
     if (o) { o.wish = wish; o.n++; }
     else {
@@ -129,17 +132,18 @@ export class Floats {
       const tools = o.id === 'games' ? (['typing', 'games'] as const) : ([o.id] as const);
       const place = v.workspaces.find((x) => x.id === o.wish.workspace);
       // Its tool was turned off, or the workspace of the notes is gone
-      if ((o.id !== 'css' && tools.every((t) => v.off.includes(t as m.Tool))) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
+      if ((o.id !== 'css' && o.id !== 'prefs' && tools.every((t) => v.off.includes(t as m.Tool))) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
       // The CSS of an app goes with that app
       if (o.id === 'css' && !v.workspaces.some((w) => w.apps.some((a) => a.id === o.wish.app))) { this.end(o.id); continue; }
       if (!o.ready) continue;
       const all = [...v.workspaces.flatMap((x) => [...x.apps, ...x.tabs]), ...v.reads, ...(v.peek ? [v.peek] : [])];
-      const was = o.sent ? (JSON.parse(o.sent) as FloatView) : null;
+      const was = o.sent && o.wish.app ? (JSON.parse(o.sent) as FloatView) : null;
       const x: FloatView = {
         id: o.id, stays: !this.#to.state.passing.includes(o.id), mac: v.platform === 'darwin', dark: v.dark, look: v.profile.look, workspace: place ? { id: place.id, name: place.name } : null, first: o.wish.first, game: o.wish.game, n: o.n,
         clock: o.id === 'clock' ? { part: o.wish.part, timer: v.timer, count: v.count, clock: v.clock, focusing: v.focusing, off: v.off, behind: v.behind, apps: v.workspaces.flatMap((w) => w.apps).map(({ id, name, label, color, url, icon, art, away }) => ({ id, name, label, color, url, icon, art, away })) } : null,
         // As it was when it was asked for, and not each time that page does something
         app: was?.n === o.n ? was.app : (all.find((a) => a.id === o.wish.app) ?? null),
+        prefs: o.id === 'prefs' ? { page: o.wish.page ?? 'you', all: v } : null,
       };
       const said = JSON.stringify(x);
       if (said === o.sent) continue;
@@ -163,12 +167,23 @@ export class Floats {
     else if (!here) return true;
     else if (name === 'floatSize' && a! > 0 && b! > 0) {
       const first = !o.size;
-      o.size = { w: a!, h: b! };
+      o.size = this.#sizes.get(o.id) ?? { w: a!, h: b! };
       this.#place(o);
       if (first) { o.view.setVisible(true); if (this.#front === o.id) this.#w.focusPage(); }
     } else if (name === 'floatHold') { const { x, y } = o.view.getBounds(); o.held = { x, y }; }
     else if (name === 'floatMove' && Number.isFinite(a) && Number.isFinite(b)) { this.#spots.set(o.id, { x: o.held.x + a!, y: o.held.y + b! }); this.#place(o); }
-    else if (name === 'floatRaise') this.raise(o.id);
+    else if (name === 'floatGrow' && Number.isFinite(a) && Number.isFinite(b)) {
+      // It grows to the right and down, so it stays where it is
+      this.#spots.set(o.id, o.held);
+      o.size = grown(a!, b!);
+      this.#sizes.set(o.id, o.size);
+      this.#place(o);
+    } else if (name === 'floatRaise') this.raise(o.id);
+    // What a button in the settings opens is over the window, and so over them too
+    else if (name === 'floatRun' && o.id === 'prefs' && typeof args[0] === 'string') {
+      if (args[1] === true) this.end(o.id); // a screen of its own, which would be behind them
+      this.#w.tell('command', args[0].slice(0, 80) as Command);
+    }
     else if (name === 'floatStay') {
       const rest = this.#to.state.passing.filter((x) => x !== o.id);
       this.#to.state.passing = args[0] === true ? rest : [...rest, o.id];

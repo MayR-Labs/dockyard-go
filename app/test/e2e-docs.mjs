@@ -1,5 +1,6 @@
 // The Markdown editor: node test/e2e-docs.mjs <the program>
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { at, begin, click, finish, give, home, isUi, Line, site, start, state, step, stop, targets, text, ui, until, use, usual, wait } from './drive.mjs';
@@ -98,6 +99,17 @@ await step('it is saved as a PDF, a page for the web and Markdown', async () => 
   await save('Web page', 'Yield.html');
   const html = fs.readFileSync(from('Yield.html'), 'utf8');
   assert.ok(html.includes('@font-face') && html.includes('data:image/webp') && html.includes('class="katex"') && !html.includes('dockyard-pdf:') && html.length < 3_000_000, `${html.length}`);
+  // What is lost is said before
+  const word = async (what, name, says) => { await click('Save as'); await wait(80); await ui.run(`([...document.querySelectorAll('.menu_ button')].find((x) => x.querySelector('b').textContent === ${JSON.stringify(what)}).click(), true)`); for (const t of says) await until(async () => (await text()).includes(t), t); await ui.shot(`docs-${name}`); await click('Save in Downloads'); await until(async () => (await text()).includes(`Downloads as ${name}`), `word of ${name}`); };
+  await word('Word', 'Yield.docx', ['This can’t be kept:', 'Georgia in place of Source Serif']);
+  const part = (n) => execFileSync('tar', ['-xOf', from('Yield.docx'), n], { encoding: 'utf8' });
+  const doc_ = part('word/document.xml');
+  for (const is of ['"Title"', 'Heading2', '<m:oMathPara>', '<m:f>', '<w:tbl>', 'descr="Diagram"', 'ẹ̀kọ́']) assert.ok(doc_.includes(is), is);
+  assert.ok(part('word/_rels/document.xml.rels').includes('media/image2.'), 'the diagram and the picture');
+  await word('RTF', 'Yield.rtf', ['Equations. They stay as you wrote them', 'Diagrams that can be changed']);
+  const rich = fs.readFileSync(from('Yield.rtf'), 'latin1');
+  assert.ok(rich.startsWith('{\\rtf1') && (rich.match(/\\pict/g) ?? []).length === 2 && rich.includes('outlinelevel1'));
+  if (process.env.SHOTS) for (const n of ['Yield.docx', 'Yield.rtf']) fs.copyFileSync(from(n), path.join(process.env.SHOTS, n));
   await save('Markdown', 'Yield.md');
   assert.ok(fs.readFileSync(from('Yield.md'), 'utf8').includes('data:image/webp'));
 });

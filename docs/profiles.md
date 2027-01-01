@@ -6,7 +6,7 @@ A profile is one part of your life, such as Work or Personal. It has its own win
 
 **New profile**, under your profile's name at the top left, opens a window that takes you through it: a name and a picture, colours, the first apps, and a [lock](lock.md) if you want one. Nothing is kept before the last step, so you can give up at any time.
 
-**Manage profiles**, there or in Settings, has all of them on one screen: names, pictures, [identities](logins.md), the lock, and deleting one. What belongs to a window, such as its lock, is changed in that window.
+**Manage profiles**, there or in Settings, has all of them in one place: names, pictures, [identities](logins.md), the lock, and deleting one. What belongs to a window, such as its lock, is changed in that window.
 
 ## Workspaces
 

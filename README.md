@@ -86,7 +86,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔎 View source** of any page, as it was sent or as it is now, tidied up and searchable.
 - **🖨️ Print**: `⌘P` shows how a page will be on paper, for a printer or as a PDF.
 - **🔳 QR codes** of the page you are on, with its logo and your colours.
-- **✍️ A Markdown editor** with maths, tables, code and diagrams, on real pages. Save as a PDF, a web page or Markdown. Your documents go along with sync.
+- **✍️ A Markdown editor** with maths, tables, code and diagrams, on real pages. Save as a PDF, for [Word or as RTF](docs/word.md), a web page or Markdown. Your documents go along with sync.
 - **🎨 A drawing board** for a quick sketch, saved as PNG or SVG.
 - **🔎 An SEO audit** of any page or a whole site: how well it is found, shared and read on a phone, how fast and safe it is, its keywords and where they are, and what to mend first.
 - **🛡️ Ad blocking**, if you turn it on, with open lists and without a server: fewer ads and trackers in every app but those you except.

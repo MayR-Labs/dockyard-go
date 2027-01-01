@@ -1,7 +1,7 @@
 // Home, tasks, notes, the bar at the top and Pomodoro: node test/e2e-home.mjs <the program>
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { apps, at, begin, click, finish, home, isUi, Line, prefs, saved, site, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
+import { leave, apps, at, begin, click, finish, home, isUi, Line, prefs, saved, site, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 // The internet, as far as Home asks it for something
@@ -159,7 +159,7 @@ await step('the bar at the top is arranged, and tasks open from it', async () =>
   await click('Back to how it was at first');
   await pins((p) => p === 'timer count tasks jots later typing games notifications layout theme', 'as at first');
   await ui.key('Escape', 'Escape', 27);
-  await click('Close Look');
+  await leave();
 });
 await step('a round runs, rings, is written down, and focus mode hides an app', async () => {
   const [first] = state().profiles[0].workspaces[0].apps;

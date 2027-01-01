@@ -146,8 +146,22 @@ export const click = async (name) => {
     await wait(100);
   }
 };
-/** To a page of the settings, and to something on it */
-export const prefs = async (page, what) => { await click('More'); await click('Settings of Dockyard'); await until(() => ui.run(`Boolean(document.querySelector('.prefs_ nav'))`), 'the settings'); await ui.run(`[...document.querySelectorAll('.prefs_ nav button')].find((b) => b.textContent === ${JSON.stringify(page)}).click()`); if (what) await click(what); };
+/** To a page of the settings, which are a small window. `what` opens something over the main window, so that is worked again afterwards. Without it the settings are, until `leave` */
+let behind = null;
+export const prefs = async (page, what) => {
+  if (!behind) {
+    const main = ui;
+    if (!(await targets()).some(isSmall('prefs'))) { await click('More'); await click('Settings of Dockyard'); }
+    behind = main;
+    use(await small('prefs'));
+  }
+  await until(() => ui.run(`Boolean(document.querySelector('.prefs_ nav'))`), 'the settings');
+  await ui.run(`[...document.querySelectorAll('.prefs_ nav button')].find((b) => b.textContent === ${JSON.stringify(page)}).click()`);
+  if (what) { await click(what); back(); }
+};
+/** Back to the main window, with the settings still there */
+export const back = () => { if (behind) use(behind); behind = null; };
+export const leave = async () => { if (behind) { void ui.key('Escape', 'Escape', 27); back(); } else await ui.run(`dockyard.act('sink', 'prefs')`); await sunk('prefs'); };
 export const text = () => ui.run('document.body.innerText');
 /** Chooses a file, as a person does in the window of the system */
 export const give = async (field, name, file) => {

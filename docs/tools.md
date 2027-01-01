@@ -14,11 +14,12 @@ The **SEO audit** and the **link preview** float too, because they are about the
 
 ## Small windows that stay
 
-Notes, the calculator, the converter, QR codes, games and the typing test stay on top while you work in the app behind them. Have several open at once, such as your notes and the calculator, and drag them by their top to where they don't disturb.
+Notes, the calculator, the converter, QR codes, games, the typing test and the settings stay on top while you work in the app behind them. Have several open at once, such as your notes and the calculator, and drag them by their top to where they don't disturb.
 
 - **The pin**, at the top right, is on at first. Turn it off, and the window closes as soon as you click something else. Dockyard remembers that for each of them.
 - **Closing.** The cross, Esc while you are in it, `⌘W`, or another click on its icon.
 - Notes stay with the workspace that you opened them in.
+- The settings can also be made larger or smaller, by their lower right corner. What a row in them opens comes up over the window, and they are there again when you close it.
 - A game stops its clock while you are somewhere else.
 - They are gone when Dockyard ends and when the profile is locked. What you wrote is kept.
 

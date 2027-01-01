@@ -9,6 +9,7 @@ import { type Browse, DAYS, type Engine, ENGINES } from '../shared/tabs.ts';
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Art, Drawing } from './art.tsx';
+import { Afloat } from './afloat.tsx';
 import { AppTile } from './identity.tsx';
 import { IconSize, OwnBlend, PLACES } from './panels.tsx';
 import { act, full, Icon, keysFor } from './parts.tsx';
@@ -22,12 +23,12 @@ const ARTS: Record<Prefs, Art> = { you: 'contacts', profiles: 'layout', look: 't
 const NAV: readonly (readonly Prefs[])[] = [['you', 'profiles'], ['look', 'apps', 'browser'], ['sync', 'help']];
 const KINDS = { postgres: 'PostgreSQL', mysql: 'MySQL', mongo: 'MongoDB' } as const;
 
-interface Ways { v: View; run: (c: Command) => void; close: () => void }
+interface Ways { v: View; run: (c: Command) => void }
 
 /** A small window in those colours, to see what one chooses */
 const Window = ({ dark }: { dark: boolean }) => <span class={`p-window ${dark ? 'dark' : ''}`}><i /><i /><i /></span>;
 
-function LookPage({ v, run, close }: Ways) {
+function LookPage({ v, run }: Ways) {
   const l = v.profile.look;
   const look = (x: Partial<Look>) => void act('look', x);
   const is = (from: string, to: string) => l.blend?.from === from && l.blend.to === to;
@@ -38,7 +39,7 @@ function LookPage({ v, run, close }: Ways) {
   const swatch = (name: string, on: boolean, paint: string, ink: string, pick: () => void) => <button key={name} type="button" aria-label={name} title={name} aria-pressed={on} class={on ? 'on' : ''} style={{ background: paint, color: ink }} onClick={() => { setOwn(false); pick(); }}>{on && <Icon name="check" />}</button>;
   const where = (name: string, on: boolean, change: Partial<Look>, edge: string) => <button key={name} type="button" class={on ? 'on' : ''} aria-pressed={on} onClick={() => look(change)}><span aria-hidden="true" class={`mini ${edge}`}><i /></span>{name}</button>;
   return (
-    <Page of="look" text={`How ${v.profile.name} looks. Each profile has its own.`} close={close}>
+    <Page of="look" text={`How ${v.profile.name} looks. Each profile has its own.`}>
       <Group name="Theme">
         <Row id="mode" tall text="For Dockyard’s own window. Sites follow your computer.">
           <div class="p-modes" role="group" aria-labelledby="set-mode">{([['Light', 'light'], ['Dark', 'dark'], ['System', 'system']] as [string, Mode][]).map(([name, mode]) => <button key={mode} type="button" class={l.mode === mode ? 'on' : ''} aria-pressed={l.mode === mode} onClick={() => look({ mode })}><span aria-hidden="true" class={`p-view ${mode}`}>{mode !== 'dark' && <Window dark={false} />}{mode !== 'light' && <Window dark />}</span>{name}</button>)}</div>
@@ -69,11 +70,11 @@ function LookPage({ v, run, close }: Ways) {
 const SLEEP_NAMES: Record<number, string> = { 5: 'Sleeps after 5 min', 15: 'Sleeps after 15 min', 60: 'Sleeps after 1 hour', 0: 'Never sleeps' };
 const NOTIFY: [string, Notify][] = [['Notifies', 'on'], ['Only a badge', 'badge'], ['Silent', 'off']];
 
-function AppsPage({ v, app, close }: Ways & { app: (id: string) => void }) {
+function AppsPage({ v, app }: Ways & { app: (id: string) => void }) {
   const set = (a: AppView, x: Partial<SavedApp>) => void act('changeApp', a.id, x);
   const places = v.workspaces.filter((w) => w.apps.length);
   return (
-    <Page of="apps" text="How your apps behave. One that you don’t look at sleeps after a while, and gives its memory back." close={close}>
+    <Page of="apps" text="How your apps behave. One that you don’t look at sleeps after a while, and gives its memory back.">
       <Group name="In all your profiles">
         <Flip id="wakes" text={v.wakes ? 'An app that sleeps wakes as soon as you open it.' : 'An app that sleeps says so when you open it, with a button to wake it.'} on={v.wakes} set={(on) => void act('wakes', on)} />
         <Flip id="dnd" text="Nothing pops up. What apps send you is still under the bell." on={v.dnd} set={(on) => void act('dnd', on)} />
@@ -107,12 +108,12 @@ function AppsPage({ v, app, close }: Ways & { app: (id: string) => void }) {
   );
 }
 
-function BrowserPage({ v, run, close }: Ways) {
+function BrowserPage({ v, run }: Ways) {
   const b = v.browse;
   const set = (x: Partial<Browse>) => void act('browse', x);
   const has = (t: View['off'][number]) => !v.off.includes(t);
   return (
-    <Page of="browser" text="Pages, links, and what sites may do." close={close}>
+    <Page of="browser" text="Pages, links, and what sites may do.">
       {has('tabs') && <Group name="Tabs">
         <Row id="links" text="Links within the same site stay where they are."><OneOf id="links" value={b.links} options={[['Here, in a tab', 'here'], [v.links.is ? 'In another browser' : 'In your browser', 'browser']] as const} pick={(links) => set({ links })} /></Row>
         <Row id="days" text={`An app, or a page for later, stays. ${keysFor('reopen')} brings back what closed.`}><OneOf id="days" value={b.days} options={DAYS.map((d) => [d === 1 ? 'After a day' : d === 7 ? 'After a week' : 'Never', d] as const)} pick={(days) => set({ days })} /></Row>
@@ -141,11 +142,11 @@ function BrowserPage({ v, run, close }: Ways) {
   );
 }
 
-function SyncPage({ v, run, close }: Ways) {
+function SyncPage({ v, run }: Ways) {
   const { sync } = v;
   const synced = sync.state !== 'off';
   return (
-    <Page of="sync" text="The same Dockyard elsewhere, and a copy for a bad day." close={close}>
+    <Page of="sync" text="The same Dockyard elsewhere, and a copy for a bad day.">
       <Group name="Your Dockyard">
         <Tie id="sync" art="convert" on={synced && !needsYou(sync)} word={needsYou(sync) ? 'Look at it' : synced ? 'Manage' : 'Connect'} text={synced ? `${sync.kind ? KINDS[sync.kind] : 'Database'}${sync.place ? ` at ${sync.place}` : ''}. ${TITLES[sync.state]}` : 'The same on all your computers, through a database that is yours. MLabs has no part in it, and never sees what goes through it.'} go={() => run('sync')} />
         <Door id="backup" art="catalogue" text="One file with everything in it. Make one now, or bring one back" is={v.weekly.on ? 'Every week' : 'By hand'} go={() => run('backup')} />
@@ -158,8 +159,8 @@ function SyncPage({ v, run, close }: Ways) {
   );
 }
 
-const HelpPage = ({ v, run, close, about }: Ways & { about: () => void }) => (
-  <Page of="help" text={`This is Dockyard ${v.version}.`} close={close}>
+const HelpPage = ({ v, run, about }: Ways & { about: () => void }) => (
+  <Page of="help" text={`This is Dockyard ${v.version}.`}>
     <Group name="Help">
       <Door id="keys" art="typing" text="All of them, with a search" go={() => run('shortcuts')} />
       <Door id="about" art="home" text="What it can do, answers to questions, and who makes it" go={about} />
@@ -171,7 +172,7 @@ const HelpPage = ({ v, run, close, about }: Ways & { about: () => void }) => (
   </Page>
 );
 
-export function SettingsScreen({ v, at, go, run, app, close, about }: Ways & { at: Prefs; go: (to: Prefs) => void; app: (id: string) => void; about: () => void }) {
+function SettingsScreen({ v, at, go, run, app, about }: Ways & { at: Prefs; go: (to: Prefs) => void; app: (id: string) => void; about: () => void }) {
   const [q, setQ] = useState('');
   const [aim, setAim] = useState<Setting | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -188,13 +189,14 @@ export function SettingsScreen({ v, at, go, run, app, close, about }: Ways & { a
     setTimeout(() => el.classList.remove('p-found'), 1800);
   }, [aim]);
   const open = (x: { id: Setting; page: Prefs }) => { setQ(''); go(x.page); setAim(x.id); };
-  const ways = { v, run, close };
+  const ways = { v, run };
   const pages: Record<Prefs, () => ComponentChildren> = {
     you: () => <YouScreen {...ways} />, profiles: () => <ProfilesScreen {...ways} />, look: () => <LookPage {...ways} />, apps: () => <AppsPage {...ways} app={app} />,
     browser: () => <BrowserPage {...ways} />, sync: () => <SyncPage {...ways} />, help: () => <HelpPage {...ways} about={about} />,
   };
   return (
     <div class="prefs_" ref={box}>
+      <div class="top p-grip" />
       <div class="p-both">
         <nav aria-label="Settings">
           <div class="p-side">
@@ -213,4 +215,11 @@ export function SettingsScreen({ v, at, go, run, app, close, about }: Ways & { a
       </div>
     </div>
   );
+}
+
+/** They float over the apps, so that what they change can be seen. What a row opens comes up over the window, and they are still there when it closes */
+export function Settings({ v, page, close }: { v: View; page: Prefs; close: () => void }) {
+  const [at, go] = useState(page);
+  const run = (c: Command) => void act('floatRun', c, c === 'pass' || c === 'about');
+  return <Afloat name="Settings" width={980} height={720} grows close={close}><SettingsScreen v={v} at={at} go={go} run={run} app={(id) => run(`settings:${id}`)} about={() => run('about')} /></Afloat>;
 }

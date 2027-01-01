@@ -1,7 +1,7 @@
 // Email from the person's own address: it is set up, an invoice goes out, and a PDF: node test/e2e-mail.mjs <Electron itself> dist
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { at, begin, click, finish, isUi, Line, prefs, saved, site, start, step, text, ui, until, use, usual, wait } from './drive.mjs';
+import { back, at, begin, click, finish, isUi, Line, prefs, saved, site, start, step, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const got = [];
 let no = '';
@@ -102,6 +102,7 @@ await step('a document goes as a PDF, and the screen of the person has the addre
   await says('sales@lampery.example');
   await ui.shot('mail-you');
   await click('Manage: Email');
+  back();
   await click('Remove sales@lampery.example');
   await click('Remove it');
   await says('Send email from Dockyard');

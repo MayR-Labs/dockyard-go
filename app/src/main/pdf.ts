@@ -226,10 +226,11 @@ export class Rooms {
     ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs', 'seo', 'bills'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
     ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown, again: unknown) => {
       const o = of(e, 'docs', 'seo', 'data');
-      if (!['html', 'md', 'csv', ...(o.room === 'data' ? ['json', 'yaml', 'toml', 'xml', 'tsv'] : [])].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
+      const may = ['html', 'md', 'csv', ...(o.room === 'data' ? ['json', 'yaml', 'toml', 'xml', 'tsv'] : o.room === 'docs' ? ['docx', 'rtf'] : [])].includes(kind as string);
+      if (!may || !(kind === 'docx' ? text instanceof Uint8Array : typeof text === 'string') || (text as string | Uint8Array).length > BIGGEST) throw new Error('That can’t be saved');
       // Again means over the copy that this window made before
       if (!again || !o.saved?.endsWith(`.${kind}`)) o.saved = null;
-      return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
+      return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text as string));
     });
     ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { const o = of(e, 'docs', 'seo', 'data'); if (o.room === 'data') return clipboard.writeText(String(text)); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
     ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview', 'contacts', 'calendar'); if (/^(https?|mailto|tel):/i.test(String(url))) this.#to.browsers.outside(String(url)); });

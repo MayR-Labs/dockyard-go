@@ -20,9 +20,11 @@ All notable changes to this project are documented here. The format follows
 - **Picture in picture**: put the video of a page in a small window that stays on top while you work in another app. [Picture in picture](docs/tools.md#picture-in-picture).
 - **A calendar of your own**, by day, week, month and as a list, with events that repeat, reminders, and the tasks that have a time. Keep it the same as in iCloud, Fastmail, Nextcloud and others, and bring in or save `.ics` files. [Calendar](docs/calendar.md).
 - **The Data viewer is now the Data editor.** Change JSON as a tree or as text, and tables in their cells, rows and columns, with one undo for all. It marks mistakes on their line, checks against a JSON Schema, and saves as JSON, YAML, TOML, XML, CSV or TSV. What can't be kept is said before. [Data editor](docs/data.md).
+- **Markdown for Word and as RTF.** Headings, lists, tables, footnotes, pictures and equations can be changed there. What can't be kept is said before. [Word](docs/word.md).
 
 ### Changed
 
+- **The settings are a small window that floats** over your apps, so you see what you change. Move it by its top, pull its corner, and turn off its pin to have it close when you go on elsewhere. [Small windows](docs/tools.md#small-windows-that-stay).
 - **`⌘,` (`Ctrl+,`) opens the settings.** The theme, which had that key, is now on `⌥⌘,` (`Alt+,`).
 - **Only a right-click opens the menu of a workspace** in the top bar. A click on a workspace goes to it, and does nothing if you are in it. From the keyboard, type **Change this workspace** in `⌘K`.
 - **The Pomodoro and the timer share one button in the top bar**, the clock. Their keys are the same as before.
