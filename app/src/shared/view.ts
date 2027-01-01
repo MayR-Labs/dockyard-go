@@ -109,6 +109,8 @@ export interface View {
   news: NewsView;
   /** How tabs behave on this computer */
   browse: Browse;
+  /** An app that sleeps wakes as soon as somebody turns to it */
+  wakes: boolean;
   /** Dockyard as the browser of the computer */
   links: LinksView;
   /** A link of another app, while nobody has said where it opens */

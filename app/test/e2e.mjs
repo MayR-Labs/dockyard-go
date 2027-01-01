@@ -4,7 +4,7 @@ import { add, apps, at, begin, click, finish, isUi, Line, saved, site, start, st
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 
-begin({ version: 1, me: { asked: true }, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', workspaces: [{ id: 'spaceone1', name: 'Main', apps: [] }] }] });
+begin({ version: 1, wakes: false, me: { asked: true }, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', workspaces: [{ id: 'spaceone1', name: 'Main', apps: [] }] }] });
 await start();
 use(await Line.to(isUi));
 /** On a small screen the bar has no room for it, and it is under the three dots */
@@ -103,7 +103,21 @@ await step('an app out of view falls asleep, and one that must stay awake does n
   await wait(1200);
   assert.equal((await targets()).length, 4);
   await click(`${hidden[1].name}, ${hidden[1].label}`);
+  await until(async () => (await text()).includes('is asleep'), 'word that it sleeps');
+  await wait(600);
+  assert.equal((await targets()).length, 4, 'it stays asleep until somebody wakes it');
+  await ui.shot('asleep');
+  await click(`Wake ${hidden[1].name}`);
   await until(async () => (await targets()).length === 5, 'awake again');
+  // For those who want it as it was before
+  await ui.run(`dockyard.act('wakes', true)`);
+  await saved((x) => x.wakes === true, 'the choice');
+  await ui.run(`dockyard.act('sleep', ${JSON.stringify(hidden[1].id)})`);
+  await until(async () => (await targets()).length === 4, 'asleep once more');
+  await click(`${hidden[0].name}, ${hidden[0].label}`);
+  await click(`${hidden[1].name}, ${hidden[1].label}`);
+  await until(async () => (await targets()).length === 5, 'awake by itself');
+  await ui.run(`dockyard.act('wakes', false)`);
 });
 await step('a page can be searched', async () => {
   const s = state().profiles[0].workspaces[0];
@@ -214,7 +228,8 @@ await step('a gradient, own colours, the shortcuts and About', async () => {
   await until(() => ui.run(`document.querySelectorAll('[data-page]').length > 0`), 'the pages again');
 });
 await step('a page of an app can’t use what is for the window', async () => {
-  await ui.run(`dockyard.act('openApp', ${JSON.stringify(apps(state()).find((x) => x.label === 'other').id)})`);
+  const { id } = apps(state()).find((x) => x.label === 'other');
+  await ui.run(`dockyard.act('openApp', ${JSON.stringify(id)}).then(() => dockyard.act('wake', ${JSON.stringify(id)}))`); // it may have slept
   const b = await Line.to(at(two.url));
   await until(() => b.run(`document.readyState === 'complete' && location.protocol !== 'about:'`), 'the page');
   assert.equal(await b.run('typeof window.dockyard'), 'undefined');

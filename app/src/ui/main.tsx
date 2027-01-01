@@ -164,7 +164,7 @@ function Dockyard({ v }: { v: View }) {
   }, [offline]);
   /** The app whose source is shown in place of its page */
   const [source, setSource] = useState<string | null>(null);
-  const more: Extra = { address: (id) => setOver({ whole: id }), allowed: (id) => setOver({ site: id }), source, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
+  const more: Extra = { address: (id) => setOver({ whole: id }), allowed: (id) => setOver({ site: id }), source, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, wakes: v.wakes, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
   const read = (workspace: string, task: string) => void act('read', workspace, task).then((id) => { if (id) { close(); setScreen({ read: id as string }); } else setToast({ text: 'That page couldn’t be opened' }); });
   reader.open = read;
   const endRead = (id: string) => { if (reading?.id === id) setScreen(null); void act('closeRead', id); };

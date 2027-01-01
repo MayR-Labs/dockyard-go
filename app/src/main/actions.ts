@@ -310,7 +310,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- sleep ----------
     wake: (id: string) => void to.wake(own(id).app.id),
-    sleep: (id: string) => to.sleep(own(id).app.id),
+    sleep: (id: string) => to.doze(own(id).app.id),
+    /** Whether an app that sleeps wakes as soon as somebody turns to it */
+    wakes(on: boolean) {
+      s().wakes = on === true;
+      done();
+    },
     sleepIdle: () => to.sleepIdle(w.profile),
 
     // ---------- the page ----------

@@ -239,7 +239,7 @@ export class Dockyard {
     this.shots.forget(id);
     this.windows.delete(id);
     const p = m.profileOf(this.state, id);
-    if (p) for (const a of m.appsOf(p)) this.sleep(a.id);
+    if (p) for (const a of m.appsOf(p)) { this.sleep(a.id); this.#slept.delete(a.id); }
     for (const x of this.reads.of(id)) this.sleep(x);
     this.tabs.left(id);
     this.locks.shut(id);
@@ -255,6 +255,9 @@ export class Dockyard {
 
   // ---------- sleep ----------
 
+  /** Apps that fell asleep, or were put to sleep, and not those that nobody opened yet. They stay so until somebody wakes them */
+  readonly #slept = new Set<string>();
+
   wake(id: string, given?: WebContents): Page | undefined {
     if (this.restoring) return;
     const at = this.find(id);
@@ -262,6 +265,7 @@ export class Dockyard {
     if (!at || !w) return;
     const there = this.pages.get(id);
     if (there) return there;
+    this.#slept.delete(id);
     const page = new Page(this, at.app, at.app.url, given);
     this.pages.set(id, page);
     w.attach(page);
@@ -280,6 +284,11 @@ export class Dockyard {
     page.close();
     this.changed();
   }
+  /** Puts an app to sleep that isn't needed now. When somebody turns to it, it says so and has a button, unless they want it to wake by itself */
+  doze(id: string): void {
+    if (this.pages.has(id) && !this.isApart(id)) this.#slept.add(id);
+    this.sleep(id);
+  }
   /** A page that closed itself. A tab goes with it, and an app is only asleep */
   vanished(id: string): void {
     const page = this.pages.get(id);
@@ -288,11 +297,11 @@ export class Dockyard {
     else this.sleep(id);
   }
 
-  /** Wakes what a profile shows now */
+  /** Wakes what a profile shows now, but for what sleeps until somebody wakes it */
   wakeShown(profile: string): void {
     const p = m.profileOf(this.state, profile);
     if (!p) return;
-    for (const id of m.shown(m.workspaceOf(p))) this.wake(id);
+    for (const id of m.shown(m.workspaceOf(p))) if (this.state.wakes || !this.#slept.has(id)) this.wake(id);
   }
 
   inView(id: string): boolean { return this.windowOf(id)?.shows(id) ?? false; }
@@ -307,7 +316,7 @@ export class Dockyard {
       if (!app) continue;
       if (this.inView(id)) this.tabs.seen(id);
       if (this.inView(id) || page.busy) page.hiddenSince = Date.now();
-      else if (app.sleep > 0 && Date.now() - page.hiddenSince >= app.sleep * MINUTE) this.sleep(id);
+      else if (app.sleep > 0 && Date.now() - page.hiddenSince >= app.sleep * MINUTE) this.doze(id);
     }
   }
 
@@ -342,7 +351,7 @@ export class Dockyard {
   sleepIdle(profile: string): void {
     const p = m.profileOf(this.state, profile);
     if (!p) return;
-    for (const a of m.workspaceOf(p).apps) if (!this.inView(a.id) && !this.pages.get(a.id)?.busy) this.sleep(a.id);
+    for (const a of m.workspaceOf(p).apps) if (!this.inView(a.id) && !this.pages.get(a.id)?.busy) this.doze(a.id);
   }
 
   downloading(wc: WebContents): boolean { return [...this.downloads.values()].includes(wc); }
@@ -412,6 +421,7 @@ export class Dockyard {
     at.profile.open = at.workspace.id;
     m.openApp(at.workspace, id);
     this.openProfile(at.profile.id)?.tell('command', 'close');
+    this.wake(id); // it has something to tell, so it is wanted awake
     this.wakeShown(at.profile.id);
     this.changed(true);
   }
@@ -629,7 +639,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

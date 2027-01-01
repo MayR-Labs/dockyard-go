@@ -627,6 +627,7 @@ textarea.field { display: block; padding: 11px 14px; line-height: 1.5; resize: v
 .lost_ > .line svg { flex: none; }
 .lost_ > .line b { display: block; font-size: 16px; } .lost_ > .line span span { display: block; color: var(--ink2); }
 .lost_ > .line button { flex: none; white-space: nowrap; }
+.always_ { margin-top: 18px; width: min(360px, 100%); } .always_ .switch { margin: 0; background: var(--line); }
 .says .calm { margin-top: 8px; } .says .calm:hover { background: var(--line); }
 
 /* The source of a page */

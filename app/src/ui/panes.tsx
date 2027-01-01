@@ -5,7 +5,7 @@ import type { AppView, FindResult, PassView, ReadView, Size, TabView, Toast, Wor
 import { hostOf } from '../shared/web.ts';
 import { DevBar } from './dev.tsx';
 import { AskBar } from './pass.tsx';
-import { act, Dots, focusOnce, full, Icon, keysFor, lazy, Moon } from './parts.tsx';
+import { act, Dots, focusOnce, full, Icon, keysFor, lazy, Moon, Toggle } from './parts.tsx';
 
 const Source = lazy(() => import('./source.tsx').then((x) => x.Source));
 
@@ -50,11 +50,16 @@ export interface Tabbing { secret: boolean; address: () => void; keep: () => voi
 /** What a link that somebody peeks at has there */
 export interface Peeking { keep: () => void; later: (() => void) | null; close: () => void }
 /** Whose source is shown, and what else a pane can open */
-export interface More { /** The whole address of a page, to read */ address: (id: string) => void; /** What its site may do */ allowed: (id: string) => void; source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void; /** What the button for leaving Dockyard says */ out: string }
+export interface More { /** The whole address of a page, to read */ address: (id: string) => void; /** What its site may do */ allowed: (id: string) => void; source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void; /** An app that sleeps wakes as soon as somebody turns to it */ wakes: boolean; /** What the button for leaving Dockyard says */ out: string }
+
+/** Enter is enough, unless somebody is at something else */
+const atHand = (el: HTMLElement | null): void => { if (el && !el.dataset.was && !document.querySelector('[role=dialog]')) { el.dataset.was = '1'; el.focus({ preventScroll: true }); } };
 
 function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, bar, grow, away, finding, result, endFind, startSplit, settings }: { read?: Reading; tab?: Tabbing; peek?: Peeking; more: More; dev: Dev | null; safe: Safe; a: AppView; side: number; focus: boolean; split: boolean; roomy: boolean; bar: boolean; grow: number; away: boolean; finding: boolean; result: FindResult | null; endFind: () => void; /** Null when no more fit */ startSplit: (() => void) | null; settings: () => void }) {
   const live = a.awake && !a.failed && !away;
   const source = live && more.source === a.id;
+  /** An app, and not a page or a tab: those come back by themselves */
+  const asleep = !a.awake && !a.failed && !tab && !read && !peek;
   const [fetching, setFetching] = useState(false);
   const edit = () => { setFetching(true); void act('editFile', a.id).finally(() => setFetching(false)); };
   const [room, hole] = useRoom();
@@ -101,7 +106,8 @@ function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, 
           <div class="says">
             {a.offline ? <h2>{a.name} needs the internet</h2> : a.failed ? <h2>{a.name} can’t be shown</h2> : <><span style={{ color: 'var(--accentInk)' }}><Moon size={72} /></span><h2>{full(a)} is asleep</h2></>}
             <p>{a.offline ? 'This computer is offline. The page comes back by itself once there is a connection.' : a.failed ?? (tab ? 'Its page is closed to free memory.' : 'Its page is closed to free memory. You stay signed in, but it can’t notify you until you wake it.')}</p>
-            <button class="main" onClick={() => void act(a.failed ? 'reload' : 'wake', a.id)}>{a.failed ? 'Try again' : `Wake ${a.name}`}</button>
+            <button class="main" ref={asleep && (focus || !split) ? atHand : null} onClick={() => void act(a.failed ? 'reload' : 'wake', a.id)}>{a.failed ? 'Try again' : `Wake ${a.name}`}</button>
+            {asleep && <div class="always_"><Toggle title="Always wake apps when I open them" on={more.wakes} set={(on) => void act('wakes', on)} /></div>}
             {a.offline && more.play && <button class="calm" onClick={more.play}>Play a game while you wait</button>}
           </div>
         )}
