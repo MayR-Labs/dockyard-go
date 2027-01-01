@@ -32,11 +32,11 @@ var doctorCmd = &cobra.Command{
 		line := func(name, text string) { fmt.Fprintf(cmd.OutOrStdout(), "%-10s %s\n", name, text) }
 		line("Command", fmt.Sprintf("%s, with engine %s", Version, electron.Version))
 		if a == nil {
-			line("App", "not made yet. Run `dockyard`")
+			line("App", "not made yet. Run `"+desktop.Command+"`")
 		} else {
 			state := "up to date"
 			if !a.Current(Version) {
-				state = "older than this command. Run `dockyard`"
+				state = "older than this command. Run `" + desktop.Command + "`"
 			}
 			if newer(a.Made, Version) {
 				state = "up to date. It updated itself"
@@ -78,7 +78,7 @@ var whereCmd = &cobra.Command{
 			return err
 		}
 		if a == nil {
-			return errors.New("the app is not made yet. Run `dockyard`")
+			return errors.New("the app is not made yet. Run `" + desktop.Command + "`")
 		}
 		fmt.Fprintln(cmd.OutOrStdout(), a.Program())
 		return nil

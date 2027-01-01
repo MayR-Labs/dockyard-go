@@ -47,7 +47,7 @@ func TestSettle(t *testing.T) {
 	make := func(where, version string) string {
 		res := filepath.Join(resources(runtime.GOOS, where), "app")
 		os.MkdirAll(res, 0o755)
-		b, _ := json.Marshal(About{Name: "dockyard", Version: Number(version), Made: version, Build: Build()})
+		b, _ := json.Marshal(About{Name: Command, Version: Number(version), Made: version, Build: Build()})
 		os.WriteFile(filepath.Join(res, "package.json"), b, 0o600)
 		os.WriteFile(filepath.Join(res, "icon.png"), nil, 0o600)
 		p := program(runtime.GOOS, where)

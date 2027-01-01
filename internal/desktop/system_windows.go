@@ -45,7 +45,6 @@ const (
 	capabilities = client + `\Capabilities`
 	registered   = `Software\RegisteredApplications`
 	linkClass    = `Software\Classes\` + linkID
-	linkID       = "DockyardURL"
 )
 
 // browser is every value of it. The first is the key, then the name and the value
@@ -182,7 +181,7 @@ func unregisterStartup() error {
 	if err != nil {
 		return gone(err)
 	}
-	return errors.Join(gone(k.DeleteValue("ng.mlabs.dockyard")), k.Close())
+	return errors.Join(gone(k.DeleteValue(ID)), k.Close())
 }
 
 func unregister() error {

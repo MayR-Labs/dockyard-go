@@ -72,7 +72,7 @@ jobs:
           check-latest: true
 
       - name: Run tests
-        run: go test ./...
+        run: go test ./... && go test -tags dev ./internal/desktop
 
   # Makes the app the way people do, and uses it: two logins of one site, sleep,
   # split view, notifications, a restart
@@ -362,7 +362,7 @@ jobs:
           if [ -n "$unformatted" ]; then echo "Not gofmt'ed:"; echo "$unformatted"; exit 1; fi
 
       - name: go vet
-        run: go vet ./...
+        run: go vet ./... && go vet -tags dev ./...
 
   vulncheck:
     name: Vulnerability check

@@ -30,6 +30,11 @@ done
 draw "$PWD/docs/assets/icon.svg" "$@"
 iconutil -c icns -o internal/desktop/icon.icns "$work/icon.iconset"
 
+# The one for trying things out is orange
+sed -e 's/#186a94/#d9762b/' -e 's/#0d4766/#9a3f12/' docs/assets/icon.svg > "$work/dev.svg"
+draw "$work/dev.svg" "$@"
+iconutil -c icns -o internal/desktop/icon-dev.icns "$work/icon.iconset"
+
 # The others fill the square
 draw "$PWD/docs/assets/logo.svg" "$work/16.png" 16 "$work/32.png" 32 "$work/48.png" 48 "$work/256.png" 256 "$PWD/docs/assets/logo-512.png" 512
 cp "$work/256.png" app/assets/icon.png

@@ -231,6 +231,8 @@ make test               # opens it beside your own, with the data in ~/dockyard-
 make test:fresh         # the same, as if it were new
 make test:unique        # with new data each time, in ~/dockyard-test-<ulid>
 make test:clean         # deletes all test data. DRY=1 only says what
+make dockyard-dev       # installs it as Dockyard Dev, an app of its own beside yours
+make dockyard-dev:remove  # deletes that one again, with its data
 make check              # types, the tests of the rules, and Go
 make check:app          # the tests in the real app
 make build              # writes app/dist, which is committed: `go install` can't build it

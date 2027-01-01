@@ -15,12 +15,13 @@ import { FORMATS, showsOf } from '../shared/data.ts';
 import { palette } from '../shared/theme.ts';
 import { quiet } from './startup.ts';
 import { Store } from './store.ts';
+import { ID, NAME } from './which.ts';
 
 // Only for tests and for trying things out: a folder of its own
 const home = process.env.DOCKYARD_HOME;
-app.setName('Dockyard');
+app.setName(NAME);
 // The first Dockyard kept its own things in a folder called Dockyard, and they stay as they are
-const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', 'Dockyard');
+const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', NAME);
 fs.mkdirSync(kept, { recursive: true });
 app.setPath('userData', kept);
 if (home) {
@@ -54,12 +55,12 @@ function start(): void {
     return fail(e);
   }
   if (process.platform === 'win32') {
-    app.setAppUserModelId('ng.mlabs.dockyard');
+    app.setAppUserModelId(ID);
     // Windows shows notifications only of an app whose shortcut has its id
-    shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Dockyard.lnk'), 'update', { target: process.execPath, appUserModelId: 'ng.mlabs.dockyard' });
+    shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs', `${NAME}.lnk`), 'update', { target: process.execPath, appUserModelId: ID });
   }
   app.setAboutPanelOptions({
-    applicationName: 'Dockyard',
+    applicationName: NAME,
     applicationVersion: app.getVersion(),
     version: `Chromium ${process.versions.chrome}`,
     copyright: `${COPYRIGHT}. MIT licence.`,

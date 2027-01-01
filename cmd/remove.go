@@ -28,7 +28,7 @@ This command stays. Uninstall it the way you installed it.`,
 			return err
 		}
 		// It asks before it deletes anything
-		if removeData && !removeYes && !yes("Delete every login and setting of Dockyard, in "+data+"?") {
+		if removeData && !removeYes && !yes("Delete every login and setting of "+desktop.Name+", in "+data+"?") {
 			return errors.New("nothing was deleted. To delete the data without a question, add --yes")
 		}
 		a, err := desktop.Remove()
@@ -36,7 +36,7 @@ This command stays. Uninstall it the way you installed it.`,
 			return err
 		}
 		if a == nil {
-			info("There is no Dockyard app.")
+			info("There is no %s app.", desktop.Name)
 		} else {
 			success("Removed %s", a.At)
 		}

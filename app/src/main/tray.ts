@@ -2,6 +2,7 @@ import path from 'node:path';
 import { Menu, type MenuItemConstructorOptions, nativeImage, Tray as Icon } from 'electron';
 import { lasting } from '../shared/recorder.ts';
 import type { Dockyard } from './dockyard.ts';
+import { NAME } from './which.ts';
 
 const timeOf = (ms: number, h24: boolean): string => {
   const d = new Date(ms);
@@ -30,7 +31,7 @@ export class Tray {
     this.#sent = sent;
     this.#icon ??= this.#make();
     if (!on && process.platform === 'darwin') this.#icon.setTitle('');
-    if (!on) this.#icon.setToolTip(next ? `Dockyard. Next: ${says}` : 'Dockyard');
+    if (!on) this.#icon.setToolTip(next ? `${NAME}. Next: ${says}` : NAME);
     this.#icon.setContextMenu(Menu.buildFromTemplate([
       ...(on ? [{ label: paused ? 'The recording is paused' : 'Dockyard is recording', enabled: false }, { label: paused ? 'Go on recording' : 'Pause the recording', click: () => this.#to.recorder.tell(paused ? 'go' : 'pause') }, { label: 'Stop the recording', click: () => this.#to.recorder.tell('stop') }, { type: 'separator' as const }] : []),
       ...state.profiles.map((p): MenuItemConstructorOptions => ({ label: `Open ${p.name}`, click: () => { this.#to.openProfile(p.id)?.show(); } })),

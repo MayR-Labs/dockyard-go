@@ -4,6 +4,7 @@ import type { Command } from '../shared/view.ts';
 import { type KeyId, KEYS, keyOf, keyText } from '../shared/keys.ts';
 import { actions, type Actions } from './actions.ts';
 import type { Dockyard } from './dockyard.ts';
+import { NAME } from './which.ts';
 
 /** The menu. Its keys work wherever the keyboard is, also inside a page. */
 export function setMenu(to: Dockyard): void {
@@ -87,7 +88,7 @@ export function setMenu(to: Dockyard): void {
   const quit: MenuItemConstructorOptions = { ...k('quit'), click: () => void to.leave.quit() };
 
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(mac ? [{ label: 'Dockyard', submenu: [
+    ...(mac ? [{ label: NAME, submenu: [
       { role: 'about' as const, label: 'About Dockyard' },
       { label: 'Dockyard and MLabs…', click: say('about') },
       { label: 'Check for updates…', click: check },

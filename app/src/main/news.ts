@@ -8,6 +8,7 @@ import { newer, programOf, sumOf } from '../shared/newer.ts';
 import { rec, str } from '../shared/read.ts';
 import type { NewsView } from '../shared/view.ts';
 import type { Dockyard } from './dockyard.ts';
+import { DEV } from './which.ts';
 
 const LATEST = 'https://api.github.com/repos/MayR-Labs/dockyard-go/releases/latest';
 const FILES = 'https://github.com/MayR-Labs/dockyard-go/releases/download';
@@ -45,7 +46,7 @@ export class News {
   }
 
   /** Made by the command and with a number, so that the command can make the next one */
-  get #able(): boolean { return electron.isPackaged && !electron.getVersion().startsWith('0.0.0') && programOf(process.platform, process.arch) !== null; }
+  get #able(): boolean { return !DEV && electron.isPackaged && !electron.getVersion().startsWith('0.0.0') && programOf(process.platform, process.arch) !== null; }
   get #busy(): boolean { return this.#step === 'getting' || this.#step === 'making'; }
   view(): NewsView {
     const on = this.#to.state.news;
@@ -55,6 +56,7 @@ export class News {
 
   /** Once a day by itself, or now if somebody asks */
   async ask(byHand = false): Promise<void> {
+    if (DEV) { if (byHand) this.#set('none', null, 'This is Dockyard Dev. It is made again with `make dockyard-dev`'); return; }
     if (byHand) this.#byHand = true;
     else if (!this.#to.state.news || Date.now() - this.#asked < DAY) return;
     if (this.#busy || this.#step === 'asking') return;

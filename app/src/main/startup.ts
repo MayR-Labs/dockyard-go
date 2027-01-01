@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron } from 'electron';
 import { autostart } from '../shared/autostart.ts';
+import { COMMAND, NAME } from './which.ts';
 
 /** So that it knows that nobody asked for a window */
 const QUIET = '--quiet';
@@ -40,10 +41,10 @@ export class Startup {
     if (process.platform === 'linux') { try { return !/^(Hidden=true|X-GNOME-Autostart-enabled=false)$/m.test(fs.readFileSync(this.#at, 'utf8')); } catch { return false; } }
     return TEST ? this.#test : electron.getLoginItemSettings(win ? { args: [QUIET] } : {}).openAtLogin;
   }
-  get #at(): string { return path.join(TEST ? electron.getPath('userData') : process.env.XDG_CONFIG_HOME || path.join(electron.getPath('home'), '.config'), 'autostart', 'dockyard.desktop'); }
+  get #at(): string { return path.join(TEST ? electron.getPath('userData') : process.env.XDG_CONFIG_HOME || path.join(electron.getPath('home'), '.config'), 'autostart', `${COMMAND}.desktop`); }
   #file(on: boolean): void {
     if (!on) return fs.rmSync(this.#at, { force: true });
     fs.mkdirSync(path.dirname(this.#at), { recursive: true });
-    fs.writeFileSync(this.#at, autostart(process.execPath, QUIET));
+    fs.writeFileSync(this.#at, autostart(process.execPath, QUIET, NAME, COMMAND));
   }
 }

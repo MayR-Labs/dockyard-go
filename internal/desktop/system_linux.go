@@ -23,7 +23,7 @@ func share() (string, error) {
 
 func places() ([]string, error) {
 	dir, err := share()
-	return []string{filepath.Join(dir, "dockyard", "app")}, err
+	return []string{filepath.Join(dir, Command, "app")}, err
 }
 
 func sign(string) error { return nil }
@@ -31,7 +31,7 @@ func sign(string) error { return nil }
 // menu returns the entry in the menu of the desktop, and its icon
 func menu() (entry, icon string, err error) {
 	dir, err := share()
-	return filepath.Join(dir, "applications", "dockyard.desktop"), filepath.Join(dir, "icons", "hicolor", "256x256", "apps", "dockyard.png"), err
+	return filepath.Join(dir, "applications", Command+".desktop"), filepath.Join(dir, "icons", "hicolor", "256x256", "apps", Command+".png"), err
 }
 
 func register(at, _ string) error {
@@ -68,7 +68,7 @@ func tellDesktop(entry string) {
 func desktopEntry(program string) string {
 	// A program in quotes, where a few signs need a \ and that needs another
 	quoted := `"` + strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`).Replace(program) + `"`
-	return "[Desktop Entry]\nType=Application\nName=" + Name + "\nComment=Your web apps in one window\nExec=" + quoted + " %U\nIcon=dockyard\nTerminal=false\nCategories=Network;WebBrowser;Office;\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=Dockyard\nActions=quit;\n\n[Desktop Action quit]\nName=Quit Dockyard\nExec=" + quoted + " --quit\n"
+	return "[Desktop Entry]\nType=Application\nName=" + Name + "\nComment=Your web apps in one window\nExec=" + quoted + " %U\nIcon=" + Command + "\nTerminal=false\nCategories=Network;WebBrowser;Office;\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=" + Name + "\nActions=quit;\n\n[Desktop Action quit]\nName=Quit " + Name + "\nExec=" + quoted + " --quit\n"
 }
 
 func unregister() error {
@@ -83,7 +83,7 @@ func unregister() error {
 	old := []string{entry, icon, profileFile(at[0])}
 	// What Dockyard writes itself when somebody wants it to start with the computer
 	if dir, err := os.UserConfigDir(); err == nil {
-		old = append(old, filepath.Join(dir, "autostart", "dockyard.desktop"))
+		old = append(old, filepath.Join(dir, "autostart", Command+".desktop"))
 	}
 	for _, f := range old {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -113,7 +113,7 @@ func (a *App) Open() error {
 func profileFile(at string) string { return filepath.Join(filepath.Dir(at), "apparmor-profile") }
 
 func profile(program string) string {
-	return fmt.Sprintf("abi <abi/4.0>,\ninclude <tunables/global>\n\n# Lets the browser inside Dockyard make its own sandbox, as Ubuntu does for Chrome\nprofile dockyard %q flags=(unconfined) {\n  userns,\n}\n", program)
+	return fmt.Sprintf("abi <abi/4.0>,\ninclude <tunables/global>\n\n# Lets the browser inside Dockyard make its own sandbox, as Ubuntu does for Chrome\nprofile %s %q flags=(unconfined) {\n  userns,\n}\n", Command, program)
 }
 
 func value(file string) string {
@@ -126,7 +126,7 @@ func (a *App) Trouble() []string {
 	if value("/proc/sys/kernel/unprivileged_userns_clone") == "0" {
 		return []string{"This Linux doesn't let programs make a sandbox, which Dockyard needs to keep pages apart. An administrator can allow it:\n  sudo sysctl -w kernel.unprivileged_userns_clone=1"}
 	}
-	const loaded = "/etc/apparmor.d/dockyard"
+	const loaded = "/etc/apparmor.d/" + Command
 	if value("/proc/sys/kernel/apparmor_restrict_unprivileged_userns") != "1" || value(loaded) == strings.TrimSpace(profile(a.Program())) {
 		return nil
 	}

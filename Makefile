@@ -1,7 +1,7 @@
 # Easy commands for working on Dockyard. `make` alone lists them.
 # Those to try it by hand never touch your own Dockyard: they have data of their own in ~/dockyard-test
 .DEFAULT_GOAL := help
-.PHONY: help test test\:fresh test\:unique test\:list test\:clean check check\:app build
+.PHONY: help dockyard-dev dockyard-dev\:remove test test\:fresh test\:unique test\:list test\:clean check check\:app build
 
 export DRY
 
@@ -14,6 +14,9 @@ help:
 	@echo "  make test:clean     Delete all test data"
 	@echo "  ... NAME=laptop     With test or test:fresh: ~/dockyard-test-laptop, such as for a second computer"
 	@echo "  ... DRY=1           With test:fresh or test:clean: only say what would be deleted"
+	@echo "Install it beside your own Dockyard, as an app of its own"
+	@echo "  make dockyard-dev         Dockyard Dev: its own app, icon, command and data. Yours isn't touched"
+	@echo "  make dockyard-dev:remove  Delete it again, with its data. It asks first"
 	@echo "Let it test itself"
 	@echo "  make check          Types, the tests of the rules, and Go"
 	@echo "  make check:app      The tests in the real app. Some minutes, and windows open and close"
@@ -30,10 +33,16 @@ test\:list:
 test\:clean:
 	@scripts/test.sh clean
 
+dockyard-dev:
+	@scripts/dev.sh install
+dockyard-dev\:remove:
+	@scripts/dev.sh remove
+
 check:
 	cd app && npm run check && npm test
 	test -z "$$(gofmt -l app/*.go cmd internal)"
 	go vet ./... && go test ./...
+	go vet -tags dev ./... && go test -tags dev ./internal/desktop
 check\:app: build
 	cd app && for t in test/e2e*.mjs; do echo "== $$t"; node "$$t" "$$(node -p 'require("electron")')" dist || exit 1; done
 build:

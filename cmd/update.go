@@ -30,6 +30,10 @@ Your apps, logins and settings are kept.`,
   dockyard update --force   # make the app again, whatever it is`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
+		if desktop.Dev { // it comes from the code on this computer, and never from a release
+			_, err := makeApp(cmd.Context())
+			return err
+		}
 		a, err := desktop.Find()
 		if err != nil {
 			return err
