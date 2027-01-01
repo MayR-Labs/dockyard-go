@@ -58,6 +58,8 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **⌨️ ⌘K** goes to any app or workspace, runs the common commands, and finds what you wrote: notes, tasks, documents and more.
 - **🌐 Browser tabs** for all that isn't an app. A link opens under your apps, with the login of the app that it belongs to, and closes by itself when nobody looks at it for a day. `⌘L` goes to an address or searches. [docs/tabs.md](docs/tabs.md).
 - **🔗 Your default browser**, if you like. A link from your mail or a chat opens in the profile and with the login that you choose, and Dockyard remembers it for each site. [docs/browser.md](docs/browser.md).
+- **⬇️ Downloads** in one list: pause, go on, try again, search, and a folder of your choice. [docs/downloads.md](docs/downloads.md).
+- **🌙 It can go on without a window**, in the menu bar or the tray, and start with the computer, so that alarms ring and chats reach you. [docs/background.md](docs/background.md).
 - **🛑 A warning before dangerous sites**, by a list that is on your computer. Nobody is told what you open. [docs/browser.md](docs/browser.md#warnings-about-dangerous-sites).
 - **🔒 A lock** for a profile, with a PIN or a password. [docs/lock.md](docs/lock.md) says what it protects.
 - **📐 Your layout.** The app list goes on the left, right, top or bottom, or away. Drag it there by its dots, and drag its edge to make it wider or keep only the icons. Hold `⌘` and scroll on it, or pinch, to change the size of the icons. Right-click it for the rest: a slider for that size, the count of apps that are awake, and the bar above the page. Each profile has its own.
@@ -68,12 +70,14 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 - **🏠 Home** in every workspace: it greets you by name over a photo, with the time, one aim for today and a quote. The weather and your calendar are in the corner, and tasks, notes and a Pomodoro open from small buttons, so it stays calm. The photos come with Dockyard. If you choose so, a new landscape of Wikimedia Commons comes each day, or your own photos. Home asks the internet for nothing until you choose a town, a calendar or online photos.
 - **🕰️ Home as you want it.** A digital clock, six dials, a percentage or the time in words. Seconds, AM and PM, six ways to write the date, how much of the day, week, month and year is over, and a mantra. On the holidays that you choose, from New Year to Christmas, it dresses up. [docs/home.md](docs/home.md).
-- **⏳ A timer.** One click for an hour, or type `timer 1h 20m` or `20 min tea` in `⌘K`. It rings when the time is up, and goes on if Dockyard was closed.
-- **🍅 Pomodoro**, with rounds, breaks and a sound as you like them, and the minutes you did each day.
+- **⏰ One clock**: Pomodoro, timer, stopwatch, alarms and the time elsewhere, in a small window that can stay on top. Type `timer 1h 20m` or `20 min tea` in `⌘K` to start one. [docs/clock.md](docs/clock.md).
+- **🔔 Reminders.** Write `call Ada tomorrow at 9:30` or `pay rent every 1st` as a task, and Dockyard tells you then. [docs/clock.md](docs/clock.md#reminders).
 - **🎯 Focus mode** hides the apps you marked and keeps notifications quiet until you are done.
 - **📝 Notes** for each workspace. They stay on top of whatever page is open while you work in it, also beside the calculator: write, search, change, delete, and bring back what you deleted by mistake.
 - **➕ Your own apps.** What isn't in the catalogue gets a name and an icon from you, and stays on your computer. [Suggest it for everybody](CONTRIBUTING.md#suggest-an-app) if you like.
 - **📸 Screenshots** of what you see, a part of it, or the whole page, to copy or save.
+- **📺 Picture in picture**: the video of a page in a small window on top, while you work in another app.
+- **🖌️ Your own CSS** for any app, which changes while you type. [How it works](docs/tools.md#your-own-css-for-an-app).
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, light and dark, slow connections, how people see it who don't see all colours, outlines, and clearing what one site keeps. [What it has](docs/tools.md#developer-mode).
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).

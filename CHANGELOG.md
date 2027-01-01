@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Dockyard can keep running when you close its last window**, in the menu bar or the tray. Alarms, reminders and downloads go on, and apps that never sleep, such as chat and email, stay awake. It is off until you turn it on in **Settings → Apps**. [When no window is open](docs/background.md).
+- **Start with the computer**, in the same place.
+- **Dockyard asks before it quits**, and says what would stop: a download, a call, a timer, or something that isn't saved. You can turn that off.
+- **One clock**: Pomodoro, timer, a stopwatch with laps, alarms and the time elsewhere, in one small window that can stay on top. [The clock](docs/clock.md).
+- **Reminders.** A task can have a time and repeat. Write `send report by 2pm` or `stand-up every weekday at 9:15`. [Reminders](docs/clock.md#reminders).
+- **A list of downloads**, with progress, pause, go on, try again and a search. Choose the folder, or be asked for each file. [Downloads](docs/downloads.md).
+- **Your own CSS for an app.** The page changes while you type, and one command turns it off again. It is synced, and never in a workspace that you share. [Your own CSS](docs/tools.md#your-own-css-for-an-app).
+- **Picture in picture**: put the video of a page in a small window that stays on top while you work in another app. [Picture in picture](docs/tools.md#picture-in-picture).
+
+### Changed
+
+- **`⌘,` (`Ctrl+,`) opens the settings.** The theme, which had that key, is now on `⌥⌘,` (`Alt+,`).
+- **Only a right-click opens the menu of a workspace** in the top bar. A click on a workspace goes to it, and does nothing if you are in it. From the keyboard, type **Change this workspace** in `⌘K`.
+- **The Pomodoro and the timer share one button in the top bar**, the clock. Their keys are the same as before.
+
 ## [0.19.0] - 2027-01-01
 
 ### Added

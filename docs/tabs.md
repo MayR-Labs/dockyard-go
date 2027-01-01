@@ -56,7 +56,7 @@ If you would rather say less, choose **A town** under **⋯ → Settings → Bro
 
 ## Private tabs
 
-A private tab knows none of your logins. Its cookies are only in memory, its address isn't written anywhere, and Dockyard doesn't offer to keep the passwords that you type there. When the last one closes, everything is gone. It doesn't hide you from your network or from the site.
+A private tab knows none of your logins. Its cookies are only in memory, its address isn't written anywhere, and Dockyard doesn't offer to keep the passwords that you type there. When the last one closes, everything is gone. It doesn't hide you from your network or from the site. Files that you download stay, and aren't in the list of [downloads](downloads.md).
 
 ## What is remembered
 
@@ -76,7 +76,7 @@ It opens **where you left it**, and not at its start page. Dockyard remembers th
 
 After how long an app sleeps is in its own settings, with a right-click on it.
 
-To put a whole workspace to sleep now, right-click it and choose **Sleep all apps**. That includes the app in front of you, and those that otherwise never sleep. An app in a call, with sound or with a download stays awake, and Dockyard tells you so.
+To put a whole workspace to sleep now, right-click it and choose **Sleep all apps**. That includes the app in front of you, and those that otherwise never sleep. An app in a call, with sound, with a download or with its video in a [small window](tools.md#picture-in-picture) stays awake, and Dockyard tells you so.
 
 ## When to use another browser
 

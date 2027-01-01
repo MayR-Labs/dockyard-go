@@ -27,10 +27,10 @@ One database holds one Dockyard. It makes three tables whose names begin with `d
 
 | Goes along | Stays on each computer |
 | :-- | :-- |
-| Profiles, identities, workspaces and apps, with names, pictures, icons, colours and settings | Your logins. You sign in once on each computer |
-| Tasks, aims, notes, and Markdown documents with their pictures | What is open or asleep, and the size of the windows |
+| Profiles, identities, workspaces and apps, with names, pictures, icons, colours, settings and [your own CSS](tools.md#your-own-css-for-an-app) | Your logins. You sign in once on each computer |
+| Tasks with their [reminders](clock.md#reminders), aims, notes, and Markdown documents with their pictures | What is open or asleep, and the size of the windows |
 | Themes, and the layout, unless a computer has its own | Your own photos behind Home, and results of games |
-| Your name, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Downloads, zoom, permissions of sites, backups |
+| Your name, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Alarms, the timer, downloads and their folder, zoom, permissions of sites, backups, and [what happens without a window](background.md) |
 
 Each computer has a full copy, so everything works without the internet, and what you did meanwhile goes along later. If two computers changed the same thing, the last change counts, for each detail by itself. If both wrote in the same note, you get both, and nothing that you wrote is lost.
 

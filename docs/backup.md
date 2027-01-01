@@ -2,13 +2,13 @@
 
 ## A backup
 
-**⋯ → Settings → Sync and backup → Backup** puts everything of Dockyard's own in one locked file in your Downloads: profiles, workspaces, apps, tasks, notes, Markdown documents, your photos, your business, your money, your contacts, settings and what the games keep. You choose its password. Nobody can open the file without it, so keep it in your password manager.
+**⋯ → Settings → Sync and backup → Backup** puts everything of Dockyard's own in one locked file in the folder of your [downloads](downloads.md): profiles, workspaces, apps, tasks, notes, Markdown documents, your photos, your business, your money, your contacts, settings and what the games keep. You choose its password. Nobody can open the file without it, so keep it in your password manager.
 
 **Stay signed in** puts the cookies of your logins in the file too. It is off until you turn it on, because whoever has the file and its password is then you on those sites. Some sites tie a login to one computer, and ask you to sign in again anyway.
 
 **Passwords too** puts your [passwords](passwords.md) in the file, if you keep any. They stay locked inside it as well, so they need the password that they have at that moment, or your recovery key. When you bring them back they come beside those that are there, and none is replaced.
 
-Tabs that are open, the locks of profiles, the accounts that your [contacts](contacts.md) are synced with, and the requests of the [API client](api.md) are not in a backup. A profile that has a lock keeps it when you bring one back.
+Tabs that are open, the list of [downloads](downloads.md), the locks of profiles, the accounts that your [contacts](contacts.md) are synced with, and the requests of the [API client](api.md) are not in a backup. A profile that has a lock keeps it when you bring one back.
 
 **Bring one back** shows what is in a backup, and only then replaces what is in Dockyard. Your own photos that are there already stay. The list from before is kept beside the new one, as `dockyard.json.before-restore-…`:
 
@@ -48,6 +48,6 @@ The key is 32 bytes of scrypt with N = 131072, r = 8 and p = 1, of the password 
 
 ## A shared workspace
 
-**⋯ → Settings → Sync and backup → Share this workspace** makes a `.dockyard.json` file of the apps that you tick: names, labels, addresses, icons, colours, and which of them are a second account. The name and the icon of the workspace go along. Your identities, logins, tasks and notes are not in it. The file is not locked, so look at the addresses before you send it.
+**⋯ → Settings → Sync and backup → Share this workspace** makes a `.dockyard.json` file of the apps that you tick: names, labels, addresses, icons, colours, and which of them are a second account. The name and the icon of the workspace go along. Your identities, logins, tasks, notes and your own CSS are not in it. The file is not locked, so look at the addresses before you send it.
 
 Whoever has Dockyard opens it with **⋯ → Settings → Sync and backup → Open a shared workspace**. They see the addresses first, and sign in with their own accounts.

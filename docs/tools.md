@@ -24,6 +24,21 @@ Notes, the calculator, the converter, QR codes, games and the typing test stay o
 
 Each one that is open needs about as much memory as a light tab, and gives it back when you close it.
 
+## Picture in picture
+
+When a page has a video, a button above the page puts it in a small window that stays on top of everything, also when you go to another app. `⌘K` and “picture in picture” does the same. Press it again to put the video back in its page. Its app doesn't sleep in the meantime.
+
+Some sites don't let their videos out. Films with copy protection, such as those of Netflix, don't play in Dockyard at all.
+
+## Your own CSS for an app
+
+If a site is too bright, too narrow or too busy, change how it looks. Open the app, and in `⌘K` choose **Write CSS for this app**, or find it in the settings of the app. The page changes while you type.
+
+- It is for every page of that app, and for no other app.
+- **Turn off your CSS on this app** in `⌘K`, or **Turn your CSS off** in the menu of the app, brings back the site as it was, and keeps what you wrote. Use that if the site can't be used any more.
+- It goes along with [sync](sync.md) and is in a [backup](backup.md). It is never in a workspace that you share.
+- It is CSS only. Dockyard doesn't run scripts of yours in a site. CSS can load pictures and fonts from elsewhere, so look at what you paste from others.
+
 ## Where to find a tool
 
 The three dots at the top right have all of them, in groups and from A to Z. `⌘K` finds them by name.
