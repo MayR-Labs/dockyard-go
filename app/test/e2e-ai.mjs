@@ -46,8 +46,10 @@ const web = http.createServer((q, r) => r.writeHead(200, { 'content-type': 'text
 await new Promise((d) => web.listen(0, '127.0.0.1', d));
 const site = { url: `http://127.0.0.1:${web.address().port}/` };
 
-const s = usual({ url: `${site.url}?token=secret-in-address` }, site);
+const s = usual(site, site);
 for (const a of s.profiles[0].workspaces[0].apps) a.sleep = 0;
+// An address of its own: the others are awake too, and one of them could be taken for it
+s.profiles[0].workspaces[0].apps[0].url = `${site.url}first?token=secret-in-address`;
 begin(s);
 let wide = 0;
 const inside = Boolean(process.argv[3]);
@@ -55,7 +57,7 @@ await start({}, inside ? ['--inspect=0'] : []);
 const main = await Line.to(isUi);
 use(main);
 await ui.ready();
-const page = await Line.to(at(site.url));
+const page = await Line.to(at(`${site.url}first`));
 const says = (what) => until(async () => (await text()).includes(what), what);
 const fill = async (id, what) => { await until(() => ui.run(`(() => { const x = document.getElementById(${JSON.stringify(id)}); x?.focus(); x?.select?.(); return Boolean(x); })()`), id); await ui.type(what); };
 const kept = () => JSON.parse(fs.readFileSync(path.join(home, 'ai.json'), 'utf8'));
