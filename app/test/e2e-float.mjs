@@ -115,4 +115,11 @@ await step('a tool that is turned off is gone', async () => {
 });
 one.close();
 two.close();
+await step('Escape closes one from the first moment on', async () => {
+  // Pressed as soon as it is drawn, before a person could
+  await deep(`(electron.app.once('web-contents-created', (_, wc) => wc.once('dom-ready', () => void wc.executeJavaScript("new MutationObserver((_, o) => { if (!document.querySelector('.afloat_')) return; o.disconnect(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }).observe(document, { childList: true, subtree: true })"))), true)`);
+  await click('Calculator');
+  await until(() => deep(`electron.webContents.getAllWebContents().some((x) => x.getURL().endsWith('float.html#calc'))`), 'the calculator');
+  await sunk('calc');
+});
 await finish();

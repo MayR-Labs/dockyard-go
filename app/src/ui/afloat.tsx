@@ -2,7 +2,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { createContext } from 'preact';
-import { useContext, useEffect, useLayoutEffect, useRef } from 'preact/hooks';
+import { useContext, useLayoutEffect, useRef } from 'preact/hooks';
 import { act, Icon } from './parts.tsx';
 
 export const Staying = createContext(true);
@@ -17,7 +17,8 @@ export function Afloat({ name, width, height, close, children }: { name: string;
   useLayoutEffect(() => {
     if (!box.current!.contains(document.activeElement)) box.current!.focus();
   }, []);
-  useEffect(() => {
+  // At once, so that not even a quick Escape is lost
+  useLayoutEffect(() => {
     let gone = false;
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented && !gone) shut.current(); }); };
     // Not when the button goes down: another place among the others could take the pointer away in the middle of it
