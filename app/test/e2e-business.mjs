@@ -19,7 +19,8 @@ const fill = async (label, what) => {
     return true; })()`), `the field ${label}`);
   if (!(await ui.run(`document.activeElement.tagName === 'SELECT' || document.activeElement.type === 'date'`))) await ui.type(what);
 };
-const wide = () => ui.run(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('aside, nav, main')].every((x) => x.scrollWidth <= x.clientWidth + 1)`);
+/** What is wider than its room, with by how much. Nothing should be */
+const over = () => ui.run(`[document.documentElement, ...document.querySelectorAll('aside, nav, main')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.tagName + '.' + x.className + ' ' + x.scrollWidth + ' in ' + x.clientWidth).join()`);
 const tab = (name) => ui.run(`([...document.querySelectorAll('.tabs_ button')].find((b) => b.textContent === ${JSON.stringify(name)}).click(), true)`);
 const tile = (name) => ui.run(`[...document.querySelectorAll('.tiles_ > div')].find((d) => d.querySelector('small').textContent === ${JSON.stringify(name)}).querySelector('b').textContent`);
 
@@ -64,7 +65,7 @@ await step('a product with stock', async () => {
   await until(() => ui.run(`document.querySelector('.owes_')?.textContent.startsWith('10')`), 'ten');
   await saved((s) => s.moves[0]?.n === 10 && s.costs[0]?.much === 90_000, 'the stock and what it cost');
   await ui.shot('business-goods');
-  assert.ok(await wide(), 'nothing is cut off');
+  assert.equal(await over(), '', 'nothing is cut off');
 });
 await step('a customer, an invoice with the product, and a part payment', async () => {
   await tab('Customers');
@@ -93,7 +94,7 @@ await step('a customer, an invoice with the product, and a part payment', async 
   await says('Paid already');
   await saved((s) => s.bills[0].client === s.clients[0].id && s.pays[0]?.much === 50_000 && s.bills[0].state === 'sent', 'all of it');
   await ui.shot('business-invoice');
-  assert.ok(await wide(), 'nothing is cut off');
+  assert.equal(await over(), '', 'nothing is cut off');
 });
 await step('the overview says who owes what, and what is running low', async () => {
   await tab('Overview');
@@ -125,7 +126,7 @@ await step('the lists: looked through, and opened by a click', async () => {
   await click('Invoices');
   await until(() => ui.run(`document.querySelectorAll('.table_ tbody tr').length === 3`), 'all of them');
   await ui.shot('business-invoices');
-  assert.ok(await wide(), 'nothing is cut off');
+  assert.equal(await over(), '', 'nothing is cut off');
   await click('Paid');
   await until(() => ui.run(`document.querySelectorAll('.table_ tbody tr').length === 2`), 'the paid ones');
   await fill('Search', 'nobody');

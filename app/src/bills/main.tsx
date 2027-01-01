@@ -70,6 +70,8 @@ function Shopkeeper() {
     window.addEventListener('focus', back);
     return () => window.removeEventListener('focus', back);
   }, []);
+  // A form has its buttons below, where what was said would be in front of them
+  useEffect(() => { if (spot.place === 'begin' || spot.at === 'new' || spot.edit) say(null); }, [spot]);
   const print = () => void flush().then(() => w.docs.paper()).catch(() => say({ text: 'The printer didn’t take it.' }));
   const pdf = async (b: Bill) => {
     if (busy) return;
