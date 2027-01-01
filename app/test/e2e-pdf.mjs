@@ -72,6 +72,9 @@ await step('text, a line, a marker and a signature go on a page, and can be undo
   const drawn = () => ui.run(`document.querySelectorAll('[data-sheet] [data-item] path').length`);
   await click('Draw');
   await ui.run(`document.querySelector('[data-sheet]').scrollIntoView({ block: 'start' })`);
+  // The page may still find its size, and a line that is drawn then lands beside it
+  let was;
+  await until(async () => { const now = String(await on(0, 0.2, 0.5)), same = now === was; was = now; return same; }, 'the page at rest');
   await stroke(await on(0, 0.2, 0.5), await on(0, 0.6, 0.6));
   await until(async () => (await drawn()) === 1, 'the line');
   await click('Undo');

@@ -124,13 +124,14 @@ await step('a search finds every setting, and goes to it', async () => {
   await prefs('You');
   const lost = await ui.run(`(async () => {
     const lost = [], box = () => document.querySelector('.prefs_ input[type=search]');
+    // A busy computer may take its time
+    const comes = async (so) => { for (let i = 0; i < 100; i++) { if (so()) return true; await new Promise((r) => setTimeout(r, 20)); } return false; };
     for (const [id, name] of ${JSON.stringify(Object.entries(SETTINGS).map(([id, x]) => [id, x.name]))}) {
       box().value = name; box().dispatchEvent(new Event('input', { bubbles: true }));
-      await new Promise((r) => setTimeout(r, 40));
+      await comes(() => document.querySelector('[aria-label="Found in the settings"] .p-says b')?.textContent === name);
       box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      await new Promise((r) => setTimeout(r, 90));
-      const row = document.querySelector('[data-set="' + id + '"]'), at = row?.getBoundingClientRect();
-      if (!row || !row.classList.contains('p-found') || at.bottom < 0 || at.top > innerHeight || box().value) lost.push(name);
+      const there = () => { const row = document.querySelector('[data-set="' + id + '"]'), at = row?.getBoundingClientRect(); return row?.classList.contains('p-found') && at.bottom > 0 && at.top < innerHeight && !box().value; };
+      if (!(await comes(there))) lost.push(name);
     }
     return lost;
   })()`);
