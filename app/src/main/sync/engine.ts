@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { powerMonitor, safeStorage } from 'electron';
 import { alive, readRec, worthKeeping } from '../../shared/sync/records.ts';
+import { type Keys, readKeys } from '../../shared/cloud.ts';
 import { Pace } from '../../shared/sync/pace.ts';
 import { type Kept, newKept, readKept, Replica } from '../../shared/sync/replica.ts';
 import { cleanName, num, rec, str } from '../../shared/read.ts';
@@ -15,7 +16,7 @@ import { allGone, fromRecords, toChanges } from '../passwords/carry.ts';
 import { VaultError } from '../passwords/vault.ts';
 import { writeSafely } from '../store.ts';
 import { type Address, certificateOf, explain, isCertificate, readAddress, type Trust, Trouble } from './address.ts';
-import { Box, KDF, newKey, newRecovery, readHint, readRecovery, tells, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from './crypto.ts';
+import { Box, derive, KDF, lock, newKey, newRecovery, open, padded, readHint, readRecovery, tells, unpadded, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from './crypto.ts';
 import { FORMAT, KeyChanged, type Row, type Shelf, signAt, trailed, type Vault, within } from './db/shelf.ts';
 
 /** What this computer needs to get in. It is only in a file that no other user of the computer can read */
@@ -43,6 +44,8 @@ const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
 const SOON = Math.max(40, MINUTE / 15);
 /** After it didn't work, it waits longer and longer */
 const AGAIN = [0.5, 1, 3, 10, 20].map((n) => n * MINUTE);
+/** The record that has the keys of the storage */
+const STORAGE = 'storage:main';
 const DRIVERS = { postgres: 'postgres.cjs', mysql: 'mysql.cjs', mongo: 'mongo.cjs' } as const;
 const need = createRequire(path.join(import.meta.dirname, 'main.mjs'));
 /** Each driver is large, and is read only when there is such a database */
@@ -373,6 +376,7 @@ export class Sync {
 
   #rest(state: SyncState, message: string): void {
     [this.#state, this.#message] = [state, message];
+    this.#to.files?.cloud.looked();
     this.#to.changed();
   }
   #say(text: string, detail: string): void { this.#to.front()?.tell('toast', { text, detail }); }
@@ -387,6 +391,8 @@ export class Sync {
   devices(): SyncDevice[] { return this.#devices; }
   get url(): string { return this.#secret?.url ?? ''; }
   get on(): boolean { return this.#secret !== null; }
+  /** Its password is known here, so what is in it can be read */
+  get open(): boolean { return Boolean(this.#secret?.key && this.#replica); }
   get epoch(): number { return this.#secret?.epoch ?? 0; }
   get hint(): string { return this.#secret?.hint ?? ''; }
 
@@ -686,6 +692,7 @@ export class Sync {
     const [s, r] = [this.#secret!, this.#replica!];
     if (!s.key) throw new Trouble('other', 'Type the password of your sync first.');
     const [key, recovery] = [newKey(), newRecovery()];
+    const keys = this.storage();
     await this.#alone(() => this.#through(async (shelf) => {
       for (let left = 5; left; left--) {
         await this.#exchange(shelf);
@@ -708,6 +715,8 @@ export class Sync {
         this.#row = row;
         this.#keep();
         this.#counts(done);
+        // They were locked with something made of the key before
+        if (keys) this.setStorage(keys);
         return;
       }
       throw new Trouble('offline', 'Other computers are writing at the moment. Try it again in a minute.');
@@ -715,6 +724,37 @@ export class Sync {
     void this.run();
     return { recovery };
   }
+
+  // ---------- the keys of the storage ----------
+
+  // They are a record as every other, and inside it they are locked once more, with a key that is made of the one of the
+  // sync and is for nothing else. So each connected computer has them, and nobody types them twice
+
+  #keys: { shut: string; epoch: number; is: Keys | null } | null = null;
+  #inner(): Buffer { return derive(Buffer.from(this.#secret!.key!, 'base64'), 'storage'); }
+  /** Null if there are none, or if the password isn't typed yet */
+  storage(): Keys | null {
+    const r = this.#replica?.kept.records[STORAGE];
+    const shut = alive(r) ? str(r.f.shut?.[0], '') : '';
+    const s = this.#secret;
+    if (!shut || !s?.key) return null;
+    if (this.#keys?.shut !== shut || this.#keys.epoch !== s.epoch) {
+      let is: Keys | null = null;
+      try { is = readKeys(JSON.parse(unpadded(open(this.#inner(), Buffer.from(shut, 'base64'), `dockyard-storage|${s.vault}`)).toString('utf8'))); } catch { /* as if there were none */ }
+      this.#keys = { shut, epoch: s.epoch, is };
+    }
+    return this.#keys.is;
+  }
+  setStorage(keys: Keys | null): void {
+    const [r, s] = [this.#replica, this.#secret];
+    if (!r || !s?.key) throw new Trouble('other', 'Type the password of your sync first.');
+    r.put([{ key: STORAGE, set: keys ? { shut: lock(this.#inner(), padded(Buffer.from(JSON.stringify(keys))), `dockyard-storage|${s.vault}`).toString('base64') } : null }]);
+    this.#keep();
+    this.#soon(SOON);
+    this.#to.files.cloud.looked();
+  }
+  /** Whether what is known here is the newest there is. Nothing is deleted for good before that */
+  async sure(): Promise<boolean> { await this.run(true); return this.#state === 'idle' && Date.now() - (this.#secret?.last ?? 0) < 120_000; }
 
   async removeDevice(id: string): Promise<void> {
     if (id === this.#replica?.kept.device) return;

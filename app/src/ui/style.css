@@ -1498,3 +1498,10 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 /* The CSS of an app */
 .css-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0 16px 10px; } .css-pane > .top { flex: none; height: 62px; padding: 0 86px 0 2px; background: none; display: flex; align-items: center; }
 .css-pane textarea { flex: 1; min-height: 0; resize: none; padding: 12px; font: 14px/1.55 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; tab-size: 2; } .css-pane .hint { min-height: 20px; margin: 8px 2px; font-size: 13px; color: var(--ink2); } .css-pane .hint.bad { color: var(--danger); } .css-pane .switch { margin: 0; }
+
+/* The files of a task or a note */
+.clips_ { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; padding: 0; } .tasks .clips_ { padding-left: 36px; } .notes article > .clips_ { flex: none; align-content: flex-start; max-height: 74px; margin: 10px 0 0; padding: 0; overflow: auto; } .clip_ { display: inline-flex; align-items: center; gap: 6px; } .clip_ svg { flex: none; width: 16px; height: 16px; } .notes footer .clip_ { margin: 0 8px 0 -12px; }
+.clips_ li { display: flex; align-items: center; max-width: 100%; min-height: 30px; border-radius: 10px; background: var(--soft); font-size: 13px; } .clips_ li > button:first-child { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 30px; padding: 0 4px 0 9px; } .clips_ li > button:last-child { flex: none; display: grid; place-items: center; width: 28px; height: 30px; border-radius: 10px; color: var(--ink2); } .clips_ button:hover { color: var(--ink); background: var(--soft); } .clips_ svg { flex: none; width: 15px; height: 15px; } .clips_ .cut { max-width: 190px; } .on-its-way_ { padding: 0 10px; color: var(--ink2); }
+.short_ { width: auto; }
+.store_ .row > * { margin: 0; } .store_ .row { margin-top: 8px; } .store_ .row.end { margin-top: 22px; } .store_ .row:not(.end) > .danger_ { margin-left: 4px; }
+.connect_ .check { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; } .connect_ .check input { flex: none; margin: 0; }

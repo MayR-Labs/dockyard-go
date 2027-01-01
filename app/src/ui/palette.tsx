@@ -65,6 +65,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('record', cmd('Record the page, the screen or your voice', () => doors.run('record'), { art: 'record' })),
     ...has('words', cmd('Text from a picture', () => doors.run('words'), { art: 'words' })),
     ...has('calendar', cmd('Calendar', () => doors.run('calendar'), { art: 'calendar' }), cmd('New event in the calendar', () => void act('diary', 0, 'new'), { art: 'calendar' })),
+    ...has('files', cmd('Files in your storage', () => doors.run('files'), { art: 'files' })),
     ...has('contacts', cmd('Contacts', () => doors.run('contacts'), { art: 'contacts' })),
     ...has('api', cmd('API client', () => doors.run('api'), { art: 'api' })),
     ...has('bills', cmd('Business', () => doors.run('bills'), { art: 'bills' })),

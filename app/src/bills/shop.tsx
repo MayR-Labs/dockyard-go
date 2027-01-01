@@ -6,6 +6,7 @@ import { newId } from '../shared/read.ts';
 import { billsOf, type Client, type Cost, COSTS, debts, dueOf, type Good, history, isLow, type MoveWhy, type Shop, stock, strangers } from '../shared/shop.ts';
 import { FromReceipt } from '../ui/aislip.tsx';
 import { Field, Glyph, NumberIn, Pick } from '../pdf/room.tsx';
+import { Clips } from './clips.tsx';
 import { CROSS, Currency, type Does, Empty, Face, Fact, Form, Head, isMail, Nothing, Plus, PLUS, Search, Table, today, useForm } from './parts.tsx';
 
 type Part = Does & { brand: Brand; at: string | null; edit: boolean };
@@ -237,6 +238,7 @@ function CostForm({ s, old, brand, put, say, go, dirty, remove }: Part & { old: 
         <Field label="Paid to"><input class="in_" maxLength={120} value={x.to} onInput={(e) => set({ to: e.currentTarget.value })} /></Field>
         <Field label="Notes"><textarea class="in_" rows={3} maxLength={1000} value={x.note} onInput={(e) => set({ note: e.currentTarget.value })} /></Field>
       </Form>
+      {old && <Clips of={`cost:${old.id}`} say={say} />}
     </div></main>
   );
 }

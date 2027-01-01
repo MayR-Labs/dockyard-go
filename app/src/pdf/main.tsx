@@ -7,6 +7,7 @@ import { put, useSort } from '../ui/sort.ts';
 import { bake } from './bake.ts';
 import { Drawn, even, Hold, isPlaced, type Look, lookOf, newShape, pictured, place, restyled, sizeOf, Styles, useFaces, Writing } from './items.tsx';
 import { type FileOut, LetterBox } from './letter.tsx';
+import { LinkIt } from './room.tsx';
 import { KeepSign, Sign } from './signs.tsx';
 import { type Doc, Locked, openPdf, Paper } from './paper.tsx';
 import { type ImageItem, inkBox, type InkItem, type Item, LINE, type PageState, plan, type Point, scaled, shifted, straight, type TextItem, turned, unturn } from './model.ts';
@@ -485,7 +486,7 @@ function Editor() {
             {kind === 'pick' && found?.i.kind === 'image' && <Paperless key={found.i.id} i={found.i} cut={cut} keep={() => void keepCut(found.i as ImageItem)} remove={remove} />}
             {(tool === 'draw' || tool === 'marker') && <p class="warn">To hide something for good, drawing over it isn’t enough: it stays in the file.</p>}
           </div>
-          {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={() => void bridge.show()}>Show it</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}><Icon name="close" /></button></div>}
+          {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <><button class="calm" onClick={() => void bridge.show()}>Show it</button><LinkIt say={say} /></>}<button class="icon" aria-label="Close" onClick={() => say(null)}><Icon name="close" /></button></div>}
         </>
       )}
       {asks === 'sign' && <Sign close={() => setAsks(null)} use={signed} photo={() => { signs.current = true; pictures.current!.click(); }} />}

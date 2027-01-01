@@ -144,6 +144,7 @@ export class Floats {
         // As it was when it was asked for, and not each time that page does something
         app: was?.n === o.n ? was.app : (all.find((a) => a.id === o.wish.app) ?? null),
         prefs: o.id === 'prefs' ? { page: o.wish.page ?? 'you', all: v } : null,
+        stored: o.id === 'jots' ? { attached: v.attached, cloud: v.cloud, off: v.off } : null,
       };
       const said = JSON.stringify(x);
       if (said === o.sent) continue;

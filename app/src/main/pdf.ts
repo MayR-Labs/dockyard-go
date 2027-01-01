@@ -30,6 +30,9 @@ const BIGGEST = 400_000_000;
 export const KINDS: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png' };
 const RULES = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'";
 
+/** Nothing in a page can run, whatever was written in the document. And those who don't have the link don't find it */
+const asPage = (html: string): string => html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; font-src data:; base-uri 'none'; form-action 'none'">\n<meta name="robots" content="noindex">`);
+
 /** Has to come before Electron is ready */
 export const announcePdf = (): void => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
@@ -46,6 +49,7 @@ const ROOMS = {
   words: { title: 'Text from pictures', width: 1160, height: 800 },
   contacts: { title: 'Contacts', width: 1180, height: 820 },
   calendar: { title: 'Calendar', width: 1280, height: 860 },
+  files: { title: 'Files', width: 1180, height: 820 },
   api: { title: 'API client', width: 1320, height: 880 },
   bills: { title: 'Business', width: 1320, height: 880 },
   money: { title: 'Personal finance', width: 1240, height: 860 },
@@ -76,14 +80,24 @@ export class Rooms {
   readonly #open = new Map<number, Open>();
   readonly #to: Dockyard;
 
+  /** Who asks. Only a page that may */
+  readonly from = (e: Electron.IpcMainInvokeEvent, ...rooms: Room[]): Open => {
+    const o = this.#open.get(e.sender.id);
+    if (!o || e.senderFrame !== e.sender.mainFrame || (rooms.length && !rooms.includes(o.room))) throw new Error('Not for this page');
+    return o;
+  };
+
   constructor(to: Dockyard) {
     this.#to = to;
     const dir = path.join(import.meta.dirname, 'pdf');
     const langs = new Langs(path.join(dir, 'ocr'), path.join(to.store.dir, 'languages'));
-    for (const [name, rules, may] of [['pdf', RULES, /^(dockyard-pdf|data|blob|devtools):/], ['docs', RULES.replace('img-src', 'img-src https:'), /^(dockyard-pdf|data|blob|devtools|https):/]] as const) {
-      const s = session.fromPartition(name);
+    for (const [part, rules, may] of [['pdf', RULES, /^(dockyard-pdf|data|blob|devtools):/], ['docs', RULES.replace('img-src', 'img-src https:'), /^(dockyard-pdf|data|blob|devtools|https):/], ['files', `${RULES}; media-src 'self'`, /^(dockyard-pdf|data|blob|devtools):/]] as const) {
+      const s = session.fromPartition(part);
       s.protocol.handle(SCHEME, async (q) => {
         const name = decodeURIComponent(new URL(q.url).pathname).slice(1);
+        // Only the page of Files gets what is in the storage
+        const stored = /^cloud\/([a-z0-9]{6,32})$/.exec(name)?.[1];
+        if (stored) return part === 'files' ? to.files.answer(stored, q.headers.get('range')) : new Response(null, { status: 404 });
         const lang = /^ocr\/(\w+)\.traineddata$/.exec(name)?.[1];
         const file = lang ? langs.fileOf(lang) : path.resolve(/^(font|round|hand)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
         if (!lang && !file.startsWith(import.meta.dirname + path.sep)) return new Response(null, { status: 404 });
@@ -96,11 +110,7 @@ export class Rooms {
       s.on('will-download', (e) => e.preventDefault());
     }
 
-    const of = (e: Electron.IpcMainInvokeEvent, ...rooms: Room[]): Open => {
-      const o = this.#open.get(e.sender.id);
-      if (!o || e.senderFrame !== e.sender.mainFrame || (rooms.length && !rooms.includes(o.room))) throw new Error('Not for this page');
-      return o;
-    };
+    const of = this.from;
     const keep = async (o: Open, name: string, data: Uint8Array) => {
       o.saved ??= freeName(electron.getPath('downloads'), name);
       await fs.promises.writeFile(`${o.saved}.part`, data);
@@ -363,11 +373,19 @@ export class Rooms {
     ipcMain.handle('api:look', (e, name: unknown, data: unknown) => { of(e, 'api'); if (data instanceof Uint8Array && data.length < BIGGEST) this.open('data', { data: { name: `${stem(name)}.json`, data } }); });
     // ---------- the other tools ----------
     ipcMain.handle('room:kit', (e) => state().kit[of(e).room] ?? null);
-    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'calendar', 'api'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
+    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'calendar', 'api', 'files'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
     ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills', 'words', 'contacts', 'api'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
     // What was tried in the developer kit goes on in the Data editor
     ipcMain.handle('room:data', (e, text: unknown) => { of(e, 'devkit'); if (typeof text === 'string' && text.length < BIGGEST && !state().off.includes('json')) this.open('data', { data: { name: 'Data.json', data: new Uint8Array(Buffer.from(text)) } }); });
     /** Out of sight, and still open */
+    ipcMain.handle('room:canLink', (e) => { of(e); return to.sync.storage() !== null; });
+    ipcMain.handle('room:link', async (e) => { const { saved } = of(e); try { if (saved) await to.files.share({ path: saved }, 'week'); return null; } catch (x) { return x instanceof Error ? x.message : 'That didn’t work.'; } });
+    ipcMain.handle('docs:page', (e, id: unknown) => { of(e, 'docs'); return { on: to.sync.storage() !== null, link: state().pages.find((p) => p.id === id)?.link ?? '' }; });
+    ipcMain.handle('docs:publish', async (e, id: unknown, title: unknown, html: unknown) => {
+      of(e, 'docs');
+      if (!state().docs.some((d) => d.id === id) || typeof html !== 'string' || html.length > BIGGEST) throw new Error('That can’t be a page');
+      try { const link = await to.files.cloud.publish(String(id), String(title).trim() || 'Page', asPage(html)); clipboard.writeText(link); return { link }; } catch (x) { return { error: x instanceof Error ? x.message : 'That didn’t work.' }; }
+    });
     ipcMain.handle('room:away', (e) => { const o = of(e, ...m.FLOATS); if (!o.own) this.#to.windows.get(o.profile)?.tell('command', 'away'); });
     ipcMain.handle('room:close', (e) => { void this.close(of(e).id); });
   }
@@ -423,7 +441,7 @@ export class Rooms {
     // One is enough for what is printed
     if (room === 'print') for (const x of this.#open.values()) if (x.room === room) this.#remove(x);
     const at = this.#to.front();
-    const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : 'pdf' } });
+    const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : room === 'files' ? 'files' : 'pdf' } });
     const wc = view.webContents;
     const key = wc.id;
     const o: Open = { id: `${floats(room) ? 'float' : 'tool'}${key}`, view, profile: at?.profile ?? this.#to.state.profiles[0]!.id, own: null, title: '', used: Date.now(), going: null, look_: '', room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, look: what.look ?? null, saved: null, dirty: false, made: null };
@@ -596,6 +614,8 @@ export class Rooms {
   /** Something came from another computer */
   arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills' || o.room === 'money' || o.room === 'contacts' || o.room === 'calendar') o.view.webContents.send('docs:tell', 'changed'); }
   /** Tasks with a time, and the links, are in the calendar too */
+  /** Something about the files is new, or one of them is to be shown */
+  stored(what: 'changed' | 'open' = 'changed'): void { for (const o of this.#open.values()) if (o.room === 'files' || (o.room === 'bills' && what === 'changed')) o.view.webContents.send('docs:tell', what === 'open' ? 'open' : 'stored'); }
   timed(): void { for (const o of this.#open.values()) if (o.room === 'calendar') o.view.webContents.send('docs:tell', 'changed'); }
   /** ⌘P in one of them */
   print(id: string): void { this.#of(id)?.view.webContents.send('docs:tell', 'print'); }

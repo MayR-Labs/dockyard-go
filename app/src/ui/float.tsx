@@ -7,6 +7,7 @@ import type { GameId } from '../shared/games/index.ts';
 import { palette } from '../shared/theme.ts';
 import type { Toast, View } from '../shared/view.ts';
 import { Afloat, Staying } from './afloat.tsx';
+import { Stored } from './attached.tsx';
 import { act, lazy } from './parts.tsx';
 import { refresh } from './saved.ts';
 
@@ -44,7 +45,7 @@ function App() {
   return (
     <div class={`window ${v.mac ? 'mac' : 'other'} ${v.dark ? 'dark' : ''}`} style={vars(palette(v.look, v.dark))}>
       <Staying.Provider value={v.stays}>
-        {v.id === 'prefs' ? v.prefs && <Settings key={key} v={v.prefs.all} page={v.prefs.page} close={leave} /> : v.id === 'games' ? <Play v={v} /> : v.id === 'jots' ? v.workspace && <Jots key={`${key} ${v.workspace.id}`} w={v.workspace} first={v.first} close={leave} /> : v.id === 'clock' ? v.clock && <Clock key={key} v={v.clock} close={leave} say={say} /> : v.id === 'css' ? v.app && <Css key={key} a={v.app} close={leave} /> : v.id === 'calc' ? <Calc close={leave} say={say} /> : v.id === 'convert' ? <Converter close={leave} say={say} /> : <Qr key={key} a={v.app ?? undefined} close={leave} say={say} />}
+        {v.id === 'prefs' ? v.prefs && <Settings key={key} v={v.prefs.all} page={v.prefs.page} close={leave} /> : v.id === 'games' ? <Play v={v} /> : v.id === 'jots' ? v.workspace && <Stored.Provider value={v.stored}><Jots key={`${key} ${v.workspace.id}`} w={v.workspace} first={v.first} close={leave} /></Stored.Provider> : v.id === 'clock' ? v.clock && <Clock key={key} v={v.clock} close={leave} say={say} /> : v.id === 'css' ? v.app && <Css key={key} a={v.app} close={leave} /> : v.id === 'calc' ? <Calc close={leave} say={say} /> : v.id === 'convert' ? <Converter close={leave} say={say} /> : <Qr key={key} a={v.app ?? undefined} close={leave} say={say} />}
       </Staying.Provider>
     </div>
   );

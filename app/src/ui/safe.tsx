@@ -7,7 +7,7 @@ import { act } from './parts.tsx';
 
 export const SHORTEST = 10;
 type Bad = { error: string; code: string };
-const failed = (x: unknown): x is Bad => typeof x === 'object' && x !== null && 'error' in x;
+export const failed = (x: unknown): x is Bad => typeof x === 'object' && x !== null && 'error' in x;
 export const Alert = ({ children }: { children: ComponentChildren }) => <p class="hint" role="alert" style={{ color: 'var(--danger)' }}>{children}</p>;
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 

@@ -27,6 +27,9 @@ import { BarPanel, inUse, Pins } from './bar.tsx';
 import { ToolMenu, ToolFloat, ToolPane } from './tools.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
 import { MailPanel } from './mail.tsx';
+import { Stored } from './attached.tsx';
+import { failed } from './safe.tsx';
+import { StoragePanel } from './storage.tsx';
 import { needsYou, SyncPanel } from './sync.tsx';
 import { AdsPanel } from './ads.tsx';
 import { LinkPanel, LinksPanel } from './links.tsx';
@@ -61,7 +64,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'pass' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string } | { tool: string };
 
-type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'aiset' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
+type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'aiset' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'storage' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -349,6 +352,7 @@ function Dockyard({ v }: { v: View }) {
   };
 
   return (
+    <Stored.Provider value={v}>
     <div class={`window ${v.platform === 'darwin' ? 'mac' : 'other'} ${v.fullScreen ? 'full' : ''} ${v.dark ? 'dark' : ''}`} style={vars(c)}>
       <header onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('button')) setOver({ layout: { x: e.clientX, y: e.clientY } }); }}>
         <button class="who" aria-label={`Profile ${v.profile.name}. Switch profile`} aria-expanded={over === 'profiles'} onClick={() => setOver(over === 'profiles' ? null : 'profiles')}>
@@ -378,7 +382,7 @@ function Dockyard({ v }: { v: View }) {
           ))}
         </nav>
         {toast ? (
-          <>{toast.stay && <button class="toast edit" onClick={() => { setToast(null); void act('goOn', true); }}><b>Keep it running</b></button>}{toast.pdf && <button class="toast edit" onClick={() => { setToast(null); void act('pdf', toast.file); }}><b>Edit it</b></button>}{toast.pins && <button class="toast edit" onClick={() => { setToast(null); void act('pinBack', toast.pins); }}><b>Put it back</b></button>}{toast.data && <button class="toast edit" onClick={() => { setToast(null); void act('data', toast.file); }}><b>Look at it</b></button>}<button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button></>
+          <>{toast.stay && <button class="toast edit" onClick={() => { setToast(null); void act('goOn', true); }}><b>Keep it running</b></button>}{toast.pdf && <button class="toast edit" onClick={() => { setToast(null); void act('pdf', toast.file); }}><b>Edit it</b></button>}{toast.pins && <button class="toast edit" onClick={() => { setToast(null); void act('pinBack', toast.pins); }}><b>Put it back</b></button>}{toast.file && v.cloud.state === 'on' && <button class="toast edit" onClick={() => { setToast({ text: 'The link is on its way', detail: 'It is copied as soon as the file is in your storage' }); void act('linkFile', toast.file).then((x) => { if (failed(x)) setToast({ text: 'That didn’t work', detail: x.error }); }); }}><b>Copy a link</b></button>}{toast.data && <button class="toast edit" onClick={() => { setToast(null); void act('data', toast.file); }}><b>Look at it</b></button>}<button class="toast" aria-live="polite" onClick={() => { if (toast.file) void act('showFile', toast.file); setToast(null); }}><b class="cut">{toast.text}</b>{toast.detail && <span class="cut">{toast.detail}</span>}</button></>
         ) : (
           <button class={`search ${wide ? '' : 'small'}`} aria-label="Go to, find or do anything" onClick={() => setOver('palette')}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3.5 3.5" /></svg>
@@ -432,6 +436,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
       {(over === 'backup' || over === 'weekly') && <Backup key={over} v={v} first={over === 'weekly' ? 'weekly' : 'make'} close={close} say={setToast} kept={v.pass.count} />}
       {over === 'sync' && <SyncPanel v={v} close={close} say={setToast} />}
+      {over === 'storage' && <StoragePanel v={v} close={close} sync={() => setOver('sync')} say={setToast} />}
       {over === 'aiset' && <AiPanel v={v} close={close} say={setToast} />}
       {over === 'mail' && <MailPanel v={v} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
@@ -450,6 +455,7 @@ function Dockyard({ v }: { v: View }) {
       {v.link && <LinkPanel key={v.link.id} v={v} ask={v.link} />}
       {v.ask && !v.link && <AskPanel key={v.ask.id} ask={v.ask} />}
     </div>
+    </Stored.Provider>
   );
 }
 
@@ -480,7 +486,7 @@ function WeeklyBar({ is, open }: { is: WeeklyView; open: () => void }) {
 
 /** The tools by what they are for. In each group they go from A to Z */
 const KITS: [string, [Art, string, string, KeyId?][]][] = [
-  ['Every day', [['tasks', 'Tasks', 'Tasks', 'tasks'], ['jots', 'Notes', 'Notes', 'jots'], ['later', 'Read later', 'Read later'], ['clock', 'Clock', 'Clock', 'count'], ['tabs', 'Browser', 'Open a page', 'address'], ['calc', 'Calculator', 'Calculator', 'calc'], ['convert', 'Converter', 'Converter'], ['contacts', 'Contacts', 'Contacts'], ['calendar', 'Calendar', 'Calendar'], ['pass', 'Passwords', 'Passwords']]],
+  ['Every day', [['tasks', 'Tasks', 'Tasks', 'tasks'], ['jots', 'Notes', 'Notes', 'jots'], ['later', 'Read later', 'Read later'], ['clock', 'Clock', 'Clock', 'count'], ['tabs', 'Browser', 'Open a page', 'address'], ['calc', 'Calculator', 'Calculator', 'calc'], ['convert', 'Converter', 'Converter'], ['contacts', 'Contacts', 'Contacts'], ['calendar', 'Calendar', 'Calendar'], ['files', 'Files', 'Files'], ['pass', 'Passwords', 'Passwords']]],
   ['Work and files', [['pdf', 'PDF', 'Edit a PDF'], ['shot', 'Screenshot', 'Screenshot', 'shot'], ['record', 'Recorder', 'Recorder'], ['print', 'Print', 'Print', 'print'], ['qr', 'QR code', 'QR code'], ['image', 'Image tools', 'Image tools'], ['words', 'Picture text', 'Text from pictures'], ['bills', 'Business', 'Business'], ['money', 'Finance', 'Personal finance'], ['draw', 'Drawing', 'Drawing board'], ['docs', 'Markdown', 'Markdown editor']]],
   ['For the web', [['fill', 'Fake fill', 'Fake fill the form'], ['json', 'Data editor', 'Data editor'], ['seo', 'SEO audit', 'SEO audit'], ['preview', 'Link preview', 'Link preview'], ['devkit', 'Dev kit', 'Developer kit'], ['api', 'API client', 'API client'], ['ads', 'Ad blocking', 'Ad blocking'], ['source', 'Source', 'View source', 'source']]],
   ['Play', [['typing', 'Typing', 'Typing Test', 'typing'], ['games', 'Games', 'Games', 'games']]],

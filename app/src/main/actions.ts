@@ -1032,6 +1032,20 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     data(file?: string) {
       if (file === undefined || (formatOf(String(file)) && to.downloads.holds(file))) to.rooms.open('data', file ? { file } : {});
     },
+    // ---------- their storage ----------
+    storageConnect: (raw: unknown) => answer(async () => { allOpen(); await to.files.connect(raw); return true; }),
+    storageSite: (raw: unknown) => answer(async () => { allOpen(); await to.files.site(raw); return true; }),
+    storageLeave: () => answer(async () => {
+      allOpen();
+      if (!(await sure('Disconnect the storage?', 'On your other computers too. The files stay in the storage, and the list of them stays here. Connect the same bucket again and they open as before.', 'Disconnect'))) return false;
+      to.files.leave();
+      return true;
+    }),
+    storageRoom: (bytes: unknown) => to.files.cloud.most(Number(bytes) || 0),
+    attach: (of: unknown) => answer(() => to.files.attach(of, [])),
+    unattach: (id: unknown) => to.files.bin([String(id)], true),
+    storedFile: (id?: unknown) => (typeof id === 'string' ? to.files.show({ file: id }) : to.rooms.go('files')),
+    linkFile: (file: string) => answer(async () => { if (!to.downloads.holds(file)) throw new Error('It isn’t there any more.'); await to.files.share({ path: path.resolve(String(file)) }, 'week'); return true; }),
     showFile(file: string) {
       if (to.downloads.holds(file)) shell.showItemInFolder(path.resolve(String(file)));
     },

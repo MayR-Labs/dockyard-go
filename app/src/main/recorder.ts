@@ -229,6 +229,8 @@ export class Recorder {
       } catch (x) { return { error: words(x) }; }
     });
     on('drop', async (id) => { const f = where(id); if (path.basename(f) === this.#file?.id) throw new Error('It is being recorded'); await fs.promises.rm(f, { force: true }); return this.#left(); });
+    on('canLink', () => this.#to.sync.storage() !== null);
+    on('link', async () => { try { if (this.#saved) await this.#to.files.share({ path: this.#saved }, 'week'); return null; } catch (e) { return e instanceof Error ? e.message : 'That didn’t work.'; } });
     on('show', () => { if (this.#saved) shell.showItemInFolder(this.#saved); });
     on('allow', (what) => { const k = PRIVACY[what as keyof typeof PRIVACY]; if (k && MAC) void shell.openExternal(`x-apple.systempreferences:com.apple.preference.security?Privacy_${k}`); return k && MAC && what !== 'screen' ? systemPreferences.getMediaAccessStatus(what as 'camera') : null; });
     /** Whether it may go on. What is locked now isn't recorded */

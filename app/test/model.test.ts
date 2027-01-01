@@ -219,7 +219,7 @@ test('a broken file still gives something that works', () => {
 });
 
 test('the file of a newer Dockyard is refused, not overwritten', () => {
-  assert.throws(() => m.readState({ version: 6 }), /newer Dockyard/);
+  assert.throws(() => m.readState({ version: 7 }), /newer Dockyard/);
 });
 
 test('a login that is still used is never deleted from the disk', () => {

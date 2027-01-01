@@ -275,6 +275,8 @@ function Made({ it, silent, mac, back }: { it: Left; silent: boolean; mac: boole
   const [far, setFar] = useState<number | null>(0);
   const [bad, setBad] = useState('');
   const [saved, setSaved] = useState('');
+  const [link, setLink] = useState<string | null>(null); // null: there is no storage
+  useEffect(() => { if (saved) void bridge.canLink().then((yes) => setLink(yes ? '' : null)); }, [saved]);
   const video = useRef<HTMLVideoElement>(null);
   const voice = /\.(m4a|weba)$/.test(it.id);
   const sized = async () => (await bridge.ready()).left.find((x) => x.id === it.id) ?? null;
@@ -320,7 +322,7 @@ function Made({ it, silent, mac, back }: { it: Left; silent: boolean; mac: boole
   const [playing, setPlaying] = useState(false);
   const [at, setAt] = useState(0);
   const pct = (n: number) => `${(long ? n / long : 0) * 100}%`;
-  if (saved) return <div class="first_ done_"><h1>Saved</h1><p>{saved} is where your downloads go.</p><div class="row_"><button class="main" onClick={() => void bridge.show()}>{mac ? 'Show in Finder' : 'Show the file'}</button><button class="calm" onClick={() => back()}>Record another</button></div></div>;
+  if (saved) return <div class="first_ done_"><h1>Saved</h1><p>{saved} is where your downloads go.</p><div class="row_"><button class="main" onClick={() => void bridge.show()}>{mac ? 'Show in Finder' : 'Show the file'}</button>{link !== null && <button class="calm" disabled={link !== ''} onClick={() => void bridge.link().then((bad) => setLink(bad ?? 'The link is copied as soon as the recording is in your storage. It works for a week.'))}>Copy a link</button>}<button class="calm" onClick={() => back()}>Record another</button></div>{link && <p role="status">{link}</p>}</div>;
   return (
     <div class="made_">
       {bad && <p class="wrong_" role="alert">{bad}</p>}

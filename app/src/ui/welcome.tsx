@@ -28,6 +28,7 @@ const KIT: [Tool, string, string][] = [
   ['image', 'Image tools', 'Smaller, cropped, or another kind of file'],
   ['words', 'Text from pictures', 'Copy the words out of a photo or a scan'],
   ['calendar', 'Calendar', 'Your days, the same as in iCloud and others'],
+  ['files', 'Files', 'In a storage of your own, locked'],
   ['contacts', 'Contacts', 'People, kept the same as in Google or iCloud'],
   ['bills', 'Business', 'Invoices, customers, stock, and who owes you'],
   ['money', 'Personal finance', 'What you have, spend and save'],

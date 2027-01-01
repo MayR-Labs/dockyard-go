@@ -134,5 +134,5 @@ test('a file of it that is broken or too old is noticed, and the sync begins ane
   assert.equal(b.state.purses.length, 3, 'from the spare one');
   fs.writeFileSync(path.join(d, 'money.json'), JSON.stringify({ version: 1, pair: 'anotherpair1', purses: [] }));
   assert.equal(new Store(d).state.mark, 0);
-  assert.throws(() => readState({ ...firstState(), version: 6 }), /newer/);
+  assert.throws(() => readState({ ...firstState(), version: 7 }), /newer/);
 });

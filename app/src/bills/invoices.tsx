@@ -7,6 +7,7 @@ import { newId } from '../shared/read.ts';
 import { clash, dueOf, paidUp, type Pay, paysOf, type Shop, stock, type Way, WAYS } from '../shared/shop.ts';
 import { Field, Glyph, NumberIn, Pick as Choose } from '../pdf/room.tsx';
 import { BillPaper } from './paper.tsx';
+import { Clips } from './clips.tsx';
 import { BACK, BIN, CROSS, Currency, type Does, DOWN, Empty, Head, Menu, Nothing, PLUS, Plus, Search, Table, today } from './parts.tsx';
 import { State } from './shop.tsx';
 
@@ -88,6 +89,7 @@ function Editor({ s, all, brand, put, drop, say, open, go, paper, b, remove }: P
           <Choose<Tab> label="What to change" value={tab} options={[['on', 'What’s on it'], ['look', 'Look']]} set={setTab} />
           {tab === 'on' ? <On b={b} s={s} set={set} put={put} drop={drop} say={say} open={open} brands={all.brands} />
             : <Look b={ready} brand={brand} look={look} business={() => go({ place: 'brand' })} />}
+          {tab === 'on' && <Clips of={`bill:${b.id}`} say={say} />}
         </aside>
       </div>
     </div>

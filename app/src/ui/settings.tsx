@@ -15,12 +15,13 @@ import { IconSize, OwnBlend, PLACES } from './panels.tsx';
 import { act, full, Icon, keysFor } from './parts.tsx';
 import { ProfilesScreen, YouScreen } from './people.tsx';
 import { Door, Flip, Group, OneOf, Page, Row, Tie } from './prefs.tsx';
+import { nameOfStore } from './storage.tsx';
 import { needsYou, TITLES } from './sync.tsx';
 
 export type { Prefs };
-const ARTS: Record<Prefs, Art> = { you: 'contacts', profiles: 'layout', look: 'theme', apps: 'catalogue', browser: 'tabs', sync: 'convert', help: 'later' };
+const ARTS: Record<Prefs, Art> = { you: 'contacts', profiles: 'layout', look: 'theme', apps: 'catalogue', browser: 'tabs', sync: 'files', backup: 'mail', help: 'later' };
 /** The pages in groups: who, how it looks and works, and the rest */
-const NAV: readonly (readonly Prefs[])[] = [['you', 'profiles'], ['look', 'apps', 'browser'], ['sync', 'help']];
+const NAV: readonly (readonly Prefs[])[] = [['you', 'profiles'], ['look', 'apps', 'browser'], ['sync', 'backup', 'help']];
 const KINDS = { postgres: 'PostgreSQL', mysql: 'MySQL', mongo: 'MongoDB' } as const;
 
 interface Ways { v: View; run: (c: Command) => void }
@@ -143,12 +144,25 @@ function BrowserPage({ v, run }: Ways) {
 }
 
 function SyncPage({ v, run }: Ways) {
-  const { sync } = v;
+  const { sync, cloud: c } = v;
   const synced = sync.state !== 'off';
   return (
-    <Page of="sync" text="The same Dockyard elsewhere, and a copy for a bad day.">
-      <Group name="Your Dockyard">
+    <Page of="sync" text="Your things on servers that are yours, locked before they leave this computer.">
+      <Group name="Your database">
         <Tie id="sync" art="convert" on={synced && !needsYou(sync)} word={needsYou(sync) ? 'Look at it' : synced ? 'Manage' : 'Connect'} text={synced ? `${sync.kind ? KINDS[sync.kind] : 'Database'}${sync.place ? ` at ${sync.place}` : ''}. ${TITLES[sync.state]}` : 'The same on all your computers, through a database that is yours. MLabs has no part in it, and never sees what goes through it.'} go={() => run('sync')} />
+      </Group>
+      {!v.off.includes('files') && <Group name="Your files">
+        <Tie id="storage" art="files" on={c.state === 'on'} word={c.state === 'on' ? 'Manage' : 'Connect'} text={c.state === 'on' ? `${nameOfStore(c.provider)}: ${c.place}` : synced ? 'In a storage of yours, such as Cloudflare R2 or Amazon S3. Attach them to tasks, notes and invoices, and send a link.' : 'In a storage of yours, once your database is connected.'} go={() => run('storage')} />
+        {c.state === 'on' && <Door id="site" art="docs" text={c.site || 'So that a document can be a page that everybody can read'} is={c.site ? 'On' : 'Off'} go={() => run('storage')} />}
+      </Group>}
+    </Page>
+  );
+}
+
+function BackupPage({ v, run }: Ways) {
+  return (
+    <Page of="backup" text="A copy for a bad day, and workspaces for somebody else.">
+      <Group name="Your Dockyard">
         <Door id="backup" art="catalogue" text="One file with everything in it. Make one now, or bring one back" is={v.weekly.on ? 'Every week' : 'By hand'} go={() => run('backup')} />
       </Group>
       <Group name="Workspaces">
@@ -192,7 +206,7 @@ function SettingsScreen({ v, at, go, run, app, about }: Ways & { at: Prefs; go: 
   const ways = { v, run };
   const pages: Record<Prefs, () => ComponentChildren> = {
     you: () => <YouScreen {...ways} />, profiles: () => <ProfilesScreen {...ways} />, look: () => <LookPage {...ways} />, apps: () => <AppsPage {...ways} app={app} />,
-    browser: () => <BrowserPage {...ways} />, sync: () => <SyncPage {...ways} />, help: () => <HelpPage {...ways} about={about} />,
+    browser: () => <BrowserPage {...ways} />, sync: () => <SyncPage {...ways} />, backup: () => <BackupPage {...ways} />, help: () => <HelpPage {...ways} about={about} />,
   };
   return (
     <div class="prefs_" ref={box}>

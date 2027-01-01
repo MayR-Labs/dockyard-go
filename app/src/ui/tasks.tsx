@@ -3,6 +3,7 @@ import { LIMIT, type Task } from '../shared/home.ts';
 import { type Every, everyText, finished, isWall, remindFrom, sayAt, wallOf, type When, whenSays, withWhen } from '../shared/remind.ts';
 import type { WorkspaceView } from '../shared/view.ts';
 import { confetti } from './confetti.ts';
+import { Clip, Clips } from './attached.tsx';
 import { Icon, Panel } from './parts.tsx';
 import { hostOf } from '../shared/web.ts';
 import { addTask, changeHome, reader, useHome } from './saved.ts';
@@ -43,6 +44,7 @@ function Line({ t, when, open, change, move, next }: { when: () => void; t: Task
           if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(e.key === 'ArrowUp' ? -1 : 1); }
         }} />}
       {!t.done && !t.due && <button class="take" aria-label={`Remind me of ${t.text}`} title="Remind me" onClick={when}><Icon name="bell" /></button>}
+      <Clip of={`task:${t.id}`} name={t.text} />
       <button class="take" aria-label={`Delete ${t.text}`} title="Delete" onClick={() => change(null)}><Icon name="close" /></button>
     </div>
   );
@@ -79,6 +81,7 @@ export function Tasks({ id, tasks, name = 'Tasks' }: { id: string; tasks: Task[]
             <Line t={t} when={() => setTiming(t.id)} open={() => reader.open(id, t.id)} change={change(t)} move={(by) => place(t.id, i + by)} next={() => field.current?.focus()} />
             {timing === t.id ? <WhenForm was={t.due ? { due: t.due, ...(t.rep ? { rep: t.rep } : {}), ...(t.through ? { through: true } : {}) } : null} name={t.text} close={() => setTiming(null)} drop={t.due ? () => { swap(t, withWhen(t, null)); setTiming(null); } : null} keep={(w) => { swap(t, withWhen(t, w)); setTiming(null); }} />
               : t.due && !t.done && <button class={`rm-when ${sayAt(t)! <= now ? 'late' : ''}`} aria-label={`Change when: ${t.text}, ${whenSays({ ...t, due: sayAt(t)! }, now)}`} onClick={() => setTiming(t.id)}><Icon name="bell" />{t.again ? `${whenSays({ due: t.again }, now)}, put off` : whenSays({ ...t, due: t.due }, now)}</button>}
+            <Clips of={`task:${t.id}`} />
           </li>
         ))}
       </ul>

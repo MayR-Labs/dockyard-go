@@ -130,6 +130,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Personal finance', click: say('money') },
       { label: 'Contacts', click: say('contacts') },
       { label: 'Calendar', click: say('calendar') },
+      { label: 'Files', click: say('files') },
       line,
       tell('calc', 'calc'),
       { label: 'Converter', click: say('convert') },

@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/ho
 import { type Doc, docName, type DocStyle, fileBase, merged, MOST, type Pic, readStyle, slim } from '../shared/docs.ts';
 import { newId } from '../shared/read.ts';
 import { type FileOut, LetterBox, paperOf } from '../pdf/letter.tsx';
+import { LinkIt } from '../pdf/room.tsx';
 import type { Command, Editor } from './commands.ts';
 import { LookPanel } from './look.tsx';
 import { finished, inspect, knowPictures, splitFront, withPictures } from './md.ts';
@@ -15,6 +16,7 @@ const { pdf: room, docs: kept } = window as unknown as {
   pdf: { ready(): Promise<{ colors: Record<string, string>; dark: boolean; mac: boolean }>; show(): Promise<void>; name(n: string): Promise<void> };
   docs: {
     load(): Promise<Kept & { mode?: string }>; save(d: Doc, was: Doc | null): Promise<Doc[]>; remove(id: string): Promise<Doc[]>; picture(p: { id: string; src: string }): Promise<boolean>; mode(m: string): Promise<void>;
+    page(id: string): Promise<{ on: boolean; link: string }>; publish(id: string, title: string, html: string): Promise<{ link: string } | { error: string }>;
     pdf(name: string): Promise<string>; paper(): Promise<void>; file(kind: string, name: string, text: string | Uint8Array): Promise<string>; copy(html: string, text: string): Promise<void>; link(url: string): Promise<void>; wanted(): Promise<string | null>; on(run: (what: string) => void): void;
   };
 };
@@ -254,12 +256,15 @@ function App() {
   const [word, setWord] = useState<(Ready & { kind: 'docx' | 'rtf'; name: string }) | null>(null);
   const toWord = (kind: 'docx' | 'rtf') => does(async () => { setWord({ ...(await forWord(source())), kind, name: base() }); return null; });
   const keepWord = (w: NonNullable<typeof word>) => { setWord(null); return does(async () => saved(await kept.file(w.kind, w.name, w.kind === 'docx' ? await (await import('./word.ts')).docx(w.paper, navigator.language) : (await import('./rtf.ts')).rtf(w.paper)))); };
+  const [page, setPage] = useState({ on: false, link: '' });
+  useEffect(() => { if (menu && now.current) void kept.page(now.current.id).then(setPage); }, [menu]);
   const OUT: [string, string, () => Promise<unknown>][] = [
     ['PDF', 'With real text, links and contents', () => does(() => onPages(async () => saved(await kept.pdf(base()))))],
     ['Email', 'As a PDF, from your own address', () => does(() => onPages(async () => { setLetter(await paperOf(base())); return null; }))],
     ['Word', 'To go on with it there, with real headings and equations', () => toWord('docx')],
     ['RTF', 'For any other word processor', () => toWord('rtf')],
     ['Web page', 'One HTML file with everything in it', () => does(async () => saved(await kept.file('html', base(), await makeFile(source()))))],
+    ...(page.on ? [[page.link ? 'Publish the changes' : 'Publish', page.link ? 'The page keeps its address' : 'A page on the web, for all who have the link', () => does(async () => { const d = now.current!; const x = await kept.publish(d.id, docName(d), await makeFile(source())); if ('link' in x) setPage({ on: true, link: x.link }); return { text: 'error' in x ? x.error : `The link is copied: ${x.link}` }; })] as [string, string, () => Promise<unknown>]] : []),
     ['Markdown', 'The source, with its pictures', () => does(async () => saved(await kept.file('md', base(), withPictures(source().text))))],
     ['Copy as text with its form', 'For a mail or a word processor', () => does(async () => { const s = source(); await kept.copy(await finished(s.text), s.text); return { text: 'Copied.' }; })],
     ['Print', '', paper],
@@ -311,7 +316,7 @@ function App() {
       {seen && <footer>{seen.words === 1 ? '1 word' : `${seen.words.toLocaleString()} words`}<span>{saving ? 'Saving…' : 'Saved'}</span></footer>}
       {word && <Lost w={word} close={() => setWord(null)} go={() => void keepWord(word)} />}
       {letter && <LetterBox start={{ to: [], subject: letter[0]!.name.replace(/\.pdf$/, ''), text: 'Hello,\n\nHere is the document.\n\nBest wishes' }} files={letter} close={() => setLetter(null)} sent={(to) => { setLetter(null); say({ text: `It is on its way to ${to}.` }); }} />}
-      {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={() => void room.show()}>Show it</button>}{says.back && <button class="calm" onClick={async () => { const d = says.back!; say(null); await store(); put(await kept.save(d, null)); show(d); }}>Bring it back</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}>{ICON.close}</button></div>}
+      {says && <div class="says" role="status"><span>{says.text}</span>{says.file && <><button class="calm" onClick={() => void room.show()}>Show it</button><LinkIt say={say} /></>}{says.back && <button class="calm" onClick={async () => { const d = says.back!; say(null); await store(); put(await kept.save(d, null)); show(d); }}>Bring it back</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}>{ICON.close}</button></div>}
     </div>
   );
 }

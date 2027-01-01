@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Jot, jotName, jotRest, LIMIT } from '../shared/home.ts';
 import { newId } from '../shared/read.ts';
+import { Clip, Clips } from './attached.tsx';
 import { ago, Icon } from './parts.tsx';
 import { Afloat } from './afloat.tsx';
 import { changeJots, useJots } from './saved.ts';
@@ -76,7 +77,8 @@ export function Jots({ w, first, close }: { w: { id: string; name: string }; /**
             <div class="top" />
             <input class="title" aria-label="Title" placeholder="Title" maxLength={LIMIT.title} value={now.title} onInput={(e) => write({ title: e.currentTarget.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); body.current?.focus(); } }} />
             <textarea ref={body} aria-label="Note" placeholder="Write something down" maxLength={LIMIT.jot} value={now.text} onInput={(e) => write({ text: e.currentTarget.value })} />
-            <footer><NoteTasks key={now.id} text={now.text} workspace={w.id} /><span>{fresh ? 'It is kept as soon as you type' : `Kept on this computer, changed ${ago(now.at)}`}</span></footer>
+            {!fresh && <Clips of={`jot:${now.id}`} />}
+            <footer>{!fresh && <Clip of={`jot:${now.id}`} name={jotName(now)}>Attach a file</Clip>}<NoteTasks key={now.id} text={now.text} workspace={w.id} /><span>{fresh ? 'It is kept as soon as you type' : `Kept on this computer, changed ${ago(now.at)}`}</span></footer>
           </article>
         ) : (
           <article class="none_"><div class="top" /><h2>No notes in {w.name} yet</h2><p>Each workspace has its own. They stay on this computer.</p><button class="main" onClick={add}>Write the first one</button></article>

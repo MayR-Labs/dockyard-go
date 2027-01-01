@@ -1,7 +1,7 @@
 import type { Tool } from './model.ts';
 
 /** The pages of the settings */
-export const PREFS = { you: 'You', profiles: 'Profiles', look: 'Look', apps: 'Apps', browser: 'Browser', sync: 'Sync and backup', help: 'Help and updates' } as const;
+export const PREFS = { you: 'You', profiles: 'Profiles', look: 'Look', apps: 'Apps', browser: 'Browser', sync: 'Your cloud', backup: 'Backup and sharing', help: 'Help and updates' } as const;
 export type Prefs = keyof typeof PREFS;
 export const isPrefs = (x: unknown): x is Prefs => typeof x === 'string' && Object.hasOwn(PREFS, x);
 
@@ -51,10 +51,12 @@ export const SETTINGS = {
   allowed: one('browser', 'Site permissions', 'camera microphone location notifications clipboard allow block town'),
   ads: one('browser', 'Block ads', 'ad blocking adblock blocker youtube', 'ads'),
   trackers: one('browser', 'Block trackers too', 'tracking privacy ads', 'ads'),
-  sync: one('sync', 'Sync', 'database computers postgres mysql mongodb devices cloud'),
-  backup: one('sync', 'Backup', 'export restore copy file weekly save move computer'),
-  share: one('sync', 'Share this workspace', 'export send team file'),
-  shared: one('sync', 'Open a shared workspace', 'import file team'),
+  sync: one('sync', 'Sync', 'database computers postgres mysql mongodb devices cloud backup'),
+  storage: one('sync', 'Files in a storage', 'cloud r2 s3 cloudflare amazon bucket upload attach attachments share link', 'files'),
+  site: one('sync', 'Pages on the web', 'publish website markdown public bucket domain', 'files'),
+  backup: one('backup', 'Backup', 'export restore copy file weekly save move computer'),
+  share: one('backup', 'Share this workspace', 'export send team file'),
+  shared: one('backup', 'Open a shared workspace', 'import file team'),
   keys: one('help', 'Keyboard shortcuts', 'hotkeys keys commands'),
   news: one('help', 'Check for updates', 'version new upgrade release'),
   told: one('help', 'Tell me about new versions', 'updates upgrade automatic check daily'),

@@ -29,6 +29,8 @@ export interface FloatView {
   n: number;
   /** The settings are about everything, so they get what the window gets */
   prefs: { page: Prefs; all: View } | null;
+  /** The files of the notes */
+  stored: Pick<View, 'attached' | 'cloud' | 'off'> | null;
 }
 export interface ClockNeeds extends Pick<View, 'timer' | 'count' | 'clock' | 'focusing' | 'off' | 'behind'> { part: Part | null; apps: Pick<AppView, 'id' | 'name' | 'label' | 'color' | 'url' | 'icon' | 'art' | 'away'>[] }
 /** What the window knows of one */

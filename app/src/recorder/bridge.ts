@@ -6,7 +6,7 @@ export interface Bridge {
   start(ext: Ext): Promise<string>; /** What went wrong, or nothing */ piece(b: Uint8Array): Promise<string | null>; end(): Promise<number>;
   read(id: string, from: number, to: number): Promise<Uint8Array>; put(at: number, b: Uint8Array): Promise<string | null>;
   size(to: 'full' | 'bar' | 'look'): Promise<void>; doing(x: Doing): Promise<void>;
-  save(id: string, how: 'keep' | 'tidy' | 'not'): Promise<{ name?: string; error?: string }>; drop(id: string): Promise<Left[]>; show(): Promise<void>; allow(what: 'camera' | 'microphone' | 'screen'): Promise<string | null>; may(): Promise<boolean>; close(): Promise<void>;
+  save(id: string, how: 'keep' | 'tidy' | 'not'): Promise<{ name?: string; error?: string }>; drop(id: string): Promise<Left[]>; show(): Promise<void>; canLink(): Promise<boolean>; /** What went wrong, or nothing */ link(): Promise<string | null>; allow(what: 'camera' | 'microphone' | 'screen'): Promise<string | null>; may(): Promise<boolean>; close(): Promise<void>;
   on(run: (what: 'stop' | 'pause' | 'go', more?: string) => void): void;
 }
 export const bridge = (window as unknown as { recorder: Bridge }).recorder;
