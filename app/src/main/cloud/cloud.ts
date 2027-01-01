@@ -17,6 +17,8 @@ export interface Around {
   set(x: Partial<c.Cloud>): void;
   sync(): 'none' | 'shut' | 'ok';
   keys(): c.Keys | null;
+  /** What the names in the bucket begin with. Another database may use the same bucket, and its files aren't ours to tidy up */
+  mine(): string;
   /** Whether this computer knows the newest of all others */
   sure(): Promise<boolean>;
   go: Fetch;
@@ -148,7 +150,7 @@ export class CloudFiles {
     if (x.size > c.LARGEST) throw no('large', `${x.name} is larger than ${c.sizeOf(c.LARGEST)}, which is the most.`);
     if (this.#to.all().files.length + this.#jobs.length >= c.MOST_FILES) throw no('many', `Dockyard keeps ${c.MOST_FILES.toLocaleString('en-GB')} files. That would be more.`);
     const [name, seconds] = [c.fileName(x.name), x.seconds ?? 0];
-    const j: Job = { file: '', own: false, upload: '', tags: [], trouble: '', stuck: false, ...x, id: newId(), name, seconds, store: this.#storage().mark, key: seconds ? '' : randomBytes(32).toString('base64'), obj: seconds ? `shared/${random()}/${name.replaceAll('/', '-')}` : `files/${random()}` };
+    const j: Job = { file: '', own: false, upload: '', tags: [], trouble: '', stuck: false, ...x, id: newId(), name, seconds, store: this.#storage().mark, key: seconds ? '' : randomBytes(32).toString('base64'), obj: seconds ? `shared/${this.#to.mine()}_${random()}/${name.replaceAll('/', '-')}` : `files/${this.#to.mine()}_${random()}` };
     this.#jobs.push(j);
     return j.id;
   }
@@ -391,8 +393,8 @@ export class CloudFiles {
     const known = new Set([...all.files, ...all.shares, ...this.#jobs].map((x) => x.obj));
     const old = this.#time - c.YOUNG;
     const odd = (x: { key: string; at: number }) => c.isObj(x.key) && !known.has(x.key) && x.at > 0 && x.at < old;
-    const files = [...(await s.list('files/')), ...(await s.list('shared/'))].filter(odd);
-    const half = (await s.unfinished('files/').catch(() => [])).filter(odd);
+    const files = [...(await s.list(`files/${this.#to.mine()}_`)), ...(await s.list(`shared/${this.#to.mine()}_`))].filter(odd);
+    const half = (await s.unfinished(`files/${this.#to.mine()}_`).catch(() => [])).filter(odd);
     if (clear) { for (const x of files) await s.drop(x.key); for (const x of half) await s.stop(x.key, x.upload); }
     const found = { n: files.length + half.length, size: files.reduce((n, x) => n + x.size, 0) };
     [this.#here.checked, this.#here.left] = [this.#time, clear || !found.n ? null : { ...found, at: this.#time }];

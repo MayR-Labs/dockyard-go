@@ -21,7 +21,7 @@ const box = (): Box => ({ all: c.emptyCloud(), keys: s.keys(true) as c.Keys, now
 function computer(b: Box, name: string, more: Partial<Around> = {}) {
   const dir = path.join(root, name);
   const said: string[] = [];
-  const to: Around = { dir, all: () => b.all, set: (x) => { b.all = { ...b.all, ...x }; }, sync: () => 'ok', keys: () => b.keys, sure: async () => b.sure, go: (u, h) => fetch(u, h as RequestInit), told: () => {}, shared: (x) => { said.push(x.link); }, write: (f, t) => fs.writeFileSync(f, t), now: () => Date.now() + b.now, again: 20, ...more };
+  const to: Around = { dir, all: () => b.all, set: (x) => { b.all = { ...b.all, ...x }; }, sync: () => 'ok', keys: () => b.keys, mine: () => 'aaaaaaaaaaaa', sure: async () => b.sure, go: (u, h) => fetch(u, h as RequestInit), told: () => {}, shared: (x) => { said.push(x.link); }, write: (f, t) => fs.writeFileSync(f, t), now: () => Date.now() + b.now, again: 20, ...more };
   const is = new CloudFiles(to);
   open.push(is);
   return { is, said, dir };
@@ -177,22 +177,22 @@ test('the bin keeps a file for 30 days, and nothing goes while the others may no
   assert.ok(!b.all.files.length && !b.all.folders.length && objs.every((o) => !s.buckets.get('files')!.has(o)));
 });
 
-test('what nobody knows is found after a week, and only Dockyard’s own is ever deleted', async () => {
+test('what nobody knows is found after a week, and only what is of this database is ever deleted', async () => {
   const b = box();
   const one = computer(b, 'i1');
   await one.is.add([file('mine.txt', 10).at], '');
   await one.is.rest();
   const all = s.buckets.get('files')!;
   const old = Date.now() - 9 * c.DAY;
-  for (const [k, at] of [[`files/${'a'.repeat(32)}`, old], [`files/${'b'.repeat(32)}`, Date.now()], ['files/holiday.jpg', old], ['other/thing', old]] as const) all.set(k, { body: Buffer.alloc(100), at, type: '', disposition: '' });
+  for (const [k, at] of [[`files/aaaaaaaaaaaa_${'a'.repeat(32)}`, old], [`files/aaaaaaaaaaaa_${'b'.repeat(32)}`, Date.now()], [`files/bbbbbbbbbbbb_${'a'.repeat(32)}`, old], ['files/holiday.jpg', old], ['other/thing', old]] as const) all.set(k, { body: Buffer.alloc(100), at, type: '', disposition: '' });
   for (const x of all.values()) if (all.get(b.all.files[0]!.obj) === x) x.at = old;
-  s.uploads.set('half', { key: `files/${'c'.repeat(32)}`, bucket: 'files', parts: new Map(), how: { at: old } });
+  s.uploads.set('half', { key: `files/aaaaaaaaaaaa_${'c'.repeat(32)}`, bucket: 'files', parts: new Map(), how: { at: old } });
   const known = [...all.keys()].filter((k) => k !== b.all.files[0]!.obj && all.get(k)!.at === old);
-  assert.deepEqual(known.length, 3);
+  assert.deepEqual(known.length, 4);
   const found = await one.is.leftovers();
   assert.equal(found.n, 2);
   await one.is.leftovers(true);
-  assert.ok(!all.has(`files/${'a'.repeat(32)}`) && all.has(`files/${'b'.repeat(32)}`) && all.has('files/holiday.jpg') && all.has('other/thing') && all.has(b.all.files[0]!.obj) && !s.uploads.size);
+  assert.ok(!all.has(`files/aaaaaaaaaaaa_${'a'.repeat(32)}`) && all.has(`files/aaaaaaaaaaaa_${'b'.repeat(32)}`) && all.has(`files/bbbbbbbbbbbb_${'a'.repeat(32)}`) && all.has('files/holiday.jpg') && all.has('other/thing') && all.has(b.all.files[0]!.obj) && !s.uploads.size);
 });
 
 test('what stays on this computer is there without the internet, and the rest makes way', async () => {

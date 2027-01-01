@@ -29,5 +29,6 @@ To tell them apart at a glance, give each an icon: right-click it and choose **I
 | Look | Light or dark, colours, where the app list is, and [the top bar and its tools](tools.md) |
 | Apps | When each app [sleeps](tabs.md#when-an-app-sleeps) and whether it notifies you, do not disturb, [what happens without a window](background.md), [developer mode](tools.md#developer-mode) |
 | Browser | [Tabs](tabs.md), the search engine, swiping, the [default browser](browser.md), what sites may do, ads and trackers |
-| Sync and backup | [Sync](sync.md), [backup](backup.md), sharing a workspace |
+| Your cloud | [Sync](sync.md), [files in a storage, and pages on the web](cloud.md) |
+| Backup and sharing | [Backup](backup.md), sharing a workspace |
 | Help and updates | The keyboard shortcuts, [updates](updates.md), and what Dockyard can do |

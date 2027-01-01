@@ -96,6 +96,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **💼 Your business**: invoices, quotes and receipts with your logo, customers, stock, part payments and expenses, and who owes you what. For as many businesses as you have. [docs/business.md](docs/business.md).
 - **👛 Personal finance**: what you have and owe, what you spend it on, which payments are due next, budgets, and what you save for. Written down by you, without your bank. [docs/money.md](docs/money.md).
 - **✨ AI with your own key**: Claude, OpenAI, Gemini and others, or a model on your own computer. It explains a page, helps you write, and turns notes into tasks. It sees only what you hand it, and is off until you set it up. [docs/ai.md](docs/ai.md).
+- **☁️ Your cloud.** Keep files in a storage that is yours, such as Cloudflare R2 or Amazon S3, locked before they leave your computer. Attach them to tasks, notes and invoices, send a link that ends by itself, and publish a document as a web page. [Your cloud](docs/cloud.md).
 - **🎥 A recorder**: a page, a window or the whole screen as a film, with your camera and voice, or only your voice. Cut it and save it as an MP4. [The recorder](docs/recorder.md).
 - **✉️ Email from your own address**: send an invoice, a PDF or a picture through your Gmail, your domain or Resend. You see it before it goes. [docs/email.md](docs/email.md).
 - **🖼️ Image tools**: make pictures smaller, cut, turn and convert them, many at once, and take out where they were made.
@@ -109,7 +110,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔑 Passwords**, if you want: kept when you sign in, filled in with one click, and only on the exact site. They are locked with a key that only you have, and offered to the right login of a site. [How it works](docs/passwords.md).
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
 - **🎮 Games** for a break: a Typing Test with the sound of real keyboards and a card to share, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was. Without the internet they take the place of an app that can't be loaded.
-- **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database of your own only if you turn on sync.
+- **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database and a storage of your own only if you connect them.
 
 ---
 
@@ -214,7 +215,7 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 
 You sign in on the site's own page. Dockyard keeps your passwords only if you ask it to, locked with a key that only you have. [docs/passwords.md](docs/passwords.md) says how. The site's cookies stay on your computer, as in a browser. [docs/logins.md](docs/logins.md) says where, and what protects them.
 
-[Sync](docs/sync.md) is off until you set it up. It locks everything on your computer first, so whoever runs your database can't read it, and neither can we. The cookies that keep you signed in are never synced.
+[Sync](docs/sync.md) and [files in a storage](docs/cloud.md) are off until you set them up. They lock everything on your computer first, so whoever runs your database or your storage can't read it, and neither can we. Only what you share with a link or publish isn't locked. The cookies that keep you signed in are never synced.
 
 - **Google** accepts Dockyard, because Dockyard says openly what it is. Google may change its mind: officially it doesn't want sign-ins inside other apps. If it refuses, `⋯` and **Open in browser** still works.
 - **Passkeys may not work.** On a Mac, Touch ID and iCloud passkeys need an app signed with a paid Apple account, which one made on your computer can't have. Choose **Try another way** and use your password.

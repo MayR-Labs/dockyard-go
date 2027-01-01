@@ -393,6 +393,8 @@ export class Sync {
   get on(): boolean { return this.#secret !== null; }
   /** Its password is known here, so what is in it can be read */
   get open(): boolean { return Boolean(this.#secret?.key && this.#replica); }
+  /** The same for all who are connected to this database, and for nobody else */
+  get mine(): string { return createHash('sha256').update(`dockyard-bucket|${this.#secret?.vault ?? ''}`).digest('hex').slice(0, 12); }
   get epoch(): number { return this.#secret?.epoch ?? 0; }
   get hint(): string { return this.#secret?.hint ?? ''; }
 

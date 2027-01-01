@@ -24,7 +24,7 @@ A [backup](backup.md) can have them too, if you tick **Passwords too**. There th
 
 ## Another password, and the hint
 
-**Options → Change the password or its hint** gives them another password whenever you like. The entries stay as they are. With sync on, you change it under **⋯ → Settings → Sync and backup → Sync**.
+**Options → Change the password or its hint** gives them another password whenever you like. The entries stay as they are. With sync on, you change it under **⋯ → Settings → Your cloud → Sync**.
 
 The hint is for you, for the day you don't remember the password. You see it where you unlock them. It isn't locked, so Dockyard refuses one that has the password in it.
 

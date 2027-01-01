@@ -112,7 +112,7 @@ await step('what belongs to the person is on one of its own', async () => {
   await wait(300);
   await ui.shot('people-menu');
   await ui.key('Escape', 'Escape', 27);
-  for (const page of ['Look', 'Apps', 'Browser', 'Sync and backup', 'Help and updates']) { await prefs(page); await wait(150); assert.ok(await fits(), page); await ui.shot(`people-prefs-${page.split(' ')[0].toLowerCase()}`); }
+  for (const page of ['Look', 'Apps', 'Browser', 'Your cloud', 'Backup and sharing', 'Help and updates']) { await prefs(page); await wait(150); assert.ok(await fits(), page); await ui.shot(`people-prefs-${page.split(' ')[0].toLowerCase()}`); }
   await prefs('You');
   await says('Hello, Ada');
   await wait(400);
@@ -121,7 +121,7 @@ await step('what belongs to the person is on one of its own', async () => {
   await ui.key('Enter', 'Enter', 13);
   await until(async () => state().me.name === 'Grace', 'the name');
   back();
-  await prefs('Sync and backup', 'Connect: Sync');
+  await prefs('Your cloud', 'Connect: Sync');
   await until(() => ui.run(`Boolean(document.querySelector('.panel.sync'))`), 'the sync');
   await ui.run(`document.querySelector('.panel.sync').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 });

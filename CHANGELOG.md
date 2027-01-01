@@ -23,11 +23,15 @@ All notable changes to this project are documented here. The format follows
 - **Markdown for Word and as RTF.** Headings, lists, tables, footnotes, pictures and equations can be changed there. What can't be kept is said before. [Word](docs/word.md).
 - **AI with your own key**, from Claude, OpenAI, Gemini, Grok, OpenRouter or Cloudflare, or on your own computer with Ollama or LM Studio. It explains, summarises and translates a page, helps you write in any text field, turns notes into tasks and receipts into expenses, and understands plain words in `⌘K`. It sees only what you hand it, you see what is sent, and it is off until you set it up. [AI](docs/ai.md).
 - **A recorder.** Make a film of a page, a window or the whole screen, with your camera in any corner, your voice and the sound of the page or the computer. Or record only your voice. Pause it, cut off the beginning and the end, and save it as an MP4. Nothing leaves your computer. [The recorder](docs/recorder.md).
+- **Your cloud.** Connect a storage of your own, at Cloudflare R2, Amazon S3 or any other that speaks S3, and keep files in it. They are locked before they leave your computer, and all your computers have them. Attach them to tasks, notes, invoices and expenses. A bin keeps what you delete for 30 days. It needs [sync](docs/sync.md). [Your cloud](docs/cloud.md).
+- **Send a file as a link** that works for an hour, a day or a week. After a screenshot, a recording, a download or a PDF, **Copy a link** does it in one click.
+- **Publish a document** of the Markdown editor as a web page, in a bucket of your own, and take it down again.
 - **An installer for Windows**, `Dockyard-Setup.exe`, with no terminal and no administrator. It adds the `dockyard` command too, and uninstalls from the Windows settings. [Installation](README.md#-installation).
 
 ### Changed
 
 - **The settings are a small window that floats** over your apps, so you see what you change. Move it by its top, pull its corner, and turn off its pin to have it close when you go on elsewhere. [Small windows](docs/tools.md#small-windows-that-stay).
+- **Sync and backup are two pages of the settings**: **Your cloud** and **Backup and sharing**.
 - **`⌘,` (`Ctrl+,`) opens the settings.** The theme, which had that key, is now on `⌥⌘,` (`Alt+,`).
 - **Only a right-click opens the menu of a workspace** in the top bar. A click on a workspace goes to it, and does nothing if you are in it. From the keyboard, type **Change this workspace** in `⌘K`.
 - **The Pomodoro and the timer share one button in the top bar**, the clock. Their keys are the same as before.

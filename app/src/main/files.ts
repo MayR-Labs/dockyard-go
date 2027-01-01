@@ -29,6 +29,7 @@ export class Files {
       set: (x) => { Object.assign(to.state, x); to.changed(true); to.store.flush(); this.#tell(); },
       sync: () => (!to.sync.on ? 'none' : to.sync.open ? 'ok' : 'shut'),
       keys: () => to.sync.storage(),
+      mine: () => to.sync.mine,
       sure: () => to.sync.sure(),
       go: (url, how) => net.fetch(url, { ...how, credentials: 'omit', cache: 'no-store' } as RequestInit),
       told: () => this.#tell(),

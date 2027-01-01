@@ -6,7 +6,7 @@ Dockyard can have your profiles, workspaces, apps, tasks, notes and Markdown doc
 
 ## Set it up
 
-**⋯ → Settings → Sync and backup → Sync** on the first computer. Choose where the database should be, and Dockyard shows the steps. It takes about five minutes, and these have more room than Dockyard needs, at no cost:
+**⋯ → Settings → Your cloud → Sync** on the first computer. Choose where the database should be, and Dockyard shows the steps. It takes about five minutes, and these have more room than Dockyard needs, at no cost:
 
 | Where | Kind | Good to know |
 | :-- | :-- | :-- |
@@ -29,6 +29,7 @@ One database holds one Dockyard. It makes three tables whose names begin with `d
 | :-- | :-- |
 | Profiles, identities, workspaces and apps, with names, pictures, icons, colours, settings and [your own CSS](tools.md#your-own-css-for-an-app) | Your logins. You sign in once on each computer |
 | Tasks with their [reminders](clock.md#reminders), aims, notes, and Markdown documents with their pictures | What is open or asleep, and the size of the windows |
+| The list of your [files](cloud.md), and the keys of your storage | The files that you keep on a computer, and what is on its way |
 | Themes, and the layout, unless a computer has its own | Your own photos behind Home, and results of games |
 | Your name, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Alarms, the timer, downloads and their folder, zoom, permissions of sites, backups, and [what happens without a window](background.md) |
 
@@ -48,7 +49,7 @@ Many databases sleep when nobody asks them anything, and count the hours that th
 | You stay | It looks after 15 minutes, then 30, then every hour while nothing new comes |
 | You have only one computer connected | It doesn't look while you stay, and once an hour at most when you come back |
 
-**Sync now**, under **⋯ → Settings → Sync and backup → Sync**, never waits. Use it on both computers if you want something there this minute.
+**Sync now**, under **⋯ → Settings → Your cloud → Sync**, never waits. Use it on both computers if you want something there this minute.
 
 An app that you delete on one computer goes on the others. Its login stays there for 30 days, in case it was a mistake.
 
@@ -75,7 +76,7 @@ Whoever runs the database can't read your things. They can see: your hint, how m
 
 | | |
 | :-- | :-- |
-| You forgot the password | Type the recovery key in its place. Then choose a new password under **⋯ → Settings → Sync and backup → Sync** |
+| You forgot the password | Type the recovery key in its place. Then choose a new password under **⋯ → Settings → Your cloud → Sync** |
 | You have neither | A computer that is still connected can choose a new password. If there is none, it can't be opened, by anyone |
 | You lost a computer | **I lost a computer** shows two steps: a new password for the database, and a new key for everything. What is on that computer is still there, so sign out of your sites elsewhere too, and change the passwords that you kept |
 | The database moved | **Another address** |

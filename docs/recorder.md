@@ -32,6 +32,8 @@ Look at it, drag the two ends to cut off the beginning or the end, and save it. 
 
 If you close the window first, the recording is under **Not saved yet** the next time. It goes to the disk every second while it grows, so a crash or a full disk costs you a second or two at most. These files are in the folder `recordings` of Dockyard's data. They aren't in a [backup](backup.md) and aren't synced, because they are large.
 
+With [a storage of your own](cloud.md), **Copy a link** puts the recording there and copies a link that works for a week.
+
 ## MP4 or WebM
 
 Films are MP4 and voices are M4A, which open everywhere. Not every computer can make those. Then Dockyard makes a WebM, which opens in every browser and in VLC.
