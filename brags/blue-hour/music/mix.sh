@@ -1,0 +1,6 @@
+# How loud each part came out when the piece was first mixed
+printf 'piano-h -24.3\nstrings -32.9\nbass -32.8\nhorn -29.9\nsmall-h -26.5\n' > lv.txt
+lu(){ ffmpeg -nostdin -hide_banner -nostats -i $1 -af ebur128=peak=true -f null - 2>&1 | awk '/I:/{i=$2} /Peak:/{p=$2} END{print i, p}'; }
+g(){ awk -v n=$1 -v t=$2 '$1==n{printf "%.2f", t-$2}' lv.txt; }
+ffmpeg -nostdin -v error -y -i piano-h.wav -i strings.wav -i bass.wav -i horn.wav -i small-h.wav -filter_complex "[0]volume=$(g piano-h -18)dB,highpass=f=32,equalizer=f=2600:t=q:w=0.9:g=-2.5,highshelf=f=6500:g=-4[a];[1]volume=$(g strings -24)dB,highpass=f=140,lowpass=f=5200,equalizer=f=1800:t=q:w=1:g=-2[b];[2]volume=$(g bass -25)dB,lowpass=f=1800[c];[3]volume=$(g horn -29)dB,lowpass=f=2600[d];[4]volume=$(g small-h -31)dB[e];[a][b][c][d][e]amix=inputs=5:normalize=0,atrim=0:63,acompressor=threshold=-20dB:ratio=1.6:attack=30:release=400,afade=t=in:d=0.05,afade=t=out:st=60.6:d=2.4:curve=qsin" -c:a pcm_f32le pre.wav
+echo pre $(lu pre.wav); V=$(lu pre.wav | awk '{printf "%.2f", -15-$1}'); ffmpeg -nostdin -v error -y -i pre.wav -af "volume=${V}dB,alimiter=limit=0.84:level=false:attack=4:release=120" -ar 48000 -c:a pcm_s24le music.wav; echo music $(lu music.wav)

@@ -1,0 +1,9 @@
+# The videos and pictures come out of make.sh: see README.md
+*.mp4
+*.wav
+/*/slides/
+/blue-hour/cover.png
+/first-draft/brag.jpg
+/first-draft/slides.html
+shots/*.png
+!/first-draft/composition/assets/shots/*.png

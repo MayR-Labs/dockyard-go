@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1080, height=1920" />
+<title>Dockyard</title>
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+<style>
+@font-face { font-family: "Hanken"; src: url("assets/fonts/hanken.woff2") format("woff2"); font-weight: 100 900; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: #12557a; }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: "Hanken", sans-serif; color: #fff; }
+#ground, .scene { position: absolute; inset: 0; }
+#ground { background: #12557a; overflow: hidden; }
+#light { position: absolute; left: -260px; top: -200px; width: 1600px; height: 1600px; background: radial-gradient(closest-side, rgb(255 255 255 / .17), rgb(255 255 255 / 0)); }
+.sea { position: absolute; left: 0; bottom: 0; width: 4320px; height: 460px; }
+.say { position: absolute; left: 120px; width: 840px; top: 262px; font-weight: 800; font-size: 104px; line-height: 1.06; letter-spacing: -.03em; text-wrap: balance; }
+.say.m { font-size: 88px; line-height: 1.08; }
+.say.s { font-size: 60px; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
+.say em { font-style: normal; color: #ffd91c; }
+.w { display: inline-block; }
+#wave { display: inline-block; transform-origin: 70% 80%; }
+.win { position: absolute; left: 48px; top: 730px; width: 984px; height: 615px; border-radius: 22px; overflow: hidden; }
+.win img { display: block; width: 100%; height: 100%; }
+.shade { filter: drop-shadow(0 30px 44px rgb(0 12 22 / .45)); position: absolute; inset: 0; }
+#pile { position: absolute; left: 72px; top: 720px; width: 936px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.tab { display: flex; align-items: center; gap: 9px; height: 62px; padding: 0 11px; border-radius: 14px; background: #3d4a53; font-size: 28px; font-weight: 500; white-space: nowrap; overflow: hidden; letter-spacing: -.02em; }
+.tab img { width: 32px; height: 32px; border-radius: 7px; flex: none; }
+.tab span { overflow: hidden; }
+#list { position: absolute; left: 88px; top: 630px; width: 904px; padding: 18px 10px; border-radius: 40px; background: #12557a; box-shadow: 0 30px 70px rgb(0 12 22 / .4); }
+.row { display: flex; align-items: center; gap: 32px; height: 118px; padding: 0 28px; border-radius: 26px; }
+.row .i { position: relative; width: 84px; height: 84px; flex: none; }
+.row .i > img:first-child { width: 84px; height: 84px; border-radius: 22px; display: block; }
+.row .f { position: absolute; right: -16px; bottom: -14px; width: 52px; height: 52px; border-radius: 50%; border: 4px solid #12557a; }
+.row b { display: block; font-size: 46px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
+.row i { display: block; font-style: normal; font-size: 34px; line-height: 1.2; font-weight: 500; color: #d3e4ee; }
+#cam { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; }
+#cam > img { position: absolute; inset: 0; width: 1600px; height: 1000px; }
+#cover { position: absolute; left: 302px; top: 68px; width: 1290px; height: 924px; background: #12557a; }
+.pane { position: absolute; width: 632px; height: 450px; border-radius: 16px; background: url("assets/shots/four.png") no-repeat; }
+#dim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: linear-gradient(90deg, rgb(6 20 30 / 0) 45%, rgb(6 20 30 / .62) 47%); }
+#grid { position: absolute; left: 110px; top: 600px; width: 690px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.tool { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; height: 208px; padding: 0 34px; border-radius: 34px; background: #fff; color: #14191c; font-size: 44px; font-weight: 700; letter-spacing: -.025em; white-space: nowrap; }
+.tool img { width: 104px; height: 104px; margin-left: -6px; flex: none; }
+#big { position: absolute; left: 110px; top: 385px; font-size: 330px; line-height: 1; font-weight: 800; letter-spacing: -.05em; color: #ffd91c; }
+#mark { position: absolute; left: 120px; top: 262px; width: 200px; height: 217px; overflow: visible; }
+#name { top: 510px; font-size: 168px; letter-spacing: -.045em; }
+#url { position: absolute; left: 120px; top: 830px; padding: 20px 40px 26px; border-radius: 999px; background: #ffd91c; color: #14191c; font-size: 66px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="58.333" data-width="1080" data-height="1920" data-fps="30">
+  <div id="ground"><div id="light"></div>
+    <svg class="sea" id="sea1" viewBox="0 0 4320 460"><path d="M0 120q270 -46 540 0t540 0q270 -46 540 0t540 0q270 -46 540 0t540 0q270 -46 540 0t540 0V460H0Z" fill="#001019" fill-opacity=".13"/></svg>
+    <svg class="sea" id="sea2" viewBox="0 0 4320 460"><path d="M0 210q270 38 540 0t540 0q270 38 540 0t540 0q270 38 540 0t540 0q270 38 540 0t540 0V460H0Z" fill="#001019" fill-opacity=".16"/></svg>
+  </div>
+  <section id="hi" class="clip scene" data-start="0" data-duration="3.333" data-track-index="2"><h1 class="say" id="hi1" style="top:470px;font-size:200px">Hi <span id="wave">👋</span></h1><p class="say" id="hi2" style="top:750px;font-size:118px">So… we built <br>a browser.</p></section>
+  <section id="work" class="clip scene" data-start="3.333" data-duration="5" data-track-index="2"><p class="say" id="work1">Well, it’s more like a <em>workspace.</em></p><p class="say s" id="work2" style="top:518px">A browser that’s actually <br>made for work.</p><div class="shade" id="home"><div class="win"><img src="assets/shots/home.png" alt=""></div></div></section>
+  <section id="tabs" class="clip scene" data-start="8.333" data-duration="8.333" data-track-index="2"><p class="say m" id="tabs1">You know when you have <em>40 tabs</em> open and can’t find the one you need?</p><div id="pile" data-layout-allow-safe-zone><div class="tab"><img src="assets/icons/gmail.webp" alt=""><span>Inbox (4…</span></div><div class="tab"><img src="assets/icons/notion.webp" alt=""><span>Untitled…</span></div><div class="tab"><img src="assets/icons/google-docs.webp" alt=""><span>Untitled…</span></div><div class="tab"><img src="assets/icons/youtube.webp" alt=""><span>How to f…</span></div><div class="tab"><img src="assets/icons/figma.webp" alt=""><span>Design v…</span></div><div class="tab"><img src="assets/icons/slack.webp" alt=""><span>general…</span></div><div class="tab"><img src="assets/icons/google-docs.webp" alt=""><span>Untitled…</span></div><div class="tab"><img src="assets/icons/linkedin.webp" alt=""><span>Feed (9…</span></div><div class="tab"><img src="assets/icons/github.webp" alt=""><span>Pull req…</span></div><div class="tab"><img src="assets/icons/google-sheets.webp" alt=""><span>Copy of…</span></div><div class="tab"><img src="assets/icons/gmail.webp" alt=""><span>Inbox (4…</span></div><div class="tab"><img src="assets/icons/trello.webp" alt=""><span>Board 2…</span></div><div class="tab"><img src="assets/icons/zoom.webp" alt=""><span>Join me…</span></div><div class="tab"><img src="assets/icons/google-drive.webp" alt=""><span>My Driv…</span></div><div class="tab"><img src="assets/icons/chatgpt.webp" alt=""><span>New cha…</span></div><div class="tab"><img src="assets/icons/canva.webp" alt=""><span>Flyer fi…</span></div><div class="tab"><img src="assets/icons/google-docs.webp" alt=""><span>Untitled…</span></div><div class="tab"><img src="assets/icons/asana.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/reddit.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/google-calendar.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/miro.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/gmail.webp" alt=""><span>Inbox (4…</span></div><div class="tab"><img src="assets/icons/stripe.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/airtable.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/google-sheets.webp" alt=""><span>Copy of…</span></div><div class="tab"><img src="assets/icons/telegram.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/outlook.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/youtube.webp" alt=""><span>How to f…</span></div><div class="tab"><img src="assets/icons/hubspot.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/dropbox.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/notion.webp" alt=""><span>Untitled…</span></div><div class="tab"><img src="assets/icons/todoist.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/google-meet.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/shopify.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/google-docs.webp" alt=""><span>Untitled…</span></div><div class="tab"><img src="assets/icons/medium.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/discord.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/gmail.webp" alt=""><span>Inbox (4…</span></div><div class="tab"><img src="assets/icons/linear.webp" alt=""><span>New tab…</span></div><div class="tab"><img src="assets/icons/google-drive.webp" alt=""><span>My Driv…</span></div></div><p class="say" id="tabs2" style="top:720px;font-size:150px">Yeah.</p><p class="say" id="tabs3" style="top:890px">That’s why.</p></section>
+  <section id="people" class="clip scene" data-start="16.667" data-duration="8.333" data-track-index="2"><p class="say" id="people1">Three Gmails. <br>Two WhatsApps.</p><p class="say s" id="people2" style="top:500px">All signed in, in one window.</p><p class="say m" id="people3">No more “log out, log in, wait, <em>which account is this?</em>” 😭</p><div id="list"><div class="row"><span class="i"><img src="assets/icons/gmail.webp" alt=""></span><span><b>Gmail</b><i>Work</i></span></div><div class="row"><span class="i"><img src="assets/icons/gmail.webp" alt=""><img class="f" src="assets/icons/bakery.svg" alt=""></span><span><b>Gmail</b><i>Bakery</i></span></div><div class="row"><span class="i"><img src="assets/icons/gmail.webp" alt=""><img class="f" src="assets/icons/home.svg" alt=""></span><span><b>Gmail</b><i>Home</i></span></div><div class="row"><span class="i"><img src="assets/icons/whatsapp.webp" alt=""></span><span><b>WhatsApp</b><i>Work</i></span></div><div class="row"><span class="i"><img src="assets/icons/whatsapp.webp" alt=""><img class="f" src="assets/icons/bakery.svg" alt=""></span><span><b>WhatsApp</b><i>Bakery</i></span></div></div></section>
+  <section id="split" class="clip scene" data-start="25" data-duration="8.333" data-track-index="2"><p class="say" id="split1">Up to <em>4 apps,</em> <br>side by side.</p><p class="say m" id="split2" style="font-size:78px">The ones you’re not <br>using <em>go to sleep,</em> so <br>your laptop can breathe.</p><div class="shade" id="four"><div class="win"><div id="cam"><img src="assets/shots/four.png" alt=""><div id="cover"></div><div class="pane" style="left:305px;top:70px;background-position:-305px -70px"></div><div class="pane" style="left:955px;top:70px;background-position:-955px -70px"></div><div class="pane" style="left:305px;top:537px;background-position:-305px -537px"></div><div class="pane" style="left:955px;top:537px;background-position:-955px -537px"></div></div><div id="dim"></div></div></div></section>
+  <section id="tools" class="clip scene" data-start="33.333" data-duration="8.333" data-track-index="2"><p class="say" id="tools1">Then we got a bit carried away 😅</p><p class="say m" id="tools2" style="font-size:74px"><em>All inside.</em> <br>No uploading your file <br>to some random website.</p><div id="grid"><div class="tool"><img src="assets/tools/pdf.svg" alt=""><span>PDF editor</span></div><div class="tool"><img src="assets/tools/bills.svg" alt=""><span>Invoices</span></div><div class="tool"><img src="assets/tools/jots.svg" alt=""><span>Notes</span></div><div class="tool"><img src="assets/tools/shot.svg" alt=""><span>Screenshots</span></div><div class="tool"><img src="assets/tools/money.svg" alt=""><span>Budgeting</span></div><div class="tool"><img src="assets/tools/typing.svg" alt=""><span>Typing test</span></div></div></section>
+  <section id="free" class="clip scene" data-start="41.667" data-duration="8.333" data-track-index="2"><p class="say m" id="free1" style="top:262px">“Okay, how much?”</p><p id="big">Free.</p><p class="say" id="free2" style="top:775px;font-size:92px">No account.</p><p class="say" id="free3" style="top:877px;font-size:92px">No ads.</p><p class="say" id="free4" style="top:979px;font-size:92px">No tracking.</p><p class="say s" id="free5" style="top:1112px">Your work stays <br>on your computer.</p></section>
+  <section id="end" class="clip scene" data-start="50" data-duration="8.333" data-track-index="2"><svg id="mark" viewBox="21.5 18.5 58 63"><rect class="sq" x="21.5" y="18.5" width="18.6" height="18.6" rx="4.6" fill="#ffd91c"/><rect class="sq" x="21.5" y="40.7" width="18.6" height="18.6" rx="4.6" fill="#fff"/><rect class="sq" x="21.5" y="62.9" width="18.6" height="18.6" rx="4.6" fill="#fff"/><path id="hull" d="M43.70 23.10a4.6 4.6 0 0 1 4.6-4.6h1.4a31.50 31.50 0 0 1 0 63.00h-1.4a4.6 4.6 0 0 1-4.6-4.6Z" fill="#fff"/></svg><p class="say" id="name">Dockyard</p><p class="say s" id="end1" style="top:712px">For Mac, Windows and Linux.</p><p id="url">dockyard.mlabs.ng</p><p class="say s" id="end2" style="top:1010px">Try it, and tell me <br>what annoys you. <br>I’m serious 😂</p></section>
+  <audio id="music" data-start="0" data-duration="58.333" data-track-index="10" data-volume="0.85" src="assets/music/calm.mp3"></audio>
+  <audio id="sfx0" data-start="3.683" data-duration="0.6" data-track-index="11" data-volume="0.28" src="assets/sfx/card-slide-1.ogg"></audio>
+  <audio id="sfx1" data-start="17.167" data-duration="0.6" data-track-index="12" data-volume="0.22" src="assets/sfx/drop_001.ogg"></audio>
+  <audio id="sfx2" data-start="25.700" data-duration="0.6" data-track-index="13" data-volume="0.2" src="assets/sfx/drop_002.ogg"></audio>
+  <audio id="sfx3" data-start="34.283" data-duration="0.6" data-track-index="14" data-volume="0.22" src="assets/sfx/drop_001.ogg"></audio>
+  <audio id="sfx4" data-start="34.783" data-duration="0.6" data-track-index="15" data-volume="0.22" src="assets/sfx/drop_002.ogg"></audio>
+  <audio id="sfx5" data-start="35.283" data-duration="0.6" data-track-index="16" data-volume="0.22" src="assets/sfx/drop_001.ogg"></audio>
+  <audio id="sfx6" data-start="35.783" data-duration="0.6" data-track-index="17" data-volume="0.22" src="assets/sfx/drop_002.ogg"></audio>
+  <audio id="sfx7" data-start="36.283" data-duration="0.6" data-track-index="18" data-volume="0.22" src="assets/sfx/drop_001.ogg"></audio>
+  <audio id="sfx8" data-start="36.783" data-duration="0.6" data-track-index="19" data-volume="0.22" src="assets/sfx/drop_002.ogg"></audio>
+  <audio id="sfx9" data-start="50.350" data-duration="0.6" data-track-index="20" data-volume="0.22" src="assets/sfx/card-place-1.ogg"></audio>
+</div>
+<script>
+const S = {"hi":{"a":0,"d":3.333},"work":{"a":3.333,"d":5},"tabs":{"a":8.333,"d":8.333},"people":{"a":16.667,"d":8.333},"split":{"a":25,"d":8.333},"tools":{"a":33.333,"d":8.333},"free":{"a":41.667,"d":8.333},"end":{"a":50,"d":8.333}}, ENERGY = [0.57,0.57,0.47,0.47,0.46,0.42,0.54,0.6,0.53,0.51,0.49,0.53,0.44,0.85,0.81,0.66,0.75,0.59,0.6,0.54,0.88,0.81,0.71,0.63,0.54,0.55,0.64,0.83,0.75,0.66,0.67,0.59,0.57,0.74,0.74,0.68,0.58,0.53,0.56,0.37,0.91,0.72,0.73,0.67,0.56,0.6,0.6,0.91,0.82,0.69,0.6,0.58,0.49,0.75,0.78,0.73,0.69,0.54,0.55,0.47,1,0.79,0.67,0.67,0.48,0.64,0.63,0.78,0.69,0.65,0.65,0.49,0.46,0.81,0.87,0.76,0.64,0.61,0.59,0.51,0.88,0.7,0.71,0.73,0.52,0.57,0.66,0.8,0.71,0.63,0.7,0.55,0.39,0.8,0.81,0.7,0.63,0.58,0.59,0.45,0.86,0.76,0.72,0.62,0.5,0.53,0.67,0.83,0.64,0.72,0.65,0.53,0.36,0.53,0.43,0.18], LEN = 58.333;
+// Each word on its own, so that a line comes at the pace of reading
+for (const p of document.querySelectorAll('.say')) for (const host of [p, ...p.querySelectorAll('em')]) for (const n of [...host.childNodes]) if (n.nodeType === 3) {
+  const f = document.createDocumentFragment();
+  for (const x of n.textContent.split(/(\s+)/)) { if (!x.trim()) f.append(x); else { const w = document.createElement('span'); w.className = 'w'; w.textContent = x; f.append(w); } }
+  n.replaceWith(f);
+}
+const tl = gsap.timeline({ paused: true });
+const say = (id, at, gap = 0.08) => tl.fromTo(id + ' .w', { opacity: 0, filter: 'blur(10px)' }, { opacity: 1, filter: 'blur(0px)', duration: 0.55, stagger: gap, ease: 'power2.out' }, at);
+const hush = (id, at) => tl.to(id, { opacity: 0, filter: 'blur(10px)', duration: 0.35, ease: 'power2.in' }, at);
+const flood = (at, c) => tl.to('#ground', { backgroundColor: c, duration: 1, ease: 'power2.inOut' }, at - 0.5);
+const end = (s) => s.a + s.d;
+
+// The world: the sea goes by, and the light follows the music
+tl.fromTo('#sea1', { x: 0 }, { x: -3240, duration: LEN, ease: 'none' }, 0).fromTo('#sea2', { x: -2160 }, { x: 0, duration: LEN, ease: 'none' }, 0);
+ENERGY.forEach((e, i) => { if (i * 0.5 + 0.5 <= LEN) tl.to('#light', { opacity: 0.45 + 0.55 * e, duration: 0.5, ease: 'sine.inOut' }, i * 0.5); });
+
+// Hi: everything is there in the first picture, and the hand waves
+tl.to('#wave', { keyframes: { rotation: [0, 18, -12, 16, -8, 0], easeEach: 'sine.inOut' }, duration: 1.8, ease: 'none' }, 0.3);
+hush('#hi1', end(S.hi) - 0.38); hush('#hi2', end(S.hi) - 0.38);
+
+say('#work1', S.work.a + 0.05); say('#work2', S.work.a + 1.35);
+tl.fromTo('#home', { y: 1150 }, { y: 0, duration: 1.3, ease: 'power3.out' }, S.work.a + 0.35);
+hush('#work1', end(S.work) - 0.4); hush('#work2', end(S.work) - 0.4); tl.to('#home', { y: 1150, duration: 0.55, ease: 'power2.in' }, end(S.work) - 0.56);
+
+flood(S.tabs.a, '#26323a'); say('#tabs1', S.tabs.a + 0.1, 0.1);
+tl.fromTo('.tab', { opacity: 0, scale: 0.7 }, { opacity: 1, scale: 1, duration: 0.4, stagger: { each: 0.085, ease: 'power1.in' }, ease: 'power3.out' }, S.tabs.a + 1.2);
+tl.to('.tab', { opacity: 0, scale: 0.85, duration: 0.45, stagger: { amount: 0.25, from: 'end' }, ease: 'power2.in' }, S.tabs.a + 5.3);
+hush('#tabs1', S.tabs.a + 5.45); say('#tabs2', S.tabs.a + 6.0); say('#tabs3', S.tabs.a + 6.5);
+hush('#tabs2', end(S.tabs) - 0.37); hush('#tabs3', end(S.tabs) - 0.37);
+
+flood(S.people.a, '#6b3a78'); say('#people1', S.people.a + 0.1); say('#people2', S.people.a + 1.3);
+tl.fromTo('#list', { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.7, ease: 'power3.out' }, S.people.a + 0.2);
+tl.fromTo('.row', { opacity: 0, x: -50 }, { opacity: 1, x: 0, duration: 0.6, stagger: 0.28, ease: 'power3.out' }, S.people.a + 0.5);
+hush('#people1', S.people.a + 3.85); hush('#people2', S.people.a + 3.85); say('#people3', S.people.a + 4.15, 0.07);
+hush('#people3', end(S.people) - 0.4); tl.to('#list', { opacity: 0, scale: 0.5, x: -250, y: 120, duration: 0.5, ease: 'power2.in' }, end(S.people) - 0.52);
+
+flood(S.split.a, '#0f6670'); say('#split1', S.split.a + 0.1);
+tl.set('#cam', { scale: 0.615, transformOrigin: '0 0' }, 0).set('#dim', { opacity: 0 }, 0);
+tl.fromTo('#four', { opacity: 0, y: 70 }, { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' }, S.split.a + 0.05);
+tl.fromTo('.pane', { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.6, stagger: 0.42, ease: 'power3.out' }, S.split.a + 0.7).to('#cover', { opacity: 0, duration: 0.3 }, S.split.a + 2.6);
+hush('#split1', S.split.a + 3.0); say('#split2', S.split.a + 3.3, 0.07);
+tl.to('#cam', { scale: 1.5, y: -622, duration: 1.7, ease: 'power2.inOut' }, S.split.a + 3.2).to('#dim', { opacity: 1, duration: 0.9, ease: 'power1.inOut' }, S.split.a + 4.1);
+hush('#split2', end(S.split) - 0.4); tl.to('#four', { opacity: 0, y: 70, duration: 0.45, ease: 'power2.in' }, end(S.split) - 0.48);
+
+flood(S.tools.a, '#1c6b4a'); say('#tools1', S.tools.a + 0.1);
+tl.fromTo('.tool', { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, duration: 0.55, stagger: 0.5, ease: 'back.out(1.3)' }, S.tools.a + 0.95);
+hush('#tools1', S.tools.a + 4.1); say('#tools2', S.tools.a + 4.4, 0.06);
+hush('#tools2', end(S.tools) - 0.37); tl.to('.tool', { opacity: 0, scale: 0.85, duration: 0.35, stagger: 0.03, ease: 'power2.in' }, end(S.tools) - 0.52);
+
+flood(S.free.a, '#9c3b2e'); say('#free1', S.free.a + 0.1, 0.12);
+tl.fromTo('#big', { opacity: 0, scale: 0.86, transformOrigin: '0% 60%' }, { opacity: 1, scale: 1, duration: 0.9, ease: 'expo.out' }, S.free.a + 1.667); // beat-locked: third beat of the bar
+say('#free2', S.free.a + 2.9); say('#free3', S.free.a + 3.55); say('#free4', S.free.a + 4.2); say('#free5', S.free.a + 5.1);
+for (const x of ['#free1', '#big', '#free2', '#free3', '#free4', '#free5']) hush(x, end(S.free) - 0.4);
+
+flood(S.end.a, '#12557a'); // beat-locked: the music comes home to D on this bar
+tl.fromTo('.sq', { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: 0.5, stagger: 0.16, ease: 'power3.out' }, S.end.a + 0.05).fromTo('#hull', { opacity: 0, x: 16 }, { opacity: 1, x: 0, duration: 0.7, ease: 'power3.out' }, S.end.a + 0.5);
+say('#name', S.end.a + 0.9); say('#end1', S.end.a + 1.5);
+tl.fromTo('#url', { opacity: 0, scale: 0.9, transformOrigin: '0% 50%' }, { opacity: 1, scale: 1, duration: 0.7, ease: 'expo.out' }, S.end.a + 2.5);
+say('#end2', S.end.a + 3.5);
+window.__timelines = window.__timelines || {}; window.__timelines['main'] = tl;
+</script>
+</body>
+</html>

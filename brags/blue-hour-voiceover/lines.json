@@ -1,0 +1,19 @@
+[
+  {"at": 0.35, "by": 2.3, "say": ["Hi!"]},
+  {"at": 2.95, "by": 6.1, "say": ["So... we built a browser!", "So, we built a browser!"]},
+  {"at": 6.65, "by": 9.35, "say": ["Well, it's more like a workspace!", "Well... it's more like a workspace!"]},
+  {"at": 9.65, "by": 12.3, "say": ["A browser that's actually made for work!", "A browser, that's actually, made for work!"]},
+  {"at": 12.9, "by": 18.6, "say": ["You know when you have forty tabs open, and you can't find the one you need?", "You know when you have forty tabs open... and can't find the one you need?!"]},
+  {"at": 19.35, "by": 21.6, "say": ["Yeah! That's why!", "Yeah... that's why!"]},
+  {"at": 22.25, "by": 25.95, "say": ["Three Gmails! Two WhatsApps! All signed in, in one window!", "Three Gmails, two WhatsApps, all signed in, in one window!"]},
+  {"at": 26.2, "by": 30.1, "say": ["No more: log out, log in, wait! Which account is this?!", "No more: log out... log in... wait! Which account is this?!"]},
+  {"at": 30.6, "by": 33.5, "say": ["Up to four apps, side by side!", "Up to four apps! Side by side!"]},
+  {"at": 33.8, "by": 38.0, "say": ["The ones you're not using go to sleep, so your laptop can breathe!", "The ones you're not using? They go to sleep, so your laptop can breathe!"]},
+  {"at": 38.35, "by": 41.3, "say": ["Then we got a bit carried away!", "Then... we got a bit carried away!"]},
+  {"at": 41.7, "by": 45.7, "say": ["It's all inside! No uploading your file to some random website!", "All inside! No uploading your file to some random website!"]},
+  {"at": 46.05, "by": 47.8, "say": ["Okay, how much?", "Okay! How much?"]},
+  {"at": 48.2, "by": 49.5, "say": ["Free!", "It's free!"]},
+  {"at": 49.7, "by": 53.9, "say": ["No account! No ads! No tracking! Your work stays on your computer!", "No account, no ads, no tracking! Your work stays on your computer!"]},
+  {"at": 55.3, "by": 58.8, "say": ["This is Dockyard! For Mac, Windows, and Linux!", "This is Dockyard, for Mac, Windows, and Linux!"]},
+  {"at": 59.1, "by": 62.7, "say": ["Try it, and tell me what annoys you! I'm serious!", "Try it! And tell me what annoys you. I'm serious!"]}
+]
