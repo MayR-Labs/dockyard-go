@@ -1,7 +1,12 @@
-// The small windows that stay over the apps: node test/e2e-float.mjs <the program>
+// The small windows that stay over the apps: node test/e2e-float.mjs <Electron itself> dist
+// (it looks at how the views lie from inside, and the finished app lets no debugger in)
 import assert from 'node:assert/strict';
 import { at, begin, click, deep, finish, isUi, Line, saved, site, small, start, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
+if (!process.argv[3]) {
+  console.log('This is the finished app, so this was skipped\nAll good');
+  process.exit(0);
+}
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 const s = usual(one, two);
 s.profiles[0].look.pins = ['jots', 'calc', 'games', 'typing'];

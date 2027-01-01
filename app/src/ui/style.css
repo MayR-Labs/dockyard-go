@@ -297,6 +297,8 @@ hr { margin: 6px 14px; border: 0; border-top: 1px solid var(--line); }
 .menu .hit:hover, .menu .hit:focus-visible { background: var(--soft); }
 .menu .where { font-weight: 400; color: var(--ink2); }
 .panel.menu:has(.kits) { width: 404px; }
+/* On a small screen the tools scroll, and the row below them must not lie over the one that somebody comes to */
+.panel.menu:has(.kits) > .in { scroll-padding-bottom: 78px; }
 .kit_ h3 { margin: 0; padding: 8px 8px 2px; font-size: 13px; font-weight: 600; color: var(--ink2); }
 .kits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
 .kits button { display: grid; justify-items: center; gap: 4px; padding: 8px 0 6px; border-radius: 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
