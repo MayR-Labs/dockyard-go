@@ -16,6 +16,8 @@ import type { Held } from './held.ts';
 import type { Rules, Run } from './timer.ts';
 
 export interface AppView extends SavedApp {
+  /** A video on its page, and whether that is in the small window */
+  video: 'none' | 'there' | 'small';
   icon: string | null;
   awake: boolean;
   loading: boolean;

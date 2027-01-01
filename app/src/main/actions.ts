@@ -323,6 +323,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     wake: (id: string) => void to.wake(own(id).app.id),
     sleep: (id: string) => to.doze(own(id).app.id),
     /** Without a window it goes on, and with the computer it starts */
+    /** The video of that page in a small window on top, or back */
+    async pip(id: string) {
+      const x = page(own(id).app.id);
+      if (x && !(await x.pip())) w.tell('toast', { text: 'There is no video to take out', detail: 'Play it first. Some sites don’t allow it' });
+    },
     loads: () => to.downloads.list(w.profile),
     async load(how: unknown, id: unknown) {
       const x = to.downloads.one(w.profile, String(id));
@@ -356,7 +361,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     sleepIdle: () => to.sleepIdle(w.profile),
     sleepAll(workspace: string) {
       const busy = to.sleepAll(place(workspace));
-      if (busy) w.tell('toast', { text: busy === 1 ? 'One app stays awake' : `${busy} apps stay awake`, detail: 'In a call, with sound, or downloading' });
+      if (busy) w.tell('toast', { text: busy === 1 ? 'One app stays awake' : `${busy} apps stay awake`, detail: 'In a call, with sound or a small video, or downloading' });
     },
 
     // ---------- the page ----------

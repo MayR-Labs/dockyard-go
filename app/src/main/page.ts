@@ -76,7 +76,7 @@ export class Page {
       if ((code === 404 || code === 410) && again && url === address) { to.forgetPlace(this.id); void wc.loadURL(saved.url).catch(() => {}); }
       again = false;
     });
-    wc.on('did-navigate', () => { this.#worn = ''; this.#key = null; this.wear(); });
+    wc.on('did-navigate', () => { this.#plays = false; if (this.video !== 'none') this.#look(); this.#worn = ''; this.#key = null; this.wear(); });
     wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
     wc.on('did-navigate-in-page', moved);
     // A page may close itself, if another one opened it
@@ -98,6 +98,8 @@ export class Page {
     });
     wc.on('page-title-updated', (_, title) => { if (!this.#ownBadge) this.setBadge(countIn(title)); to.reads.titled(this.id, title); to.tabs.titled(this.id, title, wc.getURL()); });
     wc.on('page-favicon-updated', (_, icons) => void to.icons.keep(saved.id, wc.session, icons, !to.tabs.secret(saved.id)));
+    wc.on('media-started-playing', () => { this.#plays = true; this.#look(); });
+    wc.on('media-paused', () => { this.#plays = false; this.#look(); });
     wc.on('focus', () => to.focused(this.id));
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
     wc.on('context-menu', (_, p) => void contextMenu(to, wc, p));
@@ -182,12 +184,40 @@ export class Page {
     this.#to.changed();
   }
 
+  /** Whether there is a video on it, and whether that is in the small window on top of everything */
+  video: 'none' | 'there' | 'small' = 'none';
+  #looks: NodeJS.Timeout | null = null;
+  /** The site has a button for the small window too. So it is looked at while something plays, or is in there */
+  #plays = false;
+  #turn = 0;
+  #look(): void {
+    if (this.#looks) clearTimeout(this.#looks);
+    this.#looks = null;
+    if (this.gone) return;
+    const turn = ++this.#turn;
+    void videosIn(this.contents).then((all) => {
+      if (this.gone || turn !== this.#turn) return;
+      const is = all.some((x) => x.small) ? 'small' : all.length ? 'there' : 'none';
+      if (is !== this.video) { this.video = is; this.#to.changed(); }
+      if (this.#plays || is === 'small') this.#looks = setTimeout(() => this.#look(), 2000);
+    });
+  }
+  /** Puts the video in a small window that stays on top, or back. False if there is none, or the site has one that can’t be taken out */
+  async pip(): Promise<boolean> {
+    const all = await videosIn(this.contents);
+    const one = all.find((x) => x.small) ?? all.sort((a, b) => b.size - a.size)[0];
+    if (!one) return false;
+    const ok = await one.frame.executeJavaScript(`(${one.small ? putBack : takeOut})()`, true).catch(() => false) as unknown;
+    this.#look();
+    return ok === true;
+  }
+
   /** How many pictures are being taken of it for the glass over it. Those interrupt nobody */
   glass = 0;
   /** Whether closing it now would interrupt somebody */
   get busy(): boolean {
     const wc = this.contents;
-    return wc.isCurrentlyAudible() || (wc.isBeingCaptured() && !this.glass) || this.#to.downloading(wc) || this.#to.inCall(wc);
+    return this.video === 'small' || wc.isCurrentlyAudible() || (wc.isBeingCaptured() && !this.glass) || this.#to.downloading(wc) || this.#to.inCall(wc);
   }
 
   close(): void {
@@ -208,6 +238,24 @@ const withoutName = (agent: string) => agent.replace(/ Dockyard\/\S+/i, '');
 /** Private tabs have one that is only in memory, and is gone when they are */
 export const isPrivate = (login: string) => login.startsWith('private:');
 export const partition = (login: string) => (isPrivate(login) ? login : `persist:${login}`);
+
+// These three run in the page. A video may be inside of a part that a site made itself
+const VIDEOS = `(function all(at) { return [...at.querySelectorAll('*')].flatMap((e) => [...(e.tagName === 'VIDEO' ? [e] : []), ...(e.shadowRoot ? all(e.shadowRoot) : [])]); })(document).filter((v) => v.videoWidth > 0 && (v.offsetWidth >= 160 || v === document.pictureInPictureElement))`;
+const BEST = `${VIDEOS}.sort((a, b) => (a.paused - b.paused) || (b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight))[0]`;
+const takeOut = `async () => { const v = ${BEST}; if (!v || !document.pictureInPictureEnabled) return false; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return true; }`;
+const putBack = 'async () => { await document.exitPictureInPicture(); return true; }';
+/** The videos of a page, also those from another site inside of it */
+async function videosIn(wc: WebContents): Promise<{ frame: Electron.WebFrameMain; size: number; small: boolean }[]> {
+  if (wc.isDestroyed()) return [];
+  // A page that just stopped working has no frames to ask
+  const frames = (() => { try { return wc.mainFrame.framesInSubtree.slice(0, 60); } catch { return []; } })();
+  const all = await Promise.all(frames.map(async (frame) => {
+    const x = await Promise.race([frame.executeJavaScript(`(() => { const v = ${BEST}; return v ? { size: (v.paused ? 1 : 1e7) + v.offsetWidth * v.offsetHeight, small: Boolean(document.pictureInPictureElement) } : null; })()`), new Promise<null>((r) => setTimeout(() => r(null), 1500))]).catch(() => null) as unknown;
+    const { size, small } = (x ?? {}) as { size?: unknown; small?: unknown };
+    return typeof size === 'number' ? [{ frame, size, small: small === true }] : [];
+  }));
+  return all.flat();
+}
 
 const inPage = { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false };
 const preferences = (login: string) => ({ partition: partition(login), ...inPage });

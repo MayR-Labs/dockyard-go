@@ -10,7 +10,7 @@ import type { Dockyard } from './dockyard.ts';
 import { freeName } from './page.ts';
 import { writeSafely } from './store.ts';
 
-interface Live { item: DownloadItem; wc: WebContents | undefined; /** From a private tab: it is forgotten as soon as it is over */ secret: boolean }
+interface Live { item: DownloadItem; wc: WebContents | undefined; /** From a private tab: it is forgotten as soon as it is over */ secret: boolean; /** When something last came. The browser goes on telling the speed of a site that stopped sending */ came: number }
 
 /** What is downloaded, and what was. In a file of its own that goes nowhere else: not into a sync, and not into a backup */
 export class Downloads {
@@ -58,8 +58,8 @@ export class Downloads {
     const { off } = this.#to.state;
     return Promise.all(this.#all.filter((x) => x.profile === profile).map(async ({ login: _, profile: __, url, ...x }) => {
       const gone = x.state === 'done' && !(await fs.promises.access(x.file).then(() => true, () => false));
-      const item = this.#live.get(x.id)?.item;
-      return { ...x, gone, speed: x.state === 'going' ? (item?.getCurrentBytesPerSecond() ?? 0) : 0, again: canAgain({ ...x, url, login: '', profile }), tool: gone || x.state !== 'done' ? null : /\.pdf$/i.test(x.file) && !off.includes('pdf') ? 'pdf' as const : formatOf(x.file) && !off.includes('json') ? 'data' as const : null };
+      const live = this.#live.get(x.id);
+      return { ...x, gone, speed: x.state === 'going' && live && Date.now() - live.came < 3000 ? live.item.getCurrentBytesPerSecond() : 0, again: canAgain({ ...x, url, login: '', profile }), tool: gone || x.state !== 'done' ? null : /\.pdf$/i.test(x.file) && !off.includes('pdf') ? 'pdf' as const : formatOf(x.file) && !off.includes('json') ? 'data' as const : null };
     }));
   }
 
@@ -70,7 +70,7 @@ export class Downloads {
     const at = was ? null : wc && !wc.isDestroyed() ? this.#to.tabs.placeOf(wc) : null;
     const mine = was?.profile ?? at?.profile ?? this.#to.state.profiles.find((p) => m.loginsOf({ ...this.#to.state, profiles: [p] }).has(login))?.id;
     const dir = this.apply();
-    const live: Live = { item, wc, secret: at?.secret ?? !mine };
+    const live: Live = { item, wc, secret: at?.secret ?? !mine, came: Date.now() };
     const ask = this.#to.state.askWhere;
     const name = item.getFilename();
     // Another one with that name may be on its way, and not be there yet
@@ -85,7 +85,7 @@ export class Downloads {
     this.#run();
     if (!live.secret) this.flush();
 
-    const look = (state: LoadState) => { Object.assign(x, { got: item.getReceivedBytes(), size: item.getTotalBytes(), state }); const to = item.getSavePath(); if (to) Object.assign(x, { file: to, name: path.basename(to) }); };
+    const look = (state: LoadState) => { if (item.getReceivedBytes() !== x.got) live.came = Date.now(); Object.assign(x, { got: item.getReceivedBytes(), size: item.getTotalBytes(), state }); const to = item.getSavePath(); if (to) Object.assign(x, { file: to, name: path.basename(to) }); };
     item.on('updated', (_, how) => look(how === 'interrupted' ? 'lost' : item.isPaused() ? 'paused' : 'going'));
     item.once('done', (_, how) => {
       look(how === 'completed' ? 'done' : how === 'cancelled' ? 'stopped' : 'failed');

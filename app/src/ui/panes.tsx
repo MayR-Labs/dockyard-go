@@ -78,6 +78,7 @@ function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, 
         {finding && live && <FindBar a={a} result={result} close={endFind} />}
         {live && a.shows && <button class="read_ done" disabled={fetching} title={a.shows === 'pdf' ? 'Write on it, sign it, or move its pages, in a copy' : 'Make it smaller, cut it, turn it, or save it as another kind of file'} onClick={edit}><Icon name={a.shows === 'pdf' ? 'edit' : 'image'} />{fetching ? 'Opening' : a.shows === 'pdf' ? 'Edit PDF' : 'Image tools'}</button>}
         {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
+        {live && a.video !== 'none' && <button class={a.video === 'small' ? 'has_' : ''} aria-pressed={a.video === 'small'} aria-label="Picture in picture" title={a.video === 'small' ? 'Put the video back in its page' : 'The video in a small window that stays on top'} onClick={() => void act('pip', a.id)}><Icon name="pip" /></button>}
         {peek ? <>
           {peek.later && <button aria-label="Read this page later" title="Keep it for later" onClick={peek.later}><Icon name="note" /></button>}
           <button aria-label={more.out} title={more.out} onClick={() => void act('outside', a.id)}><Icon name="out" /></button>

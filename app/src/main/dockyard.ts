@@ -725,7 +725,7 @@ export class Dockyard {
     const app = (a: m.SavedApp): AppView => {
       const page = this.pages.get(a.id);
       const h = page && !page.gone ? page.contents.navigationHistory : null;
-      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? this.placeOf(a), shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, video: page?.video ?? 'none', failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? this.placeOf(a), shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const lock = this.locks.view(p.id);
     const off = m.offOf(this.state.off);

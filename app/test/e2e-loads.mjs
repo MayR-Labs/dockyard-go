@@ -45,6 +45,8 @@ await step('one that runs shows how far it is, pauses, goes on, and arrives', as
   await until(async () => /1\.0 MB of 2\.0 MB/.test(await row('slow.bin')), 'half of it');
   await until(() => ui.run(`document.querySelector('.pill')?.textContent === '50%'`), 'half in the bar');
   await ui.shot('loads-going');
+  // The site sends nothing now
+  await until(async () => !/a second|left/.test(await row('slow.bin')), 'no speed');
   await click('Pause: slow.bin');
   await until(async () => /Paused/.test(await row('slow.bin')), 'a pause');
   await click('Go on: slow.bin');
