@@ -25,8 +25,7 @@ const word = 'correct horse battery';
 let key = '';
 
 await step('sync says what it is, where a database comes from, and what is wrong with an address', async () => {
-  await desk.click('More');
-  await desk.click('Sync');
+  await desk.prefs('Sync and backup', 'Connect: Sync');
   await says(desk, 'Your data. Your database. Your key.');
   await seen(desk, 'sync-1');
   await desk.click('Choose my database');

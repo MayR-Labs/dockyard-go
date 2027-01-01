@@ -296,9 +296,13 @@ hr { margin: 6px 14px; border: 0; border-top: 1px solid var(--line); }
 .menu .hit { min-height: 44px; font-weight: 600; }
 .menu .hit:hover, .menu .hit:focus-visible { background: var(--soft); }
 .menu .where { font-weight: 400; color: var(--ink2); }
-.panel.menu:has(.kits) { width: 332px; }
-.kits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
-.kits button { display: grid; justify-items: center; gap: 5px; padding: 10px 2px 8px; border-radius: 12px; font-size: 13px; font-weight: 600; }
+.panel.menu:has(.kits) { width: 404px; }
+.kit_ h3 { margin: 0; padding: 8px 8px 2px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.kits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px; }
+.kits button { display: grid; justify-items: center; gap: 4px; padding: 8px 0 6px; border-radius: 12px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.ways_ { position: sticky; bottom: 0; z-index: 1; display: flex; gap: 4px; margin: 8px -8px -8px; padding: 6px 8px; border-top: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); background: var(--surface); }
+.ways_ button { flex: 1; display: grid; justify-items: center; gap: 3px; padding: 7px 0 6px; border-radius: 12px; font-size: 12.5px; font-weight: 600; } .ways_ button:hover, .ways_ button:focus-visible { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.hit i.dot { position: static; display: inline-block; margin-left: 8px; }
 .kits button:hover, .kits button:focus-visible { background: var(--soft); }
 .kits .drawing { transition: transform .3s cubic-bezier(.2, 1.4, .4, 1); }
 .kits button:hover .drawing { transform: translateY(-2px) scale(1.06); }
@@ -1407,3 +1411,13 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 .mail_ .how_ { margin: 4px 0 14px; padding-left: 22px; line-height: 1.6; } .mail_ .how_ li { padding: 3px 0; } .mail_ .how_ a, .mail_ .hint a { color: var(--accentInk); text-decoration: underline; } .mail_ .pair_ { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 10px; margin: 0; } .mail_ .items { max-height: none; } .mail_ div.item b { overflow-wrap: anywhere; }
 /* A tool that floats: a frame around a page of its own */
 .hung_ { flex-direction: column; padding: 0 7px 7px; background: var(--surface); } .hung_ .bar { flex: none; border: 0; } .hung_ .hole { flex: 1; min-height: 0; border-radius: 14px; }
+/* The settings: their pages on the left, and the one that is open beside them */
+.prefs_ { flex: 1; min-width: 0; display: flex; background: var(--surface); color: var(--ink); }
+.prefs_ > .screen { flex: 1; min-width: 0; }
+.prefs_ > nav { flex: none; width: 212px; padding: 34px 12px 20px 16px; overflow-y: auto; border-right: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); }
+.prefs_ > nav h2 { margin: 0 12px 12px; font-size: 15px; font-weight: 600; color: var(--ink2); }
+.prefs_ > nav button { position: relative; display: block; width: 100%; min-height: 42px; padding: 0 12px; border-radius: 10px; font-size: 15px; font-weight: 600; text-align: left; }
+.prefs_ > nav button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); } .prefs_ > nav button.on { background: var(--fill); color: #fff; }
+.prefs_ > nav .dot { top: 17px; right: 12px; }
+.door_ { width: 100%; text-align: left; } .door_:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); } .door_ > svg:last-child { color: var(--ink2); }
+@media (max-width: 860px) { .prefs_ { flex-direction: column; } .prefs_ > nav { display: flex; width: auto; padding: 10px 12px; gap: 2px; overflow-x: auto; border-right: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); } .prefs_ > nav h2 { display: none; } .prefs_ > nav button { flex: none; width: auto; } .prefs_ > nav .dot { top: 6px; right: 4px; } }

@@ -97,7 +97,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
       {s.at === 'old' && (
         <>
           <h2 tabIndex={-1}>Welcome back</h2>
-          <p class="lead">Paste the address of your database. On your other computer it is under the three dots, Sync, Add a computer.</p>
+          <p class="lead">Paste the address of your database. On your other computer it is in Settings, Sync and backup, Sync, Add a computer.</p>
           <AddressForm how="syncLook" back={from === 'old' ? away : () => go({ at: 'why' })} done={(x) => found(x, true)} />
         </>
       )}
@@ -188,7 +188,7 @@ function Connected({ s, safe, close, say }: { s: SyncView; /** There are passwor
       {head('Add a computer', 'Everything you have here will be there too.')}
       <ol class="steps_">
         <li><span>Install Dockyard on the other computer, and open it.</span></li>
-        <li><span>On its first screen click <b>I already use Dockyard</b>. If it is in use already, open the three dots, then Sync, and click <b>I have one already</b>.</span></li>
+        <li><span>On its first screen click <b>I already use Dockyard</b>. If it is in use already, open Settings under the three dots, then Sync and backup, then Sync, and click <b>I have one already</b>.</span></li>
         <li><span>Paste the address of your database.</span><button class="calm" onClick={() => void act('syncCopyAddress').then(() => say({ text: 'Address copied', detail: 'It leaves the clipboard after a minute' }))}>Copy the address</button></li>
         <li><span>Type your password.</span></li>
       </ol>

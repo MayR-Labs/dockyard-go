@@ -35,7 +35,7 @@ function Within({ v, a, close, say, sync, then }: Within) {
 const Stuck = ({ newer, close }: { newer: boolean; close: () => void }) => (
   <>
     <h2 tabIndex={-1} data-first>{newer ? 'Update Dockyard to see them' : 'The file of your passwords can’t be read'}</h2>
-    <p class="lead">{newer ? 'Your passwords were written by a newer Dockyard than this one. They are untouched. Update it with dockyard update in a terminal.' : 'It is kept as it is in Dockyard’s folder, and nothing is written over it. If you have a backup, bring it back under the three dots, Backup.'}</p>
+    <p class="lead">{newer ? 'Your passwords were written by a newer Dockyard than this one. They are untouched. Update it with dockyard update in a terminal.' : 'It is kept as it is in Dockyard’s folder, and nothing is written over it. If you have a backup, bring it back in Settings, Sync and backup.'}</p>
     <div class="row end"><button class="main" onClick={close}>Close</button></div>
   </>
 );

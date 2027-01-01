@@ -411,7 +411,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- to read later ----------
     readLater(id: string) {
-      if (s().off.includes('later')) return w.tell('toast', { text: 'Read later: turned off', detail: 'Turn it on again under the three dots, Top bar and tools' });
+      if (s().off.includes('later')) return w.tell('toast', { text: 'Read later: turned off', detail: 'Turn it on again in Settings, Look, Top bar and tools' });
       const at = own(id);
       const x = page(id);
       if (x && !x.failed) to.reads.add(w, at.workspace, x.contents.getURL(), x.contents.getTitle());

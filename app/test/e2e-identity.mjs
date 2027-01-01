@@ -2,7 +2,7 @@
 // (it looks at the logins from inside, and the finished app lets no debugger in)
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { add, apps, at, begin, click, deep, finish, isUi, Line, saved, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { add, apps, at, begin, click, deep, finish, isUi, Line, prefs, saved, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 if (!process.argv[3]) {
   console.log('This is the finished app, so this was skipped\nAll good');
@@ -78,8 +78,7 @@ await step('a new app is signed in already, and the same page twice asks for ano
 });
 await step('an identity gets a picture, and a workspace an identity', async () => {
   await act('openApp', 'appapp01');
-  await click('More');
-  await click('Identities');
+  await prefs('Profiles', 'Identities');
   await until(() => ui.run(`Boolean(document.querySelector('#new-identity'))`), 'the identities');
   await click('Change Client');
   await click('Draw a face');
@@ -93,6 +92,7 @@ await step('an identity gets a picture, and a workspace an identity', async () =
   await click('Create');
   const s = await saved((x) => x.profiles[0].identities.length === 3 && x, 'another one');
   await ui.key('Escape', 'Escape', 27);
+  await click('Close Profiles');
   const studio = s.profiles[0].identities[2].id;
   await act('workspaceAs', 'spacetwo2', studio);
   await act('openWorkspace', 'spacetwo2');

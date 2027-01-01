@@ -120,7 +120,8 @@ export const use = (l) => { ui = l; };
 /** Presses a button as a hand does. A click that is made in code comes through even where a real one is swallowed */
 export const press = async (name) => {
   const [x, y] = await ui.run(`(async () => {
-    const all = [...document.querySelectorAll('button')];
+    // What is in front comes first: a screen behind a panel may have a button of the same name
+    const all = [...document.querySelectorAll('button')].sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')));
     // What is only drawn, such as the first letter in a round picture, isn't part of the name
     const said = (x) => { const y = x.cloneNode(true); for (const e of y.querySelectorAll('[aria-hidden=true]')) e.remove(); return y.textContent; };
     const b = all.find((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].some((y) => y.trim().startsWith(${JSON.stringify(name)})));
@@ -145,6 +146,8 @@ export const click = async (name) => {
     await wait(100);
   }
 };
+/** To a page of the settings, and to something on it */
+export const prefs = async (page, what) => { await click('More'); await click('Settings of Dockyard'); await until(() => ui.run(`Boolean(document.querySelector('.prefs_ nav'))`), 'the settings'); await ui.run(`[...document.querySelectorAll('.prefs_ nav button')].find((b) => b.textContent === ${JSON.stringify(page)}).click()`); if (what) await click(what); };
 export const text = () => ui.run('document.body.innerText');
 /** Chooses a file, as a person does in the window of the system */
 export const give = async (field, name, file) => {

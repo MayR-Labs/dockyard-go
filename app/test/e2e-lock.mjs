@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { begin, click, deep, finish, home, isUi, Line, saved, site, small, start, state, step, stop, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
+import { begin, click, deep, finish, home, isUi, Line, prefs, saved, site, small, start, state, step, stop, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 if (!process.argv[3]) {
   console.log('This is the finished app, so this was skipped\nAll good');
@@ -71,8 +71,7 @@ await step('its password opens it, the next one comes after a week, and what goe
 });
 let key;
 await step('a PIN goes on, and its key is shown once', async () => {
-  await click('More');
-  await click('Put a lock on this profile');
+  await prefs('Profiles', 'Lock');
   await fill('#l-one', '4821');
   await fill('#l-two', '4821');
   await ui.shot('lock-make');

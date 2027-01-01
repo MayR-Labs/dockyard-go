@@ -1,6 +1,6 @@
 // Profiles, the person they belong to, and the passwords as a screen: node test/e2e-people.mjs <Electron itself> dist
 import assert from 'node:assert/strict';
-import { begin, click, finish, isUi, Line, site, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { begin, click, finish, isUi, Line, prefs, site, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 begin(usual(one, two));
@@ -81,7 +81,7 @@ await step('one is made, with a face, a colour, apps and a lock', async () => {
   assert.equal(p.look.color, 'plum');
   assert.equal(p.workspaces[0].name, 'Clients');
   assert.deepEqual(p.workspaces[0].apps.map((a) => a.url)[1], one.url);
-  assert.ok(state().locks[p.id]);
+  await until(async () => state().locks[p.id], 'its lock');
   await says('recovery key');
   await ui.shot('people-new-7');
   await until(async () => (await uis()).length === 2, 'its window');
@@ -103,19 +103,24 @@ await step('the profiles are looked after on a screen', async () => {
   await until(async () => state().profiles[1].name === 'Atelier', 'the new name');
 });
 await step('what belongs to the person is on one of its own', async () => {
-  await click('You and your connections');
+  await click('More');
+  await wait(300);
+  await ui.shot('people-menu');
+  await ui.key('Escape', 'Escape', 27);
+  for (const page of ['Look', 'Apps', 'Browser', 'Sync and backup', 'Help and updates']) { await prefs(page); await wait(150); assert.ok(await fits(), page); await ui.shot(`people-prefs-${page.split(' ')[0].toLowerCase()}`); }
+  await prefs('You');
   await says('Hello, Ada');
   await wait(400);
   await ui.shot('people-you');
   await write('my-name', 'Grace');
   await ui.key('Enter', 'Enter', 13);
   await until(async () => state().me.name === 'Grace', 'the name');
-  await click('Connect: Database');
+  await prefs('Sync and backup', 'Connect: Sync');
   await until(() => ui.run(`Boolean(document.querySelector('.panel.sync'))`), 'the sync');
   await ui.run(`document.querySelector('.panel.sync').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 });
 await step('the passwords are a screen, which stays in the bar until it is closed', async () => {
-  await click('Set up: Passwords');
+  await prefs('You', 'Set up: Passwords');
   await says('Keep your passwords here');
   await wait(300);
   await ui.shot('people-pass');

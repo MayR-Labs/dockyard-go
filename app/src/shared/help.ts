@@ -77,7 +77,7 @@ export const HOWTOS: readonly HowTo[] = [
   { q: 'Keep an app awake, or let it sleep sooner', steps: ['Right-click the app and choose its settings.', 'Under “Sleep when out of view for”, choose a time, or “Never”.', 'An app that sleeps can’t notify you, so leave chat, email and calendars awake.'] },
   { q: 'Have everything on another computer', steps: ['Open Sync, and follow the guide to a free database of your own.', 'Choose a password, and keep the recovery key somewhere safe. Nobody can help you without them.', 'On the other computer, open Sync and connect to the same database.', 'Sign in to your sites there once. Logins don’t travel with sync.'], go: ['Open Sync', 'sync'] },
   { q: 'Move once, without sync', steps: ['Open Backup, choose a password, and save the file.', 'Bring the file to the other computer, open Backup there, and choose “Bring one back”.'], go: ['Open Backup', 'backup'] },
-  { q: 'Choose what is in the bar at the top', steps: ['Right-click the bar, or open “Top bar and tools” under the three dots.', 'Put tools in, take them out, and drag them into your order.', 'You can turn a tool off there too. Then it is nowhere, until you turn it on again.'], go: ['Arrange the bar', 'bar'] },
+  { q: 'Choose what is in the bar at the top', steps: ['Right-click the bar, or open Settings under the three dots, then Look, then “Top bar and tools”.', 'Put tools in, take them out, and drag them into your order.', 'You can turn a tool off there too. Then it is nowhere, until you turn it on again.'], go: ['Arrange the bar', 'bar'] },
 ];
 
 export const ASKED: readonly { q: string; a: string }[] = [

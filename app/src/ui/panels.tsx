@@ -8,7 +8,7 @@ import { act, ago, ArtField, Choice, full, Icon, type Item, Keys, keysFor, Menu,
 
 type Close = { close: () => void };
 
-export function Profiles({ v, close, manage, you }: { v: View; manage: () => void; you: () => void } & Close) {
+export function Profiles({ v, close, manage, settings }: { v: View; manage: () => void; settings: () => void } & Close) {
   const line = (p: ProfileLine) => (
     <div key={p.id}>
       <div class="profile" style={{ background: p.paint, color: p.on }}>
@@ -27,7 +27,7 @@ export function Profiles({ v, close, manage, you }: { v: View; manage: () => voi
       <div style={{ marginTop: '14px' }}>{v.profiles.map(line)}</div>
       <button class="main wide_" onClick={() => { close(); void act('newProfile'); }}>New profile</button>
       <button class="calm soft_ lock_" onClick={manage}><Icon name="edit" />Manage profiles</button>
-      <button class="calm soft_ lock_" onClick={you}><Icon name="info" />You and your connections</button>
+      <button class="calm soft_ lock_" onClick={settings}><Icon name="tune" />Settings of Dockyard</button>
     </Panel>
   );
 }

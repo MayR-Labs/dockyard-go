@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import http from 'node:http';
-import { at, begin, click, deep, finish, home, isUi, Line, saved, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, click, deep, finish, home, isUi, Line, prefs, saved, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 import { pack } from '../src/main/dangerlist.ts';
 
 if (!process.argv[3]) {
@@ -135,8 +135,7 @@ await step('a locked profile opens its link once it is unlocked', async () => {
 });
 await step('the settings: what was chosen can be forgotten, and “Open in browser” goes to the other one', async () => {
   use(await windowOf('Personal'));
-  await click('More');
-  await click('Default browser');
+  await prefs('Browser', 'Default browser');
   await until(async () => (await text()).includes('Dockyard is your default browser'), 'how it is');
   assert.match(await text(), /2 sites and pages/);
   assert.match(await text(), /Studio, Shop/);
@@ -146,9 +145,8 @@ await step('the settings: what was chosen can be forgotten, and “Open in brows
   await saved((x) => !Object.keys(x.links.sites).length, 'it is gone');
   await until(() => ui.run(`document.activeElement === document.body`), 'the button is gone, and the keyboard with it');
   await ui.key('Escape', 'Escape', 27);
-  await until(() => ui.run(`!document.querySelector('.panel')`), 'Escape closes it all the same');
-  await click('More');
-  await click('Default browser');
+  await until(() => ui.run(`!document.querySelector('.panel:not(.flat_)')`), 'Escape closes it all the same');
+  await prefs('Browser', 'Default browser');
   await until(() => ui.run(`Boolean(document.querySelector('#other-browser'))`), 'the settings again');
   await ui.run(`(() => { const x = document.querySelector('#other-browser'); x.value = '/Lion.app'; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await saved((x) => x.links.other === '/Lion.app', 'the other browser');

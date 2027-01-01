@@ -1,6 +1,6 @@
 // The plain timer, how Home looks, its holidays, and the page about Dockyard: node test/e2e-around.mjs <the program>
 import assert from 'node:assert/strict';
-import { begin, click, finish, isUi, Line, saved, site, start, step, stop, text, ui, until, use, usual, wait } from './drive.mjs';
+import { begin, click, finish, isUi, Line, prefs, saved, site, start, step, stop, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 begin(usual(one, two));
@@ -158,8 +158,7 @@ await step('every holiday can be seen first, and all of them chosen', async () =
   await ui.key('Escape', 'Escape', 27);
 });
 await step('the page about Dockyard says what it does and how, and opens what it speaks of', async () => {
-  await click('More');
-  await click('About Dockyard and MLabs');
+  await prefs('Help and updates', 'About Dockyard and MLabs');
   await until(() => ui.run(`document.querySelectorAll('.about .can_').length > 25`), 'what it does');
   assert.equal(await ui.run(`document.querySelector('.about').scrollTop`), 0, 'it begins at the top');
   await ui.shot('about');

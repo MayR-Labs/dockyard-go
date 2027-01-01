@@ -1,6 +1,6 @@
 // The first steps of somebody new: node test/e2e-first.mjs <the program>
 import assert from 'node:assert/strict';
-import { click, finish, isUi, Line, saved, start, state, step, stop, text, ui, until, use, wait } from './drive.mjs';
+import { click, finish, isUi, Line, prefs, saved, start, state, step, stop, text, ui, until, use, wait } from './drive.mjs';
 
 await start();
 use(await Line.to(isUi));
@@ -94,9 +94,10 @@ await step('a tool that was put away is nowhere, and comes back', async () => {
   const names = () => ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).join()`);
   assert.ok(!(await names()).includes('Games') && (await names()).includes('Notes'), await names());
   await click('More');
-  await until(() => ui.run(`Boolean(document.querySelector('.panel .hit'))`), 'the menu');
+  await until(() => ui.run(`Boolean(document.querySelector('.panel .kits'))`), 'the menu');
   assert.ok(!(await ui.run(`document.querySelector('.panel').innerText`)).includes('Games'));
-  await click('Top bar and tools');
+  await ui.key('Escape', 'Escape', 27);
+  await prefs('Look', 'Top bar and tools');
   await click('Games');
   await saved((s) => s.off.length === 0, 'the games again');
   await until(async () => (await names()).includes('Games'), 'its button');
