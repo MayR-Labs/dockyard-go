@@ -12,6 +12,7 @@ import { Fresh } from './fresh.ts';
 import { dayNumber, hereToday, idles, tidied } from '../shared/bar.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { hostOf, placeIn, sameSite } from '../shared/web.ts';
+import { PHASES, type Rules } from '../shared/timer.ts';
 import { Icons } from './icons.ts';
 import { Online } from './online.ts';
 import { Rooms } from './pdf.ts';
@@ -33,7 +34,10 @@ import type { Store } from './store.ts';
 import { Sync } from './sync/engine.ts';
 import { Tabs } from './tabs.ts';
 import { Counter } from './count.ts';
+import { Bell } from './bell.ts';
+import { Startup } from './startup.ts';
 import { Timer } from './timer.ts';
+import { Tray } from './tray.ts';
 import { Weekly } from './weekly.ts';
 import { ProfileWindow } from './window.ts';
 
@@ -52,6 +56,9 @@ export class Dockyard {
   readonly rooms: Rooms;
   readonly timer: Timer;
   readonly counter: Counter;
+  readonly tray = new Tray(this);
+  readonly startup = new Startup();
+  readonly #bell = new Bell();
   readonly shots = new Shots();
   readonly dev = new Dev(() => this.changed());
   readonly sync: Sync;
@@ -142,6 +149,7 @@ export class Dockyard {
       this.#drawing = null;
       if (this.quitting) return;
       for (const w of this.windows.values()) w.draw();
+      this.tray.draw();
       this.#count();
     });
   }
@@ -178,7 +186,7 @@ export class Dockyard {
     this.notes = this.notes.filter((n) => after.has(n.app) || this.tabs.has(n.app));
     const gone = [...this.windows].filter(([id]) => !m.profileOf(next, id));
     // Another window comes first: without any, Dockyard would end on Windows and Linux
-    if (gone.length === this.windows.size) {
+    if (gone.length && gone.length === this.windows.size) {
       const first = next.profiles[0]!;
       first.bounds ??= gone[0]?.[1].win.getNormalBounds();
       this.openProfile(first.id);
@@ -189,7 +197,8 @@ export class Dockyard {
       this.shots.forget(id);
       w.win.destroy();
     }
-    next.windows = [...this.windows.keys()];
+    if (this.windows.size) next.windows = [...this.windows.keys()];
+    for (const id of this.#behind) if (!m.profileOf(next, id)) this.#behind.delete(id);
     for (const [id, w] of this.windows) {
       this.wakeShown(id);
       w.fresh();
@@ -223,6 +232,8 @@ export class Dockyard {
     }
     const w = new ProfileWindow(this, id);
     this.windows.set(id, w);
+    this.#behind.delete(id);
+    for (const a of m.appsOf(profile)) { const page = this.pages.get(a.id); if (page) w.attach(page); } // it went on without a window
     this.state.windows = [...this.windows.keys()];
     this.changed(true);
     this.wakeShown(id);
@@ -239,13 +250,56 @@ export class Dockyard {
     this.shots.forget(id);
     this.windows.delete(id);
     const p = m.profileOf(this.state, id);
-    if (p) for (const a of m.appsOf(p)) { this.sleep(a.id); this.#slept.delete(a.id); }
+    const on = this.state.behind && !this.quitting && !this.restoring && this.windows.size === 0;
+    if (p) for (const a of m.appsOf(p)) { if (on && a.sleep === 0) continue; this.sleep(a.id); this.#slept.delete(a.id); }
     for (const x of this.reads.of(id)) this.sleep(x);
     this.tabs.left(id);
     this.locks.shut(id);
     // The last one is remembered, so that there is something to open next time
     if (!this.quitting && this.windows.size > 0) this.state.windows = [...this.windows.keys()];
     this.changed(true);
+    if (on && p) { this.goOn(id); this.#sayOnce(); }
+  }
+
+  /** Profiles without a window, whose apps that never sleep are awake all the same */
+  readonly #behind = new Set<string>();
+  goOn(id: string): void {
+    const p = m.profileOf(this.state, id);
+    if (!p || this.windows.has(id)) return;
+    this.#behind.add(id);
+    m.appsOf(p).filter((a) => a.sleep === 0 && !this.pages.has(a.id)).forEach((a, i) => setTimeout(() => { if (this.#behind.has(id) && this.find(a.id)?.app.sleep === 0) this.wake(a.id); }, 500 + i * 1200));
+    this.changed();
+  }
+  setBehind(on: boolean): void { this.state.behind = on; this.changed(true); }
+  #sayOnce(): void {
+    if (this.state.kit.behind || !Notification.isSupported()) return;
+    this.state.kit.behind = { said: true };
+    this.store.save();
+    const where = process.platform === 'darwin' ? 'Open it from the menu bar or the Dock.' : 'Open it from the tray, or start it again.';
+    const n = new Notification({ title: 'Dockyard goes on without a window', body: `${where} You can turn this off in Settings, Apps.`, silent: true });
+    n.on('click', () => this.again());
+    n.show();
+  }
+  /** The window that somebody was at, or the one from before */
+  again(): void {
+    const w = this.front();
+    if (w) w.show();
+    else this.openProfile(this.state.windows[0] ?? this.state.profiles[0]!.id);
+  }
+
+  /** It rings in the window, or without one. A locked window hears nothing */
+  ring(how: Rules): void {
+    const w = this.front();
+    if (w && !this.locks.is(w.profile)) w.tell('ring', how);
+    else this.#bell.ring(how);
+  }
+  /** What makes a sound next */
+  nextRing(): { name: string; at: number } | null {
+    const [c, t] = [this.counter.view, this.timer.view];
+    return [
+      ...(c?.ends ? [{ name: c.name || 'Timer', at: c.ends }] : []),
+      ...(t?.ends ? [{ name: PHASES[t.phase], at: t.ends }] : []),
+    ].sort((a, b) => a.at - b.at)[0] ?? null;
   }
 
   front(): ProfileWindow | undefined {
@@ -262,13 +316,13 @@ export class Dockyard {
     if (this.restoring) return;
     const at = this.find(id);
     const w = this.windowOf(id);
-    if (!at || !w) return;
+    if (!at || (!w && !this.#behind.has(at.profile.id))) return;
     const there = this.pages.get(id);
     if (there) return there;
     this.#slept.delete(id);
     const page = new Page(this, at.app, this.placeOf(at.app), given);
     this.pages.set(id, page);
-    w.attach(page);
+    w?.attach(page);
     this.changed();
     return page;
   }
@@ -610,6 +664,7 @@ export class Dockyard {
       next.tabs = old.tabs;
       next.places = m.readPlaces(old.places, next.profiles);
       next.links = old.links;
+      next.behind = old.behind;
       this.store.replace(next);
       this.tabs.tidy();
       this.locks.tidy();
@@ -622,6 +677,7 @@ export class Dockyard {
     // The new windows come first: without any, Dockyard would end on Windows and Linux
     const before = [...this.windows];
     this.windows.clear();
+    this.#behind.clear();
     for (const id of [...next.windows]) this.openProfile(id);
     for (const [id, w] of before) {
       this.shots.forget(id);
@@ -664,7 +720,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

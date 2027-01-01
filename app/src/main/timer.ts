@@ -107,8 +107,7 @@ export class Timer {
     if (rules.auto) this.start();
     else this.#still();
     const next = this.run;
-    const front = this.#to.front();
-    front?.tell('ring', rules);
+    this.#to.ring(rules);
     this.#shown?.close();
     if (!Notification.isSupported()) return;
     this.#shown = new Notification({
@@ -117,9 +116,8 @@ export class Timer {
       silent: true, // it rings by itself
     });
     this.#shown.on('click', () => {
-      const w = this.#to.front();
-      w?.show();
-      w?.tell('command', 'timer');
+      this.#to.again();
+      this.#to.front()?.tell('command', 'timer');
     });
     this.#shown.show();
   }

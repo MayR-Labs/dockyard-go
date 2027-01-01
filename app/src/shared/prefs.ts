@@ -32,6 +32,8 @@ export const SETTINGS = {
   idle: one('apps', 'Sleep apps not in view', 'memory ram now'),
   each: one('apps', 'When each app sleeps and notifies', 'never minutes notifications mute badge off sleep'),
   dnd: one('apps', 'Do not disturb', 'notifications quiet mute silence focus'),
+  behind: one('apps', 'Keep running when the last window is closed', 'background tray menu bar close quit alarm reminder'),
+  startup: one('apps', 'Start with the computer', 'login autostart boot launch open background'),
   dev: one('apps', 'Developer mode', 'inspect devtools console screen sizes'),
   links: one('browser', 'Links in your apps open', 'tab browser external outside', 'tabs'),
   days: one('browser', 'Close tabs that nobody looks at', 'days week never old', 'tabs'),

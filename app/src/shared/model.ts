@@ -180,6 +180,8 @@ export interface Saved extends Shop, Money {
   browse: Browse;
   /** An app that sleeps wakes as soon as somebody turns to it, on this computer. Otherwise it says that it sleeps, with a button */
   wakes: boolean;
+  /** Without a window, Dockyard goes on, and so do the apps that never sleep. On this computer */
+  behind: boolean;
   /** The small windows that go away when somebody goes on elsewhere. The others stay over the apps */
   passing: FloatId[];
   /** The page that each app was at last, by the id of the app. An app opens there again. It belongs to this computer, and no other hears of it */
@@ -255,7 +257,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, here: [], games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], contacts: [], ...emptyShop(), ...noMoney(), mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, wakes: false, places: {}, passing: [], links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, here: [], games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], contacts: [], ...emptyShop(), ...noMoney(), mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, wakes: false, behind: false, places: {}, passing: [], links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
 }
 
 // ---------- finding things ----------
@@ -526,7 +528,7 @@ export function readState(raw: unknown): Saved {
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
   const resting = Object.fromEntries(Object.entries(rec(from.resting)).filter((e): e is [string, number] => /^[a-z0-9]{6,32}$/.test(e[0]) && num(e[1], 0) > 0 && !used.has(e[0]) && !trash.includes(e[0])));
   const kit = Object.fromEntries(Object.entries(rec(from.kit)).filter(([k, x]) => /^[a-z]{2,12}$/.test(k) && small(x)).slice(0, 40));
-  return { version: 1, here: list(from.here).filter(isDayNumber).slice(-20), kit, signs: readSigns(from.signs), ...readShop(from), ...readMoney(from), contacts: readContacts(from.contacts), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), wakes: bool(from.wakes, false), places: readPlaces(from.places, profiles), passing: [...new Set(list(from.passing))].filter(isFloat), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
+  return { version: 1, here: list(from.here).filter(isDayNumber).slice(-20), kit, signs: readSigns(from.signs), ...readShop(from), ...readMoney(from), contacts: readContacts(from.contacts), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), behind: bool(from.behind, false), wakes: bool(from.wakes, false), places: readPlaces(from.places, profiles), passing: [...new Set(list(from.passing))].filter(isFloat), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
 }
 
 /** Only of apps that are there, and only what can be opened */

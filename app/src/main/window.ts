@@ -120,8 +120,9 @@ export class ProfileWindow {
 
   /** The keyboard is in the window's own page or in that of an app, so the keys that are held are heard in each */
   listen(wc: WebContents): void {
-    wc.on('before-input-event', (_, x) => this.#holding.press(x));
-    wc.on('focus', () => this.floats.heard(wc));
+    // An app may go on after this window, and come into another one
+    wc.on('before-input-event', (_, x) => { if (!this.win.isDestroyed()) this.#holding.press(x); });
+    wc.on('focus', () => { if (!this.win.isDestroyed()) this.floats.heard(wc); });
   }
 
   attach(page: Page): void {

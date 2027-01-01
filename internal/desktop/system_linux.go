@@ -68,7 +68,7 @@ func tellDesktop(entry string) {
 func desktopEntry(program string) string {
 	// A program in quotes, where a few signs need a \ and that needs another
 	quoted := `"` + strings.NewReplacer(`\`, `\\\\`, `"`, `\\"`, "`", "\\\\`", `$`, `\\$`, `%`, `%%`).Replace(program) + `"`
-	return "[Desktop Entry]\nType=Application\nName=" + Name + "\nComment=Your web apps in one window\nExec=" + quoted + " %U\nIcon=dockyard\nTerminal=false\nCategories=Network;WebBrowser;Office;\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=Dockyard\n"
+	return "[Desktop Entry]\nType=Application\nName=" + Name + "\nComment=Your web apps in one window\nExec=" + quoted + " %U\nIcon=dockyard\nTerminal=false\nCategories=Network;WebBrowser;Office;\nMimeType=x-scheme-handler/http;x-scheme-handler/https;\nStartupWMClass=Dockyard\nActions=quit;\n\n[Desktop Action quit]\nName=Quit Dockyard\nExec=" + quoted + " --quit\n"
 }
 
 func unregister() error {
@@ -80,7 +80,12 @@ func unregister() error {
 	if err != nil {
 		return err
 	}
-	for _, f := range []string{entry, icon, profileFile(at[0])} {
+	old := []string{entry, icon, profileFile(at[0])}
+	// What Dockyard writes itself when somebody wants it to start with the computer
+	if dir, err := os.UserConfigDir(); err == nil {
+		old = append(old, filepath.Join(dir, "autostart", "dockyard.desktop"))
+	}
+	for _, f := range old {
 		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}

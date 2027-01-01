@@ -315,6 +315,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- sleep ----------
     wake: (id: string) => void to.wake(own(id).app.id),
     sleep: (id: string) => to.doze(own(id).app.id),
+    /** Without a window it goes on, and with the computer it starts */
+    goOn: (on: boolean) => to.setBehind(on === true),
+    startup(on: boolean) {
+      if (!to.startup.set(on === true)) w.tell('toast', { text: 'The system didn’t allow it', detail: process.platform === 'darwin' ? 'Look in System Settings, General, Login Items' : 'Nothing was changed' });
+      to.changed();
+    },
     /** Whether an app that sleeps wakes as soon as somebody turns to it */
     wakes(on: boolean) {
       s().wakes = on === true;

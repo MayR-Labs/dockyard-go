@@ -172,6 +172,16 @@ func remover(k registry.Key) (string, error) {
 	return `"` + self + `" remove`, err
 }
 
+// unregisterStartup takes Dockyard off the programs that start with the computer.
+// Electron puts it there under the id of the app, when somebody asks for it
+func unregisterStartup() error {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
+	if err != nil {
+		return gone(err)
+	}
+	return errors.Join(gone(k.DeleteValue("ng.mlabs.dockyard")), k.Close())
+}
+
 func unregister() error {
 	link, err := shortcut()
 	if err != nil {
@@ -180,7 +190,7 @@ func unregister() error {
 	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return errors.Join(unregisterBrowser(), gone(registry.DeleteKey(registry.CURRENT_USER, listEntry)))
+	return errors.Join(unregisterBrowser(), unregisterStartup(), gone(registry.DeleteKey(registry.CURRENT_USER, listEntry)))
 }
 
 // Running tells whether Dockyard is open: Windows lets nobody write to a program

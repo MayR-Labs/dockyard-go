@@ -35,6 +35,8 @@ draw "$PWD/docs/assets/logo.svg" "$work/16.png" 16 "$work/32.png" 32 "$work/48.p
 cp "$work/256.png" app/assets/icon.png
 echo '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13" fill="#ffd91c" stroke="#1a1d1f" stroke-width="3"/></svg>' > "$work/badge.svg"
 draw "$work/badge.svg" "$PWD/app/assets/badge.png" 32
+# For the menu bar of a Mac, which looks only at the shape
+draw "$PWD/docs/assets/mark.svg" "$PWD/app/assets/trayTemplate.png" 18 "$PWD/app/assets/trayTemplate@2x.png" 36
 
 # An ICO is a list of pictures with a few bytes about each
 python3 -I - "$work" internal/desktop/icon.ico <<'PY'

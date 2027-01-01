@@ -115,6 +115,9 @@ export interface View {
   browse: Browse;
   /** An app that sleeps wakes as soon as somebody turns to it */
   wakes: boolean;
+  /** It goes on without a window, and starts with the computer. `able`: this one can */
+  behind: boolean;
+  startup: { on: boolean; able: boolean };
   /** Dockyard as the browser of the computer */
   links: LinksView;
   /** A link of another app, while nobody has said where it opens */
