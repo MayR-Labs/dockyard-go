@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2027-01-01
+
 ### Added
 
 - **Settings**, on a screen of their own with a page for each kind: you, profiles, look, apps, browser, sync and backup, help and updates. They are under the three dots, in the menu of your profile and in `⌘K`. [Settings](docs/profiles.md#settings).
