@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2027-01-01
+
+### Fixed
+
+- **Dockyard no longer gets stuck when it opens with several windows**, such as after an update. On a Mac, two windows could take the front from each other without end: they flashed, and nothing could be clicked until Dockyard was forced to quit.
+
 ## [0.17.0] - 2027-01-01
 
 ### Added

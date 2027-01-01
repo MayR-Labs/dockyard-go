@@ -75,7 +75,9 @@ export class ProfileWindow {
     this.win.on('focus', () => {
       void to.browsers.look();
       this.lastFocus = Date.now();
-      this.#focusRight();
+      // On a Mac, the keyboard for a page brings its window to the front too. If another window of ours came there
+      // meanwhile, the two would take it from each other for ever, such as when both open at the start
+      this.focusPage();
       to.sync.looked();
     });
     this.win.on('blur', () => { this.#holding.end(); setTimeout(() => to.sync.left(), 200); }); // another window of ours may have it by then
