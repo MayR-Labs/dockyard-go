@@ -153,7 +153,7 @@ await step('the bar at the top is arranged, and tasks open from it', async () =>
   await pins((p) => p.endsWith('theme shot'), 'with screenshots');
   await click('Move Notes to the left');
   await pins((p) => p.startsWith('timer count jots tasks'), 'another order');
-  assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 4).join()`), 'Pomodoro,Timer,Notes,Tasks');
+  assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 3).join()`), 'Clock,Notes,Tasks');
   await ui.shot('bar');
   await click('Back to how it was at first');
   await pins((p) => p === 'timer count tasks jots later typing games notifications layout theme', 'as at first');
@@ -165,12 +165,17 @@ await step('a round runs, rings, is written down, and focus mode hides an app', 
   await ui.run(`dockyard.act('openWorkspace', ${JSON.stringify(state().profiles[0].workspaces[0].id)}).then(() => dockyard.act('openApp', ${JSON.stringify(first.id)}))`);
   await ui.run(`dockyard.act('changeApp', ${JSON.stringify(first.id)}, { away: true, sleep: 0 })`); // out of sight for longer than it would stay awake
   await ui.run(`window.rang = 0; dockyard.onRing(() => { window.rang++; }); dockyard.act('rules', { work: 20, short: 1, rounds: 2, sound: 'none' })`); // twenty minutes are 8 seconds here, enough for a busy computer to see them
+  const main = ui;
+  await click('Clock');
+  use(await small('clock'));
   await click('Pomodoro');
-  await until(() => ui.run(`Boolean(document.querySelector('.dial'))`), 'the panel');
+  await until(() => ui.run(`Boolean(document.querySelector('.dial'))`), 'its dial');
   await click('Start');
-  await until(() => ui.run(`/^(20|19):/.test(document.querySelector('.pill')?.textContent ?? '')`), 'the time in the frame');
+  await until(() => main.run(`/^(20|19):/.test(document.querySelector('.pill')?.textContent ?? '')`), 'the time in the frame');
   await ui.shot('timer');
   await ui.key('Escape', 'Escape', 27);
+  await sunk('clock');
+  use(main);
   await until(async () => (await text()).includes('can wait') && !(await ui.run(`Boolean(document.querySelector('.app[aria-label*="first"]'))`)), 'the app out of sight');
   await ui.shot('focus');
   await until(() => ui.run('window.rang === 1'), 'the end of the round');

@@ -796,6 +796,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       else if (what === 'more') to.counter.more(Number(ms));
       else if (what === 'toggle' || what === 'again' || what === 'stop') to.counter[what]();
     },
+    watch: (what: unknown) => to.clock.watch(what),
+    alarm: (how: unknown, what: unknown) => to.clock.alarm(how, what),
     focus: (on: boolean) => to.timer.focus(Boolean(on)),
 
     // ---------- games ----------
@@ -911,11 +913,15 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- the rest ----------
     tool(id: string, on: boolean) {
       if (!m.isTool(id)) return;
+      const had = m.offOf(s().off);
       s().off = on ? s().off.filter((x) => x !== id) : [...new Set([...s().off, id])];
+      // The clock is there again with its parts, and a part brings the clock with it
+      if (on && id === 'clock' && m.offOf(s().off).includes('clock')) s().off = s().off.filter((x) => x !== 'timer' && x !== 'count');
+      if (on && (id === 'timer' || id === 'count')) s().off = [...new Set([...s().off.filter((x) => x !== 'clock'), ...had.filter((x) => x !== id && x !== 'clock' && (x === 'timer' || x === 'count'))])];
       if (id === 'ads') to.ads.apply();
       if (id === 'tabs' && !on) to.tabs.end();
-      if (id === 'count' && !on) to.counter.stop();
-      if (id === 'timer' && !on) { to.timer.stop(); to.timer.focus(false); }
+      if ((id === 'count' || id === 'clock') && !on) to.counter.stop();
+      if ((id === 'timer' || id === 'clock') && !on) { to.timer.stop(); to.timer.focus(false); }
       to.changed(true);
     },
     welcomed() {

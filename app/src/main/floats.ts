@@ -5,6 +5,7 @@
 import path from 'node:path';
 import { type WebContents, WebContentsView } from 'electron';
 import { type Afloat, type FloatId, type FloatView, isFloat, spotOf, type Wish } from '../shared/float.ts';
+import { isPart } from '../shared/clocktool.ts';
 import { GAMES, type GameId } from '../shared/games/index.ts';
 import * as m from '../shared/model.ts';
 import type { Toast, View } from '../shared/view.ts';
@@ -37,12 +38,12 @@ export class Floats {
   get front(): FloatId | null { return this.#front; }
   owns(wc: WebContents): boolean { return this.#of(wc) !== undefined; }
   #of(wc: WebContents): One | undefined { return [...this.#all.values()].find((o) => o.number === wc.id) ?? this.#going.get(wc.id); }
-  view(): Afloat[] { return [...this.#all.values()].map((o) => ({ id: o.id, workspace: o.id === 'jots' ? o.wish.workspace : null, game: o.wish.game })); }
+  view(): Afloat[] { return [...this.#all.values()].map((o) => ({ id: o.id, workspace: o.id === 'jots' ? o.wish.workspace : null, game: o.wish.game, part: o.wish.part })); }
 
   open(id: unknown, raw: Wish = {}): void {
     if (!isFloat(id)) return;
     const p = m.profileOf(this.#to.state, this.#w.profile)!;
-    const wish: Required<Wish> = { workspace: p.workspaces.some((x) => x.id === raw.workspace) ? raw.workspace! : m.workspaceOf(p).id, first: text(raw.first, 40), game: gameOf(raw.game), app: text(raw.app, 60) };
+    const wish: Required<Wish> = { workspace: p.workspaces.some((x) => x.id === raw.workspace) ? raw.workspace! : m.workspaceOf(p).id, first: text(raw.first, 40), game: gameOf(raw.game), part: isPart(raw.part) ? raw.part : null, app: text(raw.app, 60) };
     let o = this.#all.get(id);
     if (o) { o.wish = wish; o.n++; }
     else {
@@ -134,6 +135,7 @@ export class Floats {
       const was = o.sent ? (JSON.parse(o.sent) as FloatView) : null;
       const x: FloatView = {
         id: o.id, stays: !this.#to.state.passing.includes(o.id), mac: v.platform === 'darwin', dark: v.dark, look: v.profile.look, workspace: place ? { id: place.id, name: place.name } : null, first: o.wish.first, game: o.wish.game, n: o.n,
+        clock: o.id === 'clock' ? { part: o.wish.part, timer: v.timer, count: v.count, clock: v.clock, focusing: v.focusing, off: v.off, behind: v.behind, apps: v.workspaces.flatMap((w) => w.apps).map(({ id, name, label, color, url, icon, art, away }) => ({ id, name, label, color, url, icon, art, away })) } : null,
         // As it was when it was asked for, and not each time that page does something
         app: was?.n === o.n ? was.app : (all.find((a) => a.id === o.wish.app) ?? null),
       };
@@ -169,7 +171,8 @@ export class Floats {
       const rest = this.#to.state.passing.filter((x) => x !== o.id);
       this.#to.state.passing = args[0] === true ? rest : [...rest, o.id];
       this.#to.changed(true);
-    } else if (name === 'floatGame') { o.wish.game = gameOf(args[0]); this.#to.changed(); }
+    } else if (name === 'floatPart') { if (isPart(args[0])) { o.wish.part = args[0]; this.#to.changed(); } }
+    else if (name === 'floatGame') { o.wish.game = gameOf(args[0]); this.#to.changed(); }
     else if (name === 'floatSay') {
       const t = (args[0] ?? {}) as Toast;
       const [say, detail, file] = [text(t.text, 200), text(t.detail, 300), text(t.file, 4000)];

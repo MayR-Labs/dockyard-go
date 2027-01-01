@@ -28,7 +28,7 @@ const press = async (name) => { const p = await ui.run(`(() => { const r = ${pin
 const visible = () => deep(`electron.BaseWindow.getAllWindows().find((w) => w.getTitle().startsWith('Personal')).contentView.children.filter((v) => v.getVisible() && !v.webContents.getURL().includes('index.html')).map((v) => v.webContents.getURL())`);
 
 await step('what wasn’t used for five days fades, and after ten it left the bar', async () => {
-  await until(() => ui.run(`Boolean(document.querySelector('.pins .faded_ [aria-label^="Pomodoro"]'))`), 'a faded tool');
+  await until(() => ui.run(`Boolean(document.querySelector('.pins .faded_[aria-label^="Clock"]'))`), 'a faded tool');
   await until(async () => { await deep(`(electron.app.focus({ steal: true }), (electron.BaseWindow.getAllWindows().find((w) => w.getTitle().startsWith('Personal')).focus(), true))`); await wait(400); return !state().profiles[0].look.pins.includes('games'); }, 'the games to leave', 20_000);
   assert.ok(state().profiles[0].look.pins.includes('timer'));
   assert.ok((await text()).includes('left the top bar'));

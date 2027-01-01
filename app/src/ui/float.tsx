@@ -12,6 +12,7 @@ import { refresh } from './saved.ts';
 
 const Jots = lazy(() => import('./jots.tsx').then((x) => x.Jots));
 const Calc = lazy(() => import('./calc.tsx').then((x) => x.Calc));
+const Clock = lazy(() => import('./clocktool.tsx').then((x) => x.Clock));
 const Converter = lazy(() => import('./convert.tsx').then((x) => x.Converter));
 const Qr = lazy(() => import('./qr.tsx').then((x) => x.Qr));
 const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
@@ -41,7 +42,7 @@ function App() {
   return (
     <div class={`window ${v.mac ? 'mac' : 'other'} ${v.dark ? 'dark' : ''}`} style={vars(palette(v.look, v.dark))}>
       <Staying.Provider value={v.stays}>
-        {v.id === 'games' ? <Play v={v} /> : v.id === 'jots' ? v.workspace && <Jots key={`${key} ${v.workspace.id}`} w={v.workspace} first={v.first} close={leave} /> : v.id === 'calc' ? <Calc close={leave} say={say} /> : v.id === 'convert' ? <Converter close={leave} say={say} /> : <Qr key={key} a={v.app ?? undefined} close={leave} say={say} />}
+        {v.id === 'games' ? <Play v={v} /> : v.id === 'jots' ? v.workspace && <Jots key={`${key} ${v.workspace.id}`} w={v.workspace} first={v.first} close={leave} /> : v.id === 'clock' ? v.clock && <Clock key={key} v={v.clock} close={leave} say={say} /> : v.id === 'calc' ? <Calc close={leave} say={say} /> : v.id === 'convert' ? <Converter close={leave} say={say} /> : <Qr key={key} a={v.app ?? undefined} close={leave} say={say} />}
       </Staying.Provider>
     </div>
   );

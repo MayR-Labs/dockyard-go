@@ -28,6 +28,13 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** When most people sleep, when they are up, and when they are at work */
 const partOf = (h: number, weekend: boolean) => (h < 7 || h >= 22 ? 'night' : h >= 9 && h < 17 && !weekend ? 'work' : 'day');
 
+/** The world clock. It has the same places as the converter */
+export function World({ copy }: { copy: (text: string) => void }) {
+  const [k, setK] = useState<ConvertKept | null>(null);
+  useEffect(() => { void act('kit', 'convert').then((x) => setK(readConvert(x, HERE))); }, []);
+  return k && <Zones k={k} set={(x) => { const next = { ...k, ...x }; setK(next); void act('saveKit', 'convert', next); }} copy={copy} />;
+}
+
 function Zones({ k, set, copy }: { k: ConvertKept; set: (x: Partial<ConvertKept>) => void; copy: (text: string) => void }) {
   /** Null follows the clock */
   const [picked, pick] = useState<number | null>(null);

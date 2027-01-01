@@ -77,7 +77,7 @@ export interface Workspace {
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
 
 /** What can be in the bar at the top. The person chooses which, and in which order. */
-export const PINS = { home: 'Home', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
+export const PINS = { home: 'Home', clock: 'Clock', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
 export type Pin = keyof typeof PINS;
 /** The tools that open as a screen of the window. Each is a page of its own */
 export const ROOMS = ['pdf', 'image', 'words', 'docs', 'draw', 'bills', 'money', 'contacts', 'data', 'seo', 'preview', 'devkit', 'api'] as const;
@@ -91,11 +91,25 @@ export const MANY: readonly RoomId[] = ['pdf', 'image', 'data', 'seo', 'preview'
 export const USUAL_PINS: readonly Pin[] = ['timer', 'count', 'tasks', 'jots', 'later', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
 /** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
-export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
+export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', clock: 'Clock', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
 export type Tool = keyof typeof TOOLS;
+/** The Pomodoro and the timer were tools of their own before there was a clock. They are still written down as two, so that an older Dockyard on the same database keeps its buttons */
+const IN_CLOCK: readonly string[] = ['timer', 'count'] satisfies Tool[];
+/** What is put away. Without the clock its parts are gone, and those who had put both away don't get a clock */
+export const offOf = (off: readonly Tool[]): Tool[] => (off.includes('clock') || IN_CLOCK.every((t) => off.includes(t as Tool)) ? [...new Set<Tool>([...off, 'clock', 'timer', 'count'])] : [...off]);
+/** The bar as it is seen: the two are one button, where the first of them is */
+export function barPins(pins: readonly Pin[], off: readonly Tool[] = []): Pin[] {
+  let had = false;
+  return pins.flatMap((p) => { if (!IN_CLOCK.includes(p)) return [p]; if (had || off.includes(p as Tool)) return []; had = true; return ['clock' as const]; });
+}
+/** And back again. Whoever had only one of them still has only that one written down */
+const keptPins = (pins: unknown[], was: readonly Pin[]): Pin[] => {
+  const two = was.filter((p) => IN_CLOCK.includes(p));
+  return [...new Set(pins.flatMap((p): readonly unknown[] => (p === 'clock' ? (two.length ? two : IN_CLOCK) : [p])))].filter((x): x is Pin => typeof x === 'string' && Object.hasOwn(PINS, x));
+};
 export const isTool = (x: string): x is Tool => Object.hasOwn(TOOLS, x);
 /** The tool that a button of the bar, or a command, belongs to */
-export const toolOf = (x: string): Tool | null => (x === 'focus' ? 'timer' : x === 'key' ? 'pass' : x === 'address' ? 'tabs' : isTool(x) ? x : null);
+export const toolOf = (x: string): Tool | null => (x === 'focus' ? 'timer' : x === 'key' ? 'pass' : x === 'address' ? 'tabs' : x === 'watch' || x === 'alarm' || x === 'world' ? 'clock' : isTool(x) ? x : null);
 
 export interface Look {
   mode: Mode;
@@ -479,7 +493,7 @@ export function readLook(raw: unknown, was: Look): Look {
     blend: l.blend === null ? null : isColor(b.from) && isColor(b.to) ? { from: b.from, to: b.to, angle: Math.round(within(b.angle, 0, 360, 105)) } : was.blend, tint: bool(l.tint, was.tint),
     list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
     width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count), tidy: bool(l.tidy, was.tidy),
-    pins: Array.isArray(l.pins) ? [...new Set(l.pins)].filter((x): x is Pin => typeof x === 'string' && Object.hasOwn(PINS, x)) : was.pins,
+    pins: Array.isArray(l.pins) ? keptPins(l.pins, was.pins) : was.pins,
   };
 }
 

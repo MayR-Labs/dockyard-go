@@ -33,6 +33,7 @@ import { Reads } from './reads.ts';
 import type { Store } from './store.ts';
 import { Sync } from './sync/engine.ts';
 import { Tabs } from './tabs.ts';
+import { Clock } from './clocktool.ts';
 import { Counter } from './count.ts';
 import { Bell } from './bell.ts';
 import { Startup } from './startup.ts';
@@ -60,6 +61,7 @@ export class Dockyard {
   readonly rooms: Rooms;
   readonly timer: Timer;
   readonly counter: Counter;
+  readonly clock: Clock;
   readonly leave = new Leave(this);
   readonly tray = new Tray(this);
   readonly startup = new Startup();
@@ -110,11 +112,13 @@ export class Dockyard {
     store.onSave = () => this.sync.saved();
     this.timer = new Timer(this, 60_000 / MINUTE);
     this.counter = new Counter(this, 60_000 / MINUTE);
+    this.clock = new Clock(this);
     this.icons = new Icons(dir, () => this.changed());
     this.locks = new Locks(this);
     this.tabs = new Tabs(this, dir);
     this.tabs.load();
     this.counter.load();
+    this.clock.load();
     this.weekly = new Weekly(this, dir);
     this.mail = new Mail(dir, () => this.state, safeStorage);
     this.people = new People(dir, { contacts: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
@@ -304,6 +308,7 @@ export class Dockyard {
     return [
       ...(c?.ends ? [{ name: c.name || 'Timer', at: c.ends }] : []),
       ...(t?.ends ? [{ name: PHASES[t.phase], at: t.ends }] : []),
+      ...this.clock.next(),
     ].sort((a, b) => a.at - b.at)[0] ?? null;
   }
 
@@ -395,8 +400,10 @@ export class Dockyard {
   /** A tool of the bar was used. Once a day is enough to know */
   used(p: m.Profile, pin: m.Pin): void {
     const today = dayNumber(new Date());
-    if (p.used[pin] === today) return;
-    p.used[pin] = today;
+    // One button, so both are used
+    const pins: m.Pin[] = pin === 'clock' || pin === 'timer' || pin === 'count' ? ['timer', 'count'] : [pin];
+    if (pins.every((x) => p.used[x] === today)) return;
+    for (const x of pins) p.used[x] = today;
     this.changed(true);
   }
   #today = 0;
@@ -411,8 +418,11 @@ export class Dockyard {
     this.#today = today;
     this.state.here = hereToday(this.state.here, today);
     for (const p of this.state.profiles) {
-      const { pins, gone, used } = tidied(p.look.pins, p.used, this.state.here, today);
+      // One of the two may have been used before there was a clock
+      if (p.used.timer && p.used.count) p.used.timer = p.used.count = Math.max(p.used.timer, p.used.count);
+      const { pins, gone: all, used } = tidied(p.look.pins, p.used, this.state.here, today);
       p.used = used;
+      const gone = m.barPins(all);
       if (!gone.length || !p.look.tidy) continue;
       p.look = { ...p.look, pins };
       this.windows.get(p.id)?.tell('toast', { text: `${gone.length === 1 ? m.PINS[gone[0]!] : `${gone.length} tools`} left the top bar`, detail: 'Not used for 10 days. Still under the three dots', pins: gone });
@@ -709,23 +719,24 @@ export class Dockyard {
       return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? this.placeOf(a), shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const lock = this.locks.view(p.id);
+    const off = m.offOf(this.state.off);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
     return {
-      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view, count: this.counter.view,
+      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view, count: this.counter.view, clock: this.clock.view,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
-      profile: { id: p.id, name: p.name, look: p.look, art: p.art },
+      profile: { id: p.id, name: p.name, look: { ...p.look, pins: m.barPins(p.look.pins, off) }, art: p.art },
       identities: lock.locked ? [] : [{ id: m.mainLogin(p.id), name: p.name, color: card(p.look).solid, art: p.art, main: true }, ...p.identities.map((x) => ({ ...x, main: false }))],
       sort: !lock.locked && !m.wasAsked(this.state, p.id) && m.ownLogins(p).length > 0,
       workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, emblem: w.emblem, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, rest: w.rest, side: w.side, ratio: w.ratio, low: w.low, badge: count(w.apps), homeFirst: w.home.first })),
       reads: lock.locked ? [] : this.reads.view(p.id, app),
-      tools: lock.locked ? [] : this.rooms.view(p.id), idle: p.look.tidy ? idles(p.look.pins, p.used, this.state.here) : {},
+      tools: lock.locked ? [] : this.rooms.view(p.id), idle: p.look.tidy ? idles(m.barPins(p.look.pins), { ...p.used, clock: p.used.timer ?? p.used.count }, this.state.here) : {},
       peek: lock.locked ? null : this.tabs.viewPeek(m.workspaceOf(p).id, app),
       floats: lock.locked ? [] : (this.windows.get(profile)?.floats.view() ?? []),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

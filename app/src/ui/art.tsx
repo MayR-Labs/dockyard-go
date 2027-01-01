@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'clock' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -75,6 +75,12 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="j1" a="#ffe98f" b="#f9b42d" /><G id="j2" a="#fff3bf" b="#e79a10" />
     <Ground /><path d="M15 9h34a5 5 0 0 1 5 5v26L39 55H15a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5Z" fill={on('j1')} /><path d="M54 40H44a5 5 0 0 0-5 5v10Z" fill={on('j2')} /><Shine d="M16 10.200h32" o={0.8} />
     <path d="M18 21h22M18 29h15M18 37h10" stroke="#a65f00" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" /><Pen x={33} y={44} k={1.05} />
+  </>,
+  clock: <>
+    <G id="q1" a="#8fd3ff" b="#1f5fd0" /><G id="q2" a="#fff" b="#dfeafb" up /><G id="q3" a="#ffb648" b="#ef7d0e" /><Ground y={58} r={19} />
+    <path d="M17 51 12.500 57M47 51l4.500 6" stroke="#17479f" stroke-width="4.600" stroke-linecap="round" /><path d="M8.500 20A9.500 9.500 0 0 1 22 7.500ZM55.500 20A9.500 9.500 0 0 0 42 7.500Z" fill={on('q3')} /><path d="M32 5v6" stroke="#17479f" stroke-width="4" stroke-linecap="round" />
+    <circle cx="32" cy="34" r="23.500" fill={on('q1')} /><circle cx="32" cy="34" r="17.500" fill={on('q2')} /><Shine d="M15.500 23.500A20.500 20.500 0 0 1 32 13.500" w={1.8} />
+    <path d="M32 20v2M32 46v2M18 34h2M44 34h2" stroke="#8aa9d6" stroke-width="2" stroke-linecap="round" /><path d="M32 24.500V34l6.500 4" fill="none" stroke="#17479f" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round" /><circle cx="32" cy="34" r="2" fill="#ef7d0e" />
   </>,
   count: <>
     <G id="k1" a="#ffd98a" b="#c26a1c" /><G id="k2" a="#eaf7ff" b="#9fd0ec" /><G id="k3" a="#ffb648" b="#ef7d0e" /><Ground y={58} r={18} />
