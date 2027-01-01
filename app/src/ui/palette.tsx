@@ -2,19 +2,21 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Found, FoundKind } from '../shared/search.ts';
 import { ENGINES } from '../shared/tabs.ts';
-import { type Edge, type Look, MOST_PANES, shown, type Tool } from '../shared/model.ts';
+import { type Edge, type Emblem, type Look, MOST_PANES, shown, type Tool } from '../shared/model.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Entry, find } from './catalogue.tsx';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
 import { addressFrom, hostOf } from '../shared/web.ts';
 import { inWords, timerFrom } from '../shared/count.ts';
 import { startCount } from './count.tsx';
+import { EmblemIcon } from './emblem.tsx';
+import { emblemOf } from '../shared/emblems.ts';
 import { AppTile } from './identity.tsx';
 import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
 const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs', contact: 'contacts' };
-interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
+interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; emblem?: Emblem; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
 export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
 
 export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
@@ -40,7 +42,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
   const has = (t: Tool, ...hits: Hit[]) => (v.off.includes(t) ? [] : hits);
   const commands: Hit[] = [
-    ...v.workspaces.map((w) => cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'workspace', 'Workspace')),
+    ...v.workspaces.map((w): Hit => ({ ...cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'workspace', 'Workspace'), ...(w.emblem && emblemOf(w.emblem.name) ? { emblem: w.emblem } : {}) })),
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), ['person', p.solid], 'Profile')),
     ...has('tabs', cmd('Open a page', () => doors.run('tabs'), { art: 'tabs' }), cmd('Private tab', () => doors.run('private'), { art: 'tabs' }), cmd('Bring back the last closed tab', () => void act('reopenTab'), { art: 'tabs' }), cmd('Settings of browser tabs', () => doors.show('browse'), { art: 'tabs' }), cmd('Default browser', () => doors.run('links'), { art: 'tabs' }), cmd('Warnings about dangerous sites', () => doors.run('links'), { art: 'tabs' }), ...(v.workspaces.some((w) => w.id === v.open && w.tabs.length) ? [cmd('Close all tabs', () => void act('closeTabs'), { art: 'tabs' })] : [])),
     cmd(v.lock.on ? `Lock ${v.profile.name}` : 'Lock this profile with a PIN', () => doors.run('lock'), { art: 'pass' }),
@@ -130,7 +132,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
       <div class="hits" id="hits" role="listbox" ref={list}>
         {hits.map((h, i) => (
           <button key={h.key} id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
-            {h.app ? <AppTile app={h.app} size={30} /> : h.tile ? <Tile app={h.tile} size={30} /> : !h.pic ? <span class="spot"><Icon name="past" /></span> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
+            {h.emblem ? <EmblemIcon of={h.emblem} size={30} /> : h.app ? <AppTile app={h.app} size={30} /> : h.tile ? <Tile app={h.tile} size={30} /> : !h.pic ? <span class="spot"><Icon name="past" /></span> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
             <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}{h.more ? `, ${h.more}` : ''}{h.text && <small class="cut">{h.text}</small>}</span>
             <span class="where">{h.where}</span>
           </button>

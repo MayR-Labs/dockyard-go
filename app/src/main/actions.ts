@@ -321,6 +321,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       done();
     },
     sleepIdle: () => to.sleepIdle(w.profile),
+    sleepAll(workspace: string) {
+      const busy = to.sleepAll(place(workspace));
+      if (busy) w.tell('toast', { text: busy === 1 ? 'One app stays awake' : `${busy} apps stay awake`, detail: 'In a call, with sound, or downloading' });
+    },
 
     // ---------- the page ----------
     back: (id: string) => page(id)?.contents.navigationHistory.goBack(),
@@ -564,10 +568,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- workspaces ----------
     /** With an identity, or null and the name of a new one */
-    addWorkspace(name: string, login: string | null = m.mainLogin(w.profile), fresh = '') {
+    addWorkspace(name: string, login: string | null = m.mainLogin(w.profile), fresh = '', emblem: unknown = null) {
       const x = m.newWorkspace(m.cleanName(String(name ?? ''), 'New workspace'));
       const as_ = who(login, String(fresh) || x.name);
       x.identity = as_ === m.mainLogin(w.profile) ? null : as_;
+      x.emblem = m.readEmblem(emblem);
       p().workspaces.push(x);
       p().open = x.id;
       done();
@@ -576,6 +581,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     renameWorkspace(id: string, name: string) {
       const x = p().workspaces.find((y) => y.id === id);
       if (x) x.name = m.cleanName(String(name), x.name);
+      to.changed(true);
+    },
+    /** Null takes its icon away */
+    workspaceIcon(id: string, emblem: unknown) {
+      const x = p().workspaces.find((y) => y.id === id);
+      if (x) x.emblem = m.readEmblem(emblem);
       to.changed(true);
     },
     moveWorkspace(id: string, by: number) {
@@ -610,6 +621,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const from = readShared(String(text));
       if (!from) throw new Error('That is not a workspace');
       const x = m.newWorkspace(from.name);
+      x.emblem = from.emblem;
       p().workspaces.push(x);
       const main = m.mainLogin(w.profile);
       const logins = new Map<number, string>();

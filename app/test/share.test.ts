@@ -29,6 +29,16 @@ test('a shared workspace has its apps, and nothing of the person', () => {
   assert.equal(readShared(share(w, [w.apps[0]!.id]))!.apps.length, 2);
 });
 
+test('a shared workspace brings its icon, and none that isn’t one', () => {
+  const w = made();
+  assert.equal(readShared(share(w))!.emblem, null);
+  w.emblem = { name: 'rocket', color: '#dc2626' };
+  assert.deepEqual(readShared(share(w))!.emblem, w.emblem);
+  const file = (emblem: unknown) => JSON.stringify({ dockyard: 'workspace', version: 1, name: 'X', emblem, apps: [{ name: 'A', url: 'https://a.example' }] });
+  for (const bad of [5, 'rocket', {}, { name: '"><script>' }, { name: 'x'.repeat(99) }]) assert.equal(readShared(file(bad))!.emblem, null);
+  assert.deepEqual(readShared(file({ name: 'rocket', color: 'url(https://track.example)' }))!.emblem, { name: 'rocket', color: '#26323a' });
+});
+
 test('a file from a stranger can’t bring what isn’t an app', () => {
   const file = (apps: unknown) => JSON.stringify({ dockyard: 'workspace', version: 1, name: 'X', apps });
   assert.equal(readShared('{'), null);

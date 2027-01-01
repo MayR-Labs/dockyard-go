@@ -49,7 +49,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 
 - **🔑 One login for a profile.** Sign in to Gmail, and Google Docs knows you too, as in a browser.
 - **🎭 Identities.** Give an app or a whole workspace another identity, and two accounts of the same site stay signed in side by side. Each has a name and a face, and the face is on the icon. [How it works](docs/logins.md).
-- **🗂️ Workspaces** group apps for one kind of work, such as Build and Talk.
+- **🗂️ Workspaces** group apps for one kind of work, such as Build and Talk. Each can have an icon in a colour of its own. [How it works](docs/profiles.md#workspaces).
 - **👤 Profiles** are separate lives, such as Studio and Personal. Each has its own window, workspaces, logins and colour. A new one is set up in a minute, step by step. [docs/profiles.md](docs/profiles.md).
 - **😴 Sleep.** An app that is out of view for a while is closed, which gives its memory back. One button wakes it, still signed in and on the page where you left it. You choose after how long it sleeps, or never, and whether it wakes as soon as you open it. [docs/tabs.md](docs/tabs.md#when-an-app-sleeps).
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.

@@ -240,7 +240,8 @@ export class ProfileWindow {
       const page = this.#to.pages.get(id);
       const wc = this.#to.rooms.pages(this.profile).find((t) => t.id === id)?.view.webContents ?? (page && !page.gone && !page.failed ? page.contents : null);
       if (!wc) return null;
-      const image = await wc.capturePage().catch(() => null);
+      if (page) page.glass++;
+      const image = await wc.capturePage().catch(() => null).finally(() => { if (page) page.glass--; });
       return !image || image.isEmpty() ? null : { rect, src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` };
     }));
     for (const view of this.floats.views) {

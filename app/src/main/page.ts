@@ -166,10 +166,12 @@ export class Page {
     this.#to.changed();
   }
 
+  /** How many pictures are being taken of it for the glass over it. Those interrupt nobody */
+  glass = 0;
   /** Whether closing it now would interrupt somebody */
   get busy(): boolean {
     const wc = this.contents;
-    return wc.isCurrentlyAudible() || wc.isBeingCaptured() || this.#to.downloading(wc) || this.#to.inCall(wc);
+    return wc.isCurrentlyAudible() || (wc.isBeingCaptured() && !this.glass) || this.#to.downloading(wc) || this.#to.inCall(wc);
   }
 
   close(): void {

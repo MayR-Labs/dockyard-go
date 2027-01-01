@@ -48,6 +48,6 @@ The key is 32 bytes of scrypt with N = 131072, r = 8 and p = 1, of the password 
 
 ## A shared workspace
 
-**⋯ → Settings → Sync and backup → Share this workspace** makes a `.dockyard.json` file of the apps that you tick: names, labels, addresses, icons, colours, and which of them are a second account. Your identities, logins, tasks and notes are not in it. The file is not locked, so look at the addresses before you send it.
+**⋯ → Settings → Sync and backup → Share this workspace** makes a `.dockyard.json` file of the apps that you tick: names, labels, addresses, icons, colours, and which of them are a second account. The name and the icon of the workspace go along. Your identities, logins, tasks and notes are not in it. The file is not locked, so look at the addresses before you send it.
 
 Whoever has Dockyard opens it with **⋯ → Settings → Sync and backup → Open a shared workspace**. They see the addresses first, and sign in with their own accounts.

@@ -39,7 +39,22 @@ await step('eleven games open, one can be won, and the typing test writes down i
   await ui.run(`document.querySelector('#own-text').focus()`);
   await ui.type('a dock is where ships sleep');
   await click('Use this text');
+  // What distracts can be hidden, each by itself, and stays hidden
+  const live = () => ui.run(`[document.querySelector('.live strong')?.textContent ?? null, [...document.querySelectorAll('.live span')].map((x) => x.textContent).join(' ')]`);
+  await letter('a');
+  assert.match((await live()).join(), /^0:00,.*% right/);
+  await ui.shot('typing-live');
+  await ui.key('Escape', 'Escape', 27);
+  await click('Timer');
+  await click('Live score');
+  await saved((s) => s.games.typing?.clock === false && s.games.typing.score === false, 'both hidden');
+  for (const c of 'a do') await letter(c);
+  assert.deepEqual(await live(), [null, '']);
+  await ui.shot('typing-quiet');
+  await ui.key('Escape', 'Escape', 27);
+  await click('Timer');
   for (const c of 'a dockk') await letter(c);
+  assert.equal((await live())[1], '', 'only the timer is back');
   await ui.key('Backspace', 'Backspace', 8);
   for (const c of ' is where ships sleep') await letter(c);
   const r = await saved((s) => s.games.typing?.results.at(-1), 'the result');

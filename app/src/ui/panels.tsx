@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
-import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, ICON, type Look, type Mode, type Notify, type SavedApp, shown as onScreen, USUAL } from '../shared/model.ts';
+import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, type Emblem, ICON, type Look, type Mode, type Notify, type SavedApp, shown as onScreen, USUAL } from '../shared/model.ts';
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { KEYS, type KeyId } from '../shared/keys.ts';
+import { EmblemField, EmblemIcon } from './emblem.tsx';
 import { AppTile, Face, usualOf, type Who, WhoField, WhoSelect } from './identity.tsx';
 import { act, ago, ArtField, Choice, full, Icon, type Item, Keys, keysFor, Menu, NameField, Panel, type Point } from './parts.tsx';
 
@@ -32,13 +33,15 @@ export function Profiles({ v, close, manage, settings }: { v: View; manage: () =
   );
 }
 
-export function WorkspacePanel({ v, w, at, share, close }: { v: View; w: WorkspaceView; at?: Point | undefined; share: () => void } & Close) {
+export function WorkspacePanel({ v, w, at, share, icon, close }: { v: View; w: WorkspaceView; at?: Point | undefined; share: () => void; icon: () => void } & Close) {
   const i = v.workspaces.findIndex((x) => x.id === w.id);
   return (
     <Panel name="Workspace" place="left" at={at} close={close}>
       <h2>Workspace</h2>
       <label for="ws-name">Name</label>
       <NameField id="ws-name" value={w.name} save={(n) => void act('renameWorkspace', w.id, n)} />
+      <h3>Icon</h3>
+      <div class="row with_icon"><EmblemIcon of={w.emblem} size={34} /><button class="calm soft_" onClick={icon}>{w.emblem ? 'Change the icon' : 'Choose an icon'}</button></div>
       <label for="ws-who">Identity</label>
       <WhoSelect id="ws-who" value={usualOf(v.identities, w)} name={w.name} change={(login, name) => act('workspaceAs', w.id, login, name)} />
       <p class="hint">New apps and tabs in this workspace are signed in as this one.</p>
@@ -58,10 +61,12 @@ export function NewWorkspace({ v, close, made }: { v: View; made: () => void } &
   const main = v.identities[0]!;
   const [who, setWho] = useState<Who>({ login: main.id });
   const [asking, ask] = useState(false);
+  const [emblem, setEmblem] = useState<Emblem | null>(null);
+  const [choosing, choose] = useState(false);
   const fallback = name.trim() || 'New workspace';
   const create = () => {
     close();
-    void act('addWorkspace', name, 'fresh' in who ? null : who.login, 'fresh' in who ? who.fresh.trim() || fallback : '').then(made);
+    void act('addWorkspace', name, 'fresh' in who ? null : who.login, 'fresh' in who ? who.fresh.trim() || fallback : '', emblem).then(made);
   };
   return (
     <Panel name="New workspace" place="middle" close={close} dim>
@@ -69,6 +74,7 @@ export function NewWorkspace({ v, close, made }: { v: View; made: () => void } &
       <p class="lead">A group of apps for one kind of work.</p>
       <label for="new-ws">Name</label>
       <input id="new-ws" data-first class="field" value={name} maxLength={40} placeholder="Build, Talk, Grow" onInput={(e) => setName(e.currentTarget.value)} onKeyDown={(e) => e.key === 'Enter' && create()} />
+      {choosing ? <><h3>Icon</h3><EmblemField value={emblem} set={setEmblem} /></> : <p class="as_"><button class="link" onClick={() => choose(true)}>Choose an icon</button></p>}
       {asking ? <><h3>Identity</h3><WhoField who={who} set={setWho} name={fallback} /></> : <p class="as_"><Face of={main} size={24} /><span>Its apps are signed in as <b>{main.name}</b>.</span><button class="link" onClick={() => ask(true)}>Use another identity</button></p>}
       <div class="row end"><button class="calm" onClick={close}>Cancel</button><button class="main" onClick={create}>Create</button></div>
     </Panel>
@@ -100,7 +106,7 @@ export function Notifications({ v, close }: { v: View } & Close) {
 }
 
 /** Two colours and a direction. The frame follows while they are chosen. */
-function OwnBlend({ value, set }: { value: Blend; set: (b: Blend) => void }) {
+export function OwnBlend({ value, set }: { value: Blend; set: (b: Blend) => void }) {
   const [now, hold] = useState(value);
   const change = (x: Partial<Blend>) => {
     const next = { ...now, ...x };
@@ -145,10 +151,10 @@ export function Theme({ v, close }: { v: View } & Close) {
   );
 }
 
-const PLACES: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
+export const PLACES: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
 
 /** Follows the hand at once, and the list follows it */
-function IconSize({ value, set }: { value: number; set: (n: number) => void }) {
+export function IconSize({ value, set }: { value: number; set: (n: number) => void }) {
   const [held, hold] = useState<number | null>(null);
   const now = held ?? value;
   return (
@@ -248,18 +254,20 @@ export function AppMenu({ v, a, at, close, open, beside, settings, allowed, sour
 }
 
 /** What a right-click on a workspace offers, also on one that isn't open */
-export function WorkspaceMenu({ v, w, at, close, open, home, rename, share, make }: { v: View; w: WorkspaceView; at: Point; open: () => void; home: () => void; rename: () => void; share: () => void; make: () => void } & Close) {
+export function WorkspaceMenu({ v, w, at, close, open, home, rename, icon, share, make }: { v: View; w: WorkspaceView; at: Point; open: () => void; home: () => void; rename: () => void; icon: () => void; share: () => void; make: () => void } & Close) {
   const i = v.workspaces.findIndex((x) => x.id === w.id);
   const items: Item[] = [
     { name: 'Open', run: open, off: w.id === v.open }, { name: 'Open its Home', run: home },
     null,
-    { name: 'Rename', run: rename, note: '…' }, { name: 'Move left', run: () => void act('moveWorkspace', w.id, -1), off: i === 0 }, { name: 'Move right', run: () => void act('moveWorkspace', w.id, 1), off: i === v.workspaces.length - 1 }, { name: 'Share', run: share, off: !w.apps.length, note: '…' },
+    { name: 'Sleep all apps', run: () => void act('sleepAll', w.id), off: !w.apps.some((a) => a.awake) },
+    null,
+    { name: 'Rename', run: rename, note: '…' }, { name: 'Icon and colour', run: icon, note: '…' }, { name: 'Move left', run: () => void act('moveWorkspace', w.id, -1), off: i === 0 }, { name: 'Move right', run: () => void act('moveWorkspace', w.id, 1), off: i === v.workspaces.length - 1 }, { name: 'Share', run: share, off: !w.apps.length, note: '…' },
     null,
     { name: 'New workspace', run: make, key: 'workspace' },
     null,
     { name: 'Delete', run: () => void act('removeWorkspace', w.id), stop: true, off: v.workspaces.length === 1 },
   ];
-  return <Menu name={`Menu of ${w.name}`} title={<b class="cut">{w.name}</b>} at={at} items={items} close={close} />;
+  return <Menu name={`Menu of ${w.name}`} title={<><EmblemIcon of={w.emblem} size={26} /><b class="cut">{w.name}</b></>} at={at} items={items} close={close} />;
 }
 
 export function Shortcuts({ close }: Close) {

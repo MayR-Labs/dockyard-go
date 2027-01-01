@@ -367,6 +367,14 @@ export class Dockyard {
     for (const a of m.workspaceOf(p).apps) if (!this.inView(a.id) && !this.pages.get(a.id)?.busy) this.doze(a.id);
   }
 
+  /** All apps of a workspace, also one that is in sight. What would be interrupted stays awake, and how many those are is returned */
+  sleepAll(w: m.Workspace): number {
+    const awake = w.apps.filter((a) => this.pages.has(a.id));
+    const busy = awake.filter((a) => this.pages.get(a.id)!.busy);
+    for (const a of awake) if (!busy.includes(a)) this.doze(a.id);
+    return busy.length;
+  }
+
   downloading(wc: WebContents): boolean { return [...this.downloads.values()].includes(wc); }
 
   /** A page with the camera or the microphone may be in a call, even a silent one */
@@ -647,7 +655,7 @@ export class Dockyard {
       profile: { id: p.id, name: p.name, look: p.look, art: p.art },
       identities: lock.locked ? [] : [{ id: m.mainLogin(p.id), name: p.name, color: card(p.look).solid, art: p.art, main: true }, ...p.identities.map((x) => ({ ...x, main: false }))],
       sort: !lock.locked && !m.wasAsked(this.state, p.id) && m.ownLogins(p).length > 0,
-      workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, rest: w.rest, side: w.side, ratio: w.ratio, low: w.low, badge: count(w.apps), homeFirst: w.home.first })),
+      workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, emblem: w.emblem, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, rest: w.rest, side: w.side, ratio: w.ratio, low: w.low, badge: count(w.apps), homeFirst: w.home.first })),
       reads: lock.locked ? [] : this.reads.view(p.id, app),
       tools: lock.locked ? [] : this.rooms.view(p.id), idle: p.look.tidy ? idles(p.look.pins, p.used, this.state.here) : {},
       peek: lock.locked ? null : this.tabs.viewPeek(m.workspaceOf(p).id, app),

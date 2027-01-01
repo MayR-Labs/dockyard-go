@@ -2,7 +2,7 @@ import { Component } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isPieces, type Kind, KINDS, reached, textFor, tidy, typedNow } from '../../shared/games/texts.ts';
 import { judge, KEYS, learned, LENGTHS, type Point, readTyping, type Result, speed, type Stroke, type Typing as Kept, weakest } from '../../shared/games/typing.ts';
-import { act } from '../parts.tsx';
+import { act, Icon } from '../parts.tsx';
 import { useMe } from '../saved.ts';
 import { ding, tap, warm } from '../sounds.ts';
 import { cardOf, type Paint, PAINTS, pngOf, type Shape, SHAPES, wordsOf } from './card.ts';
@@ -151,12 +151,13 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
         <div class={`settings_ ${running ? 'quiet' : ''}`}>
           <Pick name="Text" value={k.kind} options={KINDS} pick={(kind) => { set({ kind }); setEditing(kind === 'own' && !k.own); }} />
           <div class="choice" role="group" aria-label="Length">{LENGTHS.map((n) => <button key={n} class={n === k.seconds ? 'on' : ''} aria-pressed={n === k.seconds} onClick={() => set({ seconds: n })}>{n ? `${n} s` : 'Whole text'}</button>)}</div>
+          <div class="shows_" role="group" aria-label="Shown while you type"><span aria-hidden="true">Show</span>{([['Timer', 'clock'], ['Live score', 'score']] as const).map(([name, is]) => <button key={is} aria-pressed={k[is]} title={`${name}: ${k[is] ? 'shown' : 'hidden'} while you type`} onClick={() => keep({ [is]: !k[is] })}><Icon name={k[is] ? 'check' : 'close'} />{name}</button>)}</div>
           {k.kind === 'own' && <button class="calm" onClick={() => setEditing(!editing)}>Change my text</button>}
         </div>
       )}
       {editing ? <Own text={k.own} done={(own) => { if (own !== null) set({ own }); setEditing(false); }} /> : done ? <Results d={done} k={k} practised={letters} again={() => start()} same={() => start({ same: true })} practise={(l) => start({ letters: l })} /> : (
         <>
-          <div class="live"><strong class={k.seconds && left <= 5 && running ? 'soon' : ''}>{k.seconds ? left : clockOf(left)}</strong><span>{running && ms > 1500 ? `${Math.round(speed(good, ms))} wpm` : letters ? `Practice for ${[...letters].map((c) => c.toUpperCase()).join(' ')}` : 'Type to begin'}</span>{running && <span>{Math.round((good / Math.max(1, strokes.current.length)) * 100)}% right</span>}</div>
+          <div class="live">{k.clock && <strong class={k.seconds && left <= 5 && running ? 'soon' : ''}>{k.seconds ? left : clockOf(left)}</strong>}<span>{running && !k.score ? '' : running && ms > 1500 ? `${Math.round(speed(good, ms))} wpm` : letters ? `Practice for ${[...letters].map((c) => c.toUpperCase()).join(' ')}` : 'Type to begin'}</span>{running && k.score && <span>{Math.round((good / Math.max(1, strokes.current.length)) * 100)}% right</span>}</div>
           <div class="text" aria-label="The text to type"><div ref={box} style={{ transform: `translateY(${-up}px)` }}>{words.map((w, i) => <Word key={i} want={w.want} got={typed.slice(w.at, w.at + w.want.length)} at={typed.length - w.at} />)}</div></div>
           <p class="hint under">{caps ? <b>Caps Lock is on</b> : <>{running ? 'Esc begins again.' : 'Esc closes this.'} {k.sound === 'none' ? 'The keys are silent.' : ''}</>}</p>
         </>

@@ -467,6 +467,20 @@ test('identities go to the other computer, and so does who an app is', () => {
   assert.equal(a.state.profiles[0]!.workspaces[0]!.apps.find((x) => x.id === app.id)!.login, mainLogin(p.id));
 });
 
+test('the icon of a workspace goes to the other computer, and an older Dockyard doesn’t take it away', () => {
+  const { a, b, both } = pair();
+  both();
+  assert.ok(!Object.values(a.r.kept.base).some((f) => 'emblem' in f), 'one that nobody chose isn’t written');
+  const icon = (c: typeof a) => c.state.profiles[0]!.workspaces[0]!.emblem;
+  a.state.profiles[0]!.workspaces[0]!.emblem = { name: 'rocket', color: '#dc2626' };
+  both();
+  both();
+  assert.deepEqual([icon(a), icon(b)], [{ name: 'rocket', color: '#dc2626' }, { name: 'rocket', color: '#dc2626' }]);
+  b.state.profiles[0]!.workspaces[0]!.emblem = null;
+  both();
+  assert.equal(icon(a), null, 'and so does taking it away');
+});
+
 test('a computer that was too old to know identities doesn’t undo them when it is updated', () => {
   const { a, b, both } = pair();
   both();

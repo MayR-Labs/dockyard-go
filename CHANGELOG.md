@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.19.0] - 2027-01-01
+
+### Added
+
+- **Sleep all apps of a workspace**: right-click the workspace. An app in a call, with sound or with a download stays awake. [When an app sleeps](docs/tabs.md#when-an-app-sleeps).
+- **An icon for each workspace**, in a colour that you choose. Right-click the workspace and choose **Icon and colour**: there are 206, and a word such as `law` or `travel` finds the right one. It goes along with [sync](docs/sync.md) and with a shared workspace. [Workspaces](docs/profiles.md#workspaces).
+- **Hide the timer or the live score in the Typing Test**, if they distract you. Turn off **Timer** or **Live score** above the text. The results still come at the end.
+- **Search in Settings**: type a word such as `dark`, `mute` or `backup`, and press Enter to go to that setting.
+
+### Changed
+
+- **Settings have a new look, and you change most of them right there.** Colours, the app list, tabs, ads and trackers no longer each open a panel first. **Apps** lists all your apps, with when each one sleeps and whether it notifies you. [Settings](docs/profiles.md#settings).
+
+### Fixed
+
+- **A second click on a workspace closes its menu**, and its settings too, with either button. So does a second right-click on a tool in the top bar.
+
 ## [0.18.0] - 2027-01-01
 
 ### Fixed

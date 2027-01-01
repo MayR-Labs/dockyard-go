@@ -8,6 +8,7 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Chromium](https://www.chromium.org) | BSD and others | Shows the sites. Its full list, `LICENSES.chromium.html`, comes with Electron |
 | [Preact](https://preactjs.com) | MIT, Copyright (c) 2015-present Jason Miller | Draws Dockyard's own screens |
 | [Hanken Grotesk](https://github.com/marcologous/hanken-grotesk) | SIL Open Font License 1.1 | The typeface. The licence is in `app/dist/font-LICENSE.txt` |
+| [Lucide](https://lucide.dev) | ISC, and MIT for the drawings from Feather | The icons of workspaces. The licence is in `app/dist/emblems-LICENSE.txt` |
 | [PDF.js](https://mozilla.github.io/pdf.js/) | Apache 2.0 | Shows PDFs and arranges their pages. With the fonts, tables and decoders it comes with, whose licences are beside them in `app/dist/pdf` |
 | [pdf-lib](https://github.com/cantoo-scribe/pdf-lib) | MIT | Puts what you write and draw into the copy of a PDF |
 | [qr](https://github.com/paulmillr/qr) | MIT, Copyright (c) 2023 Paul Miller | Makes QR codes, and reads each one again to see that it works |

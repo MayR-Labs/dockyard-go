@@ -37,7 +37,7 @@ Before a page opens, Dockyard looks whether its site is known to steal passwords
 - **Nobody is told what you open.** The list is on your computer, and is looked up there. Dockyard gets a new one from GitHub once a day, about 2 MB.
 - **Where it comes from.** [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) is kept by volunteers for everybody. Every night a job in our repository takes the sites and pages that are online, and leaves out the million sites that most others link to, because anybody can put a page on those. A single bad page on such a site can still be on the list. Of each address the file has only a short sum, so nobody can read bad addresses out of it.
 - **It isn't perfect.** No list knows every bad site, and a new one may need a day to get on it. It is about sites that pretend to be another one, not about downloads with a virus. So look at the address before you type a password. If a site is on it by mistake, [tell those who keep it](https://github.com/Phishing-Database/Phishing.Database/issues).
-- You can turn it off under **⋯ → Settings → Browser → Default browser**.
+- You can turn it off under **⋯ → Settings → Browser**, with **Warn about dangerous sites**.
 
 ### Why not Google Safe Browsing?
 

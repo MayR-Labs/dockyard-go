@@ -144,7 +144,7 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
   lists('profile', s.profiles, (p) => ({ name: p.name, ...since(`profile:${p.id}`, 'art', p.art), ...pick(p.look, THEME, 'look.'), ...(how.ownLayout ? {} : { ...usual('profile', p.id, pick(p.look, LAYOUT, 'look.')), ...pick(p.used, Object.keys(p.used), 'used.') }) }));
   for (const p of s.profiles) {
     lists('identity', p.identities, (x) => ({ profile: p.id, name: x.name, color: x.color, art: x.art }));
-    lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, ...since(`workspace:${w.id}`, 'identity', w.identity), first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...usual('workspace', w.id, pick(w.home.show, Object.keys(w.home.show), 'show.')) }));
+    lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, ...since(`workspace:${w.id}`, 'identity', w.identity), ...since(`workspace:${w.id}`, 'emblem', w.emblem && { name: w.emblem.name, color: w.emblem.color }), first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...usual('workspace', w.id, pick(w.home.show, Object.keys(w.home.show), 'show.')) }));
     for (const w of p.workspaces) {
       lists('app', w.apps, (a) => ({ workspace: w.id, ...pick(a, APP) }));
       lists('task', w.home.tasks, (t) => ({ workspace: w.id, text: t.text, done: t.done, ...(t.url ? { url: t.url } : {}) }));
@@ -256,7 +256,7 @@ export function compose(all: Records, old: Saved, how: How): Saved {
         workspaces: spacesOf.get(p.id)!.map((w) => {
           const at: Workspace | undefined = wasSpace.get(w.id);
           return {
-            id: w.id, name: w.f.name, identity: w.f.identity, open: at?.open, second: at?.second, rest: at?.rest, side: at?.side, ratio: at?.ratio, low: at?.low,
+            id: w.id, name: w.f.name, emblem: w.f.emblem, identity: w.f.identity, open: at?.open, second: at?.second, rest: at?.rest, side: at?.side, ratio: at?.ratio, low: at?.low,
             apps: (apps.get(w.id) ?? []).map((a) => ({ ...a.f, id: a.id, zoom: wasApp.get(a.id)?.zoom ?? 0 })),
             home: { first: w.f.first, aim: w.f.aim ?? {}, skip: w.f.skip, show: under(w.f, 'show.'), tasks: (tasks.get(w.id) ?? []).map((t) => ({ ...t.f, id: t.id })) } satisfies Record<keyof Home, unknown>,
             jots: (jots.get(w.id) ?? []).map((j) => ({ ...j.f, id: j.id })),

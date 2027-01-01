@@ -50,9 +50,13 @@ export interface Mine { id: string; name: string; url: string; category: string;
 /** Somebody that the person is on the web: a login with a name and a face. Its id is the login. The main one is the profile itself, and isn't in the list */
 export interface Identity { id: string; name: string; color: string; art: string | null }
 
+/** The icon of a workspace: which of those in emblems.json, and its colour */
+export interface Emblem { name: string; color: string }
+
 export interface Workspace {
   id: string;
   name: string;
+  emblem: Emblem | null;
   /** The identity that new apps and pages get here. Null: the main one */
   identity: string | null;
   apps: SavedApp[];
@@ -242,7 +246,7 @@ export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usua
 
 export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL, pins: [...USUAL_PINS] });
 
-export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, identity: null, apps: [], open: null, second: null, rest: [], side: 0, ratio: 50, low: 50, home: newHome(), jots: [] });
+export const newWorkspace = (name: string): Workspace => ({ id: newId(), name, emblem: null, identity: null, apps: [], open: null, second: null, rest: [], side: 0, ratio: 50, low: 50, home: newHome(), jots: [] });
 
 export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
   const first = newWorkspace('Main');
@@ -475,6 +479,12 @@ export function readLook(raw: unknown, was: Look): Look {
   };
 }
 
+/** A name that this Dockyard has no drawing for stays too. A newer one on another computer may have it */
+export function readEmblem(raw: unknown): Emblem | null {
+  const x = rec(raw);
+  return typeof x.name === 'string' && /^[a-z0-9-]{1,40}$/.test(x.name) ? { name: x.name, color: color(x.color) } : null;
+}
+
 /** Makes a whole state of what was in the file, whoever changed it. It throws if it is from a newer Dockyard. */
 export function readState(raw: unknown): Saved {
   const from = rec(raw);
@@ -494,7 +504,7 @@ export function readState(raw: unknown): Saved {
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
       const beside = [...new Set([w.second, ...list(w.rest)].map(has))].filter((x): x is string => x !== null && x !== open).slice(0, MOST_PANES - 1);
-      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), identity: identities.some((y) => y.id === w.identity) ? (w.identity as string) : null, apps, open, second: beside[0] ?? null, rest: beside.slice(1), side: Math.max(0, Math.min(beside.length, Math.trunc(num(w.side, 0)))), ratio: 50, low: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
+      const made: Workspace = { id: id(w.id), name: cleanName(str(w.name, ''), 'Workspace'), emblem: readEmblem(w.emblem), identity: identities.some((y) => y.id === w.identity) ? (w.identity as string) : null, apps, open, second: beside[0] ?? null, rest: beside.slice(1), side: Math.max(0, Math.min(beside.length, Math.trunc(num(w.side, 0)))), ratio: 50, low: 50, home: readHome(w.home, newHome()), jots: readJots(w.jots) };
       setRatio(made, num(w.ratio, 50));
       setRatio(made, num(w.low, 50), 'low');
       return made;

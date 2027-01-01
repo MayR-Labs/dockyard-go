@@ -26,6 +26,7 @@ export const PARTS: readonly (readonly [name: string, licence: string, url: stri
   ['Chromium', 'BSD and others', 'https://www.chromium.org'],
   ['Preact', 'MIT', 'https://preactjs.com'],
   ['Hanken Grotesk', 'SIL Open Font License 1.1', 'https://github.com/marcologous/hanken-grotesk'],
+  ['Lucide', 'ISC', 'https://lucide.dev'],
   ['PDF.js', 'Apache 2.0', 'https://mozilla.github.io/pdf.js/'],
   ['pdf-lib', 'MIT', 'https://github.com/cantoo-scribe/pdf-lib'],
   ['qr', 'MIT', 'https://github.com/paulmillr/qr'],

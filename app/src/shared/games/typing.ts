@@ -1,4 +1,4 @@
-import { list, num, oneOf, rec, str, within } from '../read.ts';
+import { bool, list, num, oneOf, rec, str, within } from '../read.ts';
 import { howMany, isPieces, type Kind, KINDS, type Pieces } from './texts.ts';
 
 export const LENGTHS = [15, 30, 60, 120, 0] as const; // seconds, and 0 is the whole text
@@ -7,13 +7,14 @@ export const KEYS = [['Soft', 'soft'], ['Smooth', 'smooth'], ['Deep', 'deep'], [
 export type KeySound = (typeof KEYS)[number][1];
 
 export interface Result { at: number; wpm: number; raw: number; accuracy: number; steady: number; seconds: number; kind: Kind }
-export interface Typing { kind: Kind; seconds: number; sound: KeySound; volume: number; own: string; results: Result[]; /** By letter: how often it was typed, how often wrong, and the time for all of them */ keys: Record<string, [number, number, number]>; /** Which texts of each kind were typed already, the last one last */ seen: Partial<Record<Pieces, number[]>> }
+export interface Typing { kind: Kind; seconds: number; sound: KeySound; volume: number; /** The time and the score are in sight while one types. Some people look at them more than at the text */ clock: boolean; score: boolean; own: string; results: Result[]; /** By letter: how often it was typed, how often wrong, and the time for all of them */ keys: Record<string, [number, number, number]>; /** Which texts of each kind were typed already, the last one last */ seen: Partial<Record<Pieces, number[]>> }
 
 export function readTyping(raw: unknown): Typing {
   const t = rec(raw);
   const keys = Object.entries(rec(t.keys)).filter(([k, v]) => [...k].length === 1 && Array.isArray(v) && v.length === 3 && v.every((n) => typeof n === 'number' && Number.isFinite(n))) as [string, [number, number, number]][];
   return {
     kind: oneOf(t.kind, KINDS.map((k) => k[1]), 'passages'), seconds: oneOf(t.seconds, LENGTHS, 60), sound: oneOf(t.sound, KEYS.map((k) => k[1]), 'soft'), volume: within(t.volume, 0, 100, 60),
+    clock: bool(t.clock, true), score: bool(t.score, true),
     own: str(t.own, '').slice(0, 12_000), keys: Object.fromEntries(keys.slice(0, 120)),
     seen: Object.fromEntries(Object.entries(rec(t.seen)).flatMap(([k, v]) => (KINDS.some((x) => x[1] === k) && isPieces(k as Kind) ? [[k, [...new Set(list(v).filter((n): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) < howMany(k as Pieces)))]]] : []))),
     results: list(t.results).map(rec).filter((r) => num(r.wpm, -1) >= 0).map((r) => ({ at: num(r.at, 0), wpm: num(r.wpm, 0), raw: num(r.raw, 0), accuracy: num(r.accuracy, 0), steady: num(r.steady, 0), seconds: num(r.seconds, 0), kind: oneOf(r.kind, KINDS.map((k) => k[1]), 'passages') })).slice(-300),

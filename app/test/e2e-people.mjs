@@ -1,5 +1,6 @@
 // Profiles, the person they belong to, and the passwords as a screen: node test/e2e-people.mjs <Electron itself> dist
 import assert from 'node:assert/strict';
+import { SETTINGS } from '../src/shared/prefs.ts';
 import { begin, click, finish, isUi, Line, prefs, site, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
@@ -118,6 +119,46 @@ await step('what belongs to the person is on one of its own', async () => {
   await prefs('Sync and backup', 'Connect: Sync');
   await until(() => ui.run(`Boolean(document.querySelector('.panel.sync'))`), 'the sync');
   await ui.run(`document.querySelector('.panel.sync').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+});
+await step('a search finds every setting, and goes to it', async () => {
+  await prefs('You');
+  const lost = await ui.run(`(async () => {
+    const lost = [], box = () => document.querySelector('.prefs_ input[type=search]');
+    for (const [id, name] of ${JSON.stringify(Object.entries(SETTINGS).map(([id, x]) => [id, x.name]))}) {
+      box().value = name; box().dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 40));
+      box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      await new Promise((r) => setTimeout(r, 90));
+      const row = document.querySelector('[data-set="' + id + '"]'), at = row?.getBoundingClientRect();
+      if (!row || !row.classList.contains('p-found') || at.bottom < 0 || at.top > innerHeight || box().value) lost.push(name);
+    }
+    return lost;
+  })()`);
+  assert.deepEqual(lost, []);
+  await ui.run(`document.querySelector('.prefs_ input[type=search]').focus()`);
+  await ui.type('sleep');
+  await until(() => ui.run(`document.querySelector('.p-says b')?.textContent === 'Sleep apps not in view'`), 'what was found');
+  await ui.shot('people-prefs-found');
+});
+await step('most settings are changed on the page itself', async () => {
+  await prefs('Look', 'Dark');
+  await until(async () => state().profiles[0].look.mode === 'dark', 'dark');
+  await click('Deep water');
+  await until(async () => state().profiles[0].look.blend, 'the gradient');
+  await click('Coloured frame');
+  await until(async () => state().profiles[0].look.tint === false, 'a plain frame');
+  await click('Right');
+  await until(async () => state().profiles[0].look.list === 'right', 'the list');
+  await click('Put the list and the bars back');
+  await until(async () => state().profiles[0].look.list === 'left', 'the list as it was');
+  await prefs('Apps', 'Do not disturb');
+  await until(async () => state().dnd, 'do not disturb');
+  await ui.run(`(() => { const x = document.querySelector('.p-app select'); x.value = '60'; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await until(async () => state().profiles[0].workspaces.some((w) => w.apps.some((a) => a.sleep === 60)), 'how long it stays awake');
+  await prefs('Browser', 'After a week');
+  await until(async () => state().browse.days === 7, 'a week');
+  await click('Never');
+  await until(async () => state().browse.days === 0, 'never');
 });
 await step('the passwords are a screen, which stays in the bar until it is closed', async () => {
   await prefs('You', 'Set up: Passwords');

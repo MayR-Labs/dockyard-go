@@ -3,7 +3,7 @@
 import type { Afloat } from './float.ts';
 import type { DevLook } from './devlook.ts';
 import type { MailView } from './mail.ts';
-import type { Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
+import type { Emblem, Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
 import type { Used } from './bar.ts';
 import type { Count } from './count.ts';
 import type { Answer } from './allow.ts';
@@ -46,6 +46,7 @@ export interface IdentityView extends Identity { main: boolean }
 export interface WorkspaceView {
   id: string;
   name: string;
+  emblem: Emblem | null;
   /** What new apps get here. Null: the main one */
   identity: string | null;
   apps: AppView[];

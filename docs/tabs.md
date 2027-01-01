@@ -7,7 +7,7 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 - A link to **another site** opens in a tab. Links within the same site stay where they are, as before.
 - `⌘L` goes to an address, or searches for what isn't one. In a tab it goes there in that tab, and with `⌘Enter` in a new one.
 - `⌘W` closes the tab, and the one that it came from is in front again. `⌘⇧T` brings back the last one that was closed. A middle-click closes one too.
-- A tab that nobody looked at for a day closes. Under **⋯ → Settings → Browser → Browser tabs** that can be a week, or never. There are at most 30 in a workspace. When there would be more, the oldest closes.
+- A tab that nobody looked at for a day closes. Under **⋯ → Settings → Browser** that can be a week, or never. There are at most 30 in a workspace. When there would be more, the oldest closes.
 - **Keep as app** makes an app of a tab. The cookies of that site come along, so in most cases you stay signed in.
 - **Read later** puts it on your list and closes it.
 
@@ -24,7 +24,7 @@ Hold **Shift** and click a link, or right-click it and choose **Peek at the link
 
 With two fingers on a trackpad, a swipe to the right goes back and one to the left goes forward, in tabs and in apps. A drop with an arrow comes out of the edge and sticks to it, so it stretches as your fingers go on. When it swells and turns dark, let go, and the page turns. Move back before you let go, and you stay where you are. A short and quick swipe works too.
 
-If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **⋯ → Settings → Browser → Browser tabs**.
+If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **⋯ → Settings → Browser**.
 
 What comes out of the edge is yours to choose there too, under **How the swipe looks**. Swipe or drag on the small page to try it.
 
@@ -52,7 +52,7 @@ If you would rather say less, choose **A town** under **⋯ → Settings → Bro
 
 - A tab is signed in as the [identity](logins.md) of the app or the tab that the link was in. If you have that site only as another identity, it opens as that one. A right-click and **Switch identity** changes it.
 - An address that you type opens as the identity of the workspace.
-- A search has a login of its own, so Google doesn't tie it to your account. What you click in the results opens in a new tab, as the identity of the workspace. **Clear what searches kept** is under **⋯ → Settings → Browser → Browser tabs**.
+- A search has a login of its own, so Google doesn't tie it to your account. What you click in the results opens in a new tab, as the identity of the workspace. **Clear searches** is under **⋯ → Settings → Browser**.
 
 ## Private tabs
 
@@ -76,6 +76,8 @@ It opens **where you left it**, and not at its start page. Dockyard remembers th
 
 After how long an app sleeps is in its own settings, with a right-click on it.
 
+To put a whole workspace to sleep now, right-click it and choose **Sleep all apps**. That includes the app in front of you, and those that otherwise never sleep. An app in a call, with sound or with a download stays awake, and Dockyard tells you so.
+
 ## When to use another browser
 
-**Open in browser** is above every page. You need it for films that need copy protection, such as Netflix, and for passkeys on some sites. There are no extensions. If you would rather have all links in your browser, choose that under **⋯ → Settings → Browser → Browser tabs**, or put tabs away with the other tools under **Top bar and tools**.
+**Open in browser** is above every page. You need it for films that need copy protection, such as Netflix, and for passkeys on some sites. There are no extensions. If you would rather have all links in your browser, choose that under **⋯ → Settings → Browser**, or put tabs away with the other tools under **Top bar and tools**.

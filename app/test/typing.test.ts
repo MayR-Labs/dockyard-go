@@ -47,6 +47,12 @@ test('what was saved is checked', () => {
   assert.deepEqual([t.kind, t.seconds, t.sound, t.results.length, Object.keys(t.keys)], ['passages', 60, 'soft', 1, ['a']]);
 });
 
+test('the timer and the score are in sight until somebody hides them', () => {
+  assert.deepEqual([readTyping({}).clock, readTyping({}).score], [true, true]);
+  assert.deepEqual([readTyping({ clock: false, score: 'no' }).clock, readTyping({ clock: false, score: 'no' }).score], [false, true]);
+  assert.equal(readTyping({ ...readTyping({}), score: false }).score, false);
+});
+
 test('no text comes again before all the others had their turn', () => {
   for (const kind of ['passages', 'facts', 'stories', 'proverbs', 'signs', 'code'] as const) {
     let seen: number[] = [];
