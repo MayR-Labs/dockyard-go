@@ -22,9 +22,21 @@ Hold **Shift** and click a link, or right-click it and choose **Peek at the link
 
 ## Going back and forward
 
-With two fingers on a trackpad, a swipe to the right goes back and one to the left goes forward, in tabs and in apps. A bubble with an arrow comes out of the edge and follows your fingers. When it swells and turns dark, let go, and the page turns. Move back before you let go, and you stay where you are. A short and quick swipe works too.
+With two fingers on a trackpad, a swipe to the right goes back and one to the left goes forward, in tabs and in apps. A drop with an arrow comes out of the edge and sticks to it, so it stretches as your fingers go on. When it swells and turns dark, let go, and the page turns. Move back before you let go, and you stay where you are. A short and quick swipe works too.
 
 If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **More → Browser tabs**.
+
+What comes out of the edge is yours to choose there too, under **How the swipe looks**. Swipe or drag on the small page to try it.
+
+| | |
+| :-- | :-- |
+| **Slime** | Thick and sticky. Its neck stretches, and never tears. This is the usual one |
+| **Droplet** | Like water. It comes off the edge when it is far enough |
+| **Wave** | The whole edge swells up, and rolls back |
+| **Rubber band** | Pulled tight between two points, and it twangs when you let go |
+| **Ring** | The calm one. A ring fills up, and nothing wobbles |
+
+It can be light and dark, have the colour of your profile, or one of six others, in three sizes. The choice is for this computer. If your computer is set to show less motion, none of them moves by itself.
 
 ## What a site may do
 

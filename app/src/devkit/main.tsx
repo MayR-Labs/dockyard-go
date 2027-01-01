@@ -4,40 +4,53 @@ import { agoText, bytesOf, CHANGES, contrast, cronText, diff, fromBase64, hashes
 import { bytesText } from '../shared/images.ts';
 import { oneOf, rec } from '../shared/read.ts';
 import { copyText, Field, Glyph, NumberIn, Pick, useKit, useSays, varsOf } from '../pdf/room.tsx';
+import { Bases, Characters, Curls, Escape, Formats, KeyPairs, Keys, Nets, Rights, Sizes, Status } from './more.tsx';
+import { Area, Bad, type Copy, Out, type P, Row } from './parts.tsx';
 import type { Asked, Said } from './pattern.ts';
 
 const TOOLS = {
   jwt: ['Tokens (JWT)', 'M11 7a3.500 3.500 0 1 0-3.300 3.500L9 12h2v2h2v1.500h2.500V13l-4.700-4.700A3.500 3.500 0 0 0 11 7zM6.500 6h.01'], base64: ['Base64', 'M3 5h5v8H3zM12 5h-1.500v8M13.500 5h2v8h-2z'], url: ['Web addresses', 'M7.500 10.500a3 3 0 0 0 4.300 0l2.400-2.400a3 3 0 0 0-4.300-4.300l-1 1M10.500 7.500a3 3 0 0 0-4.300 0L3.800 9.900a3 3 0 0 0 4.300 4.300l1-1'],
   json: ['JSON', 'M7 3C5 3 5.500 5 5.500 6.500S5 9 3.500 9C5 9 5.500 10 5.500 11.500S5 15 7 15M11 3c2 0 1.500 2 1.500 3.500S13 9 14.500 9C13 9 12.500 10 12.500 11.500S13 15 11 15'], regex: ['Patterns', 'M11.500 3v7M8.500 4.800l6 3.400M14.500 4.800l-6 3.400M4 13.500h.01'], hash: ['Hashes', 'M7 3 5.500 15M12.500 3 11 15M3.500 6.500h11.500M3 11.500h11.500'], ids: ['IDs and secrets', 'M3 4.500h12v9H3zM6 8h.01M9 8h3.500M6 10.500h6.500'],
   time: ['Times', 'M9 2.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M9 5.500V9l2.500 1.500'], cron: ['Cron', 'M3 4.500h12v10.500H3zM3 8h12M6 3v3M12 3v3M9 10v2l1.500.7'], text: ['Text', 'M3.500 5V3.500h11V5M9 3.500v11M7 14.500h4'], diff: ['Compare', 'M3 4h5v10H3zM10 4h5v10h-5zM4.800 7h1.500M11.800 9h1.500M12.500 8.300v1.500'], colour: ['Colours', 'M9 2.500C6 6 4.500 8.300 4.500 10.500a4.500 4.500 0 0 0 9 0C13.500 8.300 12 6 9 2.500'],
+  format: ['Data formats', 'M4 3.500h7l3 3v8H4zM7 9h4M7 11.500h4M11 3.500v3h3'], escape: ['Escaping', 'M6.500 5 3 9l3.500 4M11.500 5 15 9l-3.500 4M10 4 8 14'], chars: ['Characters', 'M4 13 7.500 4 11 13M5.200 10h4.600M13 7.500v.01M13 10v3'], curl: ['curl to code', 'M3 4h12v10H3zM5.500 7 8 9l-2.500 2M9.500 11h3'],
+  status: ['Status codes', 'M9 2.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13M9 8.500v4M9 5.800v.01'], css: ['CSS sizes', 'M3 6.500h12v5H3zM6 6.500v2.500M9 6.500v3M12 6.500v2.500'], keys: ['Keyboard keys', 'M2.500 5h13v8h-13zM5 7.500h.01M8 7.500h.01M11 7.500h.01M13 7.500h.01M6 10.500h6'], pair: ['Key pairs', 'M6 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6M8.500 8.500l6 6M12 12l1.500-1.500M12 5.500h3M13.500 4v3'],
+  bases: ['Numbers', 'M4.500 5 6 4v6M4.500 10h3M10 4h3.500v6H10zM4 14h10'], net: ['Networks', 'M7 3h4v3H7zM3 12h4v3H3zM11 12h4v3h-4zM9 6v3M5 12V9h8v3'], mode: ['File rights', 'M4 3.500h7l3 3v8H4zM6.500 10.500l1.700 1.700L11.500 9'],
 } as const;
 type Tool = keyof typeof TOOLS;
+/** In the list: what belongs together, and other words that somebody may look for it by */
+const GROUPS: readonly (readonly [string, readonly (readonly [Tool, string])[]])[] = [
+  ['Text and data', [['json', 'format pretty minify typescript types validate'], ['format', 'yaml toml env dotenv query convert'], ['text', 'case count words sort lines slug'], ['diff', 'difference'], ['regex', 'regexp regular expression'], ['base64', 'encode decode data uri'], ['escape', 'html entities unicode sql shell quote'], ['chars', 'unicode hidden invisible zero width emoji code point']]],
+  ['Web', [['url', 'url uri link encode query parameters'], ['curl', 'fetch request python http javascript'], ['status', 'http error 404 500 response'], ['colour', 'color contrast hex rgb hsl oklch accessibility'], ['css', 'px rem em clamp fluid responsive'], ['keys', 'keycode event shortcut']]],
+  ['Secrets', [['jwt', 'token bearer signature'], ['hash', 'md5 sha sha256 hmac checksum'], ['ids', 'uuid ulid nanoid random guid'], ['pair', 'rsa ecdsa ed25519 pem public private jwk']]],
+  ['System', [['time', 'timestamp unix epoch date iso'], ['cron', 'crontab schedule'], ['bases', 'binary hex octal decimal base'], ['net', 'cidr subnet ip mask'], ['mode', 'chmod permissions unix octal']]],
+];
 const read = (raw: unknown): { tool: Tool } => ({ tool: oneOf(rec(raw).tool, Object.keys(TOOLS) as Tool[], 'jwt') }); // what was typed isn't kept: it may be a secret
 
-type Copy = (text: string) => void;
-const Area = ({ label, value, set, rows = 6, hint = '', bad }: { label: string; value: string; set: (x: string) => void; rows?: number; hint?: string; bad?: boolean }) => <Field label={label}><textarea class="in_ code_" rows={rows} spellcheck={false} autocapitalize="off" placeholder={hint} aria-invalid={bad} value={value} onInput={(e) => set(e.currentTarget.value)} /></Field>;
-const Out = ({ label, text, copy, rows }: { label: string; text: string; copy: Copy; rows?: boolean }) => <div class="out_"><div><span>{label}</span><button class="calm" disabled={!text} onClick={() => copy(text)}>Copy</button></div><pre class={rows ? 'tall' : ''} tabIndex={0}>{text || ' '}</pre></div>;
-const Row = ({ name, value, copy }: { name: string; value: string; copy: Copy }) => <li><button title="Copy it" onClick={() => copy(value)}><span>{name}</span><code>{value}</code></button></li>;
-const Bad = ({ children }: { children: ComponentChildren }) => <p class="bad_" role="status">{children}</p>;
 const show = (x: unknown) => JSON.stringify(x, null, 2);
 
 function Kit() {
   const [ready, k, set] = useKit(read);
   const [says, say] = useSays();
+  const [find, setFind] = useState('');
   if (!ready || !k) return null;
+  const words = find.toLowerCase().split(/\s+/).filter(Boolean);
+  const near = GROUPS.map(([name, all]) => [name, all.filter(([t, more]) => words.every((w) => `${TOOLS[t][0]} ${more}`.toLowerCase().includes(w))).map(([t]) => t)] as const).filter(([, all]) => all.length);
   const copy: Copy = (t) => void copyText(t).then(() => say({ text: 'Copied' }));
-  const Now = { jwt: Tokens, base64: Base, url: Address, json: Json, regex: Pattern, hash: Hash, ids: Ids, time: Time, cron: Cron, text: Words, diff: Compare, colour: Colours }[k.tool];
+  const Now = { jwt: Tokens, base64: Base, url: Address, json: Json, regex: Pattern, hash: Hash, ids: Ids, time: Time, cron: Cron, text: Words, diff: Compare, colour: Colours, format: Formats, escape: Escape, chars: Characters, curl: Curls, status: Status, css: Sizes, keys: Keys, pair: KeyPairs, bases: Bases, net: Nets, mode: Rights }[k.tool];
   return (
     <div class={`editor kit_ ${ready.dark ? 'dark' : ''}`} style={varsOf(ready)}>
       <div class="under">
-        <nav aria-label="Tools"><ul>{(Object.keys(TOOLS) as Tool[]).map((t) => <li key={t}><button class={k.tool === t ? 'on' : ''} aria-current={k.tool === t} onClick={() => set({ tool: t })}><Glyph d={TOOLS[t][1]} />{TOOLS[t][0]}</button></li>)}</ul><p>All of it happens on this computer, and nothing that you type is kept.</p></nav>
+        <nav aria-label="Tools">
+          <input class="in_ find_" type="search" aria-label="Find a tool" placeholder="Find a tool" value={find} onInput={(e) => setFind(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && near[0]?.[1][0]) set({ tool: near[0][1][0] }); }} />
+          {near.map(([name, all]) => <section key={name} aria-label={name}><h2>{name}</h2><ul>{all.map((t) => <li key={t}><button class={k.tool === t ? 'on' : ''} aria-current={k.tool === t} onClick={() => set({ tool: t })}><Glyph d={TOOLS[t][1]} />{TOOLS[t][0]}</button></li>)}</ul></section>)}
+          {!near.length && <p role="status">There is no such tool.</p>}
+          <p>All of it happens on this computer, and nothing that you type is kept.</p></nav>
         <main><div class="page_"><h1>{TOOLS[k.tool][0]}</h1><Now key={k.tool} copy={copy} /></div></main>
       </div>
       {says}
     </div>
   );
 }
-interface P { copy: Copy }
 
 function Tokens({ copy }: P) {
   const [text, setText] = useState('');

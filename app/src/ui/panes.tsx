@@ -93,7 +93,7 @@ function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, 
         {a.loading && live && <span class="busy" />}
       </div>}
       {ask && <AskBar key={ask.site} ask={ask} locked={safe.v.state !== 'open'} unlock={(user) => safe.unlock(a.id, user)} />}
-      {dev && live && <DevBar a={a} size={size} scale={scale} set={(s) => dev.size(a.id, s)} shot={dev.shot} />}
+      {dev && (live || (a.look?.line && a.awake && !away)) && <DevBar a={a} size={size} scale={scale} set={(s) => dev.size(a.id, s)} shot={dev.shot} />}
       <div class="hole" ref={hole}>
         {source ? <Source key={a.address} a={a} close={more.endSource} say={more.say} /> : live && size ? <div class="device" data-page={a.id} data-size={`${size.w} ${size.h}`} style={{ width: `${Math.floor(size.w * scale)}px`, height: `${Math.floor(size.h * scale)}px` }} /> : live ? <div class="fill" data-page={a.id} /> : away ? (
           <div class="says"><h2>{full(a)} can wait</h2><p>You chose to have it out of sight while you focus. What it sends you is in Notifications afterwards.</p><button class="main" onClick={() => void act('focus', false)}>End focus mode</button></div>

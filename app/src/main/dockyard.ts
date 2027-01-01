@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents, safeStorage } from 'electron';
 import * as m from '../shared/model.ts';
+import { type Dress, dressOf } from '../shared/pull.ts';
 import { palette } from '../shared/theme.ts';
 import { Mail } from './mail.ts';
 import { shopOf } from '../shared/shop.ts';
@@ -18,6 +19,7 @@ import { bringCookies, carry, forgetSite, type Inside } from './inside.ts';
 import { Ads } from './ads.ts';
 import { Asks } from './asks.ts';
 import { Browsers } from './browsers.ts';
+import { Dev } from './dev.ts';
 import { Danger } from './danger.ts';
 import { Links } from './links.ts';
 import { News } from './news.ts';
@@ -49,6 +51,7 @@ export class Dockyard {
   readonly timer: Timer;
   readonly counter: Counter;
   readonly shots = new Shots();
+  readonly dev = new Dev(() => this.changed());
   readonly sync: Sync;
   readonly store: Store;
   readonly dir: string;
@@ -113,6 +116,13 @@ export class Dockyard {
   windowOf(id: string): ProfileWindow | undefined {
     const at = this.find(id);
     return at ? this.windows.get(at.profile.id) : undefined;
+  }
+
+  /** What comes out of the edge of a page when two fingers go to the side */
+  dress(wc: WebContents): Dress {
+    const page = this.pageOf(wc);
+    const look = (page && this.find(page.id)?.profile.look) ?? this.state.profiles[0]!.look;
+    return dressOf(this.state.browse.pull, palette(look, false).fill);
   }
 
   pageOf(wc: WebContents): Page | undefined {
@@ -594,7 +604,7 @@ export class Dockyard {
     const app = (a: m.SavedApp): AppView => {
       const page = this.pages.get(a.id);
       const h = page && !page.gone ? page.contents.navigationHistory : null;
-      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? a.url, shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const lock = this.locks.view(p.id);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);

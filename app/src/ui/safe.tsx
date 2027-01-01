@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { STRENGTHS, strengthOf } from '../shared/secrets.ts';
 import { act } from './parts.tsx';
 
 // What has to do with a password of Dockyard itself, the same for the sync and for the kept passwords.
@@ -9,6 +10,15 @@ type Bad = { error: string; code: string };
 const failed = (x: unknown): x is Bad => typeof x === 'object' && x !== null && 'error' in x;
 export const Alert = ({ children }: { children: ComponentChildren }) => <p class="hint" role="alert" style={{ color: 'var(--danger)' }}>{children}</p>;
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
+
+/** A recovery key is shown once. Whoever looks at an app before they wrote it down finds it here again */
+export const once: { key: string | null } = { key: null };
+
+/** How good a password is, while it is typed. It is worked out here, and told to nobody */
+export function Meter({ of }: { of: string }) {
+  const n = of ? strengthOf(of) : -1;
+  return <p class={`meter_ of${n}`}><span aria-hidden="true">{STRENGTHS.slice(1).map((_, i) => <i key={i} class={n > i ? 'on' : ''} />)}</span><b aria-live="polite">{n < 0 ? '' : STRENGTHS[n as 0]}</b></p>;
+}
 
 /** Asks the rest of Dockyard, and keeps what went wrong */
 export function useAsk() {
@@ -48,6 +58,7 @@ export function NewPassword({ word, busy, bad, plain, seen, children, done }: { 
   return (
     <form onSubmit={(e) => { e.preventDefault(); if (ready) done(one, hint); }}>
       <Secret id="s-one" label="Password" fresh first value={one} set={setOne} />
+      <Meter of={one} />
       <Secret id="s-two" label="The same password again" fresh value={two} set={setTwo} />
       <p class="hint" aria-live="polite">{one && one.length < SHORTEST ? `At least ${SHORTEST} characters. A few words in a row are easy to remember.` : two && one !== two ? 'The two are not the same yet.' : 'Four or five words that have nothing to do with each other are very strong.'}</p>
       {!plain && <>

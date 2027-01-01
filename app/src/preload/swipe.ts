@@ -1,10 +1,12 @@
 // Two fingers to the side on a trackpad go back and forward, unless the page has something to scroll there.
-// A bubble comes out of the edge and follows them. Nothing happens until they let go, and who moves back first stays here
+// Something comes out of the edge and follows them, such as a drop that sticks to it. Nothing happens until they let go, and who moves back first stays here
 import { ipcRenderer } from 'electron';
+import { BOX, type Dress } from '../shared/pull.ts';
+import { Pulled } from '../shared/pulled.ts';
 
 /** How far, in pixels, until letting go turns the page */
 const FAR = 150;
-/** The bubble waits for this much, so that it doesn't look out while somebody scrolls down */
+/** The drop waits for this much, so that it doesn't look out while somebody scrolls down */
 const START = 12;
 /** Once it is that far, a hand that trembles doesn't undo it */
 const BACK = 0.8;
@@ -19,7 +21,7 @@ const SETTLE = 34;
 /** The first movement of fingers is a small one. A wheel begins with a whole notch */
 const NOTCH = 90;
 
-interface Turns { back: boolean; forward: boolean; up: number | null }
+interface Turns { back: boolean; forward: boolean; up: number | null; /** What it looks like */ dress: Dress }
 interface Gesture {
   x: number; y: number;
   /** Where it goes: -1 is back. 0: not known yet */
@@ -55,54 +57,32 @@ function moves(path: EventTarget[], x: number): boolean {
   });
 }
 
-// ---------- the bubble ----------
+// ---------- the drop ----------
 
-const SIZE = 52;
-const calm = matchMedia('(prefers-reduced-motion: reduce)');
-const SPRING = 'cubic-bezier(.34,1.7,.5,1)';
-let bubble: { box: HTMLElement; ball: HTMLElement; side: -1 | 1 } | null = null;
+interface Drop { box: HTMLElement; is: Pulled }
+let bubble: Drop | null = null;
 
-function blow(side: -1 | 1): NonNullable<typeof bubble> {
-  if (bubble?.side === side) return bubble;
+function blow(side: -1 | 1, dress: Dress): Drop {
+  if (bubble?.is.side === side) return bubble;
   drop();
   const box = document.createElement('div');
   box.setAttribute('aria-hidden', 'true');
-  box.style.cssText = `all:initial;position:fixed;z-index:2147483647;top:calc(50% - ${SIZE / 2}px);${side < 0 ? 'left' : 'right'}:0;width:${SIZE}px;height:${SIZE}px;pointer-events:none;opacity:0`;
-  const ball = document.createElement('div');
-  ball.style.cssText = `all:initial;display:flex;align-items:center;justify-content:center;width:100%;height:100%;border-radius:50%;background:rgba(255,255,255,.94);color:#3b4a52;box-shadow:0 0 0 1px rgba(20,32,40,.07),0 6px 22px rgba(20,32,40,.26);transition:${calm.matches ? '' : `transform .34s ${SPRING},`}background-color .16s,color .16s`;
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  for (const [k, v] of Object.entries({ viewBox: '0 0 18 18', width: '24', height: '24', fill: 'none', stroke: 'currentColor', 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
-  line.setAttribute('d', side < 0 ? 'M14 9H4m4.5-4.5L4 9l4.5 4.5' : 'M4 9h10M9.5 4.5 14 9l-4.5 4.5');
-  svg.append(line);
-  ball.append(svg);
-  box.append(ball);
+  box.style.cssText = `all:initial;position:fixed;z-index:2147483647;top:calc(50% - ${(BOX.h * dress.scale) / 2}px);${side < 0 ? 'left' : 'right'}:0;width:${BOX.w * dress.scale}px;height:${BOX.h * dress.scale}px;pointer-events:none`;
+  box.dataset.look = dress.look;
+  const is = new Pulled(side, dress);
+  // In a root of its own, the styles of the page don't reach it
+  box.attachShadow({ mode: 'open' }).append(is.el);
   document.documentElement.append(box);
-  return (bubble = { box, ball, side });
+  return (bubble = { box, is });
 }
-
-/** How far out it is: 0 is behind the edge, and 1 is where letting go turns the page */
-function place(b: NonNullable<typeof bubble>, part: number): void {
-  // It comes out softly, and past 1 it only gives way a little
-  const out = part <= 1 ? 1 - (1 - part) ** 2 : 1 + (part - 1) * 0.3;
-  b.box.style.transform = `translateX(${-b.side * (out * (SIZE + 22) - SIZE - 4)}px) scale(${0.6 + Math.min(1, out) * 0.4})`;
-  b.box.style.opacity = String(Math.min(1, part * 2.5));
-}
-/** It swells when it is far enough, and shrinks again when somebody moves back */
-function fill(b: NonNullable<typeof bubble>, armed: boolean): void {
-  b.ball.style.transform = armed ? 'scale(1.16)' : 'none';
-  b.ball.style.backgroundColor = armed ? '#17242c' : 'rgba(255,255,255,.94)';
-  b.ball.style.color = armed ? '#fff' : '#3b4a52';
-}
-function drop(): void { bubble?.box.remove(); bubble = null; }
-/** It slips back behind the edge, or it goes as the page does */
+function fill(b: Drop, armed: boolean): void { b.is.fill(armed); b.box.dataset.full = String(armed); }
+function drop(): void { if (!bubble) return; bubble.is.end(); bubble.box.remove(); bubble = null; }
 function leave(turned: boolean): void {
   const b = bubble;
   if (!b) return;
   bubble = null;
-  b.box.style.transition = `transform .24s ${turned && !calm.matches ? SPRING : 'ease-in'},opacity .24s ease-in${turned ? ' .3s' : ''}`;
-  if (turned) { place(b, 1); fill(b, true); b.box.style.opacity = '0'; } else { fill(b, false); place(b, 0); }
-  setTimeout(() => b.box.remove(), turned ? 600 : 260);
+  if (!turned) b.box.dataset.full = 'false';
+  b.is.leave(turned, () => b.box.remove());
 }
 
 // ---------- the fingers ----------
@@ -114,13 +94,13 @@ function draw(g: Gesture): void {
   const far = g.x * g.side;
   const armed = far >= FAR * (g.armed ? BACK : 1);
   if (far <= START && !bubble) return;
-  const b = blow(g.side);
-  place(b, Math.max(0, far - START) / (FAR - START));
+  const b = blow(g.side, g.turns.dress);
+  b.is.pull(Math.max(0, far - START) / (FAR - START));
   if (armed !== g.armed) fill(b, armed);
   g.armed = armed;
 }
 
-/** They let go. It turns if the bubble was full, or after a quick flick */
+/** They let go. It turns if the drop was full, or after a quick flick */
 function settle(g: Gesture): void {
   if (g.over || !g.turns) return;
   draw(g);
@@ -172,7 +152,7 @@ window.addEventListener('wheel', (e) => {
     if (moves(e.composedPath(), g.x)) return stop(g);
   }
   if (g.side) g.x = g.side * Math.max(0, Math.min(FAR * MOST, g.x * g.side));
-  // Up and down is scrolling, unless the bubble is well on its way
+  // Up and down is scrolling, unless the drop is well on its way
   if (!g.armed && Math.abs(g.y) > Math.max(12, Math.abs(g.x) / 2)) return stop(g);
   g.steps.push({ t: e.timeStamp, x: e.deltaX, was });
   if (g.steps.length > 40) g.steps.shift();

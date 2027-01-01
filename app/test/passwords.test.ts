@@ -8,7 +8,7 @@ import { characters, sentence } from '../src/main/passwords/make.ts';
 import { words } from '../src/main/faker.ts';
 import { Vault, VaultError } from '../src/main/passwords/vault.ts';
 import { newRecovery } from '../src/main/sync/crypto.ts';
-import { changed, isShort, offered, readSecret, siteOf } from '../src/shared/secrets.ts';
+import { changed, isShort, offered, readSecret, siteOf, strengthOf } from '../src/shared/secrets.ts';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dockyard-passwords-'));
 after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -420,4 +420,14 @@ test('no time is left as soon as it is over, without waiting for a timer', async
   await v.make(WORD, CODE);
   now += 16 * 60_000;
   assert.equal(v.state, 'locked');
+});
+
+test('how good a password is: words, years and rows of keys count for less', () => {
+  const of = (...all: string[]) => all.map(strengthOf);
+  assert.deepEqual(of('', 'abc', '12345678', 'aaaaaaaaaaaaaaaa'), [0, 0, 0, 0]);
+  assert.ok(of('Password2024!', 'sunshine99', 'qwertyuiop12', 'Dockyard-2026').every((x) => x <= 1));
+  assert.ok(of('Kp9!vault-secret-77').every((x) => x >= 2));
+  assert.ok(of('correct horse battery staple').every((x) => x >= 3));
+  assert.deepEqual(of('Apple-River42-Candle-Onion-Forest', 'xK9#mQ2$vLp7Rt!w'), [4, 4]);
+  for (const p of ['short1!A', 'onlysmallones']) assert.ok(isShort(p) && strengthOf(p) < 2, 'what the old rule says stays so');
 });

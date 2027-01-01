@@ -1,72 +1,96 @@
 // Invoices, quotes, receipts and credit notes: the list, the paper, and what is on it
 
 import { useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { again, type Bill, BILL_KINDS, BILL_STATES, type BillKind, type BillLook, type BillState, type Brand, dayText, digitsOf, isLate, moneyText, newBill, nextNumber, PAPERS, TEMPLATES, totals } from '../shared/bills.ts';
+import { again, type Bill, BILL_KINDS, type BillKind, type BillLook, type BillState, type Brand, dayText, digitsOf, isLate, moneyText, newBill, nextNumber, PAPERS, TEMPLATES, totals } from '../shared/bills.ts';
 import { type Font, FONTS } from '../shared/docs.ts';
 import { newId } from '../shared/read.ts';
 import { clash, dueOf, paidUp, type Pay, paysOf, type Shop, stock, type Way, WAYS } from '../shared/shop.ts';
 import { Field, Glyph, NumberIn, Pick as Choose } from '../pdf/room.tsx';
 import { BillPaper } from './paper.tsx';
-import { CROSS, Currency, type Does, PLUS, Plus, today } from './parts.tsx';
+import { BACK, BIN, CROSS, Currency, type Does, DOWN, Empty, Head, Menu, Nothing, PLUS, Plus, Search, Table, today } from './parts.tsx';
+import { State } from './shop.tsx';
 
 type Tab = 'on' | 'look';
 export interface Paper { pdf(b: Bill): Promise<void>; print(): void; /** Shows the email that would go */ mail(b: Bill): void; busy: boolean }
 
-export function Invoices({ s, all, brand, put, drop, say, open, at, choose, paper, business }: Does & { /** Of every business, for the choice of which it is from */ all: Shop; brand: Brand; at: string | null; choose: (id: string | null) => void; paper: Paper; business: () => void }) {
-  const [tab, setTab] = useState<Tab>('on');
-  const [only, setOnly] = useState<'all' | BillState | 'late' | BillKind>('all');
+const PAGE = 'M4 2.500h10v13l-2.500-1.500L9 15.500 6.500 14 4 15.500zM6.500 6h5M6.500 9h5';
+type Only = 'all' | BillState | 'late';
+export function Invoices(p: Does & { /** Of every business, for the choice of which it is from */ all: Shop; brand: Brand; at: string | null; paper: Paper }) {
+  const { s, brand, at, open, go, ask, drop, say } = p;
+  const [only, setOnly] = useState<Only>('all');
+  const [kind, setKind] = useState<BillKind | ''>('');
   const [find, setFind] = useState('');
-  const [sure, setSure] = useState<string | null>(null);
   const now = today();
   const sorted = useMemo(() => s.bills.toSorted((a, b) => b.at - a.at), [s.bills]);
-  const fits = (b: Bill) => only === 'all' || (only === 'late' ? isLate(b, now) : only in BILL_STATES ? b.state === only : b.kind === only);
-  const shown = sorted.filter((b) => fits(b) && `${b.number} ${b.to.name} ${b.items.map((x) => x.text).join(' ')}`.toLowerCase().includes(find.trim().toLowerCase()));
   const b = s.bills.find((x) => x.id === at) ?? null;
-  const set = (x: Partial<Bill>) => b && put('bills', { ...b, ...x });
-  const look = (x: Partial<BillLook>) => b && set({ look: { ...b.look, ...x } });
-  const begin = (kind: BillKind = 'invoice') => { open(newBill(s.bills, brand.id, now, kind, Date.now(), brand.currency)); setTab('on'); };
-  const ready = b && paidUp(b, s.pays);
+  const begin = (kind: BillKind = 'invoice') => open(newBill(s.bills, brand.id, now, kind, Date.now(), brand.currency));
+  const named = (x: Bill) => x.number || BILL_KINDS[x.kind].toLowerCase();
+  const remove = async (x: Bill) => { if (await ask({ title: `Delete ${named(x)}?`, text: `It is gone here and on your other computers${paysOf(s.pays, x.id).length ? ', with its payments' : ''}.`, yes: 'Delete invoice' }) && await drop('bills', x.id)) { say(`${named(x)} is deleted.`); go({ place: 'bills' }); } };
+  if (b) return <Editor key={b.id} {...p} b={b} remove={() => void remove(b)} />;
+  const isLateNow = (x: Bill) => isLate(x, now) && dueOf(x, s.pays) > 0;
+  const fits = (x: Bill, o: Only) => o === 'all' || (o === 'late' ? isLateNow(x) : x.state === o);
+  const kinds = [...new Set(s.bills.map((x) => x.kind))];
+  const q = find.trim().toLowerCase();
+  const near = sorted.filter((x) => (!kind || x.kind === kind) && `${x.number} ${x.to.name} ${x.items.map((y) => y.text).join(' ')}`.toLowerCase().includes(q));
+  const shown = near.filter((x) => fits(x, only));
+  return (
+    <main><div class="page_">
+      <Head title="Invoices" sub={s.bills.length ? 'With quotes, receipts and credit notes' : undefined}>{s.bills.length > 0 && <><Menu label="Write something else" cls="calm soft_" items={(Object.keys(BILL_KINDS) as BillKind[]).filter((x) => x !== 'invoice').map((x) => ({ text: BILL_KINDS[x], go: () => begin(x) }))}>Something else<Glyph d={DOWN} /></Menu><button class="main" onClick={() => begin()}><Glyph d={PLUS} />New invoice</button></>}</Head>
+      {!s.bills.length ? <Empty d={PAGE} title="Your first invoice"><p>Pick a template, put your logo on it, and save it as a PDF. Quotes and receipts work the same way.</p><div class="row"><button class="calm soft_" onClick={() => begin('quote')}>Write a quote</button><button class="main" onClick={() => begin()}>New invoice</button></div></Empty> : <>
+        <div class="bar_"><Search what="invoices" value={find} set={setFind} />
+          <div class="chips_" role="group" aria-label="Show">{([['all', 'All'], ['draft', 'Drafts'], ['sent', 'Sent'], ['late', 'Late'], ['paid', 'Paid']] as const).map(([id, name]) => <button key={id} class={only === id ? 'on' : ''} aria-pressed={only === id} onClick={() => setOnly(id)}>{name} <i>{near.filter((x) => fits(x, id)).length}</i></button>)}</div>
+          {kinds.length > 1 && <select class="in_" aria-label="Kind of paper" value={kind} onChange={(e) => setKind(e.currentTarget.value as typeof kind)}><option value="">Every kind</option>{kinds.map((x) => <option key={x} value={x}>{BILL_KINDS[x]}s</option>)}</select>}</div>
+        {shown.length ? <Table name="Invoices" rows={shown} called={named} open={(x) => go({ place: 'bills', at: x.id })} drop={(x) => void remove(x)} columns={[
+          { title: 'Number', cell: (x) => <span class="who_"><span><b>{x.number || 'Without a number'}</b><small>{BILL_KINDS[x.kind]}</small></span></span> },
+          { title: 'Customer', cell: (x) => x.to.name || '–' },
+          { title: 'Date', less: true, cell: (x) => dayText(x.date) || '–' },
+          { title: 'Due', less: true, cell: (x) => (x.kind === 'invoice' && x.state !== 'paid' && x.due ? dayText(x.due) : '–') },
+          { title: 'Amount', num: true, cell: (x) => <b>{moneyText(totals(x).total, x.currency)}</b> },
+          { title: 'State', cell: (x) => <State b={x} s={s} /> },
+        ]} /> : <Nothing clear={() => { setFind(''); setOnly('all'); setKind(''); }} />}
+      </>}
+    </div></main>
+  );
+}
+
+/** One of them: the paper, and beside it what is on it. Each change is kept by itself */
+function Editor({ s, all, brand, put, drop, say, open, go, paper, b, remove }: Parameters<typeof Invoices>[0] & { b: Bill; remove: () => void }) {
+  const [tab, setTab] = useState<Tab>('on');
+  const now = today();
+  const set = (x: Partial<Bill>) => put('bills', { ...b, ...x });
+  const look = (x: Partial<BillLook>) => set({ look: { ...b.look, ...x } });
+  const ready = paidUp(b, s.pays);
 
   // The paper is as wide as there is room for it, and never larger than it is
-  const stage = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLElement>(null);
   const [zoom, setZoom] = useState(0.8);
   useLayoutEffect(() => {
     if (!stage.current) return;
-    const fit = () => { if (stage.current) setZoom(Math.min(1, Math.max(0.35, (stage.current.clientWidth - 48) / ((PAPERS[b?.look.paper ?? 'a4'][1] * 96) / 25.4)))); };
+    const fit = () => { if (stage.current) setZoom(Math.min(1, Math.max(0.35, (stage.current.clientWidth - 48) / ((PAPERS[b.look.paper][1] * 96) / 25.4)))); };
     const o = new ResizeObserver(fit);
     o.observe(stage.current);
     fit();
     return () => o.disconnect();
-  }, [Boolean(b), b?.look.paper]);
-  const [pw, ph] = PAPERS[b?.look.paper ?? 'a4'].slice(1) as [number, number];
+  }, [b.look.paper]);
+  const [pw, ph] = PAPERS[b.look.paper].slice(1) as [number, number];
   return (
-    <>
-      <style>{`@page { size: ${pw}mm ${ph}mm; margin: ${b?.look.template === 'side' ? 0 : '14mm 0'}; } @page :first { margin-top: 0; }`}</style>
-      <nav aria-label="Invoices">
-        <button class="main new_" onClick={() => begin()}><Glyph d={PLUS} />New invoice</button>
-        {s.bills.length > 0 && <>
-          <input class="in_" type="search" aria-label="Search" placeholder="Search" value={find} onInput={(e) => setFind(e.currentTarget.value)} />
-          <select class="in_" aria-label="Which ones" value={only} onChange={(e) => setOnly(e.currentTarget.value as typeof only)}><option value="all">All of them</option>{Object.entries(BILL_STATES).map(([id, name]) => <option key={id} value={id}>{name}</option>)}<option value="late">Late</option>{Object.entries(BILL_KINDS).map(([id, name]) => <option key={id} value={id}>{name}s</option>)}</select>
-        </>}
-        <ul>{shown.map((x) => { const due = x.state === 'sent' && x.kind === 'invoice' ? dueOf(x, s.pays) : 0; const total = totals(x).total; const late = isLate(x, now) && due > 0; return <li key={x.id}><button class={x === b ? 'on' : ''} aria-current={x === b} onClick={() => { choose(x.id); setSure(null); }}><span><b>{x.to.name || BILL_KINDS[x.kind]}</b><small>{x.number}{x.date && `, ${dayText(x.date).replace(/ \d{4}$/, '')}`}</small></span><span class="much_"><b>{moneyText(total, x.currency)}</b><i class={`is-${late ? 'late' : x.state}`}>{late ? 'Late' : due > 0 && due < total ? 'Part paid' : BILL_STATES[x.state]}</i></span></button></li>; })}</ul>
-        {!shown.length && s.bills.length > 0 && <p class="none_">Nothing like that.</p>}
-      </nav>
-      <main ref={stage}>
-        {ready ? <div class="sheet_" style={{ zoom }}><BillPaper b={ready} brand={brand} /></div> : (
-          <div class="empty"><div class="leaf" aria-hidden="true"><Glyph d="M4 2.500h10v13l-2.500-1.500L9 15.500 6.500 14 4 15.500zM6.500 6h5M6.500 9h5" /></div><h1>{s.bills.length ? 'Choose one, or begin anew' : 'Your first invoice'}</h1><p>Pick a template, put your logo on it, and save it as a PDF. Quotes and receipts work the same way.</p><button class="main" onClick={() => begin()}>New invoice</button></div>
-        )}
-      </main>
-      {b && ready && (
+    <div class="doc_">
+      <style>{`@page { size: ${pw}mm ${ph}mm; margin: ${b.look.template === 'side' ? 0 : '14mm 0'}; } @page :first { margin-top: 0; }`}</style>
+      <div class="strip_">
+        <button class="calm back_" onClick={() => go({ place: 'bills' })}><Glyph d={BACK} />Invoices</button><b class="cut_">{b.number || 'Without a number'}</b><State b={b} s={s} /><small>Changes are kept as you type</small><span class="grow" />
+        <button class="icon" aria-label="Delete it" title="Delete it" onClick={remove}><Glyph d={BIN} /></button><button class="icon" aria-label="Make a copy" title="Make a copy" onClick={() => open(again(b, s.bills, now))}><Glyph d="M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3" /></button><button class="icon" aria-label="Print it" title="Print it" onClick={paper.print}><Glyph d="M5 7V2.500h8V7M5 13H2.500V7h13v6H13M5 10.500h8v5H5z" /></button>
+        <button class="calm soft_" aria-label="Send it by email" disabled={paper.busy} onClick={() => paper.mail(b)}><Glyph d="M2.500 4.500h13v9.500h-13zM2.500 5l6.500 5 6.500-5" />Send</button><button class="main" disabled={paper.busy} onClick={() => void paper.pdf(b)}>{paper.busy ? 'One moment' : 'Save as PDF'}</button>
+      </div>
+      <div class="under">
+        <main ref={stage}><div class="sheet_" style={{ zoom }}><BillPaper b={ready} brand={brand} /></div></main>
         <aside aria-label="Change it">
-          <div class="does_"><button class="main" disabled={paper.busy} onClick={() => void paper.pdf(b)}>{paper.busy ? 'One moment' : 'Save as PDF'}</button><button class="icon" aria-label="Send it by email" title="Send it by email" disabled={paper.busy} onClick={() => paper.mail(b)}><Glyph d="M2.500 4.500h13v9.500h-13zM2.500 5l6.500 5 6.500-5" /></button><button class="icon" aria-label="Print it" title="Print it" onClick={paper.print}><Glyph d="M5 7V2.500h8V7M5 13H2.500V7h13v6H13M5 10.500h8v5H5z" /></button><button class="icon" aria-label="Make a copy" title="Make a copy" onClick={() => open(again(b, s.bills, now))}><Glyph d="M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3" /></button><button class="icon" aria-label="Delete it" title="Delete it" onClick={() => setSure(b.id)}><Glyph d="M3 5h12M7 5V3h4v2M4.500 5l.7 10h7.600l.7-10" /></button></div>
-          {sure === b.id && <div class="sure_" role="alert"><p>Delete {b.number || 'it'}? It is gone here and on your other computers{paysOf(s.pays, b.id).length ? ', with its payments' : ''}.</p><div class="row"><button class="calm" onClick={() => setSure(null)}>Cancel</button><button class="main" onClick={() => void drop('bills', b.id).then(() => { choose(null); setSure(null); })}>Delete it</button></div></div>}
           {b.mailed && <p class="mailed_">Sent to {b.mailed.to} on {new Date(b.mailed.at).toLocaleString('en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}. Your provider took it. Whether it arrived, only they know.</p>}
           <Choose<Tab> label="What to change" value={tab} options={[['on', 'What’s on it'], ['look', 'Look']]} set={setTab} />
-          {tab === 'on' ? <On key={b.id} b={b} s={s} set={set} put={put} drop={drop} say={say} open={open} brands={all.brands} />
-            : <Look b={ready} brand={brand} look={look} business={business} />}
+          {tab === 'on' ? <On b={b} s={s} set={set} put={put} drop={drop} say={say} open={open} brands={all.brands} />
+            : <Look b={ready} brand={brand} look={look} business={() => go({ place: 'brand' })} />}
         </aside>
-      )}
-    </>
+      </div>
+    </div>
   );
 }
 

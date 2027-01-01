@@ -244,6 +244,8 @@ await step('the list: searched, copied for a moment, changed and deleted', async
   await ui.shot('pass-list');
   await field('[type=search]', 'ada');
   await until(async () => !(await has('Copy the password of new')), 'only one');
+  await ui.key('ArrowDown', 'ArrowDown', 40);
+  await until(() => ui.run(`document.activeElement.getAttribute('aria-label')?.includes('ada@example.com')`), 'the keys go through it');
   await click('Copy the password of ada');
   await until(() => deep(`globalThis.clip === ${JSON.stringify(SECRET)}`), 'the clipboard');
   await until(() => deep(`globalThis.clip === ''`), 'it to be empty again', 3000);
@@ -283,6 +285,32 @@ await step('they are brought from a browser, and taken out again', async () => {
   assert.ok(file.startsWith(home) && fs.readFileSync(file, 'utf8').includes('b4nk-pass-5678'));
   if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o77, 0);
   fs.rmSync(file);
+});
+await step('with more of them: what should be changed is said, the list stays beside the one in view, and one is made', async () => {
+  for (const [site, user, password] of [['github.com', 'ada', 'gh-pass-1234'], ['gmail.com', 'ada@example.com', 'correct horse battery staple'], ['notion.so', 'ada', 'sunshine99'], ['figma.com', 'ada@example.com', 'gh-pass-1234']]) await act('passAdd', { site, user, password, login: '', note: '' });
+  await click('More');
+  await click('Passwords');
+  await until(async () => (await text()).includes('Change these first') || ui.run(`document.querySelector('.pass_').clientWidth < 740 && document.querySelectorAll('.vlist_ .item').length > 5`), 'what to do'); // in a small window there is only room for the list
+  await ui.shot('pass-overview');
+  assert.ok(await ui.run(`document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.vlist_, .vside_')].every((x) => x.scrollWidth <= x.clientWidth + 1)`), 'nothing is cut off');
+  await ui.run(`([...document.querySelectorAll('.vfew_ button')].find((b) => b.textContent.startsWith('Easy to guess')).click(), true)`);
+  await until(() => ui.run(`document.querySelectorAll('.vlist_ .item').length > 0 && [...document.querySelectorAll('.vlist_ [data-id]')].every((x) => x.getAttribute('aria-label').includes('easy to guess'))`), 'only those');
+  await click('notion.so, ada');
+  await until(async () => (await text()).includes('This one is easy to guess'), 'the one in view');
+  await ui.shot('pass-weak');
+  await click('Change');
+  await click('Make a strong one');
+  await until(() => ui.run(`document.querySelector('#k-pass').value.length === 20`), 'one of 20');
+  await ui.run(`(() => { const r = document.querySelector('.vmake_ input'); r.value = '32'; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await until(() => ui.run(`document.querySelector('#k-pass').value.length === 32`), 'one of 32');
+  await until(async () => (await text()).includes('Very strong'), 'how good it is');
+  await wait(300);
+  await ui.shot('pass-made-here');
+  await click('Save the change');
+  await until(async () => (await text()).includes('1 password before this'), 'the one before');
+  assert.equal((await list()).find((x) => x.site === 'https://notion.so').short, false);
+  await click('Close Passwords');
+  for (const x of (await list()).filter((y) => ['https://github.com', 'https://gmail.com', 'https://notion.so', 'https://figma.com'].includes(y.site))) await act('passRemove', x.id);
 });
 await step('Never means never, and nothing says which site that was', async () => {
   await go('/login');

@@ -23,3 +23,23 @@ A tool in the bar that you haven't used for 5 days fades. After 10 days it leave
 Only days on which you use Dockyard count, so nothing is gone after a holiday. With [sync](sync.md), what you use on another computer counts too, unless this one has a layout of its own. Notifications always stay.
 
 Turn it off with a right-click on the bar, under **Let it put itself in order**.
+
+## The developer kit
+
+**Tools → Developer kit** has 23 small tools, in four groups. Type in **Find a tool** and press Enter to open the first that fits. All of it is worked out on your computer, and nothing is sent.
+
+- **Text and data**: among them JSON, patterns, comparing, Base64, escaping, and JSON, YAML, TOML, `.env` and queries turned into each other. **Characters** shows what nobody sees in a text, and letters of another alphabet that look like ours.
+- **Web**: among them addresses, colours, status codes, sizes for CSS, what a key is called in code, and a `curl` command turned into `fetch` or Python.
+- **Secrets**: among them tokens, hashes, IDs, and key pairs. A pair is gone when you leave the tool, so copy both halves first.
+- **System**: times, cron, numbers in other bases, networks and the rights of files.
+
+## Developer mode
+
+With developer mode on, a page has a second bar. What you change there is only for you and that page, and **Back to normal** ends it. So does closing the page.
+
+- **Size**: phone, tablet, laptop or desktop.
+- **Light or dark**, whatever your computer says.
+- **How it is seen**: on paper, with less motion, with more contrast, without red, green, blue or any colours, or with blurred eyes.
+- **Its connection**: like 4G, like 3G, or offline.
+- **Outlines** around everything, and **Edit text**, to type over the words of the page and try others.
+- The inspector, a reload without the cache, clearing what the site keeps, and a screenshot.

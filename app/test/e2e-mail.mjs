@@ -62,7 +62,7 @@ await step('the business leads to the setup, and a wrong domain is said in words
 await step('an invoice is shown as an email, goes with its PDF, and is marked as sent', async () => {
   use(await Line.to(at('dockyard-pdf://app/bills')));
   await ui.run(`([...document.querySelectorAll('.tabs_ button')].find((b) => b.textContent === 'Invoices').click(), true)`);
-  await click('Ada Obi');
+  await click('INV-0001');
   await click('Send it by email');
   await until(() => ui.run(`Boolean(document.querySelector('.files_ li'))`), 'the email');
   await wait(300);

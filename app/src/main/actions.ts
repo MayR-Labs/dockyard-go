@@ -438,7 +438,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       s().dev = Boolean(on);
       const line = Menu.getApplicationMenu()?.getMenuItemById('dev');
       if (line) line.checked = s().dev;
-      if (!s().dev) for (const x of to.pages.values()) x.contents.closeDevTools();
+      if (!s().dev) for (const x of to.pages.values()) { x.contents.closeDevTools(); to.dev.end(x.contents); }
       to.changed(true);
     },
     inspect(id: string) {
@@ -447,6 +447,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!s().dev) this.dev(true);
       if (x.isDevToolsOpened()) x.closeDevTools();
       else x.openDevTools(page(id)!.sized ? { mode: 'detach' } : undefined); // docked, they would take room from a phone
+    },
+    /** What the page is to believe: see shared/devlook.ts */
+    async devLook(id: string, x: unknown) {
+      const p = page(id);
+      if (p && s().dev) await to.dev.set(p.contents, x);
     },
     async clearSite(id: string) {
       const x = page(id);
@@ -831,7 +836,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       to.keeper.vault.remove(String(id));
       return true;
     }),
-    passMade: (kind: string) => to.keeper.made(kind === 'words' ? 'words' : 'characters'),
+    passMade: (kind: string, length = 20) => to.keeper.made(kind === 'words' ? 'words' : 'characters', Math.round(Number(length)) || 20),
     passMake: (password: string, hint = '') => to.keeper.answer(() => to.keeper.make(String(password), String(hint))),
     passUnlock: (text: string) => to.keeper.answer(() => to.keeper.unlock(String(text))),
     passUnlockOld: (text: string) => to.keeper.answer(async () => { if (!(await to.keeper.vault.unlockOld(String(text)))) throw new Error('None of them opens with that.'); return true; }),

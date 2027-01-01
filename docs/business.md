@@ -2,7 +2,9 @@
 
 **Tools → Business** runs the paperwork of a small business: invoices, customers, products with their stock, payments and expenses. The first time, it asks for the name, the logo, how customers reach you and how they pay you.
 
-A business belongs to you and not to one [profile](profiles.md), so it is there in all of them. You can have several, up to 20, and each has its own customers, products, numbers and sums. **Your business → Another business** begins the next.
+A business belongs to you and not to one [profile](profiles.md), so it is there in all of them. You can have several, up to 20, and each has its own customers, products, numbers and sums. The name at the top left says which one you are in. Click it to choose another, to **Add a business**, or to **Manage businesses**: all of them side by side, where you open, change or delete one. A business that has invoices can't be deleted until they are gone, so that none is lost by mistake.
+
+**Add**, at the top, makes an invoice, a customer, a product or an expense from wherever you are. Each of them has a list that you can search, and a form to add, change and delete. If you leave a form that isn't saved, Dockyard asks first.
 
 - **Overview**: what is still to come, what is late, who owes you, what is running low, and what came in and went out in the last six months. One currency at a time.
 - **Invoices**: with quotes, receipts and credit notes. [More about them](invoices.md).

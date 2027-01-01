@@ -405,6 +405,7 @@ export class Rooms {
     };
     if (KEEPS.includes(o.room)) {
       const kept = await Promise.race([wc.executeJavaScript('window.leave?.()').catch((x: unknown) => console.error(x)), new Promise((done) => setTimeout(done, 2000))]);
+      if (kept === 'form') return ask('Close it without saving?', 'What you typed in the form is lost.');
       return kept !== false || ask(`Close ${ROOMS[o.room].title} without the last changes?`, 'They couldn’t be saved. Is the disk full?');
     }
     return !o.dirty || ask('Close it without saving?', `What you changed in ${o.title || 'this PDF'} is lost.`);

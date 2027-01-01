@@ -74,7 +74,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **📝 Notes** for each workspace. They float over whatever page is open: write, search, change, delete, and bring back what you deleted by mistake.
 - **➕ Your own apps.** What isn't in the catalogue gets a name and an icon from you, and stays on your computer. [Suggest it for everybody](CONTRIBUTING.md#suggest-an-app) if you like.
 - **📸 Screenshots** of what you see, a part of it, or the whole page, to copy or save.
-- **🧰 Developer mode**: the inspector, phone and tablet sizes, a reload without the cache, and clearing what one site keeps.
+- **🧰 Developer mode**: the inspector, phone and tablet sizes, light and dark, slow connections, how people see it who don't see all colours, outlines, and clearing what one site keeps. [What it has](docs/tools.md#developer-mode).
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
 - **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, also from a photo of it without the paper, and kept for the next time, on all your computers, [behind a password](docs/signatures.md), and arrange their pages. Dockyard saves a copy.
@@ -92,7 +92,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **💼 Your business**: invoices, quotes and receipts with your logo, customers, stock, part payments and expenses, and who owes you what. For as many businesses as you have. [docs/business.md](docs/business.md).
 - **✉️ Email from your own address**: send an invoice, a PDF or a picture through your Gmail, your domain or Resend. You see it before it goes. [docs/email.md](docs/email.md).
 - **🖼️ Image tools**: make pictures smaller, cut, turn and convert them, many at once, and take out where they were made.
-- **🛠️ A developer kit**: tokens, Base64, JSON, patterns, hashes, IDs, times, cron, colours and comparing. It all stays on your computer.
+- **🛠️ A developer kit** of 23 tools: tokens, JSON and YAML, patterns, hashes, key pairs, curl to code, networks, times, cron, colours and more. It all stays on your computer. [What is in it](docs/tools.md#the-developer-kit).
 - **🔗 A link preview**: how a link looks on WhatsApp, X, LinkedIn, Slack and others, and which tags are missing.
 - **🧾 A data viewer** for CSV, TSV, JSON, XML, YAML, TOML and Markdown: tables to sort and search, trees with the path of each value, and pages that are easy to read. On a page, for a download, or for any file of yours.
 - **🔑 Passwords**, if you want: kept when you sign in, filled in with one click, and only on the exact site. They are locked with a key that only you have, and offered to the right login of a site. [How it works](docs/passwords.md).

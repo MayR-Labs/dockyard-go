@@ -44,7 +44,7 @@ export const FEATURES: readonly (readonly [string, string, readonly Feature[]])[
   ['For those who build websites', 'Look at a page as others do.', [
     { name: 'SEO audit', art: 'seo', tool: 'seo', what: 'About 80 checks of a page or a whole site, and what to mend first.' },
     { name: 'Link preview', art: 'preview', tool: 'preview', what: 'How a link looks on WhatsApp, X, LinkedIn, Slack and others.' },
-    { name: 'Developer kit', art: 'devkit', tool: 'devkit', what: 'Tokens, Base64, JSON, patterns, hashes, IDs, times and cron.', open: 'devkit' },
+    { name: 'Developer kit', art: 'devkit', tool: 'devkit', what: '23 tools: tokens, JSON and YAML, patterns, hashes, curl to code, networks, times and more.', open: 'devkit' },
     { name: 'View source', art: 'source', tool: 'source', what: 'The source of any page, tidied up, with a search.' },
     { name: 'Fake data', art: 'fill', tool: 'fill', what: 'Fill a form with a made-up person, in one click.' },
   ]],

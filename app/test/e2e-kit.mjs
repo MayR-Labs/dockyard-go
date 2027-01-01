@@ -63,11 +63,11 @@ await step('an invoice is written, adds up, and is a PDF with words in it', asyn
   await fill('What is it called?', 'Lampery Ltd');
   await give('#logo-file', 'logo.png', icon);
   await until(() => ui.run(`Boolean(document.querySelector('.logo_ img'))`), 'the logo');
-  await click('Next');
+  await click('Continue');
   await fill('Address', '1 Marina Road\nLagos');
-  await click('Next');
+  await click('Continue');
   await fill('How to pay you', 'First Bank\n0123456789');
-  await click('Next');
+  await click('Continue');
   await says('Don’t lose it');
   for (const _ of [1, 2]) await click('Maybe later');
   await click('New invoice');
@@ -100,19 +100,20 @@ await step('an invoice is written, adds up, and is a PDF with words in it', asyn
 });
 await step('it is paid, gets a receipt, and the next has the next number', async () => {
   await click('What’s on it');
-  await click('Paid');
+  await ui.run(`([...document.querySelectorAll('.pick_ button')].find((b) => b.textContent === 'Paid').click(), true)`);
   await until(() => ui.run(`Boolean(document.querySelector('.stamp'))`), 'the stamp');
   await ui.shot('kit-bills-paid');
   // The word about the PDF may lie over the button in a small window
   await ui.run(`(document.querySelector('.says [aria-label=Close]')?.click(), true)`);
   await click('Make a receipt for it');
   await says('REC-0001');
+  await click('Invoices');
   await click('New invoice');
   await says('INV-0002');
   await saved((s) => s.bills.length === 3, 'all three');
   await click('Delete it');
   await says('Delete INV-0002?');
-  await ui.run(`([...document.querySelectorAll('.sure_ button')].at(-1).click(), true)`);
+  await click('Delete invoice');
   await saved((s) => s.bills.length === 2, 'it is gone');
 });
 await step('the developer kit reads a token, a pattern and JSON', async () => {
@@ -136,6 +137,22 @@ await step('the developer kit reads a token, a pattern and JSON', async () => {
   await says('tags: string[];');
   await ui.shot('kit-dev-json');
   for (const [name, what] of [['Base64', 'Into Base64'], ['Web addresses', 'blue lamps'], ['Hashes', 'e3b0c44298fc1c14'], ['IDs and secrets', 'Make others'], ['Times', 'ISO 8601'], ['Cron', 'At 09:00, on Monday to Friday'], ['Text', 'camelCase'], ['Compare', 'Before'], ['Colours', '6.']]) { await click(name); await says(what); assert.ok(await wide(), name); await ui.shot(`kit-dev-${name.split(' ')[0]}`); }
+  for (const [name, what] of [['Data formats', '- light'], ['Escaping', '&lt;a href='], ['Characters', 'another alphabet'], ['curl to code', 'await fetch('], ['Status codes', 'I’m a teapot'], ['CSS sizes', 'clamp(1rem'], ['Keyboard keys', 'Press a key'], ['Key pairs', 'Make a pair'], ['Numbers', '0b1111_1111'], ['Networks', '192.168.1.255'], ['File rights', 'rwxr-xr-x']]) { await click(name); await says(what); assert.ok(await wide(), name); await ui.shot(`kit-dev-${name.replaceAll(' ', '-')}`); }
+  await click('Key pairs');
+  await click('Make a pair');
+  await says('BEGIN PRIVATE KEY');
+  await click('Escaping');
+  await fill('Which way', 'from');
+  await fill('Text', 'caf&eacute; &lt;b&gt; &#x1F389;');
+  await says('café <b> 🎉');
+  await click('Keyboard keys');
+  await until(() => ui.run(`document.activeElement.className === 'press_'`), 'the place for it');
+  await ui.key('k', 'KeyK', 75, 0, 'k');
+  await says('KeyK');
+  await fill('Find a tool', 'chmod');
+  await until(() => ui.run(`document.querySelectorAll('.kit_ nav li').length === 1`), 'the one for that');
+  await ui.key('Enter', 'Enter', 13);
+  await says('chmod 755 file');
   await wait(600);
   assert.ok(!/your-256-bit-secret|John Doe/.test(fs.readFileSync(path.join(home, 'dockyard.json'), 'utf8')), 'nothing that was typed is kept');
 });

@@ -1,5 +1,6 @@
 // What the window is told, and what it can ask for
 
+import type { DevLook } from './devlook.ts';
 import type { MailView } from './mail.ts';
 import type { Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
 import type { Used } from './bar.ts';
@@ -29,6 +30,8 @@ export interface AppView extends SavedApp {
   forward: boolean;
   /** How many passwords there are for its page. Null if it has nothing to do with them */
   keys: number | null;
+  /** What the bar for developers does to it. Null if that is nothing */
+  look: DevLook | null;
 }
 
 /** A page to read later, while it is open: a tab, and not an app */
@@ -190,7 +193,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'links' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
+export type Command = 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'timer' | 'count' | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

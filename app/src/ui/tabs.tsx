@@ -6,6 +6,7 @@ import { Drawing } from './art.tsx';
 import { APPS, type Entry } from './catalogue.tsx';
 import { act, Choice, full, Icon, type Item, keysFor, Menu, Panel, type Point, Switch, Tile } from './parts.tsx';
 import { AppTile } from './identity.tsx';
+import { SwipeLooks } from './swipe.tsx';
 
 /** What a tab becomes when it stays: the app of the catalogue, or one of that name */
 export function entryOf(t: TabView): Entry {
@@ -96,7 +97,7 @@ export function TabMenu({ v, w, t, at, close, open, keep, allowed }: { allowed: 
 }
 
 /** How tabs behave */
-export function BrowsePanel({ v, close, links }: { v: View; close: () => void; links: () => void }) {
+export function BrowsePanel({ v, swipe, close, links }: { v: View; /** Opened for the looks of the swipe */ swipe: boolean; close: () => void; links: () => void }) {
   const b = v.browse;
   const set = (x: Partial<Browse>) => void act('browse', x);
   return (
@@ -110,7 +111,8 @@ export function BrowsePanel({ v, close, links }: { v: View; close: () => void; l
       <p class="hint">What you type goes there only when you press Enter.</p>
       <Switch title="Remember the pages of tabs" text="For suggestions, for three months, on this computer only. Not those of private tabs, and not your apps." on={b.history} set={(history) => set({ history })} />
       <div class="row"><button class="calm soft_" onClick={() => void act('clearVisits')}>Forget them now</button></div>
-      <Switch title="Swipe to go back and forward" text="With two fingers on a trackpad, to the right and to the left. The page turns when you let go. In tabs and in apps, unless the page has something to scroll there." on={b.swipe} set={(swipe) => set({ swipe })} />
+      <Switch title="Swipe to go back and forward" text="With two fingers on a trackpad, to the right and to the left. The page turns when you let go. In tabs and in apps, unless the page has something to scroll there." on={b.swipe} set={(on) => set({ swipe: on })} />
+      {b.swipe && <SwipeLooks v={v} asked={swipe} set={(pull) => set({ pull: { ...b.pull, ...pull } })} />}
       <p class="hint">A tab opens as the identity of the app or the workspace that it comes from. Only searches have a login of their own, so that they aren’t tied to your accounts. <button class="link" onClick={() => void act('clearSearches')}>Clear what searches kept</button></p>
       <p class="hint">Films of Netflix and others like it don’t play here, because they need a part that only the large browsers get. Open those in {v.links.is ? 'another' : 'your'} browser.</p>
       <div class="row"><button class="calm soft_" onClick={links}>Links from other apps, and warnings</button></div>

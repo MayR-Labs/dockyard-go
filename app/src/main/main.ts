@@ -103,7 +103,10 @@ function start(): void {
   ipcMain.handle('page:where', (e, again: unknown) => (front(e) ? dockyard.asks.where(e.sender, again === true) : 'no'));
   // Two fingers to the side
   const fingers = new Fingers();
-  ipcMain.handle('page:turns', (e) => (dockyard.state.browse.swipe && front(e) ? fingers.ask(e.sender) : null));
+  ipcMain.handle('page:turns', (e) => {
+    const can = dockyard.state.browse.swipe && front(e) ? fingers.ask(e.sender) : null;
+    return can && { ...can, dress: dockyard.dress(e.sender) };
+  });
   ipcMain.on('page:turn', (e, by: unknown) => { if (dockyard.state.browse.swipe && front(e)) fingers.turn(e.sender, by); });
 
   // Shift and a click on a link: a look at it, over the page

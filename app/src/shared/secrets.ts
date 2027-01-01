@@ -60,3 +60,27 @@ export function isShort(p: string): boolean {
   const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z\d]/].filter((x) => x.test(p)).length;
   return p.length < 10 || (kinds < 2 && p.length < 16) || new Set(p).size < 5;
 }
+
+export const STRENGTHS = ['Guessed at once', 'Easy to guess', 'Fair', 'Strong', 'Very strong'] as const;
+/** What everybody tries first */
+const FIRST = /^(pass(word|wort|e)?|qwert[yz]?|azerty|asdf|letmein|welcome|admin|iloveyou|monkey|dragon|football|secret|login|master|sunshine|princess|abc|123|dockyard)/i;
+const RUNS = ['abcdefghijklmnopqrstuvwxyz', '01234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+const inRow = (x: string): boolean => x.length > 2 && (new Set(x).size === 1 || RUNS.some((r) => r.includes(x) || [...r].reverse().join('').includes(x)));
+/** How long somebody would have to try, from 0 to 4. It is an estimate: words, years and rows of the keyboard count for less than they are long */
+export function strengthOf(password: string): 0 | 1 | 2 | 3 | 4 {
+  let bits = 0;
+  const had = new Set<string>();
+  for (const [x] of password.matchAll(/[A-Za-z]+|\d+|[^A-Za-z\d]/gu)) {
+    const low = x.toLowerCase();
+    const vowels = (low.match(/[aeiouy]/g) ?? []).length / x.length;
+    if (had.has(low)) bits += 1;
+    else if (inRow(low)) bits += 5;
+    else if (/^\d/.test(x)) bits += /^(19|20)\d\d$/.test(x) ? 7 : x.length * 3.3;
+    else if (!/^[a-z]/i.test(x)) bits += 4;
+    else if (x.length > 3 && x.length < 13 && /^[A-Z]?[a-z]+$/.test(x) && vowels > 0.2 && vowels < 0.7) bits += Math.min(x.length * 4, 13.5) + (x === low ? 0 : 1); // it may be a word
+    else bits += x.length * (/[a-z]/.test(x) && /[A-Z]/.test(x) ? 5.7 : x.length < 4 ? 5.2 : 4.7);
+    had.add(low);
+  }
+  const is = bits < 25 ? 0 : bits < 40 ? 1 : bits < 55 ? 2 : bits < 75 ? 3 : 4;
+  return is > 1 && (isShort(password) || (FIRST.test(password) && bits < 75)) ? 1 : is;
+}

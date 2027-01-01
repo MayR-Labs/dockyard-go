@@ -2,7 +2,7 @@ import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypt
 import fs from 'node:fs';
 import path from 'node:path';
 import { newId, num, rec, str } from '../../shared/read.ts';
-import { changed, isShort, type Listed, MOST, readSecret, type Secret, siteOf } from '../../shared/secrets.ts';
+import { changed, strengthOf, type Listed, MOST, readSecret, type Secret, siteOf } from '../../shared/secrets.ts';
 import { writeSafely } from '../store.ts';
 import { KDF, derive, type Kdf, lock, newKey, open, padded, readHint, readRecovery, tells, unpadded, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from '../sync/crypto.ts';
 
@@ -449,7 +449,7 @@ export class Vault {
     const all = [...this.#entries.keys()].flatMap((id) => this.#open(id) ?? []);
     const times = new Map<string, number>();
     for (const x of all) times.set(x.password, (times.get(x.password) ?? 0) + 1);
-    return all.map((x) => ({ id: x.id, site: x.site, login: x.login, user: x.user, at: x.at, used: this.#used[x.id] ?? 0, note: x.note !== '', before: x.before.length, other: x.other === true, again: times.get(x.password)! - 1, short: isShort(x.password) }));
+    return all.map((x) => ({ id: x.id, site: x.site, login: x.login, user: x.user, at: x.at, used: this.#used[x.id] ?? 0, note: x.note !== '', before: x.before.length, other: x.other === true, again: times.get(x.password)! - 1, short: strengthOf(x.password) < 2 }));
   }
   get(id: string): Secret {
     this.#ready();

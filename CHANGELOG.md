@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2027-01-01
+
+### Added
+
+- **Eleven more tools in the developer kit**: numbers, status codes, curl to code, escaping, data formats (JSON, YAML, TOML, .env), hidden characters, networks, file rights, key pairs, CSS sizes and keyboard keys. That makes 23, in four groups, with a search. [The developer kit](docs/tools.md#the-developer-kit).
+- **More in developer mode**: see a page in light or dark, on paper, with less motion, with more contrast, or as people see it who don't see all colours. Make its connection slow or cut it, draw outlines around everything, and type over its words. [Developer mode](docs/tools.md#developer-mode).
+- **Five looks for the swipe** that goes back and forward: slime, droplet, wave, rubber band and ring, in the colour and the size that you like. You try them where you choose them. [Going back and forward](docs/tabs.md#going-back-and-forward).
+- **How strong a password is**, while you type it, and how long the one that Dockyard makes should be, from 10 to 64 characters.
+
+### Changed
+
+- **Passwords have a new screen.** The list stays beside the password that you look at. It begins with what to change first, and can show only those that are used twice or easy to guess. The arrow keys go through it. [Passwords](docs/passwords.md).
+- **More passwords count as easy to guess**, such as a word with a year behind it. Before, only the length and the kinds of characters counted.
+- **Business says which one you are in**, at the top left. Click it to choose another, add one, or manage them all in one place. Customers, products and expenses are lists that you can search, each with a form to add, change and delete. If you leave a form that isn't saved, Dockyard asks first. [Your business](docs/business.md).
+- **The arrow of a swipe sticks to the edge**, like a drop of something thick. It stretches with your fingers, swells when you have gone far enough, and wobbles back if you let go too early.
+
+### Fixed
+
+- What you typed on an invoice just while it was being saved could be lost.
+
 ## [0.14.0] - 2027-01-01
 
 ### Added

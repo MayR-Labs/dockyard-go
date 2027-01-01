@@ -34,7 +34,7 @@ const touch = (down, lost = false) => deep(`process.emit('dockyard-fingers', ${d
 const move = async (x, [px, py] = [600, 400], line = page) => { for (let i = 0; i < 12; i++) { void line.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: px, y: py, deltaX: x / 12, deltaY: 0 }); await wait(16); } await wait(150); };
 const swipe = async (x, at) => { await touch(true); await move(x, at); await touch(false); await wait(500); };
 /** The arrow at the edge: none, small, or full. Full means that letting go turns the page */
-const bubble = () => page.run(`(() => { const all = [...document.documentElement.children].filter((x) => x.getAttribute('aria-hidden') === 'true' && x.style.zIndex === '2147483647'); return !all.length ? 'none' : all[0].firstChild.style.transform === 'scale(1.16)' ? 'full' : 'small'; })()`);
+const bubble = () => page.run(`(() => { const all = [...document.documentElement.children].filter((x) => x.getAttribute('aria-hidden') === 'true' && x.style.zIndex === '2147483647'); return !all.length ? 'none' : all.at(-1).dataset.full === 'true' ? 'full' : 'small'; })()`);
 const path = () => page.run('location.pathname');
 
 await step('a page asks for words, and gets them', async () => {
@@ -154,15 +154,63 @@ await step('who moves back before letting go stays, and so does who is interrupt
   assert.equal(await bubble(), 'full');
   await move(160);
   assert.equal(await bubble(), 'small');
-  await touch(false); await wait(700);
+  await touch(false); await wait(60); await page.shot('swipe-back'); await wait(1100);
   assert.equal(await bubble(), 'none');
   assert.equal(await path(), '/second');
   await touch(true); await move(-300);
-  await touch(false, true); await wait(700);
+  await touch(false, true); await wait(1100);
   assert.equal(await bubble(), 'none');
   assert.equal(await path(), '/second');
   await swipe(300);
   assert.equal(await path(), '/second', 'there is nothing in front');
+});
+await step('how it looks is for everybody to choose, and can be tried where it is chosen', async () => {
+  const has = (q) => ui.run(`Boolean(document.querySelector(${JSON.stringify(q)}))`);
+  const press = (q) => ui.run(`(document.querySelector(${JSON.stringify(q)}).click(), true)`);
+  await click('Go to, find or do anything');
+  await until(() => ui.run(`document.activeElement?.getAttribute('role') === 'combobox'`), 'the palette');
+  await ui.type('How the swipe looks');
+  await until(async () => (await text()).includes('How the swipe looks'), 'the line for it');
+  await ui.key('Enter', 'Enter', 13, 0, '\r');
+  await until(() => ui.run(`document.activeElement?.getAttribute('role') === 'radio' && document.activeElement.textContent === 'Slime'`), 'the one that is chosen');
+  assert.ok(!(await has('.stage_ > svg')), 'nothing moves by itself when the settings open');
+  for (const [i, look] of ['drop', 'wave', 'band', 'ring'].entries()) {
+    await ui.key('ArrowRight', 'ArrowRight', 39);
+    await saved((s) => s.browse.pull.look === look, look);
+    await until(() => ui.run(`[...document.querySelectorAll('.five_ [role=radio]')].findIndex((x) => x === document.activeElement && x.getAttribute('aria-checked') === 'true') === ${i + 1}`), 'the keys stay with it');
+    await until(() => has('.stage_ > svg'), 'it shows itself');
+    await wait(950); await ui.shot(`swipe-choose-${look}`);
+  }
+  await until(async () => !(await has('.stage_ > svg')), 'and goes away again');
+  const mid = await ui.run(`(() => { const r = document.querySelector('.stage_').getBoundingClientRect(); return [r.left + 20, r.top + 30]; })()`);
+  const drag = (type, x) => ui.send('Input.dispatchMouseEvent', { type, x: mid[0] + x, y: mid[1], button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1 });
+  await drag('mousePressed', 0); await drag('mouseMoved', 70); await drag('mouseMoved', 140);
+  await until(() => has('.stage_ > svg'), 'it follows the mouse');
+  await drag('mouseReleased', 140);
+  await until(async () => !(await has('.stage_ > svg')), 'it is let go');
+  void ui.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: mid[0] + 60, y: mid[1], deltaX: 90, deltaY: 0 });
+  await until(() => ui.run(`getComputedStyle(document.querySelector('.stage_ > svg') ?? document.body).right === '0px'`), 'and two fingers, to the other side');
+  await press('.inks_ [aria-label="Pink"]');
+  await saved((s) => s.browse.pull.ink === 'pink', 'the colour');
+  await click('Large');
+  await saved((s) => s.browse.pull.size === 'large' && s.browse.pull.look === 'ring', 'the size, and the rest as it was');
+  await ui.key('Escape', 'Escape', 27); await shut();
+  const drawn = () => page.run(`(() => { const b = [...document.documentElement.children].filter((x) => x.style.zIndex === '2147483647').at(-1); return [b?.dataset.look, b?.offsetWidth, b?.dataset.full]; })()`);
+  for (const [look, ink, size, wide] of [['ring', 'pink', 'large', 172], ['band', 'plain', 'usual', 132], ['wave', 'theme', 'usual', 132], ['drop', 'plain', 'small', 106]]) {
+    await main.run(`dockyard.act('browse', ${JSON.stringify({ pull: { look, ink, size } })})`);
+    await touch(true); await move(-300);
+    assert.deepEqual(await drawn(), [look, wide, 'true']);
+    await page.shot(`swipe-${look}`);
+    await move(250); await touch(false); await wait(1100);
+    assert.equal(await bubble(), 'none');
+  }
+  assert.equal(await path(), '/second', 'who moved back stayed');
+  await touch(true); await move(-300); await touch(false);
+  await until(async () => (await path()) === '/first', 'a droplet turns the page as well');
+  await page.ready(); await wait(1100);
+  await swipe(400);
+  await until(async () => (await path()) === '/second', 'forward');
+  await page.ready();
 });
 await step('something that scrolls to the side does that', async () => {
   await page.run(`document.querySelector('#wide').scrollLeft = 1000`);

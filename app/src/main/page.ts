@@ -74,6 +74,7 @@ export class Page {
       if (!main || code === -3) return; // -3 is a page that was left before it came
       this.danger = code === BLOCKED && to.danger.hit(url) ? url : null;
       if (this.danger) { this.offline = false; this.failed = `${hostOf(url)} is on a list of sites that pretend to be another one, to get your passwords, your card or your money.`; return changed(); }
+      if (code === -106 && to.dev.of(wc)?.line === 'offline') { this.offline = false; this.failed = 'You took it offline, in the bar for developers above. Set that to full speed, and try again.'; return changed(); }
       this.offline = !atHome(url) && (code === -106 || (NO_LINE.has(code) && (this.offline || !net.isOnline())));
       this.failed = this.offline ? 'This computer is offline.' : code === -106 ? 'This computer is offline.' : code === -105 ? 'There is no site at this address.' : code <= -200 && code > -300 ? `The site’s security certificate isn’t right, so Dockyard didn’t open it (${why}).` : `The site didn’t answer (${why || code}).`;
       changed();

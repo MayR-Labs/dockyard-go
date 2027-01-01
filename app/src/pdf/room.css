@@ -1,6 +1,6 @@
 /* What the windows of the newer tools share */
 .in_ { width: 100%; min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--surface); user-select: text; }
-textarea.in_ { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; } select.in_ { padding-right: 12px; } .well_ { width: 64px; padding: 4px; }
+textarea.in_ { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; } select.in_ { appearance: none; padding-right: 34px; text-overflow: ellipsis; background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%2387929a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4.250l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center; } .well_ { width: 64px; padding: 4px; }
 .named_ { display: block; margin: 10px 0; } .named_ > span { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; color: var(--ink2); }
 .pick_ { display: flex; gap: 2px; padding: 3px; border-radius: 14px; background: var(--soft); } .pick_ button { flex: 1; min-height: 34px; padding: 0 8px; border-radius: 11px; font-weight: 600; font-size: 13px; white-space: nowrap; } .pick_ .on { background: var(--surface); box-shadow: 0 1px 4px rgba(4, 10, 16, .18); color: var(--accentInk); } .dark .pick_ .on { background: var(--fill); color: #fff; }
 .two_ { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }

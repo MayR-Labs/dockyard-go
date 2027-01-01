@@ -187,7 +187,7 @@ export async function finish() {
   process.exit(failed ? 1 : 0);
 }
 /** A file that was there from before, so that nobody is asked who they are */
-/** `SIZE=922x640` tries a test in a window as small as on the computers of GitHub */
+/** `SIZE=922x640` tries a test in a window as small as on the computers of GitHub, and `LIGHT=1` in light colours */
 const [wide, high] = (process.env.SIZE ?? '').split('x').map(Number);
 const sized = (what) => (high ? { ...what, profiles: what.profiles?.map((p) => ({ bounds: { x: 40, y: 40, width: wide, height: high }, ...p })) } : what);
 export const begin = (all, asked = true, what = sized(all)) => fs.writeFileSync(path.join(home, 'dockyard.json'), JSON.stringify(asked ? { ...what, kit: { who: Object.fromEntries((what.profiles ?? []).map((p) => [p.id, true])), ...what.kit } } : what)); // the apps of the tests have logins from before there were identities, and nobody is asked about that
@@ -203,6 +203,6 @@ export const site = (name) => new Promise((done) => {
 /** Three apps in a workspace, the first two of the same site. Nobody is asked who they are */
 export const usual = (one, two) => {
   const app = (n, label, url) => ({ id: `appapp0${n}`, name: `App ${n}`, label, url, color: '#335577', login: `login00${n}`, sleep: 15 });
-  return { version: 1, me: { name: 'Ada', asked: true }, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', look: { color: 'kelp', mode: 'dark' }, workspaces: [
+  return { version: 1, me: { name: 'Ada', asked: true }, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', look: { color: 'kelp', mode: process.env.LIGHT ? 'light' : 'dark' }, workspaces: [
     { id: 'spaceone1', name: 'Main', open: 'appapp01', apps: [app(1, 'first', one.url), app(2, 'second', one.url), app(3, 'other', two.url)] }, { id: 'spacetwo2', name: 'Talk', apps: [] }] }] };
 };

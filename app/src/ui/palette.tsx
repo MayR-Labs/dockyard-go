@@ -63,7 +63,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('pdf', cmd('Edit a PDF', () => doors.run('pdf'), { art: 'pdf' })),
     ...has('timer', cmd(v.timer?.ends ? 'Pause the Pomodoro' : 'Start the Pomodoro', () => void act('timer', 'toggle'), { art: 'timer' }, 'Focus'), cmd('Pomodoro and focus mode', doors.timer, { art: 'timer' }, 'Focus'), cmd(v.focusing ? 'End focus mode' : 'Start focus mode', () => void act('focus', !v.focusing), 'focus', 'Focus')),
     ...has('count', cmd(v.count ? 'Timer: look at it' : 'Timer', () => doors.run('count'), { art: 'count' }, 'Focus'), ...(v.count ? [cmd('Stop the timer', () => void act('count', 'stop'), { art: 'count' }, 'Focus')] : [])),
-    cmd('Site permissions', () => doors.run('allowed'), 'lock'), cmd(v.browse.swipe ? 'Turn off the swipe that goes back and forward' : 'Swipe to go back and forward', () => void act('browse', { swipe: !v.browse.swipe }), 'back'),
+    cmd('Site permissions', () => doors.run('allowed'), 'lock'), cmd(v.browse.swipe ? 'Turn off the swipe that goes back and forward' : 'Swipe to go back and forward', () => void act('browse', { swipe: !v.browse.swipe }), 'back'), ...(v.browse.swipe ? [cmd('How the swipe looks: slime, droplet, wave, rubber band, ring', () => doors.run('swipe'), 'back' as const)] : []),
     cmd('Add an app', doors.catalogue, 'add'), cmd('New workspace', () => doors.show('workspace'), 'workspace'),
     ...(current ? [
       ...has('later', cmd('Read this page later', () => void act('readLater', current.id), { art: 'later' })), ...has('source', cmd('View the source of this page', () => doors.run('source'), { art: 'source' })),
