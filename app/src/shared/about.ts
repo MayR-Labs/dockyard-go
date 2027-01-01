@@ -36,6 +36,7 @@ export const PARTS: readonly (readonly [name: string, licence: string, url: stri
   ['Nunito', 'SIL Open Font License 1.1', 'https://github.com/googlefonts/nunito'],
   ['Caveat', 'SIL Open Font License 1.1', 'https://github.com/googlefonts/caveat'],
   ['Faker', 'MIT', 'https://github.com/faker-js/faker'],
+  ['Mediabunny', 'MPL-2.0', 'https://github.com/Vanilagy/mediabunny'],
   ['Ghostery Adblocker', 'MPL-2.0', 'https://github.com/ghostery/adblocker'],
   ['yaml', 'ISC', 'https://github.com/eemeli/yaml'],
   ['smol-toml', 'BSD-3-Clause', 'https://github.com/squirrelchat/smol-toml'],

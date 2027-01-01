@@ -47,6 +47,7 @@ export const FEATURES: readonly (readonly [string, string, readonly Feature[]])[
     { name: 'Contacts', art: 'contacts', tool: 'contacts', what: 'The people you know, from a file, or kept the same as in Google, iCloud and others.', open: 'contacts' },
     { name: 'Drawing board', art: 'draw', tool: 'draw', what: 'A quick sketch on a board without an edge.', open: 'draw' },
     { name: 'Screenshots', art: 'shot', tool: 'shot', what: 'What you see, a part of it, or the whole page.' },
+    { name: 'Recorder', art: 'record', tool: 'record', what: 'A film of a page, a window or the whole screen, with you in the corner if you like, or only your voice. Cut it, and save it on your computer.', open: 'record' },
     { name: 'QR codes', art: 'qr', tool: 'qr', what: 'Of the page that you are on, or of any words.', open: 'qr' },
   ]],
   ['For those who build websites', 'Look at a page as others do.', [

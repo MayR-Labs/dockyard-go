@@ -19,6 +19,7 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Caveat](https://github.com/googlefonts/caveat) | SIL Open Font License 1.1 | The handwriting of the drawing board and the PDF editor. The licence is in `app/dist/hand-LICENSE.txt` |
 | [Faker](https://github.com/faker-js/faker) | MIT | The people who don’t exist, for filling a form. The licence is in `app/dist/fake/faker-LICENSE.txt` |
 | [Ghostery Adblocker](https://github.com/ghostery/adblocker) | MPL-2.0 | Decides what is an ad, by lists. It is used as it is, and its source is at that address. The licence is in `app/dist/ads/adblocker-LICENSE.txt` |
+| [Mediabunny](https://github.com/Vanilagy/mediabunny) | MPL-2.0 | Cuts a recording, and writes it so that one can jump in it. It is used as it is, and its source is at that address. The licence is in `app/dist/pdf/markdown-LICENSES.txt` |
 | [yaml](https://github.com/eemeli/yaml) | ISC | Reads YAML in the data editor |
 | [smol-toml](https://github.com/squirrelchat/smol-toml) | BSD-3-Clause | Reads TOML in the data editor |
 | [@cfworker/json-schema](https://github.com/cfworker/cfworker/tree/main/packages/json-schema) | MIT | Checks data against a JSON Schema |

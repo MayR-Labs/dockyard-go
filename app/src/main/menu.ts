@@ -120,6 +120,7 @@ export function setMenu(to: Dockyard): void {
     { role: 'editMenu' },
     { label: 'Tools', submenu: [
       { label: 'Edit a PDF…', click: say('pdf') },
+      { label: 'Recorder', click: say('record') },
       { label: 'Image tools', click: say('image') },
       { label: 'Text from pictures', click: say('words') },
       { label: 'Markdown editor', click: say('docs') },

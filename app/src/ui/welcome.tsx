@@ -19,6 +19,7 @@ const KIT: [Tool, string, string][] = [
   ['later', 'Read later', 'Keep a page, and tick it off once it is read'],
   ['clock', 'Clock', 'Timer, Pomodoro, stopwatch, alarms, and the time elsewhere'],
   ['shot', 'Screenshots', 'Of a page, whole or in part'],
+  ['record', 'Recorder', 'The page, the screen or your voice, as a film or a sound'],
   ['pdf', 'PDF', 'Write on one, sign it, arrange its pages'],
   ['qr', 'QR codes', 'Of any page, with its logo'],
   ['draw', 'Drawing board', 'Sketch it, and save it as a picture'],

@@ -8,7 +8,7 @@ fs.rmSync(out, { recursive: true, force: true });
 const common = { bundle: true, minify: true, legalComments: 'none', logLevel: 'warning', external: ['electron'] };
 const made = await Promise.all([
   build({ ...common, entryPoints: ['src/main/main.ts'], outfile: `${out}/main.mjs`, platform: 'node', format: 'esm', target: 'node24' }),
-  build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts', pdf: 'src/preload/pdf.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
+  build({ ...common, entryPoints: { window: 'src/preload/window.ts', page: 'src/preload/page.ts', pdf: 'src/preload/pdf.ts', record: 'src/preload/record.ts' }, outdir: out, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'chrome150', keepNames: false }),
   // One for each kind of database, read only when somebody has that. What they can do without isn't there
   build({ ...common, entryPoints: { postgres: 'src/main/sync/db/postgres.ts', mysql: 'src/main/sync/db/mysql.ts', mongo: 'src/main/sync/db/mongo.ts' }, outdir: `${out}/db`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24', external: ['electron', 'pg-native', 'cloudflare:sockets', 'kerberos', 'snappy', '@mongodb-js/zstd', '@aws-sdk/credential-providers', 'gcp-metadata', 'socks', 'aws4', 'mongodb-client-encryption'] }),
   build({ ...common, entryPoints: { adengine: 'src/main/adengine.ts' }, outdir: `${out}/ads`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
@@ -16,9 +16,9 @@ const made = await Promise.all([
   build({ ...common, entryPoints: { faker: 'src/main/faker.ts' }, outdir: `${out}/fake`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
   build({ ...common, entryPoints: { ui: 'src/ui/main.tsx', float: 'src/ui/float.tsx', ring: 'src/ui/ring.ts' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
-  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx', seo: 'src/seo/main.tsx', data: 'src/view/main.tsx', preview: 'src/preview/main.tsx', image: 'src/image/main.tsx', bills: 'src/bills/main.tsx', money: 'src/money/main.tsx', devkit: 'src/devkit/main.tsx', words: 'src/words/main.tsx', contacts: 'src/contacts/main.tsx', calendar: 'src/calendar/main.tsx', api: 'src/api/main.tsx', pattern: 'src/devkit/pattern.ts' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx', seo: 'src/seo/main.tsx', data: 'src/view/main.tsx', preview: 'src/preview/main.tsx', record: 'src/recorder/main.tsx', image: 'src/image/main.tsx', bills: 'src/bills/main.tsx', money: 'src/money/main.tsx', devkit: 'src/devkit/main.tsx', words: 'src/words/main.tsx', contacts: 'src/contacts/main.tsx', calendar: 'src/calendar/main.tsx', api: 'src/api/main.tsx', pattern: 'src/devkit/pattern.ts' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
   build({ ...common, entryPoints: { docs: 'src/docs/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'], loader: { '.woff2': 'file', '.woff': 'empty', '.ttf': 'empty' }, assetNames: 'type/[name]' }),
-  build({ ...common, entryPoints: { style: 'src/pdf/style.css', seo: 'src/seo/style.css', preview: 'src/preview/style.css', image: 'src/image/style.css', bills: 'src/bills/style.css', money: 'src/money/style.css', devkit: 'src/devkit/style.css', words: 'src/words/style.css', contacts: 'src/contacts/style.css', calendar: 'src/calendar/style.css', api: 'src/api/style.css', data: 'src/view/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { style: 'src/pdf/style.css', seo: 'src/seo/style.css', preview: 'src/preview/style.css', record: 'src/recorder/style.css', image: 'src/image/style.css', bills: 'src/bills/style.css', money: 'src/money/style.css', devkit: 'src/devkit/style.css', words: 'src/words/style.css', contacts: 'src/contacts/style.css', calendar: 'src/calendar/style.css', api: 'src/api/style.css', data: 'src/view/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
 ]);
 fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
 fs.writeFileSync(`${out}/float.html`, fs.readFileSync('src/ui/index.html', 'utf8').replace('src="ui.js"', 'src="float.js"'));
@@ -47,7 +47,7 @@ for (const pack of ['source-serif-4', 'eb-garamond', 'inter', 'jetbrains-mono', 
 }
 fs.writeFileSync(`${out}/pdf/type.css`, typeCss);
 // The licence of everything that is in the windows of the tools
-const packs = [...new Set(made.flatMap((x) => Object.keys(x.metafile?.inputs ?? {})).map((f) => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
+const packs = [...new Set(made.flatMap((x) => Object.keys(x.metafile?.inputs ?? {})).map((f) => f.replace(/^\(disabled\):/, '')).map((f) => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(f)?.[1]).filter(Boolean))].sort();
 const texts = packs.map((dir) => {
   const is = JSON.parse(fs.readFileSync(`${dir}/package.json`, 'utf8'));
   const file = fs.readdirSync(dir).find((f) => /^(licen[cs]e|copying)/i.test(f));
@@ -56,7 +56,7 @@ const texts = packs.map((dir) => {
 fs.writeFileSync(`${out}/pdf/markdown-LICENSES.txt`, `${texts.join(`\n\n${'-'.repeat(80)}\n\n`)}\n`);
 // PDF.js, and what it needs for old fonts and rare pictures. Without its engine for scripts: those of a PDF never run
 const pdfjs = 'node_modules/pdfjs-dist';
-for (const room of ['pdf', 'print', 'draw', 'docs', 'seo', 'data', 'preview', 'image', 'bills', 'money', 'devkit', 'words', 'contacts', 'calendar', 'api']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', ['docs', 'seo', 'preview', 'image', 'bills', 'money', 'devkit', 'words', 'contacts', 'calendar', 'api', 'data'].includes(room) ? `${room}.css` : 'style.css').replace('</head>', room === 'docs' || room === 'bills' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
+for (const room of ['pdf', 'print', 'draw', 'docs', 'seo', 'data', 'preview', 'image', 'bills', 'money', 'devkit', 'words', 'contacts', 'calendar', 'api', 'record']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', ['docs', 'seo', 'preview', 'image', 'bills', 'money', 'devkit', 'words', 'contacts', 'calendar', 'api', 'data', 'record'].includes(room) ? `${room}.css` : 'style.css').replace('</head>', room === 'docs' || room === 'bills' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
 fs.copyFileSync('node_modules/@ghostery/adblocker/LICENSE', `${out}/ads/adblocker-LICENSE.txt`);
 fs.copyFileSync('node_modules/@faker-js/faker/LICENSE', `${out}/fake/faker-LICENSE.txt`);
 fs.copyFileSync(`${pdfjs}/build/pdf.worker.min.mjs`, `${out}/pdf/worker.mjs`);

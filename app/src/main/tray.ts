@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { Menu, type MenuItemConstructorOptions, nativeImage, Tray as Icon } from 'electron';
+import { lasting } from '../shared/recorder.ts';
 import type { Dockyard } from './dockyard.ts';
 
 const timeOf = (ms: number, h24: boolean): string => {
@@ -18,15 +19,20 @@ export class Tray {
   /** As it is now. It is called often, and does something only when it has to */
   draw(): void {
     const { state } = this.#to;
-    if (!state.behind) { this.#icon?.destroy(); this.#icon = null; this.#sent = ''; return; }
+    const { on, paused, seconds } = this.#to.recorder.doing;
+    if (!state.behind && !on) { this.#icon?.destroy(); this.#icon = null; this.#sent = ''; return; }
     const next = this.#to.nextRing();
     const says = next ? `${next.name}, ${timeOf(next.at, state.me.h24)}` : 'Nothing will ring';
-    const sent = JSON.stringify([says, state.dnd, state.profiles.map((p) => [p.id, p.name])]);
+    // Only a Mac has room for words beside it. The menu stays as it is, so that it isn't drawn anew under the mouse
+    const sent = JSON.stringify([on, paused, says, state.dnd, state.profiles.map((p) => [p.id, p.name])]);
+    if (on) { this.#icon ??= this.#make(); if (process.platform === 'darwin') this.#icon.setTitle(` ${paused ? '❙❙' : '●'} ${lasting(seconds)}`, { fontType: 'monospacedDigit' }); this.#icon.setToolTip(`Dockyard ${paused ? 'has paused a recording' : 'is recording'}, ${lasting(seconds)}`); }
     if (sent === this.#sent) return;
     this.#sent = sent;
     this.#icon ??= this.#make();
-    this.#icon.setToolTip(next ? `Dockyard. Next: ${says}` : 'Dockyard');
+    if (!on && process.platform === 'darwin') this.#icon.setTitle('');
+    if (!on) this.#icon.setToolTip(next ? `Dockyard. Next: ${says}` : 'Dockyard');
     this.#icon.setContextMenu(Menu.buildFromTemplate([
+      ...(on ? [{ label: paused ? 'The recording is paused' : 'Dockyard is recording', enabled: false }, { label: paused ? 'Go on recording' : 'Pause the recording', click: () => this.#to.recorder.tell(paused ? 'go' : 'pause') }, { label: 'Stop the recording', click: () => this.#to.recorder.tell('stop') }, { type: 'separator' as const }] : []),
       ...state.profiles.map((p): MenuItemConstructorOptions => ({ label: `Open ${p.name}`, click: () => { this.#to.openProfile(p.id)?.show(); } })),
       { type: 'separator' },
       { label: next ? `Next: ${says}` : says, enabled: false },

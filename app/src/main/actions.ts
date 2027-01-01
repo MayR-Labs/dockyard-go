@@ -480,6 +480,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const { app } = own(id);
       return to.shots.take(w.profile, x, app.label ? `${app.name}, ${app.label}` : app.name, Boolean(whole));
     },
+    record: (id: string | null) => { if (!to.state.off.includes('record')) to.recorder.open(typeof id === 'string' && !to.locks.is(w.profile) && own(id) ? id : null); },
     copyShot: (part: Part | null) => to.shots.copy(w.profile, part),
     readShot: (part: Part | null) => to.rooms.picture(to.shots.png(w.profile, part), 'words'),
     saveShot: (part: Part | null) => to.shots.save(w.profile, part),

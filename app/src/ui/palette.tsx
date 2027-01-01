@@ -62,6 +62,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('preview', cmd('Preview the link to this page', () => doors.run('preview'), { art: 'preview' })),
     ...has('convert', cmd('Converter: units, currencies and time zones', () => doors.run('convert'), { art: 'convert' })),
     ...has('image', cmd('Image tools: resize, compress, convert', () => doors.run('image'), { art: 'image' })),
+    ...has('record', cmd('Record the page, the screen or your voice', () => doors.run('record'), { art: 'record' })),
     ...has('words', cmd('Text from a picture', () => doors.run('words'), { art: 'words' })),
     ...has('calendar', cmd('Calendar', () => doors.run('calendar'), { art: 'calendar' }), cmd('New event in the calendar', () => void act('diary', 0, 'new'), { art: 'calendar' })),
     ...has('contacts', cmd('Contacts', () => doors.run('contacts'), { art: 'contacts' })),

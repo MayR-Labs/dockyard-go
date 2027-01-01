@@ -96,6 +96,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **💼 Your business**: invoices, quotes and receipts with your logo, customers, stock, part payments and expenses, and who owes you what. For as many businesses as you have. [docs/business.md](docs/business.md).
 - **👛 Personal finance**: what you have and owe, what you spend it on, which payments are due next, budgets, and what you save for. Written down by you, without your bank. [docs/money.md](docs/money.md).
 - **✨ AI with your own key**: Claude, OpenAI, Gemini and others, or a model on your own computer. It explains a page, helps you write, and turns notes into tasks. It sees only what you hand it, and is off until you set it up. [docs/ai.md](docs/ai.md).
+- **🎥 A recorder**: a page, a window or the whole screen as a film, with your camera and voice, or only your voice. Cut it and save it as an MP4. [The recorder](docs/recorder.md).
 - **✉️ Email from your own address**: send an invoice, a PDF or a picture through your Gmail, your domain or Resend. You see it before it goes. [docs/email.md](docs/email.md).
 - **🖼️ Image tools**: make pictures smaller, cut, turn and convert them, many at once, and take out where they were made.
 - **🔤 Text from pictures**: the words of a photo, a screenshot or a scanned PDF, in 13 languages, read on your computer and sent nowhere. [docs/words.md](docs/words.md).

@@ -48,10 +48,11 @@ export class Leave {
 
   /** What would be cut off in the middle */
   #cut(): string[] {
-    const { downloads, pages } = this.#to;
+    const { downloads, pages, recorder } = this.#to;
     const n = downloads.size;
     const calls = [...pages].filter(([, p]) => !p.gone && this.#to.inCall(p.contents)).map(([id]) => { const at = this.#to.find(id); return at && !this.#to.locks.is(at.profile.id) ? at.app.name : 'An app'; });
     return [
+      ...(recorder.says ? [recorder.says] : []),
       ...(n ? [n === 1 ? 'A download isn’t finished.' : `${n} downloads aren’t finished.`] : []),
       ...[...new Set(calls)].map((name) => `${name} may be in a call.`),
     ];

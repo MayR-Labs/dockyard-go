@@ -8,7 +8,7 @@
 
 **Passwords too** puts your [passwords](passwords.md) in the file, if you keep any. They stay locked inside it as well, so they need the password that they have at that moment, or your recovery key. When you bring them back they come beside those that are there, and none is replaced.
 
-Tabs that are open, the list of [downloads](downloads.md), the locks of profiles, the accounts that your [contacts](contacts.md) and [calendars](calendar.md) are synced with, the key of your [AI](ai.md), and the requests of the [API client](api.md) are not in a backup. A profile that has a lock keeps it when you bring one back.
+Tabs that are open, the list of [downloads](downloads.md), the locks of profiles, the accounts that your [contacts](contacts.md) and [calendars](calendar.md) are synced with, the key of your [AI](ai.md), [recordings](recorder.md) that you haven't saved yet, and the requests of the [API client](api.md) are not in a backup. A profile that has a lock keeps it when you bring one back.
 
 **Bring one back** shows what is in a backup, and only then replaces what is in Dockyard. Your own photos that are there already stay. The list from before is kept beside the new one, as `dockyard.json.before-restore-…`:
 

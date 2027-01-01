@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'calendar' | 'contacts' | 'api' | 'mail' | 'ai' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'record' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'calendar' | 'contacts' | 'api' | 'mail' | 'ai' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -113,6 +113,11 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="s1" a="#56687a" b="#1b2733" /><G id="s2" a="#8a9bab" b="#4b5b6b" /><radialGradient id="art-s3" cx=".35" cy=".3" r=".8"><stop stop-color="#a5f3fc" /><stop offset=".4" stop-color="#2b8be0" /><stop offset="1" stop-color="#172554" /></radialGradient>
     <Ground y={55} r={24} /><path d="M22 16l3-5a4 4 0 0 1 3.500-2h7a4 4 0 0 1 3.500 2l3 5Z" fill={on('s2')} /><rect x="5" y="15" width="54" height="38" rx="9" fill={on('s1')} /><path d="M5 25h54v5H5z" fill="#fff" fill-opacity=".1" /><Shine d="M13 16.300h38" o={0.4} />
     <circle cx="32" cy="35" r="14.500" fill="#e9eef3" /><circle cx="32" cy="35" r="11.500" fill={on('s3')} /><circle cx="28" cy="31" r="3" fill="#fff" fill-opacity=".85" /><circle cx="36" cy="39.500" r="1.500" fill="#fff" fill-opacity=".5" /><rect x="47" y="19.500" width="7" height="4.500" rx="1.800" fill="#ffd23f" /><circle cx="13" cy="21.500" r="2.200" fill="#ff5a5f" />
+  </>,
+  record: <>
+    <G id="rc1" a="#ff8a8f" b="#c8143c" /><G id="rc2" a="#4b6072" b="#1a2530" /><G id="rc3" a="#8a9bab" b="#42525f" /><Ground y={55} r={24} />
+    <path d="M43 27l13-7a3 3 0 0 1 4 2.700v20.600a3 3 0 0 1-4 2.700l-13-7Z" fill={on('rc3')} /><rect x="4" y="14" width="43" height="38" rx="10" fill={on('rc2')} /><Shine d="M13 15.300h25" o={0.4} />
+    <circle cx="25" cy="33" r="13" fill="#e9eef3" /><circle cx="25" cy="33" r="9.500" fill={on('rc1')} /><circle cx="21.500" cy="29.500" r="2.600" fill="#fff" fill-opacity=".75" />
   </>,
   pdf: <>
     <G id="d1" a="#ff7a6b" b="#c4161c" /><G id="d2" a="#ffd3cc" b="#ff9d92" /><Ground />

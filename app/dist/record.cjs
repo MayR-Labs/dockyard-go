@@ -1,0 +1,1 @@
+"use strict";var e=require("electron");e.contextBridge.exposeInMainWorld("recorder",{...Object.fromEntries(["ready","keep","sources","choose","start","piece","end","read","put","size","doing","save","drop","show","allow","may","close"].map(r=>[r,(...o)=>e.ipcRenderer.invoke(`rec:${r}`,...o)])),on:r=>{e.ipcRenderer.on("rec:tell",(o,n,i)=>r(n,i))}});

@@ -44,6 +44,7 @@ import { Bell } from './bell.ts';
 import { Startup } from './startup.ts';
 import { Leave } from './leave.ts';
 import { Timer } from './timer.ts';
+import { Recorder } from './recorder.ts';
 import { Tray } from './tray.ts';
 import { Weekly } from './weekly.ts';
 import { ProfileWindow } from './window.ts';
@@ -64,6 +65,7 @@ export class Dockyard {
   readonly online = new Online();
   /** The tools that are pages of their own */
   readonly rooms: Rooms;
+  readonly recorder: Recorder;
   readonly timer: Timer;
   readonly counter: Counter;
   readonly clock: Clock;
@@ -117,6 +119,7 @@ export class Dockyard {
     this.news = new News(this);
     this.photos = new Photos(dir);
     this.rooms = new Rooms(this);
+    this.recorder = new Recorder(this);
     this.keeper = new Keeper(this, dir);
     this.sync = new Sync(this, dir);
     this.sync.load();

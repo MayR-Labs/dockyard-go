@@ -417,7 +417,7 @@ func dressMac(at, version string) error {
 	}{
 		{plistName, Name}, {plistRun, Name}, {plistID, ID}, {plistVer, version},
 		{plistKind, "public.app-category.productivity"},
-		{plistAsks, "A site you opened in Dockyard wants to use it, such as for a call."},
+		{plistAsks, "The recorder, or a site you opened in Dockyard, wants to use it, such as for a film or a call."},
 	} {
 		if !x.at.Match(b) {
 			return fmt.Errorf("this engine describes itself in another way: no %s", x.at)

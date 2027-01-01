@@ -81,6 +81,7 @@ export class Locks {
   /** Locks it now */
   shut(id: string): void {
     if (!this.has(id) || !this.#open.delete(id)) return;
+    this.#to.recorder.hold('The profile was locked', id);
     this.#sight(id, false);
   }
   #sight(id: string, open: boolean): void {
