@@ -1,6 +1,6 @@
 # The lock of a profile
 
-**More → Put a lock on this profile** asks for a PIN or a password. From then on the window of the profile shows only its name until somebody types it.
+**⋯ → Settings → Profiles → Lock** asks for a PIN or a password. From then on the window of the profile shows only its name until somebody types it.
 
 ## When it locks
 

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
-import { at, begin, click, finish, home, isUi, Line, saved, site, start, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, click, finish, home, isUi, Line, saved, site, small, start, step, sunk, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const people = { users: Array.from({ length: 3000 }, (_, i) => ({ id: i + 1, name: `Person ${i + 1}`, big: '@', color: '#1254c4', site: 'https://example.org/a', seen: '2026-12-30T10:00:00Z' })), more: { deep: { word: 'needle' } }, '<img src=x onerror=document.title="bad">': '<script>document.title="bad"</script>' };
 const files = {
@@ -119,6 +119,7 @@ await step('a QR code of the page, that can be read', async () => {
   await wait(300);
   await click('More');
   await click('QR code');
+  use(await small('qr'));
   await until(() => ui.run(`document.querySelector('.qr .qrcard svg') && document.querySelector('.reads').textContent.includes('It can be read')`), 'a code that can be read');
   assert.equal(await ui.run(`document.querySelector('#qr-text').value`), `${url}/long`);
   assert.equal(await ui.run(`document.querySelectorAll('.qrcard image').length`), 2, 'the logo in the middle, and Dockyard’s');
@@ -139,6 +140,8 @@ await step('it is saved as a picture and as a drawing', async () => {
   await ui.key('Escape', 'Escape', 27);
   await until(() => ui.run(`!document.querySelector('.picker') && Boolean(document.querySelector('.qr'))`), 'only the picker to close');
   await ui.key('Escape', 'Escape', 27);
+  await sunk('qr');
+  use(main);
 });
 
 const pagesOf = async (file) => (await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(file)), verbosity: 0 }).promise);

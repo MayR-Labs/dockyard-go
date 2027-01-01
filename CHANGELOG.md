@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Settings**, on a screen of their own with a page for each kind: you, profiles, look, apps, browser, sync and backup, help and updates. They are under the three dots, in the menu of your profile and in `⌘K`. [Settings](docs/profiles.md#settings).
+- **Notes, the calculator, the converter, QR codes, games and the typing test stay on top** while you work in the app behind them, and several can be open at once. A pin turns that off, and then one closes as soon as you click something else. [Small windows that stay](docs/tools.md#small-windows-that-stay).
+
+### Changed
+
+- **A sleeping app says that it sleeps** when you open it, with a button to wake it. Turn on **Always wake apps when I open them**, there or in Settings, to have it as before. [When an app sleeps](docs/tabs.md#when-an-app-sleeps).
+- **An app opens where you left it**, and not at its start page, when it wakes and when Dockyard starts again. The address stays on your computer and is never synced.
+- **The menu under the three dots is short.** It has the tools, in groups, from A to Z and five in a row. Everything else moved to Settings.
+
 ## [0.16.0] - 2027-01-01
 
 ### Added

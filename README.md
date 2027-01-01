@@ -51,7 +51,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🎭 Identities.** Give an app or a whole workspace another identity, and two accounts of the same site stay signed in side by side. Each has a name and a face, and the face is on the icon. [How it works](docs/logins.md).
 - **🗂️ Workspaces** group apps for one kind of work, such as Build and Talk.
 - **👤 Profiles** are separate lives, such as Studio and Personal. Each has its own window, workspaces, logins and colour. A new one is set up in a minute, step by step. [docs/profiles.md](docs/profiles.md).
-- **😴 Sleep.** An app that is out of view for a while is closed, which gives its memory back. A click wakes it, still signed in. You choose after how long, or never.
+- **😴 Sleep.** An app that is out of view for a while is closed, which gives its memory back. One button wakes it, still signed in and on the page where you left it. You choose after how long it sleeps, or never, and whether it wakes as soon as you open it. [docs/tabs.md](docs/tabs.md#when-an-app-sleeps).
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
 - **🪟 Split view** shows up to four apps beside each other, and each workspace remembers its own.
 - **👀 Peek.** Hold Shift and click a link to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [docs/tabs.md](docs/tabs.md#peek).
@@ -71,7 +71,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **⏳ A timer.** One click for an hour, or type `timer 1h 20m` or `20 min tea` in `⌘K`. It rings when the time is up, and goes on if Dockyard was closed.
 - **🍅 Pomodoro**, with rounds, breaks and a sound as you like them, and the minutes you did each day.
 - **🎯 Focus mode** hides the apps you marked and keeps notifications quiet until you are done.
-- **📝 Notes** for each workspace. They float over whatever page is open: write, search, change, delete, and bring back what you deleted by mistake.
+- **📝 Notes** for each workspace. They stay on top of whatever page is open while you work in it, also beside the calculator: write, search, change, delete, and bring back what you deleted by mistake.
 - **➕ Your own apps.** What isn't in the catalogue gets a name and an icon from you, and stays on your computer. [Suggest it for everybody](CONTRIBUTING.md#suggest-an-app) if you like.
 - **📸 Screenshots** of what you see, a part of it, or the whole page, to copy or save.
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, light and dark, slow connections, how people see it who don't see all colours, outlines, and clearing what one site keeps. [What it has](docs/tools.md#developer-mode).

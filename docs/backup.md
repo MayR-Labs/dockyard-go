@@ -2,7 +2,7 @@
 
 ## A backup
 
-**More → Backup** puts everything of Dockyard's own in one locked file in your Downloads: profiles, workspaces, apps, tasks, notes, Markdown documents, your photos, your business, your money, your contacts, settings and what the games keep. You choose its password. Nobody can open the file without it, so keep it in your password manager.
+**⋯ → Settings → Sync and backup → Backup** puts everything of Dockyard's own in one locked file in your Downloads: profiles, workspaces, apps, tasks, notes, Markdown documents, your photos, your business, your money, your contacts, settings and what the games keep. You choose its password. Nobody can open the file without it, so keep it in your password manager.
 
 **Stay signed in** puts the cookies of your logins in the file too. It is off until you turn it on, because whoever has the file and its password is then you on those sites. Some sites tie a login to one computer, and ask you to sign in again anyway.
 
@@ -22,7 +22,7 @@ If [sync](sync.md) is on, bringing back a backup turns it off on this computer. 
 
 ## Every week, by itself
 
-**More → Backup → Every week** asks for a folder and a password once. Dockyard makes the first backup at once, and then one a week. If the computer was off on that day, it is made the next time Dockyard runs. The best folder is one that isn't only on this computer: in iCloud Drive, Google Drive or Dropbox, or on another disk.
+**⋯ → Settings → Sync and backup → Backup → Every week** asks for a folder and a password once. Dockyard makes the first backup at once, and then one a week. If the computer was off on that day, it is made the next time Dockyard runs. The best folder is one that isn't only on this computer: in iCloud Drive, Google Drive or Dropbox, or on another disk.
 
 - After five days with Dockyard, it offers this to you, unless you have [sync](sync.md) or set it up already. “Not now” waits two weeks, and “Don't ask again” is final.
 - The files are called `Dockyard weekly, <computer>, <date>.dockyard-backup`. The last six of this computer are kept, and older ones are deleted. Nothing else in the folder is touched.
@@ -48,6 +48,6 @@ The key is 32 bytes of scrypt with N = 131072, r = 8 and p = 1, of the password 
 
 ## A shared workspace
 
-**More → Share this workspace** makes a `.dockyard.json` file of the apps that you tick: names, labels, addresses, icons, colours, and which of them are a second account. Your identities, logins, tasks and notes are not in it. The file is not locked, so look at the addresses before you send it.
+**⋯ → Settings → Sync and backup → Share this workspace** makes a `.dockyard.json` file of the apps that you tick: names, labels, addresses, icons, colours, and which of them are a second account. Your identities, logins, tasks and notes are not in it. The file is not locked, so look at the addresses before you send it.
 
-Whoever has Dockyard opens it with **More → Open a shared workspace**. They see the addresses first, and sign in with their own accounts.
+Whoever has Dockyard opens it with **⋯ → Settings → Sync and backup → Open a shared workspace**. They see the addresses first, and sign in with their own accounts.

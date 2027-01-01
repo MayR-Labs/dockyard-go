@@ -129,7 +129,7 @@ function EveryWeek({ v, close, say, kept }: Say & { v: View; kept: number }) {
       <Switch title="Stay signed in" text="Puts your logins in the file too. Whoever has it and its password is then you on those sites." on={is.logins} set={(x) => void act('weeklyChange', { logins: x })} />
       {kept > 0 && <Switch title="Passwords too" text="They stay locked inside the file as well." on={is.passwords} set={(x) => void act('weeklyChange', { passwords: x })} />}
       <p class="hint">The last six are kept, and older ones of this computer are deleted. To bring one back, choose “Bring one back” and give its password.</p>
-      <div class="row wrap"><button class="main" disabled={is.busy} onClick={() => void act('weeklyNow').then((ok) => say(ok ? { text: 'The backup is made' } : { text: 'The backup didn’t work', detail: 'More → Backup says why' }))}>{is.busy ? 'One moment…' : 'Make one now'}</button>{is.last > 0 && <button class="calm soft_" onClick={() => void act('weeklyShow')}>Show it</button>}<button class="stop" onClick={() => void act('weeklyStop')}>Stop it</button></div>
+      <div class="row wrap"><button class="main" disabled={is.busy} onClick={() => void act('weeklyNow').then((ok) => say(ok ? { text: 'The backup is made' } : { text: 'The backup didn’t work', detail: 'Settings, Sync and backup, Backup says why' }))}>{is.busy ? 'One moment…' : 'Make one now'}</button>{is.last > 0 && <button class="calm soft_" onClick={() => void act('weeklyShow')}>Show it</button>}<button class="stop" onClick={() => void act('weeklyStop')}>Stop it</button></div>
     </>
   );
   return (

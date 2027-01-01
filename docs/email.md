@@ -2,7 +2,7 @@
 
 Dockyard sends an invoice, a PDF, a picture or a Markdown document from **your own address**. It works through an account that you have already. Nothing passes through MLabs.
 
-Set it up under **More → You and your connections → Email**, or with the button in [your business](business.md). It takes a few minutes, and Dockyard shows you each step. Nothing is kept until a test has arrived.
+Set it up under **⋯ → Settings → You → Email**, or with the button in [your business](business.md). It takes a few minutes, and Dockyard shows you each step. Nothing is kept until a test has arrived.
 
 ## What works
 

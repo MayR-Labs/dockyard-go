@@ -7,7 +7,7 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 - A link to **another site** opens in a tab. Links within the same site stay where they are, as before.
 - `⌘L` goes to an address, or searches for what isn't one. In a tab it goes there in that tab, and with `⌘Enter` in a new one.
 - `⌘W` closes the tab, and the one that it came from is in front again. `⌘⇧T` brings back the last one that was closed. A middle-click closes one too.
-- A tab that nobody looked at for a day closes. Under **More → Browser tabs** that can be a week, or never. There are at most 30 in a workspace. When there would be more, the oldest closes.
+- A tab that nobody looked at for a day closes. Under **⋯ → Settings → Browser → Browser tabs** that can be a week, or never. There are at most 30 in a workspace. When there would be more, the oldest closes.
 - **Keep as app** makes an app of a tab. The cookies of that site come along, so in most cases you stay signed in.
 - **Read later** puts it on your list and closes it.
 
@@ -24,7 +24,7 @@ Hold **Shift** and click a link, or right-click it and choose **Peek at the link
 
 With two fingers on a trackpad, a swipe to the right goes back and one to the left goes forward, in tabs and in apps. A drop with an arrow comes out of the edge and sticks to it, so it stretches as your fingers go on. When it swells and turns dark, let go, and the page turns. Move back before you let go, and you stay where you are. A short and quick swipe works too.
 
-If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **More → Browser tabs**.
+If what is under the pointer scrolls to the side, it does that instead. You can turn it off under **⋯ → Settings → Browser → Browser tabs**.
 
 What comes out of the edge is yours to choose there too, under **How the swipe looks**. Swipe or drag on the small page to try it.
 
@@ -40,19 +40,19 @@ It can be light and dark, have the colour of your profile, or one of six others,
 
 ## What a site may do
 
-A site asks before it uses your location, your camera, your microphone, what you copied or your music devices, and in a tab also before it notifies you. The button beside the address shows your answers for that site, and **More → Site permissions** those for all sites. An app may notify you from the start, and has a setting for that.
+A site asks before it uses your location, your camera, your microphone, what you copied or your music devices, and in a tab also before it notifies you. The button beside the address shows your answers for that site, and **⋯ → Settings → Browser → Site permissions** those for all sites. An app may notify you from the start, and has a setting for that.
 
 ### Where you are
 
 A site that you allow is told where your computer is. On a Mac, macOS asks you too: the first time, and once more after each update of Dockyard, because Dockyard has no certificate from Apple that macOS could know it by. You can change that answer in the settings of macOS, under **Privacy & Security → Location Services**. Dockyard writes down nowhere where you are.
 
-If you would rather say less, choose **A town** under **More → Site permissions**. Sites are then told the middle of that town, and that it may be 10 km off. It is the one of the weather on Home, unless you choose another one for sites. Type its name, or two numbers of a map such as `6.45, 3.39`. The town is also what a site is told when your computer can't find out where it is.
+If you would rather say less, choose **A town** under **⋯ → Settings → Browser → Site permissions**. Sites are then told the middle of that town, and that it may be 10 km off. It is the one of the weather on Home, unless you choose another one for sites. Type its name, or two numbers of a map such as `6.45, 3.39`. The town is also what a site is told when your computer can't find out where it is.
 
 ## Which login a tab has
 
 - A tab is signed in as the [identity](logins.md) of the app or the tab that the link was in. If you have that site only as another identity, it opens as that one. A right-click and **Switch identity** changes it.
 - An address that you type opens as the identity of the workspace.
-- A search has a login of its own, so Google doesn't tie it to your account. What you click in the results opens in a new tab, as the identity of the workspace. **Clear what searches kept** is under **More → Browser tabs**.
+- A search has a login of its own, so Google doesn't tie it to your account. What you click in the results opens in a new tab, as the identity of the workspace. **Clear what searches kept** is under **⋯ → Settings → Browser → Browser tabs**.
 
 ## Private tabs
 
@@ -66,6 +66,16 @@ So that `⌘L` can suggest them, Dockyard remembers the pages of tabs for three 
 
 Dockyard can be the default browser of your computer. Then links from mail and chat apps open here too, and Dockyard asks in which profile and with which identity. [How that works](browser.md), and how Dockyard warns about dangerous sites.
 
+## When an app sleeps
+
+An app that you don't look at is closed after a while, which gives its memory back. When you come back to it, Dockyard says that it sleeps, with a button to wake it. So a click on the wrong app costs nothing.
+
+If you would rather have it awake at once, turn on **Always wake apps when I open them**. The switch is on that page, and under **⋯ → Settings → Apps**. It counts for all your apps on this computer.
+
+It opens **where you left it**, and not at its start page. Dockyard remembers the last address of each app on this computer only: it is never synced. Pages for signing in and addresses with a code in them aren't remembered. If the page is gone in the meantime, the app opens at its start. Tabs wake by themselves, as before.
+
+After how long an app sleeps is in its own settings, with a right-click on it.
+
 ## When to use another browser
 
-**Open in browser** is above every page. You need it for films that need copy protection, such as Netflix, and for passkeys on some sites. There are no extensions. If you would rather have all links in your browser, choose that under **More → Browser tabs**, or put tabs away with the other tools under **Top bar and tools**.
+**Open in browser** is above every page. You need it for films that need copy protection, such as Netflix, and for passkeys on some sites. There are no extensions. If you would rather have all links in your browser, choose that under **⋯ → Settings → Browser → Browser tabs**, or put tabs away with the other tools under **Top bar and tools**.

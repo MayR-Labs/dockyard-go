@@ -4,11 +4,29 @@
 
 What you stay with for a while is a **screen** of the window, in place of the apps: PDF, Image tools, Markdown, the drawing board, your business, personal finance, contacts, text from pictures, the data viewer, the developer kit, the API client and your passwords.
 
-What you need **over** an app floats: the calculator, the converter, notes, tasks, the timer, QR codes and games. So do the **SEO audit** and the **link preview**, because they are about the page behind them. They can be made larger, and a click beside them or Esc puts them away. They stay open, with what they found, until you close them.
+What you need **beside** an app has a small window over it: [notes, the calculator, the converter, QR codes, games and the typing test](#small-windows-that-stay).
+
+The **SEO audit** and the **link preview** float too, because they are about the page behind them. They can be made larger, and a click beside them or Esc puts them away. They stay open, with what they found, until you close them.
 
 - **Several at once.** PDF, Image tools, text from pictures, the data viewer, the SEO audit and the link preview have tabs. **+** opens another one beside the first.
 - **Another window.** The arrow at the top right moves a tool into a window of its own, such as for a second screen. Right-click its icon in the top bar to bring it back. It stays as it was.
 - **Closing.** The cross, `⌘W` or a click on the icon with the middle button. A tool that has something to save saves it, or asks.
+
+## Small windows that stay
+
+Notes, the calculator, the converter, QR codes, games and the typing test stay on top while you work in the app behind them. Have several open at once, such as your notes and the calculator, and drag them by their top to where they don't disturb.
+
+- **The pin**, at the top right, is on at first. Turn it off, and the window closes as soon as you click something else. Dockyard remembers that for each of them.
+- **Closing.** The cross, Esc while you are in it, `⌘W`, or another click on its icon.
+- Notes stay with the workspace that you opened them in.
+- A game stops its clock while you are somewhere else.
+- They are gone when Dockyard ends and when the profile is locked. What you wrote is kept.
+
+Each one that is open needs about as much memory as a light tab, and gives it back when you close it.
+
+## Where to find a tool
+
+The three dots at the top right have all of them, in groups and from A to Z. `⌘K` finds them by name.
 
 ## The dot
 

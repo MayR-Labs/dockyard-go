@@ -488,7 +488,7 @@ export class Dockyard {
     const page = this.pageOf(wc);
     const at = page && this.find(page.id);
     const win = page && this.windowOf(page.id)?.win;
-    const options = { type: 'question' as const, message, detail: [detail, at && !this.isApart(at.app.id) ? `In ${at.app.name}${at.app.label ? `, ${at.app.label}` : ''}.` : '', 'You can change this under More, Site permissions.'].filter(Boolean).join('\n'), buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1 };
+    const options = { type: 'question' as const, message, detail: [detail, at && !this.isApart(at.app.id) ? `In ${at.app.name}${at.app.label ? `, ${at.app.label}` : ''}.` : '', 'You can change this in Settings, Browser, Site permissions.'].filter(Boolean).join('\n'), buttons: ['Allow', 'Block'], defaultId: 1, cancelId: 1 };
     const answer = (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options)).then(({ response }) => {
       const yes = response === 0;
       for (const k of keys) book[k] = yes;

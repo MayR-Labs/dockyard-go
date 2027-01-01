@@ -4,7 +4,7 @@ Click a link in your mail app, a chat or a document, and it opens in Dockyard: i
 
 ## Make it the default
 
-**More → Default browser → Make it Dockyard**. Your computer has the last word:
+**⋯ → Settings → Browser → Default browser → Make it Dockyard**. Your computer has the last word:
 
 | System | What happens |
 |---|---|
@@ -20,7 +20,7 @@ Dockyard opens web addresses. HTML files on your disk, and links to mail address
 
 If you have more than one profile, workspace or identity, Dockyard asks. It guesses first: if you have an app of that site, its profile and its identity are chosen already, and `Enter` is enough.
 
-- **Always for this site** remembers the answer, for all addresses of that site. **More → Default browser** lists what you chose, and forgets it with a click.
+- **Always for this site** remembers the answer, for all addresses of that site. **⋯ → Settings → Browser → Default browser** lists what you chose, and forgets it with a click.
 - **Privately** opens a [private tab](tabs.md#private-tabs).
 - **Another browser** hands the link to one that you have. That can be remembered too, such as for the site of your films.
 - `Esc` drops the link.
@@ -37,7 +37,7 @@ Before a page opens, Dockyard looks whether its site is known to steal passwords
 - **Nobody is told what you open.** The list is on your computer, and is looked up there. Dockyard gets a new one from GitHub once a day, about 2 MB.
 - **Where it comes from.** [Phishing.Database](https://github.com/Phishing-Database/Phishing.Database) is kept by volunteers for everybody. Every night a job in our repository takes the sites and pages that are online, and leaves out the million sites that most others link to, because anybody can put a page on those. A single bad page on such a site can still be on the list. Of each address the file has only a short sum, so nobody can read bad addresses out of it.
 - **It isn't perfect.** No list knows every bad site, and a new one may need a day to get on it. It is about sites that pretend to be another one, not about downloads with a virus. So look at the address before you type a password. If a site is on it by mistake, [tell those who keep it](https://github.com/Phishing-Database/Phishing.Database/issues).
-- You can turn it off under **More → Default browser**.
+- You can turn it off under **⋯ → Settings → Browser → Default browser**.
 
 ### Why not Google Safe Browsing?
 

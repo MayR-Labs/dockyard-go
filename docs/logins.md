@@ -20,7 +20,7 @@ An app that you move to another workspace keeps its identity.
 
 ## The screen for them
 
-**More → Identities**, or click the name of the profile. There you can:
+**⋯ → Settings → Profiles → Identities**, or click the name of the profile. There you can:
 
 - give each one a name, and a picture: your own, a face that Dockyard draws, or only the letter on a colour
 - see which apps and workspaces use it

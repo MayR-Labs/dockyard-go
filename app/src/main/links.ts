@@ -30,7 +30,7 @@ export class Links {
     if (!isPage(url)) return;
     const { state, browsers, tabs } = this.#to;
     // A Dockyard without tabs has no place for it
-    if (!tabs.on) return browsers.others.length ? browsers.outside(url, browsers.has(this.#all.other) ? this.#all.other : browsers.others[0]!.id) : this.#show()?.tell('toast', { text: 'Browser tabs are turned off', detail: 'Turn them on under the three dots, Top bar and tools' });
+    if (!tabs.on) return browsers.others.length ? browsers.outside(url, browsers.has(this.#all.other) ? this.#all.other : browsers.others[0]!.id) : this.#show()?.tell('toast', { text: 'Browser tabs are turned off', detail: 'Turn them on in Settings, Look, Top bar and tools' });
     const rule = ruleOf(this.#all.sites, url);
     if (rule?.other && browsers.has(rule.other)) return browsers.outside(url, rule.other);
     if (rule && !rule.other && m.profileOf(state, rule.profile)) return this.#open(rule, url);
