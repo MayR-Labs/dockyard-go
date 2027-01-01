@@ -35,6 +35,8 @@ export const SETTINGS = {
   behind: one('apps', 'Keep running when the last window is closed', 'background tray menu bar close quit alarm reminder'),
   askQuit: one('apps', 'Ask before Dockyard quits', 'close exit end confirm question'),
   startup: one('apps', 'Start with the computer', 'login autostart boot launch open background'),
+  folder: one('browser', 'Save downloads in', 'folder file files where location path'),
+  askWhere: one('browser', 'Ask where to save each file', 'download downloads folder location save'),
   dev: one('apps', 'Developer mode', 'inspect devtools console screen sizes'),
   links: one('browser', 'Links in your apps open', 'tab browser external outside', 'tabs'),
   days: one('browser', 'Close tabs that nobody looks at', 'days week never old', 'tabs'),

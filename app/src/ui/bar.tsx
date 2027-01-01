@@ -6,6 +6,7 @@ import { Drawing } from './art.tsx';
 import { act, Icon, keysFor, Panel, type Point, Switch } from './parts.tsx';
 import { put as putBefore, useSort } from './sort.ts';
 import { AlarmPill, WatchPill } from './clocktool.tsx';
+import { LoadPill } from './downloads.tsx';
 import { CountPill } from './count.tsx';
 import { Pill } from './timer.tsx';
 import type { Part } from '../shared/clocktool.ts';
@@ -54,9 +55,10 @@ export function Pins({ v, room, on, aloft, open, run, change, menu, shut }: { v:
     <div ref={box} class="pins" onContextMenu={(e) => { e.stopPropagation(); change({ x: e.clientX, y: 58 }); }}>
       {/* The time of a round is there while one runs, also for those who have put its button away */}
       {!shown.includes('clock') && running}
+      {!shown.includes('downloads') && v.loads.on > 0 && <LoadPill v={v} open={() => run('downloads')} />}
       {shown.map((p) => (
         <span key={p} {...grab(p)} class={p === 'clock' && running ? 'ck-pills' : ''}>
-          {p === 'clock' && running ? running : line(p)}
+          {p === 'clock' && running ? running : p === 'downloads' && v.loads.on ? <LoadPill v={v} open={() => run('downloads')} /> : line(p)}
         </span>
       ))}
       {guests.length > 0 && <>{shown.length > 0 && <span class="between" aria-hidden="true" />}{guests.map((p) => <span key={p}>{line(p)}</span>)}</>}

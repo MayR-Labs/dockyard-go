@@ -118,6 +118,10 @@ function BrowserPage({ v, run, close }: Ways) {
         <Row id="days" text={`An app, or a page for later, stays. ${keysFor('reopen')} brings back what closed.`}><OneOf id="days" value={b.days} options={DAYS.map((d) => [d === 1 ? 'After a day' : d === 7 ? 'After a week' : 'Never', d] as const)} pick={(days) => set({ days })} /></Row>
         <Row id="engine" label="set-engine" text="What you type goes there only when you press Enter."><select id="set-engine" class="field" value={b.engine} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{(Object.keys(ENGINES) as Engine[]).map((x) => <option key={x} value={x}>{ENGINES[x][0]}</option>)}</select></Row>
       </Group>}
+      <Group name="Downloads">
+        <Row id="folder" text={<span class="dl-path">{v.folder.at}</span>}>{v.folder.own && <button type="button" class="calm" onClick={() => void act('folder', null)}>The usual one</button>}<button type="button" class="calm soft_" aria-label="Choose another folder" onClick={() => void act('folder')}>Change…</button></Row>
+        <Flip id="askWhere" text="What your apps download. Files that Dockyard makes itself go to the folder above." on={v.folder.ask} set={(on) => void act('askWhere', on)} />
+      </Group>
       <Group name="Back and forward">
         <Flip id="swipe" text="With two fingers on a trackpad. The page turns when you let go, unless it has something to scroll there." on={b.swipe} set={(swipe) => set({ swipe })} />
         {b.swipe && <Door id="swipe" name="How the swipe looks" text="Slime, droplet, wave, rubber band or ring, and its colour" go={() => run('swipe')} />}

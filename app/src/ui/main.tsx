@@ -41,6 +41,7 @@ const Shot = lazy(() => import('./shot.tsx').then((x) => x.Shot));
 const Share = lazy(() => import('./move.tsx').then((x) => x.Share));
 const OpenShared = lazy(() => import('./move.tsx').then((x) => x.OpenShared));
 const Backup = lazy(() => import('./move.tsx').then((x) => x.Backup));
+const DownloadsPanel = lazy(() => import('./downloads.tsx').then((x) => x.DownloadsPanel));
 const TasksPanel = lazy(() => import('./tasks.tsx').then((x) => x.TasksPanel));
 const LaterPanel = lazy(() => import('./later.tsx').then((x) => x.LaterPanel));
 const Offline = lazy(() => import('./offline.tsx').then((x) => x.Offline));
@@ -53,7 +54,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'pass' | 'prefs' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string } | { tool: string };
 
-type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
+type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -384,6 +385,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'lock' && <LockPanel v={v} close={close} locked={() => void act('lock')} />}
       {over === 'profiles' && <Profiles v={v} close={close} manage={() => run.current('manage')} settings={() => run.current('prefs')} />}
       {over === 'identities' && <IdentitiesPanel v={v} close={close} />}
+      {over === 'downloads' && <DownloadsPanel v={v} close={close} settings={() => { close(); setPrefs('browser'); setScreen('prefs'); }} />}
       {over === 'notifications' && <Notifications v={v} close={close} />}
       {safe && <PassPanel v={v} a={inFront ? undefined : target} close={close} say={setToast} sync={() => setOver('sync')} then={safe.pass} />}
       {over === 'ads' && <AdsPanel v={v} a={inFront || apart ? undefined : target} close={close} />}
@@ -466,6 +468,7 @@ function More({ locks, news, stuck, off, run, close, go }: { locks: boolean; new
       ))}
       <div class="ways_">
         {way('home', 'Home', () => go('home'), 'home')}
+        {way('down', 'Downloads', () => run('downloads'))}
         {way('bell', 'Notifications', () => run('notifications'), 'notifications')}
         {locks && way('lock', 'Lock', () => run('lock'), 'lock', 'Lock this profile')}
         {way('tune', 'Settings', () => run('prefs'), undefined, 'Settings of Dockyard')}

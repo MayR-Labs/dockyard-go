@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'clock' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -75,6 +75,11 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="j1" a="#ffe98f" b="#f9b42d" /><G id="j2" a="#fff3bf" b="#e79a10" />
     <Ground /><path d="M15 9h34a5 5 0 0 1 5 5v26L39 55H15a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5Z" fill={on('j1')} /><path d="M54 40H44a5 5 0 0 0-5 5v10Z" fill={on('j2')} /><Shine d="M16 10.200h32" o={0.8} />
     <path d="M18 21h22M18 29h15M18 37h10" stroke="#a65f00" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" /><Pen x={33} y={44} k={1.05} />
+  </>,
+  downloads: <>
+    <G id="d1" a="#8ef0c8" b="#0c8a63" /><G id="d2" a="#fff" b="#d9f5e9" up /><Ground y={58} r={21} />
+    <path d="M8 38h9l4 6h22l4-6h9v10a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8Z" fill={on('d1')} /><Shine d="M10 39.200h6.500M47.500 39.200H54" />
+    <path d="M27 9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v13h6.500c2.700 0 4 3.200 2.100 5.100L34.100 38.600a3 3 0 0 1-4.200 0L18.400 27.100c-1.900-1.900-.6-5.100 2.100-5.100H27Z" fill={on('d2')} stroke="#0c8a63" stroke-width="2" stroke-linejoin="round" />
   </>,
   clock: <>
     <G id="q1" a="#8fd3ff" b="#1f5fd0" /><G id="q2" a="#fff" b="#dfeafb" up /><G id="q3" a="#ffb648" b="#ef7d0e" /><Ground y={58} r={19} />

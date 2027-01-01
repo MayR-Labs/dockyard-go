@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
+import { BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
 import type { SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
-import { fileNameOf, formatOf, type Shows, showsOf, unboxed } from '../shared/data.ts';
+import { fileNameOf, type Shows, showsOf, unboxed } from '../shared/data.ts';
 import { MAY } from '../shared/allow.ts';
 import { ENGINES } from '../shared/tabs.ts';
 import type { Dockyard } from './dockyard.ts';
@@ -272,7 +272,7 @@ const FINE = new Set(['notifications' /* asked by the page's own part of Dockyar
 const ASK: Record<string, string> = { geolocation: MAY.geolocation[1], 'clipboard-read': MAY['clipboard-read'][1], midi: MAY.midi[1], openExternal: 'open another app' };
 
 /** Sets a login up, once: permissions, downloads and screen sharing */
-function prepare(to: Dockyard, login: string): Session {
+export function prepare(to: Dockyard, login: string): Session {
   const s = session.fromPartition(partition(login));
   if (prepared.has(login)) return s;
   prepared.add(login);
@@ -329,13 +329,7 @@ function prepare(to: Dockyard, login: string): Session {
 
   s.on('will-download', (e, item, wc) => {
     if (wc && hushed.has(wc.id)) return e.preventDefault();
-    const file = freeName(electron.getPath('downloads'), item.getFilename());
-    item.setSavePath(file);
-    to.downloads.set(item, wc);
-    item.once('done', (__, how) => {
-      to.downloads.delete(item);
-      to.toast(wc, how === 'completed' ? { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file, ...(/\.pdf$/i.test(file) && !to.state.off.includes('pdf') ? { pdf: true } : {}), ...(formatOf(file) && !to.state.off.includes('json') ? { data: true } : {}) } : { text: `${path.basename(file)} was not downloaded` });
-    });
+    to.downloads.started(item, wc, login);
   });
   return s;
 }

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents, safeStorage } from 'electron';
+import { app as electron, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents, safeStorage } from 'electron';
 import * as m from '../shared/model.ts';
 import { type Dress, dressOf } from '../shared/pull.ts';
 import { palette } from '../shared/theme.ts';
@@ -36,6 +36,7 @@ import { Tabs } from './tabs.ts';
 import { Clock } from './clocktool.ts';
 import { Reminders } from './reminders.ts';
 import { Counter } from './count.ts';
+import { Downloads } from './downloads.ts';
 import { Bell } from './bell.ts';
 import { Startup } from './startup.ts';
 import { Leave } from './leave.ts';
@@ -54,7 +55,7 @@ export const ENDS = process.platform !== 'darwin' || Boolean(process.env.DOCKYAR
 export class Dockyard {
   readonly windows = new Map<string, ProfileWindow>();
   readonly pages = new Map<string, Page>();
-  readonly downloads = new Map<DownloadItem, WebContents>();
+  readonly downloads: Downloads;
   readonly icons: Icons;
   readonly photos: Photos;
   readonly online = new Online();
@@ -119,6 +120,8 @@ export class Dockyard {
     this.icons = new Icons(dir, () => this.changed());
     this.locks = new Locks(this);
     this.tabs = new Tabs(this, dir);
+    this.downloads = new Downloads(this, dir);
+    this.downloads.apply();
     this.tabs.load();
     this.counter.load();
     this.clock.load();
@@ -448,7 +451,7 @@ export class Dockyard {
     return busy.length;
   }
 
-  downloading(wc: WebContents): boolean { return [...this.downloads.values()].includes(wc); }
+  downloading(wc: WebContents): boolean { return this.downloads.busy(wc); }
 
   /** A page with the camera or the microphone may be in a call, even a silent one */
   inCall(wc: WebContents): boolean { return this.#calls.has(wc.id); }
@@ -501,6 +504,7 @@ export class Dockyard {
   keep(): void {
     this.store.flush();
     this.tabs.history.flush();
+    this.downloads.flush();
     for (const s of new Set([...this.pages.values()].map((p) => p.view.webContents.session))) void s.cookies.flushStore();
   }
 
@@ -542,8 +546,8 @@ export class Dockyard {
     } else electron.setBadgeCount(all);
   }
 
-  toast(wc: WebContents, t: Toast): void {
-    const page = this.pageOf(wc);
+  toast(wc: WebContents | undefined, t: Toast): void {
+    const page = wc && this.pageOf(wc);
     ((page && this.windowOf(page.id)) ?? this.front())?.tell('toast', t);
   }
 
@@ -740,7 +744,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)), due: lock.locked ? [] : this.reminders.view(p),
       mine: this.state.mine,
-      dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, loads: lock.locked ? { on: 0, part: null, turn: 0 } : this.downloads.view(p.id), folder: { at: electron.getPath('downloads'), own: this.state.folder !== null, ask: this.state.askWhere }, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

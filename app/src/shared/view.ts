@@ -1,5 +1,6 @@
 // What the window is told, and what it can ask for
 
+import type { Load } from './loads.ts';
 import type { Alarm, Part as ClockPart, Watch } from './clocktool.ts';
 import type { Afloat } from './float.ts';
 import type { DevLook } from './devlook.ts';
@@ -68,6 +69,9 @@ export interface ProfileLine { id: string; name: string; art: string | null; /**
 /** A tool that is open, as a screen of the window or in a window of its own */
 export interface ToolView { id: string; room: RoomId; /** The file or the page that is in it. Empty if there is none */ title: string; /** It has changes that nobody saved */ dirty: boolean; own: boolean; used: number }
 
+/** `turn` goes up whenever something in the list is different */
+export interface LoadsView { on: number; part: number | null; turn: number }
+export interface LoadView extends Omit<Load, 'login' | 'profile' | 'url'> { /** It was moved or deleted */ gone: boolean; /** Bytes in a second */ speed: number; again: boolean; /** What can open it here */ tool: 'pdf' | 'data' | null }
 export interface DueView { id: string; workspace: string; /** The name of that workspace */ where: string; text: string; /** When it was due */ says: string }
 export interface Note { id: string; app: string; title: string; text: string; at: number }
 
@@ -124,6 +128,9 @@ export interface View {
   /** It goes on without a window, and starts with the computer. `able`: this one can */
   behind: boolean;
   askQuit: boolean;
+  /** Downloads of this profile that run */
+  loads: LoadsView;
+  folder: { at: string; own: boolean; ask: boolean };
   startup: { on: boolean; able: boolean };
   /** Dockyard as the browser of the computer */
   links: LinksView;
@@ -209,7 +216,7 @@ export interface BackupIs { made: number; profiles: { name: string; workspaces: 
 export interface Part { x: number; y: number; w: number; h: number }
 
 /** What the menu, or a key, asks the window to do */
-export type Command = 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
+export type Command = 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | 'downloads' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

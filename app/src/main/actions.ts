@@ -22,7 +22,8 @@ import { goalOf } from '../shared/tabs.ts';
 import { siteName } from '../shared/secrets.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
 import { fill } from './fill.ts';
-import { fileOf, freeName, partition } from './page.ts';
+import { fileOf, freeName, partition, prepare } from './page.ts';
+import { isProgram } from '../shared/loads.ts';
 import type { LinkAnswer } from './links.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
@@ -316,6 +317,25 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     wake: (id: string) => void to.wake(own(id).app.id),
     sleep: (id: string) => to.doze(own(id).app.id),
     /** Without a window it goes on, and with the computer it starts */
+    loads: () => to.downloads.list(w.profile),
+    async load(how: unknown, id: unknown) {
+      const x = to.downloads.one(w.profile, String(id));
+      if (x && how === 'open' && isProgram(x.file) && !(await sure(`Open ${x.name}?`, `It can run as a program and do anything on this computer. It came from ${x.site || 'a site'}.`, 'Open it'))) return;
+      if (x && how === 'trash' && !(await sure(`Delete ${x.name}?`, 'The file goes to the bin of this computer.', 'Delete'))) return;
+      await to.downloads.act(w.profile, how, String(id), (login) => prepare(to, login));
+    },
+    /** Where downloads go. Without a word it asks, and null is the usual place */
+    async folder(usual?: null) {
+      if (usual !== null) {
+        const { filePaths: [dir] } = await dialog.showOpenDialog(w.win, { title: 'Where downloads go', defaultPath: electron.getPath('downloads'), properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Choose' });
+        if (!dir) return;
+        s().folder = dir;
+      } else s().folder = null;
+      const at = to.downloads.apply();
+      if (s().folder && at !== s().folder) { s().folder = null; w.tell('toast', { text: 'Dockyard can’t write in that folder', detail: 'Downloads go to the usual one' }); }
+      to.changed(true);
+    },
+    askWhere(on: unknown) { s().askWhere = on === true; to.changed(true); },
     askQuit(on: boolean) { s().askQuit = on === true; to.changed(true); },
     goOn: (on: boolean) => to.setBehind(on === true),
     startup(on: boolean) {
@@ -719,6 +739,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (to.windows.size === (open ? 1 : 0)) to.openProfile(s().profiles[0]!.id);
       open?.win.destroy();
       to.tabs.history.clear(id);
+      to.downloads.forget(id);
       to.tabs.tidy();
       to.locks.tidy();
       to.changed(true);
@@ -948,7 +969,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       to.changed();
     },
     pdf(file?: string) {
-      if (file === undefined || (/\.pdf$/i.test(file) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('pdf', file ? { file } : {});
+      if (file === undefined || (/\.pdf$/i.test(file) && to.downloads.holds(file))) to.rooms.open('pdf', file ? { file } : {});
     },
     /** The PDF or the picture that a page shows, in its tool. It is a copy: nothing goes back to the site */
     async editFile(id: string) {
@@ -967,11 +988,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     /** A file of data, from the Downloads. Any other is chosen in the window itself */
     data(file?: string) {
-      if (file === undefined || (formatOf(String(file)) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('data', file ? { file } : {});
+      if (file === undefined || (formatOf(String(file)) && to.downloads.holds(file))) to.rooms.open('data', file ? { file } : {});
     },
     showFile(file: string) {
-      const dir = electron.getPath('downloads');
-      if (path.dirname(path.resolve(String(file))) === path.resolve(dir)) shell.showItemInFolder(path.resolve(String(file)));
+      if (to.downloads.holds(file)) shell.showItemInFolder(path.resolve(String(file)));
     },
   };
 }
