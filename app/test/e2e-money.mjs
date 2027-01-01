@@ -1,0 +1,158 @@
+// What somebody has and spends, from the first account to a goal: node test/e2e-money.mjs <Electron itself> dist
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { at, begin, click, finish, home, isUi, Line, saved, start, state, step, text, ui, until, use, usual, site, wait } from './drive.mjs';
+
+begin(usual(await site('One'), await site('Two')));
+await start();
+const main = await Line.to(isUi);
+use(main);
+await ui.ready();
+const says = (what) => until(async () => (await text()).includes(what), what);
+const fill = async (label, what) => {
+  await until(() => ui.run(`(() => {
+    const own = [...document.querySelectorAll('input, textarea, select')].find((x) => (x.getAttribute('aria-label') ?? x.closest('label')?.querySelector('span')?.textContent ?? '').trim() === ${JSON.stringify(label)});
+    if (!own) return false;
+    own.scrollIntoView({ block: 'center' }); own.focus(); own.select?.();
+    if (own.tagName === 'SELECT' || own.type === 'date') { own.value = ${JSON.stringify(what)}; own.dispatchEvent(new Event('input', { bubbles: true })); own.dispatchEvent(new Event('change', { bubbles: true })); }
+    return true; })()`), `the field ${label}`);
+  if (!(await ui.run(`document.activeElement.tagName === 'SELECT' || document.activeElement.type === 'date'`))) await ui.type(what);
+};
+/** What is wider than its room, with by how much. Nothing should be */
+const over = () => ui.run(`[document.documentElement, ...document.querySelectorAll('aside, nav, main')].filter((x) => x.scrollWidth > x.clientWidth + 1).map((x) => x.tagName + '.' + x.className + ' ' + x.scrollWidth + ' in ' + x.clientWidth).join()`);
+const tab = (name) => ui.run(`([...document.querySelectorAll('.tabs_ button')].find((b) => b.textContent === ${JSON.stringify(name)}).click(), true)`);
+const tile = (name) => ui.run(`[...document.querySelectorAll('.tiles_ > div')].find((d) => d.querySelector('small').textContent === ${JSON.stringify(name)}).querySelector('b').textContent`);
+const purse = (name) => state().purses.find((x) => x.name === name).id;
+const whole = async (where) => assert.equal(await over(), '', `nothing is cut off ${where}`);
+
+await step('it begins with one account', async () => {
+  await click('More');
+  await click('Personal finance');
+  use(await Line.to(at('dockyard-pdf://app/money')));
+  await says('Where is your money?');
+  await wait(300);
+  await ui.shot('money-begin');
+  await whole('at first');
+  await fill('What is it called?', 'My bank');
+  await fill('Currency', 'NGN');
+  await fill('How much is in it now', '100000');
+  await click('Begin');
+  await says('First steps');
+  await saved((s) => s.purses[0]?.start === 100_000 && s.purses[0].currency === 'NGN', 'the account');
+  assert.equal(await tile('You have'), '₦100,000.00');
+  assert.ok(fs.existsSync(path.join(home, 'money.json')), 'a file of its own');
+  await ui.shot('money-first');
+});
+await step('spending, and its category the next time', async () => {
+  await click('Add spending');
+  await click('Save');
+  await says('Say how much it was');
+  await fill('What it was for', 'Lunch');
+  await fill('Category', 'Eating out');
+  await fill('How much', '2500');
+  await ui.shot('money-entry');
+  await whole('in the form');
+  await click('Save');
+  await saved((s) => s.entries[0]?.much === 2500 && s.entries[0].kind === 'Eating out', 'the lunch');
+  await click('Add spending');
+  await fill('What it was for', 'lunch');
+  await until(() => ui.run(`[...document.querySelectorAll('label')].find((l) => l.querySelector('span')?.textContent === 'Category').querySelector('select').value === 'Eating out'`), 'the category of the last time');
+  await tab('Overview');
+  await says('Leave without saving?');
+  await click('Leave');
+  await says('Where it goes');
+  assert.equal(await tile('You have'), '₦97,500.00');
+});
+await step('a debt, a transfer that pays some of it back, and a correction', async () => {
+  await tab('Accounts');
+  await click('New account');
+  await fill('What is it called?', 'Loan from Ada');
+  await fill('What is it?', 'loan');
+  await fill('How much you owe on it now', '20000');
+  await click('Save account');
+  await says('that you owe');
+  await saved((s) => s.purses[1]?.start === -20_000, 'the debt, below zero');
+  await click('Pay some back');
+  await fill('How much', '5000');
+  await click('Save');
+  await saved((s) => s.entries.some((e) => e.is === 'move' && e.purse === purse('My bank') && e.to === purse('Loan from Ada') && e.much === 5000), 'the transfer');
+  await tab('Overview');
+  await until(async () => (await tile('You have')) === '₦92,500.00', 'less in the bank');
+  assert.equal(await tile('You owe'), '₦15,000.00');
+  assert.equal(await tile('Went out this month'), '₦2,500.00', 'paying back isn’t spending');
+  await tab('Accounts');
+  await until(() => ui.run(`document.querySelectorAll('.table_ tbody tr').length === 2`), 'both accounts');
+  await ui.shot('money-accounts');
+  await whole('among the accounts');
+  await click('My bank');
+  await click('Correct it');
+  await fill('What is really in it now', '92000');
+  await click('Correct it');
+  await saved((s) => s.entries.some((e) => e.is === 'fix' && e.much === -500), 'the correction');
+  await ui.shot('money-account');
+  await whole('on an account');
+});
+await step('rent that is late, paid with a click, and due again in a month', async () => {
+  await tab('Regular');
+  await click('New regular payment');
+  await fill('Name', 'Rent');
+  await fill('How much', '30000');
+  await fill('Category', 'Rent and home');
+  const day = new Date(Date.now() - 3 * 86_400_000);
+  const due = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+  await fill('Next time', due);
+  await click('Save');
+  await says('Was due on');
+  await ui.shot('money-regular');
+  await whole('among what is regular');
+  await click('Rent is paid');
+  await saved((s) => s.entries.some((e) => e.due === due && e.much === 30_000 && e.plan === s.plans[0].id), 'the payment');
+  await until(async () => !(await text()).includes('Was due on'), 'it isn’t late any more');
+});
+await step('a budget that is spent, and a goal', async () => {
+  await tab('Budgets');
+  await click('New budget');
+  await fill('Category', 'Eating out');
+  await fill('At most in a month', '2000');
+  await click('Save budget');
+  await says('₦500.00 too much');
+  await ui.shot('money-budgets');
+  await tab('Goals');
+  await click('New goal');
+  await fill('What is it for?', 'Laptop');
+  await fill('How much it takes', '400000');
+  await click('Save goal');
+  await says('So far');
+  await fill('How much', '100000');
+  await click('Put it aside');
+  await says('₦300,000.00 to go');
+  await saved((s) => s.puts[0]?.much === 100_000, 'what is put aside');
+  await ui.shot('money-goal');
+  await whole('at a goal');
+});
+await step('the overview has all of it, and leads to what a category was', async () => {
+  await tab('Overview');
+  await says('Month by month');
+  for (const name of ['Budgets', 'Goals', 'Coming up', 'Where it goes']) assert.ok(await ui.run(`Boolean(document.querySelector('section[aria-label=${JSON.stringify(name)}]'))`), name);
+  assert.equal(await tile('You have'), '₦62,000.00');
+  await ui.shot('money-front');
+  await whole('on the overview');
+  await ui.run(`([...document.querySelectorAll('[aria-label="Where it goes"] button')].find((b) => b.textContent.includes('Eating out')).click(), true)`);
+  await until(() => ui.run(`document.querySelectorAll('.table_ tbody tr').length === 1`), 'only the lunch');
+  await fill('Search', 'nobody');
+  await click('Show all of them');
+  await until(() => ui.run(`document.querySelectorAll('.table_ tbody tr').length === 4`), 'all of them');
+  await ui.shot('money-entries');
+  await whole('among the transactions');
+  await click('Delete Lunch');
+  await click('Delete transaction');
+  await saved((s) => s.entries.length === 3, 'it is gone');
+});
+await step('“Set up sync” leads to the sync of Dockyard', async () => {
+  await tab('Overview');
+  await click('Set up sync');
+  use(main);
+  await until(() => ui.run(`[...document.querySelectorAll('[role=dialog]')].some((d) => /Your database/.test(d.textContent))`), 'the settings of the sync');
+});
+await finish();

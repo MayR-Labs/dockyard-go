@@ -14,6 +14,15 @@ const write = async (id, what) => { await until(() => ui.run(`Boolean(document.q
 const says = (what) => until(async () => (await text()).includes(what), what);
 const fits = () => ui.run(`document.documentElement.scrollWidth <= innerWidth`);
 
+await step('a second click on the profile puts its menu away', async () => {
+  const there = () => ui.run(`Boolean(document.querySelector('[role=dialog][aria-label=Profiles]'))`);
+  for (const _ of [1, 2]) {
+    await click('Profile Personal');
+    await until(there, 'the menu');
+    await click('Profile Personal');
+    await until(async () => !(await there()), 'the menu to go');
+  }
+});
 await step('a new profile that is given up leaves nothing', async () => {
   await click('Profile Personal');
   await click('New profile');

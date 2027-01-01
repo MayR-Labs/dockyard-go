@@ -7,7 +7,7 @@ const Way = ({ name, text, draw, run }: { name: string; text: string; draw: stri
 );
 
 /** Takes a picture of the page that is open: what is seen, a part of it, or all of it */
-export function Shot({ a, close, say }: { a: AppView; close: () => void; say: (t: Toast) => void }) {
+export function Shot({ a, read, close, say }: { a: AppView; /** The tool for it isn't turned off */ read: boolean; close: () => void; say: (t: Toast) => void }) {
   const [it, set] = useState<Picture | null>(null);
   const [part, setPart] = useState<Part | null>(null);
   const [step, go] = useState<'choose' | 'wait' | 'select' | 'done'>('choose');
@@ -26,6 +26,7 @@ export function Shot({ a, close, say }: { a: AppView; close: () => void; say: (t
           <h2>{full(a)}</h2>
           <div class="row">
             <button class="calm" onClick={() => go('choose')}>Take another</button>
+            {read && <button class="calm" onClick={() => void act('readShot', part).then(close)}>Get its text</button>}
             <button class="calm" onClick={() => void act('saveShot', part).then((file) => { close(); say({ text: 'Saved in your Downloads', detail: 'Click to show it', file: String(file) }); }, () => say({ text: 'It couldn’t be saved', detail: 'Is the disk full?' }))}>Save</button>
             <button class="main" data-first onClick={() => void act('copyShot', part).then(() => { close(); say({ text: 'Copied', detail: 'Paste it where you need it' }); })}>Copy</button>
           </div>

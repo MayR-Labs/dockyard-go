@@ -1,13 +1,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BaseWindow, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents, WebContentsView } from 'electron';
+import { app as electron, BaseWindow, safeStorage, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents, WebContentsView } from 'electron';
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
 import { type Attached, MailTrouble } from './mail.ts';
+import { keepContact, mailsFor, MOST_CONTACTS, readContacts } from '../shared/contacts.ts';
+import { DavTrouble } from './dav.ts';
+import { isMoneyKind, keepIn, moneyOf, takeFrom } from '../shared/money.ts';
 import { isShopKind, putIn, shopOf, takeOut } from '../shared/shop.ts';
 import { small } from '../shared/games/index.ts';
 import * as m from '../shared/model.ts';
 import { PAPERS, readPrint, readPrinters, toPaper, toPdf } from '../shared/print.ts';
 import { kindOf } from '../shared/images.ts';
+import { Langs } from './ocr.ts';
+import { Requests, sendAsk, stopAsk } from './api.ts';
 import { list, newId, rec } from '../shared/read.ts';
 import { type Signature, viewOf } from '../shared/signs.ts';
 import { palette } from '../shared/theme.ts';
@@ -35,14 +40,19 @@ const ROOMS = {
   seo: { title: 'SEO audit', width: 1240, height: 860 },
   preview: { title: 'Link preview', width: 1180, height: 860 },
   image: { title: 'Image tools', width: 1140, height: 780 },
+  words: { title: 'Text from pictures', width: 1160, height: 800 },
+  contacts: { title: 'Contacts', width: 1180, height: 820 },
+  api: { title: 'API client', width: 1320, height: 880 },
   bills: { title: 'Business', width: 1320, height: 880 },
+  money: { title: 'Personal finance', width: 1240, height: 860 },
   devkit: { title: 'Developer kit', width: 1120, height: 780 },
 } as const satisfies Record<m.RoomId | 'print', unknown>;
 export type Room = m.RoomId | 'print';
 /** Of these there is one, because two would write over each other. Of the others there is one for each file, picture or page */
 const ONE: readonly Room[] = m.ROOMS.filter((r) => !m.MANY.includes(r));
 /** These save by themselves */
-const KEEPS: readonly Room[] = ['draw', 'docs', 'bills'];
+const KEEPS: readonly Room[] = ['draw', 'docs', 'bills', 'money', 'contacts', 'api'];
+const floats = (r: Room) => r !== 'print' && m.FLOATS.includes(r);
 interface Open {
   id: string; view: WebContentsView;
   /** The profile that it is in */
@@ -65,12 +75,14 @@ export class Rooms {
   constructor(to: Dockyard) {
     this.#to = to;
     const dir = path.join(import.meta.dirname, 'pdf');
+    const langs = new Langs(path.join(dir, 'ocr'), path.join(to.store.dir, 'languages'));
     for (const [name, rules, may] of [['pdf', RULES, /^(dockyard-pdf|data|blob|devtools):/], ['docs', RULES.replace('img-src', 'img-src https:'), /^(dockyard-pdf|data|blob|devtools|https):/]] as const) {
       const s = session.fromPartition(name);
       s.protocol.handle(SCHEME, async (q) => {
         const name = decodeURIComponent(new URL(q.url).pathname).slice(1);
-        const file = path.resolve(/^(font|round|hand)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
-        if (!file.startsWith(import.meta.dirname + path.sep)) return new Response(null, { status: 404 });
+        const lang = /^ocr\/(\w+)\.traineddata$/.exec(name)?.[1];
+        const file = lang ? langs.fileOf(lang) : path.resolve(/^(font|round|hand)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
+        if (!lang && !file.startsWith(import.meta.dirname + path.sep)) return new Response(null, { status: 404 });
         const body = await fs.promises.readFile(file).catch(() => null);
         return body ? new Response(new Uint8Array(body), { headers: { 'content-type': KINDS[path.extname(file)] ?? 'application/octet-stream', 'content-security-policy': rules } }) : new Response(null, { status: 404 });
       });
@@ -215,7 +227,7 @@ export class Rooms {
       return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
     });
     ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { const o = of(e, 'docs', 'seo', 'data'); if (o.room === 'data') return clipboard.writeText(String(text)); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
-    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview'); if (/^(https?|mailto):/i.test(String(url))) this.#to.browsers.outside(String(url)); });
+    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview', 'contacts'); if (/^(https?|mailto|tel):/i.test(String(url))) this.#to.browsers.outside(String(url)); });
     // ---------- the SEO audit ----------
     ipcMain.handle('seo:start', (e) => { const { look } = of(e, 'seo', 'preview'); return { url: look?.url ?? '', app: look?.app ?? '' }; });
     ipcMain.handle('seo:get', (e, url: unknown, from: unknown, how: unknown) => { of(e, 'seo', 'preview'); return get(String(url), String(from), how === 'head' || how === 'picture' ? how : 'page'); });
@@ -232,7 +244,8 @@ export class Rooms {
       this.write(String(title), String(text));
     });
     // ---------- email ----------
-    const MAILS = ['bills', 'pdf', 'image', 'docs'] as const;
+    const MAILS = ['bills', 'pdf', 'image', 'docs', 'contacts'] as const;
+    ipcMain.handle('mail:who', (e, text: unknown) => { of(e, ...MAILS); return state().off.includes('contacts') ? [] : mailsFor(state().contacts, String(text).slice(0, 100)); });
     ipcMain.handle('mail:ready', (e, brand: unknown) => { of(e, ...MAILS); return this.#to.mail.ready(String(brand)); });
     ipcMain.handle('mail:paper', async (e) => { const o = of(e, 'bills', 'docs'); return new Uint8Array(await printed(o)); });
     ipcMain.handle('mail:send', (e, from: unknown, letter: unknown, raw: unknown) => {
@@ -245,14 +258,39 @@ export class Rooms {
       });
     });
     /** What is set up in the window itself */
-    ipcMain.handle('room:go', (e, where: unknown) => { const o = of(e, ...MAILS); const w = this.#to.windows.get(o.profile); if (!w || (where !== 'sync' && where !== 'mail')) return; if (o.own) w.show(); w.tell('command', where); });
+    ipcMain.handle('room:go', (e, where: unknown) => { const o = of(e, ...MAILS, 'money'); const w = this.#to.windows.get(o.profile); if (!w || (where !== 'sync' && where !== 'mail')) return; if (o.own) w.show(); w.tell('command', where); });
     // ---------- the business ----------
     const shop = () => ({ ...shopOf(state()), sync: this.#to.sync.on, mail: this.#to.mail.view().senders.length > 0 });
     ipcMain.handle('bills:load', (e) => { of(e, 'bills'); return shop(); });
     ipcMain.handle('bills:put', (e, kind: unknown, raw: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), { [kind]: putIn(state(), kind, raw) }); this.#to.store.save(); if (kind === 'brands') this.#to.changed(); });
     ipcMain.handle('bills:drop', (e, kind: unknown, id: unknown) => { of(e, 'bills'); if (!isShopKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), takeOut(shopOf(state()), kind, String(id))); this.#to.store.save(); return shop(); });
+    // ---------- the money of the person ----------
+    const money = () => ({ ...moneyOf(state()), sync: this.#to.sync.on });
+    ipcMain.handle('money:load', (e) => { of(e, 'money'); return money(); });
+    ipcMain.handle('money:put', (e, kind: unknown, raw: unknown) => { of(e, 'money'); if (!isMoneyKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), { [kind]: keepIn(state(), kind, raw) }); this.#to.store.save(); });
+    ipcMain.handle('money:drop', (e, kind: unknown, id: unknown) => { of(e, 'money'); if (!isMoneyKind(kind)) throw new Error('There is nothing like that'); Object.assign(state(), takeFrom(moneyOf(state()), kind, String(id))); this.#to.store.save(); return money(); });
+    // ---------- contacts ----------
+    const people = () => ({ contacts: state().contacts, accounts: this.#to.people.view(), sync: this.#to.sync.on });
+    const keepPeople = (all: m.Saved['contacts']) => { state().contacts = all; this.#to.store.save(); this.#to.people.changed(); };
+    const tried = async <T>(f: () => Promise<T> | T): Promise<T | { error: string }> => { try { return await f(); } catch (x) { if (!(x instanceof DavTrouble)) console.error(x); return { error: x instanceof DavTrouble ? x.message : 'That didn’t work. Try it again.' }; } };
+    ipcMain.handle('contacts:load', (e) => { of(e, 'contacts'); return people(); });
+    ipcMain.handle('contacts:put', (e, _: unknown, raw: unknown) => { of(e, 'contacts'); keepPeople(keepContact(state().contacts, raw)); });
+    ipcMain.handle('contacts:drop', (e, _: unknown, raw: unknown) => { of(e, 'contacts'); const gone = new Set(list(raw).length ? list(raw) : [raw]); keepPeople(state().contacts.filter((c) => !gone.has(c.id))); return people(); });
+    /** Many at once, such as from a file */
+    ipcMain.handle('contacts:bring', (e, raw: unknown) => { of(e, 'contacts'); const by = new Map(state().contacts.map((c) => [c.id, c])); for (const c of readContacts(raw)) by.set(c.id, c); if (by.size > MOST_CONTACTS) return { error: `Dockyard keeps ${MOST_CONTACTS.toLocaleString('en')} contacts at most.` }; keepPeople([...by.values()]); return people(); });
+    ipcMain.handle('contacts:save', (e, name: unknown, text: unknown) => { const o = of(e, 'contacts'); o.saved = null; const file = path.basename(String(name).replace(/[/\\:]/g, '-')); if (!/^[^.].*\.(vcf|csv)$/.test(file)) throw new Error('Not a file of contacts'); return keep(o, file, Buffer.from(String(text))); });
+    ipcMain.handle('contacts:wanted', (e) => { of(e, 'contacts'); const id = this.#who; this.#who = null; return id; });
+    ipcMain.handle('contacts:look', (e, raw: unknown) => { of(e, 'contacts'); return tried(() => this.#to.people.look(raw)); });
+    ipcMain.handle('contacts:add', (e, raw: unknown) => { of(e, 'contacts'); return tried(() => this.#to.people.add(raw)); });
+    ipcMain.handle('contacts:forget', (e, id: unknown) => { of(e, 'contacts'); this.#to.people.forget(String(id)); return people(); });
+    ipcMain.handle('contacts:again', async (e, id: unknown, answer: unknown) => { of(e, 'contacts'); if (typeof id === 'string') await this.#to.people.sync(id, answer === 'yes' || answer === 'no' ? answer : undefined); else await this.#to.people.all(); return people(); });
     // ---------- pictures ----------
-    ipcMain.handle('image:wanted', (e) => { of(e, 'image'); return this.#pictures.splice(0); });
+    for (const room of ['image', 'words'] as const) ipcMain.handle(`${room}:wanted`, (e) => { of(e, room); return this.#pictures[room].splice(0); });
+    ipcMain.handle('words:how', (e, x: unknown) => { of(e, 'image'); if (x && small(x)) { state().kit.words = x; this.#to.store.save(); } return state().kit.words ?? null; });
+    ipcMain.handle('words:langs', (e) => { of(e, 'words', 'image'); return langs.has(); });
+    ipcMain.handle('words:get', (e, lang: unknown) => { of(e, 'words', 'image'); return answer(() => langs.get(lang)); });
+    ipcMain.handle('words:save', (e, name: unknown, text: unknown) => { const o = of(e, 'words', 'image'); o.saved = null; return keep(o, `${stem(name)}.txt`, Buffer.from(String(text).slice(0, 5_000_000))); });
+    ipcMain.handle('words:write', (e, name: unknown, text: unknown) => { of(e, 'words', 'image'); this.write(stem(name), String(text)); });
     /** One goes to the Downloads. Many go into a folder of their own there */
     ipcMain.handle('image:save', async (e, raw: unknown) => {
       const o = of(e, 'image');
@@ -267,19 +305,38 @@ export class Rooms {
       return path.basename(dir);
     });
     ipcMain.handle('image:copy', (e, png: unknown) => { of(e, 'image'); if (!(png instanceof Uint8Array) || kindOf(png) !== 'png') throw new Error('Not a picture'); return clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(png)], { type: 'image/png' }) })]); });
+    // ---------- the API client ----------
+    let asks: Requests | null = null; // read when it is first opened
+    const requests = () => (asks ??= new Requests(this.#to.store.dir, safeStorage));
+    ipcMain.handle('api:load', (e) => { of(e, 'api'); return requests().kept; });
+    ipcMain.handle('api:keep', (e, all: unknown) => { of(e, 'api'); requests().keep(all); });
+    ipcMain.handle('api:send', (e, raw: unknown) => { const o = of(e, 'api'); return sendAsk(o.id, raw); });
+    ipcMain.handle('api:stop', (e) => { stopAsk(of(e, 'api').id); });
+    ipcMain.handle('api:save', (e, name: unknown, data: unknown) => {
+      const o = of(e, 'api');
+      const file = path.basename(String(name).replace(/[/\\:]/g, '-')).replace(/^\.+/, '').slice(0, 160) || 'Answer';
+      if (!(data instanceof Uint8Array) || data.length > BIGGEST) throw new Error('That can’t be saved');
+      o.saved = null;
+      // Nothing that a double click would run
+      return keep(o, /\.(json|txt|csv|xml|html|ya?ml|pdf|png|jpe?g|webp|gif|svg|zip|bin|md|log|ico|avif|bmp|mp[34]|wav|ogg|webm|woff2?|gz|tar|xlsx|docx|pptx)$/i.test(file) ? file : `${file}.bin`, data);
+    });
+    /** As a tree or a table */
+    ipcMain.handle('api:look', (e, name: unknown, data: unknown) => { of(e, 'api'); if (data instanceof Uint8Array && data.length < BIGGEST) this.open('data', { data: { name: `${stem(name)}.json`, data } }); });
     // ---------- the other tools ----------
     ipcMain.handle('room:kit', (e) => state().kit[of(e).room] ?? null);
-    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
-    ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
+    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'api'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
+    ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills', 'words', 'contacts', 'api'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
+    /** Out of sight, and still open */
+    ipcMain.handle('room:away', (e) => { const o = of(e, ...m.FLOATS); if (!o.own) this.#to.windows.get(o.profile)?.tell('command', 'away'); });
     ipcMain.handle('room:close', (e) => { void this.close(of(e).id); });
   }
 
   /** Pictures that wait for the image tools. They join those that somebody had there last */
-  readonly #pictures: { name: string; type: string; data: Uint8Array }[] = [];
-  picture(what: { name: string; type: string; data: Uint8Array }): void {
-    this.#pictures.push(what);
-    const last = this.#last('image');
-    if (!last) return this.open('image');
+  readonly #pictures: Record<'image' | 'words', { name: string; type: string; data: Uint8Array }[]> = { image: [], words: [] };
+  picture(what: { name: string; type: string; data: Uint8Array }, room: 'image' | 'words' = 'image'): void {
+    this.#pictures[room].push(what);
+    const last = this.#last(room);
+    if (!last) return this.open(room);
     this.show(last.id);
     last.view.webContents.send('docs:tell', 'open');
   }
@@ -295,6 +352,10 @@ export class Rooms {
     this.arrived();
     this.doc(doc.id);
   }
+
+  /** Somebody that is opened by their name */
+  #who: string | null = null;
+  person(id: string): void { this.#who = id; this.open('contacts'); for (const o of this.#open.values()) if (o.room === 'contacts') o.view.webContents.send('docs:tell', 'open'); }
 
   /** A document that is opened by its name. Its window asks for it when it is there */
   #wanted: string | null = null;
@@ -320,7 +381,7 @@ export class Rooms {
     const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : 'pdf' } });
     const wc = view.webContents;
     const key = wc.id;
-    const o: Open = { id: `tool${key}`, view, profile: at?.profile ?? this.#to.state.profiles[0]!.id, own: null, title: '', used: Date.now(), going: null, look_: '', room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, look: what.look ?? null, saved: null, dirty: false, made: null };
+    const o: Open = { id: `${floats(room) ? 'float' : 'tool'}${key}`, view, profile: at?.profile ?? this.#to.state.profiles[0]!.id, own: null, title: '', used: Date.now(), going: null, look_: '', room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, look: what.look ?? null, saved: null, dirty: false, made: null };
     this.#open.set(key, o);
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
     wc.on('will-navigate', (e) => e.preventDefault());
@@ -367,6 +428,7 @@ export class Rooms {
     const { title, width, height } = ROOMS[o.room];
     const win = new BaseWindow({ width, height, minWidth: 640, minHeight: 480, title: `${o.title || title}, Dockyard`, autoHideMenuBar: true, backgroundColor: '#e9ebea', ...(process.platform === 'linux' ? { icon: path.join(import.meta.dirname, 'icon.png') } : {}) });
     o.own = win;
+    o.view.setBorderRadius(0);
     const fit = () => { const b = win.getContentBounds(); o.view.setBounds({ x: 0, y: 0, width: b.width, height: b.height }); };
     win.contentView.addChildView(o.view);
     o.view.setVisible(true);
@@ -447,7 +509,7 @@ export class Rooms {
     return [...this.#open.values()].filter((o) => o.profile === profile && o.room !== 'print').map((o) => ({ id: o.id, room: o.room as m.RoomId, title: o.title, dirty: o.dirty && !KEEPS.includes(o.room), own: o.own !== null, used: o.used }));
   }
   /** Those that are screens there */
-  pages(profile: string): { id: string; view: WebContentsView }[] { return this.#in(profile); }
+  pages(profile: string): { id: string; view: WebContentsView; floats: boolean }[] { return this.#in(profile).map((o) => ({ id: o.id, view: o.view, floats: floats(o.room) })); }
   /** The one that has the keyboard: a window of its own, or the screen in front */
   front(): { id: string; own: boolean } | null {
     const own = [...this.#open.values()].find((o) => o.own?.isFocused());
@@ -471,7 +533,7 @@ export class Rooms {
   /** Closes what shows a page of a profile that is locked now */
   leave(is: (wc: WebContents) => boolean): void { for (const o of [...this.#open.values()]) if (o.paper && !o.paper.from.isDestroyed() && is(o.paper.from)) this.#remove(o); }
   /** Something came from another computer */
-  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills') o.view.webContents.send('docs:tell', 'changed'); }
+  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills' || o.room === 'money' || o.room === 'contacts') o.view.webContents.send('docs:tell', 'changed'); }
   /** ⌘P in one of them */
   print(id: string): void { this.#of(id)?.view.webContents.send('docs:tell', 'print'); }
 }

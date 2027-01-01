@@ -16,9 +16,9 @@ const made = await Promise.all([
   build({ ...common, entryPoints: { faker: 'src/main/faker.ts' }, outdir: `${out}/fake`, outExtension: { '.js': '.cjs' }, platform: 'node', format: 'cjs', target: 'node24' }),
   build({ ...common, entryPoints: { ui: 'src/ui/main.tsx' }, outdir: out, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact' }),
   build({ ...common, entryPoints: { ui: 'src/ui/style.css' }, outdir: out, external: ['./*.woff2'] }),
-  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx', seo: 'src/seo/main.tsx', data: 'src/view/main.tsx', preview: 'src/preview/main.tsx', image: 'src/image/main.tsx', bills: 'src/bills/main.tsx', devkit: 'src/devkit/main.tsx', pattern: 'src/devkit/pattern.ts' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { pdf: 'src/pdf/main.tsx', print: 'src/pdf/print.tsx', draw: 'src/pdf/draw.tsx', docs: 'src/docs/main.tsx', seo: 'src/seo/main.tsx', data: 'src/view/main.tsx', preview: 'src/preview/main.tsx', image: 'src/image/main.tsx', bills: 'src/bills/main.tsx', money: 'src/money/main.tsx', devkit: 'src/devkit/main.tsx', words: 'src/words/main.tsx', contacts: 'src/contacts/main.tsx', api: 'src/api/main.tsx', pattern: 'src/devkit/pattern.ts' }, metafile: true, outdir: `${out}/pdf`, platform: 'browser', format: 'esm', splitting: true, chunkNames: 'parts/[name]-[hash]', target: 'chrome150', jsx: 'automatic', jsxImportSource: 'preact', external: ['./*.woff2'] }),
   build({ ...common, entryPoints: { docs: 'src/docs/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'], loader: { '.woff2': 'file', '.woff': 'empty', '.ttf': 'empty' }, assetNames: 'type/[name]' }),
-  build({ ...common, entryPoints: { style: 'src/pdf/style.css', seo: 'src/seo/style.css', preview: 'src/preview/style.css', image: 'src/image/style.css', bills: 'src/bills/style.css', devkit: 'src/devkit/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
+  build({ ...common, entryPoints: { style: 'src/pdf/style.css', seo: 'src/seo/style.css', preview: 'src/preview/style.css', image: 'src/image/style.css', bills: 'src/bills/style.css', money: 'src/money/style.css', devkit: 'src/devkit/style.css', words: 'src/words/style.css', contacts: 'src/contacts/style.css', api: 'src/api/style.css' }, outdir: `${out}/pdf`, external: ['./*.woff2'] }),
 ]);
 fs.copyFileSync('src/ui/index.html', `${out}/index.html`);
 const fonts = 'node_modules/@fontsource-variable/hanken-grotesk';
@@ -54,11 +54,17 @@ const texts = packs.map((dir) => {
 fs.writeFileSync(`${out}/pdf/markdown-LICENSES.txt`, `${texts.join(`\n\n${'-'.repeat(80)}\n\n`)}\n`);
 // PDF.js, and what it needs for old fonts and rare pictures. Without its engine for scripts: those of a PDF never run
 const pdfjs = 'node_modules/pdfjs-dist';
-for (const room of ['pdf', 'print', 'draw', 'docs', 'seo', 'data', 'preview', 'image', 'bills', 'devkit']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', ['docs', 'seo', 'preview', 'image', 'bills', 'devkit'].includes(room) ? `${room}.css` : 'style.css').replace('</head>', room === 'docs' || room === 'bills' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
+for (const room of ['pdf', 'print', 'draw', 'docs', 'seo', 'data', 'preview', 'image', 'bills', 'money', 'devkit', 'words', 'contacts', 'api']) fs.writeFileSync(`${out}/pdf/${room}.html`, fs.readFileSync('src/pdf/room.html', 'utf8').replace('ROOM', room).replace('style.css', ['docs', 'seo', 'preview', 'image', 'bills', 'money', 'devkit', 'words', 'contacts', 'api'].includes(room) ? `${room}.css` : 'style.css').replace('</head>', room === 'docs' || room === 'bills' ? '<link rel="stylesheet" href="type.css">\n</head>' : '</head>'));
 fs.copyFileSync('node_modules/@ghostery/adblocker/LICENSE', `${out}/ads/adblocker-LICENSE.txt`);
 fs.copyFileSync('node_modules/@faker-js/faker/LICENSE', `${out}/fake/faker-LICENSE.txt`);
 fs.copyFileSync(`${pdfjs}/build/pdf.worker.min.mjs`, `${out}/pdf/worker.mjs`);
 fs.copyFileSync(`${pdfjs}/LICENSE`, `${out}/pdf/pdfjs-LICENSE.txt`);
+// Tesseract reads the text in pictures. English is here, and other languages are fetched when somebody asks for one
+fs.mkdirSync(`${out}/pdf/ocr`, { recursive: true });
+fs.copyFileSync('node_modules/tesseract.js/dist/worker.min.js', `${out}/pdf/ocr/worker.js`);
+for (const end of ['js', 'wasm']) fs.copyFileSync(`node_modules/tesseract.js-core/tesseract-core-simd-lstm.${end}`, `${out}/pdf/ocr/tesseract-core-simd-lstm.${end}`);
+fs.copyFileSync('src/words/eng.traineddata', `${out}/pdf/ocr/eng.traineddata`);
+fs.copyFileSync('node_modules/tesseract.js-core/LICENSE', `${out}/pdf/ocr/tesseract-LICENSE.txt`);
 fs.copyFileSync('node_modules/@cantoo/pdf-lib/LICENSE.md', `${out}/pdf/pdf-lib-LICENSE.txt`);
 for (const [name, file] of [['pg', 'LICENSE'], ['mysql2', 'License'], ['mongodb', 'LICENSE.md']]) fs.copyFileSync(`node_modules/${name}/${file}`, `${out}/db/${name}-LICENSE.txt`);
 fs.cpSync(`${pdfjs}/cmaps`, `${out}/pdf/cmaps`, { recursive: true });

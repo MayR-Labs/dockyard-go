@@ -4,7 +4,8 @@ import { bytesText, type Crop, formatOf, type Hidden, type ImageKind, type Image
 import { MOST_MAIL } from '../shared/mail.ts';
 import { newId } from '../shared/read.ts';
 import { type FileOut, LetterBox } from '../pdf/letter.tsx';
-import { Field, Glyph, NumberIn, Pick, useKit, useSays, varsOf } from '../pdf/room.tsx';
+import { bridge as reader, type How, type Pic, readHow, useReads, Words } from '../words/words.tsx';
+import { Field, Glyph, NumberIn, Pick, type Says, useKit, useSays, varsOf } from '../pdf/room.tsx';
 
 const { image: bridge, docs } = window as unknown as { image: { save(files: { name: string; data: Uint8Array }[]): Promise<string>; copy(png: Uint8Array): Promise<void>; /** What was open in a page */ wanted(): Promise<{ name: string; type: string; data: Uint8Array<ArrayBuffer> }[]> }; docs: { on(run: (what: string) => void): void } };
 interface One { id: string; name: string; file: Blob; kind: ImageKind; url: string; /** As it stands, after its note about turning */ w: number; h: number; hidden: Hidden; own: Own }
@@ -136,6 +137,7 @@ function Tools() {
     return () => { gone = true; clearTimeout(t); };
   }, [l, all, one?.id]);
   const [letter, setLetter] = useState<FileOut[] | null>(null);
+  const [words, setWords] = useState<Pic | null>(null);
   if (!ready || !l) return null;
 
   const own = (o: One, x: Partial<Own>) => setAll((y) => y.map((z) => (z.id === o.id ? { ...z, own: { ...z.own, ...x } } : z)));
@@ -200,6 +202,7 @@ function Tools() {
                 <button class={`tool ${one.own.flip ? 'on' : ''}`} aria-pressed={one.own.flip} title="As in a mirror" onClick={() => own(one, { flip: !one.own.flip })}><Glyph d="M9 2.500v13M6.500 5v8L2.500 13zM11.500 5v8l4 0z" /><span>Mirror</span></button>
                 <button class="tool" title="Hold it to see how it was" onPointerDown={() => setBefore(true)} onPointerUp={() => setBefore(false)} onPointerLeave={() => setBefore(false)} onKeyDown={(e) => { if (e.key === ' ' || e.key === 'Enter') setBefore(true); }} onKeyUp={() => setBefore(false)} onBlur={() => setBefore(false)}><Glyph d="M1.800 9S4.500 4 9 4s7.200 5 7.200 5S13.500 14 9 14 1.800 9 1.800 9ZM9 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4" /><span>Before</span></button>
                 <button class="tool" disabled={!fresh} onClick={() => void copy()}><Glyph d="M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3" /><span>Copy</span></button>
+                <button class="tool" title="Read the text in it" onClick={() => setWords({ id: one.id, name: one.name, file: one.file, url: one.url, turn: one.own.turn })}><Glyph d="M3 6V3.500h2.500M12.500 3.500H15V6M15 12v2.500h-2.500M5.500 14.500H3V12M6 7h6M9 7v5" /><span>Text</span></button>
                 <span class="grow" />
                 {all.length > 1 && <button class="calm" disabled={Boolean(busy)} onClick={() => void save([one])}>Save this one</button>}
                 <button class="icon" aria-label="Send by email" title={all.length > MOST_MAIL.files ? `${MOST_MAIL.files} pictures at most go with one email` : 'Send by email'} disabled={Boolean(busy) || all.length > MOST_MAIL.files} onClick={() => void mail()}><Glyph d="M2.500 4.500h13v9.500h-13zM2.500 5l6.500 5 6.500-5" /></button>
@@ -230,8 +233,27 @@ function Tools() {
           </aside>
         </div>
       )}
+      {words && <TextOf pic={words} turn={() => setWords({ ...words, turn: (words.turn + 1) % 4 })} close={() => setWords(null)} say={say} />}
       {letter && <LetterBox start={{ to: [], subject: letter.length > 1 ? 'Pictures' : letter[0]!.name.replace(/\.\w+$/, ''), text: `Hello,\n\nHere ${letter.length > 1 ? 'are the pictures' : 'is the picture'}.\n\nBest wishes` }} files={letter} close={() => setLetter(null)} sent={(to) => { setLetter(null); say({ text: `On the way to ${to}` }); }} />}
       {says}
+    </div>
+  );
+}
+/** The text in one of them, over the rest */
+function TextOf({ pic, turn, close, say }: { pic: Pic; turn: () => void; close: () => void; say: (x: Says) => void }) {
+  const [list, setList] = useState([pic]);
+  /** As in the tool that does nothing else */
+  const [how, setHow] = useState<How | null>(null);
+  useEffect(() => { void reader.how().then((x) => setHow(readHow(x))); }, []);
+  const set = (x: Partial<How>) => { const next = { ...how!, ...x }; setHow(next); void reader.how(next); };
+  useEffect(() => setList([pic]), [pic]);
+  const state = useReads(list, how?.langs ?? null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => { const was = document.activeElement as HTMLElement | null; box.current?.querySelector<HTMLElement>('header button')?.focus(); return () => was?.focus(); }, []);
+  return (
+    <div ref={box} class="words__" role="dialog" aria-modal="true" aria-label="Text in the picture" onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); } }}>
+      <header><h1>Text in {pic.name}</h1><button class="calm" onClick={close}>Back to the pictures</button></header>
+      {how && <Words pic={pic} state={state(pic)} how={how} set={set} say={say} turn={turn} />}
     </div>
   );
 }

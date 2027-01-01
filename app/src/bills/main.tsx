@@ -1,5 +1,5 @@
 import { render } from 'preact';
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import { type Bill, billName } from '../shared/bills.ts';
 import { dayOf, newBill } from '../shared/bills.ts';
 import { billLetter } from '../shared/mail.ts';
@@ -9,7 +9,8 @@ import { type FileOut, LetterBox, paperOf } from '../pdf/letter.tsx';
 import { Glyph, useKit, useSays, varsOf } from '../pdf/room.tsx';
 import { Begin, Brands, Business, Front } from './front.tsx';
 import { Invoices } from './invoices.tsx';
-import { Dialog, type Does, DOWN, Face, Menu, type Place, PLUS, type Question, type Spot } from './parts.tsx';
+import { useKeeper } from './keeper.tsx';
+import { type Does, DOWN, Face, Menu, type Place, PLUS, type Spot } from './parts.tsx';
 import { Clients, Costs, Goods } from './shop.tsx';
 
 type Loaded = Shop & { sync: boolean; mail: boolean };
@@ -26,50 +27,12 @@ const readKit = (raw: unknown) => { const k = rec(raw); return { brand: str(k.br
 
 function Shopkeeper() {
   const [ready, kit, keep] = useKit(readKit);
-  const [all, setAll] = useState<Shop>(emptyShop());
-  const [synced, setSynced] = useState(true);
-  const [loaded, setLoaded] = useState(false);
   const [spot, setSpot] = useState<Spot>({ place: 'front' });
-  const [question, setQuestion] = useState<(Question & { done: (yes: boolean) => void }) | null>(null);
-  const typed = useRef(false); // in a form that isn't saved
   const [busy, setBusy] = useState(false);
   const [says, say] = useSays();
-  const waits = useRef(new Map<string, () => Promise<void>>());
-  const later = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [mails, setMails] = useState(true);
   const [letter, setLetter] = useState<{ b: Bill; files: FileOut[] } | null>(null);
-  const take = ({ sync, mail, ...x }: Loaded) => { setAll(x); setSynced(sync); setMails(mail); };
-
-  const turn = useRef(0); // goes up with each change
-  const line = useRef<Promise<unknown>>(Promise.resolve());
-  /** One after the other, so that what is read afterwards has all of it */
-  const flush = (): Promise<boolean> => { const x = line.current.then(write); line.current = x; return x; };
-  const write = async (): Promise<boolean> => {
-    clearTimeout(later.current);
-    const now = [...waits.current];
-    waits.current.clear();
-    let good = true;
-    for (const [id, f] of now) await f().catch((e: unknown) => { console.error(e); good = false; if (!waits.current.has(id)) waits.current.set(id, f); });
-    if (!good) say({ text: 'It couldn’t be kept. Is the disk full?' });
-    return good;
-  };
-  /** What is on the way is older than what somebody changes in the meantime, so then it is read again */
-  const fresh = async (): Promise<void> => {
-    for (;;) {
-      const now = turn.current; // before the writing: what is typed meanwhile isn't in it
-      if (!(await flush())) return;
-      const x = await w.bills.load();
-      if (now === turn.current) return take(x);
-    }
-  };
-  useEffect(() => {
-    void w.bills.load().then((x) => { take(x); setLoaded(true); });
-    w.leave = async () => (typed.current ? ((await flush()), 'form') : flush());
-    w.docs.on((what) => { if (what === 'changed') void fresh(); else if (what === 'print') print(); });
-    const back = () => void fresh(); // the sync may have been set up in the meantime
-    window.addEventListener('focus', back);
-    return () => window.removeEventListener('focus', back);
-  }, []);
+  const { all, loaded, put, drop, flush, ask, may, dirty, asked } = useKeeper<Loaded, ShopKind>({ line: w.bills, start: () => ({ ...emptyShop(), sync: true, mail: true }), into: (x, kind, y) => ({ ...x, [kind]: putIn(x, kind, y) }), say, print: () => print() });
+  const { sync: synced, mail: mails } = all;
   // A form has its buttons below, where what was said would be in front of them
   useEffect(() => { if (spot.place === 'begin' || spot.at === 'new' || spot.edit) say(null); }, [spot]);
   const print = () => void flush().then(() => w.docs.paper()).catch(() => say({ text: 'The printer didn’t take it.' }));
@@ -91,26 +54,15 @@ function Shopkeeper() {
   const s = useMemo(() => (brand ? inBrand(all, brand.id) : emptyShop()), [all, brand?.id]);
   if (!ready || !kit || !loaded) return null;
 
-  const ask = (q: Question): Promise<boolean> => new Promise((done) => setQuestion({ ...q, done: (yes) => { setQuestion(null); done(yes); } }));
-  const may = async (): Promise<boolean> => !typed.current || ask({ title: 'Leave without saving?', text: 'What you typed here is lost.', yes: 'Leave', no: 'Stay here' });
-  const go = (to: Spot) => void may().then((yes) => { if (yes) { typed.current = false; setSpot(to); } });
+  const go = (to: Spot) => void may().then((yes) => { if (yes) { dirty(false); setSpot(to); } });
   const does: Does = {
     s, go, ask,
-    dirty: (on) => { typed.current = on; },
-    put: (kind, x) => {
-      const good = { ...x, id: x.id };
-      setAll((y) => { try { return { ...y, [kind]: putIn(y, kind, good) }; } catch { return y; } });
-      turn.current++;
-      waits.current.set(x.id, () => w.bills.put(kind, good));
-      clearTimeout(later.current);
-      later.current = setTimeout(() => void flush(), 500);
-    },
-    drop: async (kind, id) => { waits.current.delete(id); const now = turn.current; await flush(); try { const x = await w.bills.drop(kind, id); if (now === turn.current) take(x); else await fresh(); return true; } catch (e) { console.error(e); say({ text: 'It couldn’t be deleted.' }); return false; } },
+    dirty, put, drop,
     say: (text) => say({ text }),
-    open: (b) => void may().then((yes) => { if (!yes) return; typed.current = false; if (JSON.stringify(all.bills.find((x) => x.id === b.id)) !== JSON.stringify(b)) does.put('bills', b); setSpot({ place: 'bills', at: b.id }); }),
+    open: (b) => void may().then((yes) => { if (!yes) return; dirty(false); if (JSON.stringify(all.bills.find((x) => x.id === b.id)) !== JSON.stringify(b)) does.put('bills', b); setSpot({ place: 'bills', at: b.id }); }),
   };
   const setUp = (where: 'sync' | 'mail') => void may().then((yes) => { if (yes) void flush().then(() => w.room.go(where)); });
-  const pick = (id: string, to: 'front' | 'brand' = 'front') => void may().then((yes) => { if (yes) { typed.current = false; keep({ brand: id }); setSpot({ place: to }); } });
+  const pick = (id: string, to: 'front' | 'brand' = 'front') => void may().then((yes) => { if (yes) { dirty(false); keep({ brand: id }); setSpot({ place: to }); } });
   const place: Place = !all.brands.length || spot.place === 'begin' ? 'begin' : !brand ? 'all' : spot.place;
   const part = { ...does, at: spot.at ?? null, edit: spot.edit ?? false };
   const fresh_ = (kind: 'invoice' | 'receipt') => { say(null); const b = newBill(s.bills, brand!.id, dayOf(new Date()), kind, Date.now(), brand!.currency); does.open(kind === 'receipt' ? { ...b, state: 'paid' } : b); };
@@ -125,7 +77,7 @@ function Shopkeeper() {
         </header>
       )}
       <div class="under">
-        {place === 'begin' ? <Begin first={!all.brands.length} synced={synced} mails={mails} say={does.say} dirty={does.dirty} stop={all.brands.length ? () => go({ place: brand ? 'front' : 'all' }) : null} done={(b, after) => { const id = newId(); typed.current = false; does.put('brands', { ...b, name: b.name.trim(), id }); keep({ brand: id, ...(synced ? {} : { later: true }), ...(mails || after === 'sync' ? {} : { noMail: true }) }); setSpot({ place: 'front' }); if (after) void flush().then(() => w.room.go(after)); }} />
+        {place === 'begin' ? <Begin first={!all.brands.length} synced={synced} mails={mails} say={does.say} dirty={does.dirty} stop={all.brands.length ? () => go({ place: brand ? 'front' : 'all' }) : null} done={(b, after) => { const id = newId(); dirty(false); does.put('brands', { ...b, name: b.name.trim(), id }); keep({ brand: id, ...(synced ? {} : { later: true }), ...(mails || after === 'sync' ? {} : { noMail: true }) }); setSpot({ place: 'front' }); if (after) void flush().then(() => w.room.go(after)); }} />
           : place === 'all' || !brand ? <Brands {...does} s={all} now={brand?.id ?? null} pick={pick} />
           : place === 'front' ? <Front key={brand.id} {...does} brand={brand} asks={!synced && !kit.later ? 'sync' : !mails && !kit.noMail ? 'mail' : null} later={(x) => keep(x === 'sync' ? { later: true } : { noMail: true })} setUp={setUp} />
           : place === 'bills' ? <Invoices key={brand.id} {...part} all={all} brand={brand} paper={{ pdf, print, mail: (b) => void mail(b), busy }} />
@@ -140,7 +92,7 @@ function Shopkeeper() {
         setLetter(null);
         say({ text: `It is on its way to ${to}` });
       }} />}
-      {question && <Dialog q={question} done={question.done} />}
+      {asked}
       {says}
     </div>
   );

@@ -5,6 +5,8 @@ import * as m from '../shared/model.ts';
 import { type Dress, dressOf } from '../shared/pull.ts';
 import { palette } from '../shared/theme.ts';
 import { Mail } from './mail.ts';
+import { People } from './people.ts';
+import { moneyOf } from '../shared/money.ts';
 import { shopOf } from '../shared/shop.ts';
 import { Fresh } from './fresh.ts';
 import { dayNumber, hereToday, idles, tidied } from '../shared/bar.ts';
@@ -67,6 +69,7 @@ export class Dockyard {
   readonly locks: Locks;
   readonly weekly: Weekly;
   readonly mail: Mail;
+  readonly people: People;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
   readonly #calls = new Set<number>();
@@ -102,6 +105,9 @@ export class Dockyard {
     this.counter.load();
     this.weekly = new Weekly(this, dir);
     this.mail = new Mail(dir, () => this.state, safeStorage);
+    this.people = new People(dir, { contacts: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
+    setTimeout(() => void this.people.all(), 15_000).unref(); // not while everything else starts
+    setInterval(() => void this.people.all(), 30 * 60_000).unref();
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
   }
@@ -190,7 +196,8 @@ export class Dockyard {
     }
     if (moved.length) void this.#follow(moved, next);
     this.changed(true);
-    if (JSON.stringify([old.docs, old.pics.length, shopOf(old)]) !== JSON.stringify([next.docs, next.pics.length, shopOf(next)])) this.rooms.arrived();
+    if (JSON.stringify([old.docs, old.pics.length, shopOf(old), moneyOf(old), old.contacts]) !== JSON.stringify([next.docs, next.pics.length, shopOf(next), moneyOf(next), next.contacts])) this.rooms.arrived();
+    if (old.contacts !== next.contacts) this.people.changed(); // an account here may have to hear of it
   }
 
   async #follow(moved: { id: string; url: string; from: string; into: string }[], next: m.Saved): Promise<void> {

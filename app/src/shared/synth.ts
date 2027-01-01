@@ -1,49 +1,10 @@
-import type { KeySound } from './games/typing.ts';
 import type { Sound } from './timer.ts';
 
-// Every sound of Dockyard, drawn sample by sample, so there are no files to load and none to
-// license. A key, or a wooden bar, is a body with many small resonances that something soft hits,
-// in a small room. A burst of noise alone is what makes such sounds cheap.
+// The notes of Dockyard, drawn sample by sample: for games, rounds, and keys that play music. Keys that
+// sound like keys are recordings (ui/keypacks.json), because drawn ones never sounded like the real thing.
 
 export type Stereo = [Float32Array, Float32Array];
 export type Play = 'place' | 'slide' | 'flip' | 'good' | 'bad' | 'win' | 'lose';
-
-/** Chance that is the same every time, so that a key always sounds like itself */
-function chance(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-/** One resonance rings on after `hit`: hz, how loud, and the seconds in which it falls to a third */
-function ringOn(out: Float32Array, hit: Float32Array, rate: number, hz: number, loud: number, fade: number): void {
-  if (hz > rate * 0.45) return;
-  const w = (2 * Math.PI * hz) / rate;
-  const r = Math.exp(-1 / (fade * rate));
-  const [a, b, g] = [2 * r * Math.cos(w), r * r, loud * Math.sin(w)];
-  let [y1, y2] = [0, 0];
-  for (let i = 0; i < out.length; i++) {
-    const y = (hit[i] ?? 0) * g + a * y1 - b * y2;
-    y2 = y1;
-    y1 = y;
-    out[i]! += y;
-  }
-}
-
-/** Takes away what is above hz, gently */
-function soften(x: Float32Array, rate: number, hz: number): void {
-  const k = 1 - Math.exp((-2 * Math.PI * hz) / rate);
-  let [a, b] = [0, 0];
-  for (let i = 0; i < x.length; i++) {
-    a += k * (x[i]! - a);
-    b += k * (a - b);
-    x[i] = b;
-  }
-}
 
 /** The end goes to nothing, so that it doesn't click */
 function finish(all: Stereo, rate: number, loud: number): Stereo {
@@ -51,74 +12,6 @@ function finish(all: Stereo, rate: number, loud: number): Stereo {
   const out = Math.min(all[0].length, Math.round(rate * 0.02));
   for (const c of all) for (let i = 0; i < c.length; i++) c[i]! *= (loud / top) * Math.min(1, (c.length - i) / out);
   return all;
-}
-
-/** The desk and the walls near by: a few early echoes, darker than the sound and different for each ear */
-function near(dry: Float32Array, rate: number, wet: number): Stereo {
-  const dark = dry.slice();
-  soften(dark, rate, 2600);
-  return ([[0.0031, 0.0079, 0.0137, 0.0211], [0.0043, 0.0067, 0.0159, 0.0239]] as const).map((echoes) => {
-    const c = dry.slice();
-    echoes.forEach((s, n) => {
-      const at = Math.round(s * rate);
-      const g = wet * 0.72 ** n;
-      for (let i = at; i < c.length; i++) c[i]! += dark[i - at]! * g;
-    });
-    return c;
-  }) as Stereo;
-}
-
-// ---------- keys ----------
-
-interface Case { /** Where the body is loudest, and how wide that is in octaves */ body: number; wide: number; fade: number; /** How hard the touch is: seconds that it takes */ touch: number; /** The rustle of plastic */ air: number; airHz: number; top: number; /** A leaf that snaps before the key is down */ snap?: number; /** Metal */ metal?: number }
-const CASES: Record<Exclude<KeySound, 'none'>, Case> = {
-  soft: { body: 900, wide: 1.15, fade: 0.012, touch: 0.00075, air: 0.2, airHz: 3000, top: 6500 },
-  clicky: { body: 1500, wide: 1.3, fade: 0.009, touch: 0.00042, air: 0.17, airHz: 5000, top: 11000, snap: 0.6 },
-  deep: { body: 430, wide: 1.1, fade: 0.0175, touch: 0.0011, air: 0.13, airHz: 2000, top: 4200 },
-  typewriter: { body: 1050, wide: 1.4, fade: 0.012, touch: 0.0004, air: 0.2, airHz: 4200, top: 9500, metal: 0.45 },
-};
-
-/** `seed` is the key, and `turn` which of its few sounds this is: no two strokes are the same */
-export function keySound(rate: number, kind: Exclude<KeySound, 'none'>, seed: number, turn: number, big: boolean, up: boolean): Stereo {
-  const c = CASES[kind];
-  const key = chance(seed * 7919 + 13);
-  const now = chance(seed * 104_729 + turn * 131 + (up ? 7 : 0));
-  const size = Math.ceil(rate * (big ? 0.26 : 0.2));
-  const hit = new Float32Array(size);
-  const start = c.snap && !up ? Math.round(rate * 0.0065) : 0;
-  const long = Math.round(rate * c.touch * (up ? 0.7 : 1) * (0.94 + now() * 0.12));
-  for (let i = 0; i < long; i++) hit[start + i] = Math.sin((Math.PI * i) / long) ** 2 * (0.75 + (now() * 2 - 1) * 0.35);
-
-  const out = new Float32Array(size);
-  // Every key has its own place on the plate, and a space bar has a big hollow one
-  const tune = (big ? 0.66 : 1) * (0.92 + key() * 0.16) * (up ? 1.55 : 1) * (0.99 + now() * 0.02);
-  const count = 22;
-  for (let i = 0; i < count; i++) {
-    const hz = 110 * 2 ** (((i + key() * 0.8) / count) * 5.6) * tune;
-    const off = Math.log2(hz / (c.body * tune)) / c.wide;
-    const loud = Math.exp(-off * off * 0.7) * (0.5 + key() * 0.5) * (0.85 + now() * 0.3) * (key() < 0.2 ? -1 : 1) * (hz / c.body) ** 0.6;
-    ringOn(out, hit, rate, hz, loud, c.fade * Math.min(1.5, (c.body / hz) ** 0.55) * (big ? 1.35 : 1) * (up ? 0.6 : 1));
-  }
-  if (c.metal) for (const [hz, loud, fade] of [[1180, 0.9, 0.03], [1974, 0.7, 0.036], [2893, 0.5, 0.03], [4120, 0.3, 0.02]] as const) ringOn(out, hit, rate, hz * (0.97 + key() * 0.06), loud * c.metal * (up ? 0.4 : 1), fade);
-
-  const top = out.reduce((n, x) => Math.max(n, Math.abs(x)), 0) || 1;
-  // The touch of plastic on plastic: short, soft at both ends, and quiet
-  const rub = new Float32Array(size);
-  for (let i = 0; i < rate * 0.03; i++) { const t = i / rate; rub[start + i] = (now() * 2 - 1) * Math.min(1, t / 0.0004) * Math.exp(-t / 0.004); }
-  soften(rub, rate, c.airHz);
-  const rubTop = rub.reduce((n, x) => Math.max(n, Math.abs(x)), 0) || 1;
-  for (let i = 0; i < size; i++) out[i] = out[i]! / top + (rub[i]! / rubTop) * c.air * 2;
-  if (c.snap) {
-    const tick = new Float32Array(size);
-    const one = new Float32Array(size);
-    for (let i = 0; i < rate * 0.0004; i++) one[i] = 1 - i / (rate * 0.0004);
-    for (const [hz, loud, fade] of [[2350, 0.7, 0.0032], [3480, 1, 0.0028], [4900, 0.55, 0.0018]] as const) ringOn(tick, one, rate, hz * (0.97 + key() * 0.06), loud, fade);
-    const tickTop = tick.reduce((n, x) => Math.max(n, Math.abs(x)), 0) || 1;
-    for (let i = 0; i < size; i++) out[i]! += (tick[i]! / tickTop) * c.snap * (up ? 0.55 : 1);
-  }
-  soften(out, rate, c.top * (up ? 1.2 : 1));
-  // A little louder or softer each time, as fingers are
-  return finish(near(out, rate, 0.24), rate, (up ? 0.17 : 0.62) * (0.88 + now() * 0.12));
 }
 
 // ---------- notes ----------
@@ -191,6 +84,23 @@ export function playSound(rate: number, what: Play, n = 0): Stereo {
     case 'win': return played(rate, ([C5, E5, G5, C6, E6] as const).map((hz, i): Note => ['glass', hz, i * 0.105, 0.75 + i * 0.05, 0.45 + i * 0.1]), 0.5, 0.75, 1.8);
     case 'lose': return played(rate, [['felt', G4, 0, 0.9, 0.4], ['felt', E5 / 2, 0.2, 0.85, 0.45], ['felt', C4, 0.42, 1, 0.7]], 0.42, 0.6, 1.4);
   }
+}
+
+/** Keys that play: from the left to the right of the keyboard they go up, and every note fits every other */
+const SCALE = [0, 2, 4, 7, 9] as const;
+const stepUp = (root: number, n: number) => root * 2 ** (Math.floor(n / 5) + SCALE[n % 5]! / 12);
+export function noteKey(rate: number, kind: 'marimba' | 'bubbles', n: number, big: boolean): Stereo {
+  if (kind === 'marimba') return played(rate, big ? [['wood', 130.81, 0, 1, 0.16]] : [['wood', stepUp(C4, n), 0, 1, 0.13]], 0.21, 0.35, 0.7);
+  // A drop that closes over a little air: the air rings, and higher the nearer it comes to the top
+  const hz = big ? 210 : stepUp(C4 * 1.25, n), long = big ? 0.055 : 0.034;
+  const size = Math.ceil(rate * 0.3), one = new Float32Array(size);
+  let turn = 0;
+  for (let i = 0; i < size; i++) {
+    const t = i / rate;
+    turn += (2 * Math.PI * hz * (1 + Math.min(t, 0.12) * (big ? 7 : 9))) / rate;
+    one[i] = Math.sin(turn) * Math.exp(-t / long) * Math.min(1, t / 0.0015);
+  }
+  return finish(room([one, one], rate, 0.25, 0.4), rate, 0.25);
 }
 
 /** What the end of a round sounds like */

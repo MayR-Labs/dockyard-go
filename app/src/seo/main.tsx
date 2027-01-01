@@ -5,6 +5,7 @@ import { type Finding, judge, judgeSite, type Level, PARTS, type Part, RANK, typ
 import { typesOf } from '../shared/seo/facts.ts';
 import { type Keyword, keywords, type Place, PLACES, siteKeywords } from '../shared/seo/keywords.ts';
 import { type Api, audit, crawl } from './audit.ts';
+import { useEscape } from '../pdf/room.tsx';
 import { asMarkdown, findingsCsv, keywordsCsv, pagesCsv } from './text.ts';
 
 const w = window as unknown as {
@@ -118,6 +119,7 @@ function App() {
     try { const got = await crawl(w.seo, r!.raw.url || r!.page.url, most, (n, all) => { if (!stopped()) setBusy(`Reading pages: ${n} of ${all}`); }, stopped); if (!stopped()) setRows(got); } catch (e) { if (!stopped()) say({ text: plain(e) }); } finally { if (!stopped()) setBusy(''); }
   };
   useEffect(() => { void Promise.all([w.pdf.ready(), w.seo.start()]).then(([a, b]) => { setReady(a); setFrom(b); if (b.url) { setUrl(b.url); void check(b.url, false); } }); }, []);
+  useEscape();
   const all = useMemo(() => (r ? sorted(judge(r)) : []), [r]);
   const keys = useMemo(() => (r ? keywords(r.page) : []), [r]);
   const site = useMemo(() => (rows ? judgeSite(rows) : []), [rows]);
@@ -125,7 +127,7 @@ function App() {
   const points = useMemo(() => score(all), [all]);
   useEffect(() => { main.current?.scrollTo(0, 0); }, [view, r]);
   useEffect(() => { if (!says || says.file) return; const t = setTimeout(() => say(null), 5000); return () => clearTimeout(t); }, [says]);
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); if ((e.metaKey || e.ctrlKey) && e.key === 'l') { e.preventDefault(); field.current?.select(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && document.querySelector('.s-menu')) { e.preventDefault(); setMenu(false); } if ((e.metaKey || e.ctrlKey) && e.key === 'l') { e.preventDefault(); field.current?.select(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
   if (!ready) return null;
   const at = r ? new URL(r.raw.url || r.page.url) : null;

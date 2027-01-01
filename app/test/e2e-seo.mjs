@@ -42,6 +42,7 @@ const room = at('dockyard-pdf:');
 const report = () => until(async () => /Do this first/.test(await text()) && !/…$/m.test(await ui.run(`document.querySelector('.s-busy')?.textContent ?? ''`)), 'the report', 25_000);
 const part = async (name) => { await ui.run(`([...document.querySelectorAll('nav button')].find((b) => b.querySelector('span').textContent === ${JSON.stringify(name)}).click(), true)`); await wait(60); return text(); };
 
+const floats = async () => ui.run(`(() => { const f = document.querySelector('.hung_'), b = f?.getBoundingClientRect(); return f ? [Math.round(b.width), innerWidth] : null; })()`);
 const first = await step('the page in front is looked at, as a visitor on a phone', async () => {
   await until(async () => (await targets()).some((t) => t.url === url), 'the app');
   // The app in front has all that it asks for, also its icon
@@ -60,6 +61,25 @@ const first = await step('the page in front is looked at, as a visitor on a phon
   assert.equal((await targets()).filter((t) => t.url === url).length, 1, 'the hidden page is gone');
 });
 if (!first) await finish();
+await step('it floats over the page, and is put away and shown again', async () => {
+  const seo = ui;
+  use(main);
+  const [wide, all] = await until(floats, 'the floating window');
+  assert.ok(wide < all && (await targets()).some((t) => t.url === url), 'the page is still behind it');
+  await ui.shot('seo-float');
+  await click('Make it larger');
+  await until(async () => (await floats())[0] > wide || wide > all - 120, 'more room');
+  await click('Make it smaller');
+  use(seo);
+  await ui.key('Escape', 'Escape', 27);
+  use(main);
+  await until(async () => !(await floats()), 'it is away');
+  assert.ok((await targets()).some((t) => t.url.endsWith('/seo.html')), 'and still open');
+  await click('SEO audit, open');
+  await until(floats, 'it is there again');
+  use(seo);
+  assert.match(await text(), /Do this first/, 'with what it found');
+});
 await step('what is wrong is said, part by part', async () => {
   const says = async (name, ...all) => { const t = await part(name); for (const x of all) assert.ok(t.includes(x), `${name}: ${x}\n${t}`); };
   await says('Being found', 'GPTBot' /* in the open list or not */ && '1 AI crawler can’t read the page', 'The page is in the sitemap', 'Pages that don’t exist answer with 404', 'The page doesn’t say which address is its own');

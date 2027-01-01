@@ -11,6 +11,7 @@
 import type { Doc } from '../docs.ts';
 import { type Home, type Jot, type Me, newMe } from '../home.ts';
 import { type Look, mainLogin, type Mine, type Profile, readState, type Saved, type SavedApp, type Workspace } from '../model.ts';
+import { MONEY_KINDS, type MoneyKind } from '../money.ts';
 import { KINDS, type ShopKind } from '../shop.ts';
 import { cleanName, newId, num, rec, str } from '../read.ts';
 import type { Days } from '../timer.ts';
@@ -108,8 +109,9 @@ const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound
 const MINE = ['name', 'url', 'category', 'color', 'art'] as const satisfies readonly (keyof Mine)[];
 const DOC = ['title', 'text', 'at', 'style'] as const satisfies readonly (keyof Doc)[];
 const JOT = ['title', 'text', 'at'] as const satisfies readonly (keyof Jot)[];
-/** What is in a business, and what each is called among the records */
-const SHOPS = [['bills', 'bill'], ['brands', 'brand'], ['clients', 'client'], ['goods', 'good'], ['moves', 'move'], ['pays', 'pay'], ['costs', 'cost']] as const satisfies readonly (readonly [ShopKind, string])[];
+/** What is in a business, what somebody has for themself, and the people they know, with what each is called among the records */
+const SHOPS = [['bills', 'bill'], ['brands', 'brand'], ['clients', 'client'], ['goods', 'good'], ['moves', 'move'], ['pays', 'pay'], ['costs', 'cost'],
+  ['purses', 'purse'], ['entries', 'entry'], ['plans', 'plan'], ['limits', 'limit'], ['goals', 'goal'], ['puts', 'put'], ['contacts', 'contact']] as const satisfies readonly (readonly [ShopKind | MoneyKind | 'contacts', string])[];
 const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.fromEntries(keys.map((k) => [as + k, (from as Fields)[k]]));
 
 /** What came with 0.10, and how it is until somebody changes it. That is no news to other computers, and what they say about it is new here after an update */
@@ -283,7 +285,7 @@ function sum(now: Days, before: Days, after: Days): Days {
 // ---------- two Dockyards that become one ----------
 
 /** Whether there is anything here that somebody would miss */
-export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.signs.length > 0 || KINDS.some((k) => s[k].length > 0) || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
+export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.signs.length > 0 || s.contacts.length > 0 || [...KINDS, ...MONEY_KINDS].some((k) => s[k].length > 0) || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
 
 /**
  * Gets what is here ready to go to a Dockyard that is there already: a profile of the same name becomes

@@ -89,9 +89,9 @@ If you keep [passwords](passwords.md) in Dockyard, they go along, locked twice: 
 
 A Dockyard before 0.4 carries them too and doesn't show them. If you use **I lost a computer** on such an old one, the passwords don't get their new key there. A newer Dockyard notices, and asks you to lock them again.
 
-## Signatures and your business
+## Signatures, your business, your money and your contacts
 
-The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses. A Dockyard from before these tools carries them and doesn't show them.
+The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses, all of your [personal finance](money.md), and your [contacts](contacts.md). The passwords of accounts that contacts are synced with stay on each computer, and so do the requests of the [API client](api.md). A Dockyard from before these tools carries them and doesn't show them.
 
 A backup is still a good idea: what you delete on one computer is deleted on all of them.
 

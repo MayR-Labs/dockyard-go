@@ -34,6 +34,9 @@ export class Shots {
 
   copy(window: string, p: Part | null): Promise<void> { return clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(this.#part(window, p).image.toPNG())], { type: 'image/png' }) })]); }
 
+  /** For a tool that reads what is in it */
+  png(window: string, p: Part | null): { name: string; type: string; data: Uint8Array } { const { image, name } = this.#part(window, p); return { name, type: 'image/png', data: new Uint8Array(image.toPNG()) }; }
+
   save(window: string, p: Part | null): string {
     const { image, name } = this.#part(window, p);
     const now = new Date();

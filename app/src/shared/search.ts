@@ -1,13 +1,14 @@
 // Finds what is written in Dockyard, for ⌘K. It looks at the profile of the window, and nowhere else
 
 import { type Doc, docName } from './docs.ts';
+import { type Contact, findIn, nameOf, sayOf } from './contacts.ts';
 import { jotName } from './home.ts';
 import type { Profile } from './model.ts';
 import { hostOf } from './web.ts';
 
-export type FoundKind = 'jot' | 'task' | 'later' | 'doc' | 'note' | 'visit';
+export type FoundKind = 'contact' | 'jot' | 'task' | 'later' | 'doc' | 'note' | 'visit';
 export interface Found { kind: FoundKind; id: string; /** Where it is, if it is in one */ workspace: string; name: string; /** What stands around the words */ text: string; where: string; at: number }
-export interface Places { profile: Profile; docs: Doc[]; notes: { id: string; app: string; title: string; text: string; at: number }[]; visits: { url: string; title: string; at: number }[]; /** What isn't looked at */ off: readonly string[] }
+export interface Places { profile: Profile; docs: Doc[]; contacts: readonly Contact[]; notes: { id: string; app: string; title: string; text: string; at: number }[]; visits: { url: string; title: string; at: number }[]; /** What isn't looked at */ off: readonly string[] }
 
 /** Small letters without accents, so that "cafe" finds "Café". As long as the text before, so that places stay the same */
 export const plain = (t: string): string => [...t].map((c) => { const p = c.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(); return p.length === c.length ? p : c.toLowerCase().length === c.length ? c.toLowerCase() : c; }).join('');
@@ -42,6 +43,7 @@ export function search(p: Places, q: string, most = 12): Found[] {
     }
   }
   if (on('docs')) for (const d of p.docs) look({ kind: 'doc', id: d.id, workspace: '', name: docName(d), where: 'Document', at: d.at }, d.text);
+  if (on('contacts')) for (const c of findIn(p.contacts, q).slice(0, 40)) { const text = sayOf(c); all.push({ kind: 'contact', id: c.id, workspace: '', name: nameOf(c), text, where: 'Contact', at: c.at, rank: (words.every((w) => plain(nameOf(c)).includes(w)) ? 12 : 1) + (c.star ? 2 : 0) }); }
   for (const n of p.notes) look({ kind: 'note', id: n.app, workspace: '', name: n.title, where: 'Notification', at: n.at }, n.text, -1);
   if (on('tabs')) for (const v of p.visits) look({ kind: 'visit', id: v.url, workspace: '', name: v.title || v.url, where: 'Page you were on', at: v.at }, hostOf(v.url), -2);
   // One kind can't push all the others out

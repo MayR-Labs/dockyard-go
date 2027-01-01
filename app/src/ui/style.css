@@ -871,6 +871,21 @@ textarea.field { display: block; padding: 11px 14px; line-height: 1.5; resize: v
 .past_ > div > span { flex: 0 1 24px; height: 100%; display: flex; align-items: flex-end; }
 .past_ i { width: 100%; border-radius: 4px 4px 0 0; background: var(--line); }
 .past_ i.on { background: var(--accentInk); }
+/* The card to share */
+.share_ { width: min(940px, 100%); margin: auto 0; display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 28px; align-items: center; }
+.share_ .pic_ { display: grid; place-items: center; min-height: 260px; }
+.share_ img { display: block; max-width: 100%; max-height: min(56cqh, 480px); border-radius: 14px; box-shadow: 0 8px 28px rgba(0, 0, 0, .22); }
+.share_ .set_ { display: grid; gap: 12px; justify-items: start; }
+.share_ h2 { margin: 0; font-size: 20px; }
+.share_ label { margin-bottom: -6px; font-size: 14px; font-weight: 600; }
+.share_ .field { width: 100%; }
+.share_ .row { margin: 0; flex-wrap: wrap; }
+.share_ .hint { min-height: 40px; margin: 0; }
+.share_ .link { margin-left: 6px; font-weight: 600; text-decoration: underline; color: var(--accentInk); }
+.paints_ { display: flex; gap: 12px; }
+.paints_ button { width: 36px; height: 36px; border-radius: 50%; }
+.paints_ .on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--accentInk); }
+@container (max-width: 700px) { .share_ { grid-template-columns: 1fr; gap: 16px; } .share_ img { max-height: 40cqh; } .share_ .pic_ { min-height: 0; } }
 @container (max-width: 700px) { .results { grid-template-columns: 1fr; } .results .two { grid-template-columns: 1fr; gap: 24px; } .hero strong { font-size: 76px; } }
 @media (prefers-reduced-motion: reduce) { .game * { animation: none !important; transition: none !important; } }
 
@@ -1386,3 +1401,5 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 
 /* Email that Dockyard sends from */
 .mail_ .how_ { margin: 4px 0 14px; padding-left: 22px; line-height: 1.6; } .mail_ .how_ li { padding: 3px 0; } .mail_ .how_ a, .mail_ .hint a { color: var(--accentInk); text-decoration: underline; } .mail_ .pair_ { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 10px; margin: 0; } .mail_ .items { max-height: none; } .mail_ div.item b { overflow-wrap: anywhere; }
+/* A tool that floats: a frame around a page of its own */
+.hung_ { flex-direction: column; padding: 0 7px 7px; background: var(--surface); } .hung_ .bar { flex: none; border: 0; } .hung_ .hole { flex: 1; min-height: 0; border-radius: 14px; }

@@ -13,7 +13,7 @@ import { AppTile } from './identity.tsx';
 import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
-const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs' };
+const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs', contact: 'contacts' };
 interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void }
 export interface Doors { split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
 
@@ -56,7 +56,11 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     ...has('preview', cmd('Preview the link to this page', () => doors.run('preview'), { art: 'preview' })),
     ...has('convert', cmd('Converter: units, currencies and time zones', () => doors.run('convert'), { art: 'convert' })),
     ...has('image', cmd('Image tools: resize, compress, convert', () => doors.run('image'), { art: 'image' })),
+    ...has('words', cmd('Text from a picture', () => doors.run('words'), { art: 'words' })),
+    ...has('contacts', cmd('Contacts', () => doors.run('contacts'), { art: 'contacts' })),
+    ...has('api', cmd('API client', () => doors.run('api'), { art: 'api' })),
     ...has('bills', cmd('Business', () => doors.run('bills'), { art: 'bills' })),
+    ...has('money', cmd('Personal finance: accounts, spending and budgets', () => doors.run('money'), { art: 'money' })),
     ...has('devkit', cmd('Developer kit', () => doors.run('devkit'), { art: 'devkit' })),
     ...has('draw', cmd('Drawing board', () => doors.run('draw'), { art: 'draw' })),
     ...has('calc', cmd('Calculator', () => doors.run('calc'), { art: 'calc' }, 'calc')),

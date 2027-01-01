@@ -135,7 +135,9 @@ export class ProfileWindow {
   readonly #heard = new WeakSet<WebContents>();
   unhost(view: WebContentsView): void { if (!this.win.isDestroyed()) this.win.contentView.removeChildView(view); }
   /** The tool that is in front, in place of the apps */
-  get tool(): string | null { const all = this.#to.rooms.pages(this.profile); return this.#layout.panes.find((p) => all.some((t) => t.id === p.id))?.id ?? null; }
+  get tool(): string | null { const all = this.#to.rooms.pages(this.profile); return this.#layout.panes.findLast((p) => all.some((t) => t.id === p.id))?.id ?? null; }
+  /** The one that floats over the page */
+  get #float(): WebContentsView | undefined { return this.#to.rooms.pages(this.profile).find((t) => t.floats && this.shows(t.id))?.view; }
 
   shows(id: string): boolean { return this.#layout.panes.some((p) => p.id === id); }
 
@@ -155,12 +157,12 @@ export class ProfileWindow {
     if ((l.over !== was || l.lift !== lift || this.tool !== tool) && this.focused) this.#focusRight();
   }
 
-  /** The window's own things over the pages. A link that somebody peeks at is over those again, unless something else is open */
+  /** The window's own things over the pages. A link that somebody peeks at, or a tool that floats, is over those again, unless something else is open */
   #stack(): void {
     if (!this.#layout.over) return;
-    const peek = this.#peek;
+    const high = this.#float ?? this.#peek?.view;
     const all = this.win.contentView.children;
-    const want = peek ? (this.#layout.lift ? [this.ui, peek.view] : [peek.view, this.ui]) : [this.ui];
+    const want = high ? (this.#layout.lift ? [this.ui, high] : [high, this.ui]) : [this.ui];
     if (want.every((x, i) => all[all.length - want.length + i] === x)) return;
     for (const x of want) this.win.contentView.addChildView(x);
   }
@@ -191,9 +193,10 @@ export class ProfileWindow {
       const y = Math.max(0, Math.round(r.y));
       view.setBounds({ x, y, width: Math.max(0, Math.min(width - x, Math.round(r.width))), height: Math.max(0, Math.min(height - y, Math.round(r.height))) });
     };
-    for (const { id, view } of this.#to.rooms.pages(p.id)) {
+    for (const { id, view, floats } of this.#to.rooms.pages(p.id)) {
       const pane = this.#layout.panes.find((x) => x.id === id);
       if (pane) put(view, pane.rect);
+      view.setBorderRadius(floats ? 14 : 0);
       view.setVisible(Boolean(pane));
     }
     for (const id of [...m.appsOf(p).map((a) => a.id), ...this.#to.reads.of(p.id), ...this.#to.tabs.of(p.id), ...[this.#to.tabs.peekOf(p.id)].filter((x) => x !== null)]) {
@@ -230,6 +233,7 @@ export class ProfileWindow {
 
   /** The keyboard belongs to what is on top, or to the pane that was used last */
   #focusRight(): void {
+    if (this.#layout.lift && this.#float) return this.#float.webContents.focus();
     const peek = this.#layout.lift ? this.#peek : undefined;
     if (peek && !peek.failed) return peek.contents.focus();
     if (this.#layout.over) return this.ui.webContents.focus();

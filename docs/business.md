@@ -40,4 +40,6 @@ In `business.json`, beside `dockyard.json`, not encrypted, as your notes are. Wi
 
 ## What it isn't
 
+What you spend yourself is in [personal finance](money.md), not here.
+
 Dockyard is a notebook that can add up. It is no bookkeeping, it files no taxes and pays no salaries, and it takes no payments. The rules for invoices and taxes differ from country to country, so check with somebody who knows yours. What stands on an invoice is between you and your customer: MLabs doesn't see it, doesn't check any business, and is no part of what you sell.

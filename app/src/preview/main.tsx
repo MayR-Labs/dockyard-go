@@ -2,7 +2,7 @@ import { type ComponentChildren, render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { addressOf, cutText, hostOf, isWide, type Note, notesOf, type Pic, type Shared, sharedOf, type Tags, tagsText } from '../shared/cards.ts';
 import { type Got, readPage } from '../shared/seo/facts.ts';
-import { copyText, Field, Glyph, type Ready, useSays, varsOf } from '../pdf/room.tsx';
+import { copyText, Field, Glyph, type Ready, useEscape, useSays, varsOf } from '../pdf/room.tsx';
 
 const w = window as unknown as {
   pdf: { ready(): Promise<Ready> };
@@ -52,6 +52,7 @@ function Preview() {
     setS(shared);
     setBusy(false);
   };
+  useEscape();
   useEffect(() => { void Promise.all([w.pdf.ready(), w.seo.start()]).then(([r, x]) => { setReady(r); if (/^https?:/.test(x.url)) { setText(x.url); void look(x.url); } }); }, []);
   const notes = useMemo(() => (page ? notesOf(page.tags, page.at, page.shared.picture ? pic && pic.url === page.shared.picture ? pic : null : null, page.status) : []), [page, pic]);
   if (!ready) return null;

@@ -1,10 +1,17 @@
 import type { ComponentChildren } from 'preact';
-import { type Bill, BILL_KINDS, type Brand, dayText, inkOn, moneyText, PAPERS, totals } from '../shared/bills.ts';
+import { type Bill, BILL_KINDS, type Brand, dayText, inkOn, inOneLine, moneyText, PAPERS, taxText, totals } from '../shared/bills.ts';
 import { FONTS } from '../shared/docs.ts';
 
 /** Words on several lines */
 const Lines = ({ of }: { of: string }) => <>{of.trim().split('\n').map((x, i) => <span key={i} class="ln">{x}</span>)}</>;
 const rateText = (n: number) => `${Math.abs(n)}%`;
+
+/** How to reach a business, and its numbers. Each of them under the other, or all of them beside each other */
+function Reach({ brand, beside }: { brand: Brand; beside: boolean }) {
+  const all = [brand.phone, brand.email, brand.web, brand.taxId.trim() && taxText(brand.taxId), brand.reg].map((x) => x.trim()).filter(Boolean);
+  if (!beside) return <><Lines of={brand.lines} />{all.map((x) => <span key={x} class="ln">{x}</span>)}</>;
+  return <>{brand.lines.trim() && <span class="ln">{inOneLine(brand.lines)}</span>}{all.length > 0 && <span class="row_">{all.map((x) => <span key={x}>{x}</span>)}</span>}</>;
+}
 
 /** The paper itself. Every template has the same parts; style.css puts each of them somewhere else */
 export function BillPaper({ b, brand }: { b: Bill; brand: Brand }) {
@@ -17,16 +24,17 @@ export function BillPaper({ b, brand }: { b: Bill; brand: Brand }) {
   const sum = (name: string, value: number, cls = '') => <tr class={cls}><th scope="row">{name}</th><td>{m(value)}</td></tr>;
   const owes = b.kind === 'invoice' || b.kind === 'proforma';
   return (
-    <article class={`bill t-${l.template}`} style={vars} lang="en">
+    <article class={`bill t-${l.template} ${l.reach === 'top' && l.beside ? 'beside_' : ''}`} style={vars} lang="en">
+      {l.mark > 0 && brand.logo && <div class="mark_" aria-hidden="true"><img src={brand.logo} alt="" style={{ opacity: l.mark / 100 }} /></div>}
       <header>
         <div class="who">
           {brand.logo && <img class="logo" src={brand.logo} alt={brand.name} />}
-          <div class="from"><b>{brand.name || 'Your business'}</b><Lines of={brand.lines} />{[brand.email, brand.phone, brand.web].filter(Boolean).map((x) => <span key={x} class="ln">{x}</span>)}{brand.taxId && <span class="ln">Tax ID {brand.taxId}</span>}</div>
+          <div class="from"><b>{brand.name || 'Your business'}</b>{l.reach === 'top' && <Reach brand={brand} beside={l.beside} />}</div>
         </div>
         <div class="what"><h1>{title}</h1>{b.number && <p class="no">{b.number}</p>}</div>
       </header>
       <section class="meta">
-        <div class="to"><h2>{b.kind === 'receipt' ? 'Received from' : b.kind === 'quote' ? 'For' : 'Bill to'}</h2><b>{b.to.name || 'Your customer'}</b><Lines of={b.to.lines} />{b.to.email && <span class="ln">{b.to.email}</span>}{b.to.taxId && <span class="ln">Tax ID {b.to.taxId}</span>}</div>
+        <div class="to"><h2>{b.kind === 'receipt' ? 'Received from' : b.kind === 'quote' ? 'For' : 'Bill to'}</h2><b>{b.to.name || 'Your customer'}</b><Lines of={b.to.lines} />{b.to.email && <span class="ln">{b.to.email}</span>}{b.to.taxId && <span class="ln">{taxText(b.to.taxId)}</span>}</div>
         <dl>{fact('Date', dayText(b.date))}{b.kind !== 'receipt' && b.kind !== 'credit' && fact(b.kind === 'quote' ? 'Good until' : 'Due', dayText(b.due))}{owes && b.state !== 'paid' && <div class="big"><dt>Amount due</dt><dd>{m(t.due)}</dd></div>}</dl>
       </section>
       <table class="items">
@@ -48,7 +56,7 @@ export function BillPaper({ b, brand }: { b: Bill; brand: Brand }) {
         {brand.pay.trim() && owes && b.state !== 'paid' && <div class="pay"><h2>How to pay</h2><Lines of={brand.pay} /></div>}
         {b.notes.trim() && <div class="notes"><h2>Notes</h2><Lines of={b.notes} /></div>}
       </section>
-      {l.footer.trim() && <footer>{l.footer}</footer>}
+      {(l.footer.trim() || l.reach === 'bottom') && <footer>{l.reach === 'bottom' && <div class="reach_"><Reach brand={brand} beside /></div>}{l.footer.trim() && <p>{l.footer}</p>}</footer>}
     </article>
   );
 }

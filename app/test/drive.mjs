@@ -31,6 +31,7 @@ export async function start(more = {}, first = []) {
       inside = /Debugger listening on (ws:\S+)/.exec(all)?.[1];
       const at = /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(all);
       if (at) done(at[1]);
+      if (/App threw an error/.test(all)) setTimeout(() => no(new Error(`Dockyard did not start\n${all}`)), 300).unref();
     });
     child.once('exit', (c) => no(new Error(`Dockyard ended with ${c}\n${all}`)));
     setTimeout(() => no(new Error(`Dockyard did not start\n${all}`)), 30_000).unref();
@@ -145,8 +146,8 @@ export const give = async (field, name, file) => {
   await until(() => ui.run(`Boolean(document.querySelector(${JSON.stringify(field)}))`), 'the field for a file');
   await ui.run(`(() => { const all = new DataTransfer(); all.items.add(new File([Uint8Array.from(atob(${JSON.stringify(fs.readFileSync(file).toString('base64'))}), (c) => c.charCodeAt(0))], ${JSON.stringify(name)})); const x = document.querySelector(${JSON.stringify(field)}); x.files = all.files; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 };
-/** With the businesses, which have a file of their own */
-export const state = () => { const read = (f) => JSON.parse(fs.readFileSync(path.join(home, f), 'utf8')); const s = read('dockyard.json'); return s.pair ? { ...read('business.json'), ...s } : { bills: [], brands: [], clients: [], goods: [], moves: [], pays: [], costs: [], ...s }; };
+/** With the businesses and the money of the person, which have files of their own */
+export const state = () => { const read = (f) => JSON.parse(fs.readFileSync(path.join(home, f), 'utf8')); const s = read('dockyard.json'); return { bills: [], brands: [], clients: [], goods: [], moves: [], pays: [], costs: [], purses: [], entries: [], plans: [], limits: [], goals: [], puts: [], contacts: [], ...(s.pair ? read('business.json') : {}), ...(s.purse ? read('money.json') : {}), ...(s.book ? read('contacts.json') : {}), ...s }; };
 export const saved = (f, what) => until(async () => f(state()), what);
 export const apps = (s) => s.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps));
 export const add = async (url, label, login) => {

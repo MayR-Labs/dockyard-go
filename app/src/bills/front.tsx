@@ -28,7 +28,7 @@ async function logoFrom(f: File): Promise<string> {
 }
 
 
-type Line = 'name' | 'email' | 'phone' | 'web' | 'taxId';
+type Line = 'name' | 'email' | 'phone' | 'web' | 'taxId' | 'reg';
 const Text = ({ b, k, label, set, hint = '', first }: { b: Brand; k: Line; label: string; set: (x: Partial<Brand>) => void; hint?: string; first?: boolean }) => <Field label={label}><input class="in_" {...(first ? { 'data-first': true } : {})} maxLength={k === 'taxId' || k === 'phone' ? 80 : k === 'name' ? 120 : 200} placeholder={hint} value={b[k]} onInput={(e) => set({ [k]: e.currentTarget.value })} /></Field>;
 function Logo({ b, set, say }: { b: Brand; set: (x: Partial<Brand>) => void; say: (x: string) => void }) {
   const file = useRef<HTMLInputElement>(null);
@@ -39,7 +39,7 @@ function Logo({ b, set, say }: { b: Brand; set: (x: Partial<Brand>) => void; say
     </>
   );
 }
-const Reach = ({ b, set }: { b: Brand; set: (x: Partial<Brand>) => void }) => <><Field label="Address"><textarea class="in_" rows={2} maxLength={600} value={b.lines} onInput={(e) => set({ lines: e.currentTarget.value })} /></Field><div class="two_"><Text b={b} k="email" label="Email" set={set} /><Text b={b} k="phone" label="Phone" set={set} /><Text b={b} k="web" label="Website" set={set} /><Text b={b} k="taxId" label="Tax ID" set={set} /></div></>;
+const Reach = ({ b, set }: { b: Brand; set: (x: Partial<Brand>) => void }) => <><Field label="Address"><textarea class="in_" rows={2} maxLength={600} value={b.lines} onInput={(e) => set({ lines: e.currentTarget.value })} /></Field><div class="two_"><Text b={b} k="email" label="Email" set={set} /><Text b={b} k="phone" label="Phone" set={set} /><Text b={b} k="web" label="Website" set={set} /><Text b={b} k="taxId" label="Tax ID" set={set} /><Text b={b} k="reg" label="Company number" hint="RC 123456" set={set} /></div></>;
 const PayTo = ({ b, set }: { b: Brand; set: (x: Partial<Brand>) => void }) => <Field label="How to pay you"><textarea class="in_" rows={4} maxLength={1000} placeholder={'The bank, the name on the account\nand its number, or a link'} value={b.pay} onInput={(e) => set({ pay: e.currentTarget.value })} /></Field>;
 
 /** An invoice as it would look with what is typed so far */
@@ -55,7 +55,7 @@ const STEPS = { name: 'Basics', reach: 'Contact', pay: 'Payment', sync: 'Backup'
 type Step = keyof typeof STEPS;
 /** A new business, one question after the other. Nothing is kept before the end */
 export function Begin({ first, synced, mails, done, stop, say, dirty }: { first: boolean; synced: boolean; /** Email is set up */ mails: boolean; /** And what they want to set up after it */ done: (b: Brand, after?: 'sync' | 'mail') => void; stop: (() => void) | null; say: (x: string) => void; dirty: (on: boolean) => void }) {
-  const { x: b, set } = useForm<Brand>(() => ({ id: '', name: '', lines: '', email: '', phone: '', web: '', taxId: '', logo: '', pay: '', currency: guessed(), at: Date.now() }), dirty);
+  const { x: b, set } = useForm<Brand>(() => ({ id: '', name: '', lines: '', email: '', phone: '', web: '', taxId: '', reg: '', logo: '', pay: '', currency: guessed(), at: Date.now() }), dirty);
   const [i, setI] = useState(0);
   const steps = (Object.keys(STEPS) as Step[]).filter((x) => (x !== 'sync' || !synced) && (x !== 'mail' || !mails));
   const step = steps[i]!;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { KINDS, PASSAGES, textFor, tidy } from '../src/shared/games/texts.ts';
+import { FACTS, PROVERBS, STORIES } from '../src/shared/games/pages.ts';
+import { howMany, KINDS, PASSAGES, reached, textFor, tidy, typedNow } from '../src/shared/games/texts.ts';
 import { judge, learned, readTyping, type Stroke, weakest } from '../src/shared/games/typing.ts';
 
 const typed = (text: string, ms: number, wrong: number[] = []): Stroke[] => [...text].map((want, i) => ({ t: i * ms, want, ok: !wrong.includes(i) }));
@@ -36,7 +37,7 @@ test('texts have only what is on a keyboard, and enough of it', () => {
     if (kind !== 'own') assert.ok(t.length > 1500, `${kind}: ${t.length}`);
   }
   assert.equal(textFor('own', 'my “own” text — here…'), 'my "own" text - here...');
-  assert.ok(PASSAGES.every((p) => p === tidy(p)));
+  for (const all of [PASSAGES, FACTS, PROVERBS, STORIES]) assert.ok(all.every((p) => p === tidy(p)) && new Set(all).size === all.length);
   const some = textFor('words', '', 'gh').split(' ');
   assert.ok(some.every((w) => /[gh]/.test(w)));
 });
@@ -44,4 +45,22 @@ test('texts have only what is on a keyboard, and enough of it', () => {
 test('what was saved is checked', () => {
   const t = readTyping({ kind: 'x', seconds: 61, sound: 'loud', results: [{ wpm: 50 }, { wpm: 'a' }], keys: { a: [1, 2, 3], bb: [1, 1, 1], c: 'x' } });
   assert.deepEqual([t.kind, t.seconds, t.sound, t.results.length, Object.keys(t.keys)], ['passages', 60, 'soft', 1, ['a']]);
+});
+
+test('no text comes again before all the others had their turn', () => {
+  for (const kind of ['passages', 'facts', 'stories', 'proverbs', 'signs', 'code'] as const) {
+    let seen: number[] = [];
+    const first: number[] = [];
+    for (let i = 0; i < howMany(kind); i++) {
+      const [n] = reached(kind, textFor(kind, '', '', Math.random, seen), 1);
+      first.push(n!);
+      seen = typedNow(seen, [n!]);
+    }
+    assert.equal(new Set(first).size, howMany(kind), kind);
+    assert.equal(reached(kind, textFor(kind, '', '', Math.random, seen), 1)[0], first[0], `${kind} begins again with the oldest`);
+  }
+  const text = textFor('facts', '');
+  assert.equal(reached('facts', text, text.length).length, 20);
+  assert.deepEqual(reached('words', textFor('words', ''), 50), []);
+  assert.deepEqual(readTyping({ seen: { facts: [3, 3, 900, 'x', 1], words: [1], other: [2] } }).seen, { facts: [3, 1] });
 });

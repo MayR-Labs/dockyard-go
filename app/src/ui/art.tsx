@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -167,6 +167,27 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="n1" a="#fff" b="#e4ebf2" up /><G id="n2" a="#38bdf8" b="#0b5f78" /><G id="n3" a="#4ade80" b="#0f8a57" /><Ground r={19} />
     <path d="M12 8a4 4 0 0 1 4-4h28a4 4 0 0 1 4 4v47l-6-4.500-6 4.500-6-4.500-6 4.500-6-4.500-6 4.500z" fill={on('n1')} stroke="#a9bed3" stroke-width="1.200" /><rect x="17" y="10" width="11" height="9" rx="3" fill={on('n2')} /><path d="M35 12h8M37 17h6" stroke="#94a3b8" stroke-width="2.600" stroke-linecap="round" />
     <path d="M18 26h14M18 32h10M18 38h12M40 26h3M40 32h3M40 38h3" stroke="#64748b" stroke-width="2.800" stroke-linecap="round" /><circle cx="48" cy="44" r="11.500" fill={on('n3')} /><path d="m42.500 44.500 4 4 7-8" fill="none" stroke="#fff" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round" />
+  </>,
+  money: <>
+    <G id="y2" a="#34d399" b="#047857" /><G id="y3" a="#ffe08a" b="#f59f00" /><G id="y4" a="#a7f3d0" b="#34d399" up /><Ground r={22} />
+    <path d="M12 17 42 7a4 4 0 0 1 5 2.600L50 19Z" fill={on('y4')} /><path d="m21 17.500 20-6.700" stroke="#047857" stroke-opacity=".45" stroke-width="2.400" stroke-linecap="round" /><rect x="6" y="16" width="50" height="39" rx="9" fill={on('y2')} /><Shine d="M15 17.200h32" />
+    <path d="M59 30H45a6.500 6.500 0 0 0 0 13h14a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2Z" fill="#065f46" /><circle cx="46" cy="36.500" r="2.800" fill="#fff" />
+    <circle cx="20" cy="42" r="10.500" fill={on('y3')} /><circle cx="20" cy="42" r="6.800" fill="none" stroke="#b45309" stroke-opacity=".55" stroke-width="1.600" /><path d="M20 38.300v7.400M17.300 40.300h5.400" stroke="#b45309" stroke-width="2.200" stroke-linecap="round" />
+  </>,
+  words: <>
+    <G id="z1" a="#c4b5fd" b="#6d28d9" /><G id="z2" a="#fff" b="#ede9fe" up /><G id="z3" a="#fde68a" b="#f59e0b" /><Ground r={22} />
+    <rect x="6" y="10" width="40" height="34" rx="8" fill={on('z1')} /><Shine d="M14 11.200h24" /><circle cx="17" cy="21" r="4" fill={on('z3')} /><path d="m6 37 11-10 9 8 6-5 14 11v-1a8 8 0 0 1-8 4H14a8 8 0 0 1-8-7Z" fill="#4c1d95" fill-opacity=".55" />
+    <rect x="25" y="26" width="33" height="29" rx="8" fill={on('z2')} stroke="#c4b5fd" stroke-width="1.200" /><path d="M32 33.500h12M38 33.500v15M34.500 48.500h7" stroke="#5b21b6" stroke-width="3.400" stroke-linecap="round" /><path d="M48 39h5M48 44h5M48 49h3" stroke="#a78bfa" stroke-width="2.600" stroke-linecap="round" />
+  </>,
+  contacts: <>
+    <G id="k7" a="#fda4af" b="#e11d48" /><G id="k8" a="#fff" b="#ffe4e6" up /><Ground r={19} />
+    <rect x="11" y="6" width="42" height="50" rx="9" fill={on('k7')} /><Shine d="M20 7.200h24" /><rect x="17" y="13" width="30" height="36" rx="6" fill={on('k8')} /><circle cx="32" cy="25.500" r="6.200" fill="#e11d48" /><path d="M21.500 43c.8-6.200 5-9.500 10.500-9.500S41.700 36.800 42.500 43Z" fill="#e11d48" />
+    <path d="M7 17h7M7 31h7M7 45h7" stroke="#881337" stroke-width="4" stroke-linecap="round" /><path d="M53 15h4v8h-4zM53 27h4v8h-4z" fill="#fbbf24" /><path d="M53 39h4v8h-4z" fill="#38bdf8" />
+  </>,
+  api: <>
+    <G id="q7" a="#5eead4" b="#0f766e" /><G id="q8" a="#fdba74" b="#ea580c" /><Ground r={22} />
+    <path d="M22 12h-3a6 6 0 0 0-6 6v8c0 4-2.500 6-6 6 3.500 0 6 2 6 6v8a6 6 0 0 0 6 6h3" fill="none" stroke={on('q7')} stroke-width="6" stroke-linecap="round" stroke-linejoin="round" /><path d="M42 12h3a6 6 0 0 1 6 6v8c0 4 2.500 6 6 6-3.500 0-6 2-6 6v8a6 6 0 0 1-6 6h-3" fill="none" stroke={on('q7')} stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M22 27h17M33.500 20.500 40 27l-6.500 6.500" fill="none" stroke={on('q8')} stroke-width="5" stroke-linecap="round" stroke-linejoin="round" /><path d="M42 40H26M31 35l-5 5 5 5" fill="none" stroke="#0f766e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
   </>,
   devkit: <>
     <G id="h1" a="#475569" b="#0f172a" /><G id="h2" a="#fb923c" b="#dc2626" /><Ground r={22} />

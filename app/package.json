@@ -62,6 +62,7 @@
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
     "smol-toml": "^1.9.1",
+    "tesseract.js": "^7.0.0",
     "typescript": "7.1.2",
     "unified": "^11.0.6",
     "unist-util-visit": "^5.2.0",

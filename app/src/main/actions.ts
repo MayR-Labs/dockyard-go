@@ -387,7 +387,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     },
     /** Everything that is written in this profile, for ⌘K */
-    search: (text: string) => search({ profile: p(), docs: s().docs, notes: to.notes.filter((n) => m.appsOf(p()).some((a) => a.id === n.app)), visits: to.tabs.history.of(w.profile), off: s().off }, String(text).slice(0, 200)),
+    search: (text: string) => search({ profile: p(), docs: s().docs, contacts: s().contacts, notes: to.notes.filter((n) => m.appsOf(p()).some((a) => a.id === n.app)), visits: to.tabs.history.of(w.profile), off: s().off }, String(text).slice(0, 200)),
 
     // ---------- the lock ----------
     lock: () => to.locks.shut(w.profile),
@@ -428,6 +428,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return to.shots.take(w.profile, x, app.label ? `${app.name}, ${app.label}` : app.name, Boolean(whole));
     },
     copyShot: (part: Part | null) => to.shots.copy(w.profile, part),
+    readShot: (part: Part | null) => to.rooms.picture(to.shots.png(w.profile, part), 'words'),
     saveShot: (part: Part | null) => to.shots.save(w.profile, part),
     forgetShot: () => to.shots.forget(w.profile),
     news(on: boolean) { s().news = Boolean(on); to.changed(true); void to.news.ask(); },
@@ -475,6 +476,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     toolBack: (id: string) => to.rooms.back(String(id)),
     board: () => to.rooms.open('draw'),
     docs: (id?: string) => (id ? to.rooms.doc(String(id)) : to.rooms.open('docs')),
+    person: (id: string) => to.rooms.person(String(id)),
     // ---------- ads ----------
     ads(x: { on?: unknown; trackers?: unknown }) {
       const { ads } = s();

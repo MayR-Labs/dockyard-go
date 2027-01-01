@@ -40,6 +40,23 @@ await step('eleven games open, one can be won, and the typing test writes down i
   const r = await saved((s) => s.games.typing?.results.at(-1), 'the result');
   assert.ok(r.wpm > 10 && r.accuracy > 95 && r.accuracy < 100, JSON.stringify(r));
   await ui.shot('typing');
+  await click('Share');
+  await until(() => ui.run(`Boolean(document.querySelector('.share_ img')?.naturalWidth === 1200)`), 'the card');
+  await wait(400);
+  await ui.shot('typing-share');
+  await click('Save as PNG');
+  const card = await until(async () => fs.readdirSync(path.join(home, 'Downloads')).find((f) => /^Typing Test \d+ words a minute\.png$/.test(f)), 'the card in the Downloads');
+  if (process.env.SHOTS) fs.copyFileSync(path.join(home, 'Downloads', card), path.join(process.env.SHOTS, 'card-wide.png'));
+  fs.rmSync(path.join(home, 'Downloads', card)); // the screenshots are counted later
+  await click('Tall');
+  await click('Leaf');
+  await until(() => ui.run(`document.querySelector('.share_ img').naturalHeight === 1350`), 'the tall one');
+  await wait(300);
+  await ui.shot('typing-share-tall');
+  if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'card-tall.png'), Buffer.from((await ui.run(`document.querySelector('.share_ img').src`)).split(',')[1], 'base64'));
+  await click('Back to the result');
+  // Every keyboard can be heard: its recording is read, and nothing complains
+  for (const k of ['smooth', 'deep', 'clicky', 'laptop', 'typewriter', 'marimba', 'bubbles', 'soft']) { await ui.run(`(() => { const s = document.querySelector('select[aria-label="Sound of the keys"]'); s.value = '${k}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`); await wait(150); }
   await ui.key('Escape', 'Escape', 27);
   await until(() => ui.run(`Boolean(document.querySelector('.typing .text'))`), 'another test');
   await ui.key('Escape', 'Escape', 27);

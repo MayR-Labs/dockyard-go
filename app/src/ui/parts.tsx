@@ -163,7 +163,7 @@ let spot: Point | null = null;
  * A window of glass over wherever the person is, for games and notes. It can be moved by its top,
  * and stays there until Dockyard ends. Escape closes it, unless what is in it had a use for the key.
  */
-export function Float({ name, width, height, close, children }: { name: string; width: number; height: number; close: () => void; children: ComponentChildren }) {
+export function Float({ name, width, height, close, moved, children }: { name: string; width: number; height: number; close: () => void; /** It has a page in it, which has to follow. That one is seen through a hole, so there is no glass */ moved?: () => void; children: ComponentChildren }) {
   const box = useRef<HTMLElement>(null);
   const [at, setAt] = useState<Point | null>(spot);
   const [W, H] = [window.innerWidth, window.innerHeight];
@@ -173,6 +173,7 @@ export function Float({ name, width, height, close, children }: { name: string; 
   const y = fit(at?.y ?? 56 + (H - 56 - h) * 0.42, 60, H - h - 8);
   const shut = useRef(close);
   shut.current = close;
+  useLayoutEffect(() => moved?.(), [x, y, w, h]);
   useLayoutEffect(() => {
     let gone = false;
     if (!box.current!.contains(document.activeElement)) box.current!.focus();
@@ -196,10 +197,10 @@ export function Float({ name, width, height, close, children }: { name: string; 
   return (
     <>
       <button class="scrim low" aria-label="Close" tabIndex={-1} onClick={close} />
-      <section ref={box} role="dialog" aria-label={name} tabIndex={-1} class="float" style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }} onPointerDown={hold}>
-        <Glass />
+      <section ref={box} role="dialog" aria-label={name} tabIndex={-1} class={`float ${moved ? 'pane tool_ hung_' : ''}`} style={{ left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px` }} onPointerDown={hold}>
+        {!moved && <Glass />}
         {children}
-        <button class="icon shut" aria-label={`Close ${name}`} title="Close" onClick={close}><Icon name="close" /></button>
+        {!moved && <button class="icon shut" aria-label={`Close ${name}`} title="Close" onClick={close}><Icon name="close" /></button>}
       </section>
     </>
   );

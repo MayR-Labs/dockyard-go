@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { again, type Bill, billName, inkOn, isLate, moneyText, newBill, nextNumber, owed, plusDays, readBill, readBrand, round, totals } from '../src/shared/bills.ts';
+import { again, type Bill, billName, inkOn, inOneLine, isLate, moneyText, newBill, nextNumber, owed, plusDays, readBill, readBrand, round, taxText, totals } from '../src/shared/bills.ts';
 import { firstState, readState } from '../src/shared/model.ts';
 import { changes, Clock, compose, flatten, record, type Records } from '../src/shared/sync/records.ts';
 
@@ -57,4 +57,14 @@ test('they go to the other computers, and stay in the file', () => {
   const there = compose(all, firstState(), { ...how, device: 'laptop' });
   assert.deepEqual(there.bills, state.bills);
   assert.deepEqual(there.brands, state.brands);
+});
+
+test('where the business stands on the paper, and its watermark', () => {
+  const look = (x: object) => readBill({ look: x }).look;
+  assert.deepEqual([look({}).reach, look({}).beside, look({}).mark], ['top', false, 0], 'an invoice from before looks as it did');
+  assert.deepEqual([look({ reach: 'bottom', beside: true, mark: 12 }).reach, look({ beside: true }).beside, look({ mark: 12 }).mark, look({ mark: 900 }).mark], ['bottom', true, 12, 30]);
+  assert.equal(newBill([{ ...readBill({ brand: 'brand0001', look: { reach: 'bottom', mark: 9 } }), at: 5 }], 'brand0001', '2027-01-01').look.mark, 9, 'the next one begins with it');
+  assert.equal(inOneLine('12 Allen Avenue,\n  Ikeja\n\nLagos, Nigeria'), '12 Allen Avenue, Ikeja, Lagos, Nigeria');
+  assert.deepEqual(['12345', 'TIN 12345', 'VAT: 9', 'GB 123'].map(taxText), ['Tax ID 12345', 'TIN 12345', 'VAT: 9', 'Tax ID GB 123']);
+  assert.equal(readBrand({ reg: 'RC 123456' }).reg, 'RC 123456');
 });

@@ -33,6 +33,7 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [Nodemailer](https://nodemailer.com) | MIT-0 | Sends your email to the server of your provider |
 | [Exchange Rate API](https://www.exchangerate-api.com) | Free with its name shown | The exchange rates of the calculator and the converter. Dockyard asks for all of them at once, at most once a day, and only when you open Currency in one of them |
 | [Twelve photos by twelve photographers](https://commons.wikimedia.org/wiki/Category:Unsplash) | CC0 | Behind Home. Their names are below |
+| [Keyboards, recorded by grcekh, zrrion, el_boss, lichtningbolt and kemp84](https://freesound.org) | CC0 | The sounds of the keys in the Typing Test. Which recording is which is below |
 | [ENABLE word list](https://github.com/dolph/dictionary) | Public domain | Which words the game Five Letters knows |
 | [Cobra](https://github.com/spf13/cobra) | Apache 2.0 | The commands of the `dockyard` program |
 | [pflag](https://github.com/spf13/pflag) | BSD 3-Clause | Their options |
@@ -41,11 +42,34 @@ Dockyard itself has the [MIT licence](../LICENSE), Copyright (c) 2026 MLabs Tech
 | [resize](https://github.com/nfnt/resize) | ISC | Used by winres |
 | [Go](https://go.dev), with `golang.org/x` | BSD 3-Clause | The language `dockyard` is written in |
 
+## Text from pictures
+
+| What | Licence | For |
+|---|---|---|
+| [Tesseract](https://github.com/tesseract-ocr/tesseract) | Apache 2.0 | Reads print in pictures |
+| [tesseract.js](https://github.com/naptha/tesseract.js) | Apache 2.0 | Tesseract, made for JavaScript |
+| [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | Apache 2.0 | What it knows of each language |
+
 ## Photos
 
 The photos behind Home come from Wikimedia Commons, where they are under CC0: Matthew Kane, Austin Schmid, Kamil Manka, Blair Fraser, Mehmet Kürşat Değer, Jared Evans, Jamie MacPherson, Jeff Golenski, Luke Pamer, Benjamin Child, Roger Burkhard and Amy Hanley. Dockyard shows the name with each photo, and a click opens its page.
 
 If you choose online photos, Dockyard shows featured landscapes of Wikimedia Commons. Each has its own licence, shown beside the name of its photographer.
+
+## Keyboards
+
+The keys of the Typing Test are cut out of recordings on Freesound, all under CC0. `app/keys.mjs` does the cutting.
+
+| Sound | Recording | By |
+|---|---|---|
+| Soft | [Topre keyboard](https://freesound.org/people/grcekh/sounds/546165) | grcekh |
+| Smooth | [WhiteFox, a mechanical keyboard](https://freesound.org/people/grcekh/sounds/546167) | grcekh |
+| Deep | [PC-1600 XT keyboard](https://freesound.org/people/zrrion/sounds/618596) | zrrion |
+| Clicky | [Kailh Box Pale Blue switches](https://freesound.org/people/el_boss/sounds/643557) | el_boss |
+| Laptop | [A laptop keyboard](https://freesound.org/people/lichtningbolt/sounds/727890) | lichtningbolt |
+| Typewriter | [A typewriter](https://freesound.org/people/kemp84/sounds/371219) | kemp84 |
+
+Marimba and Bubbles are drawn by Dockyard itself, as the sounds of the games and the timer are.
 
 ## Names and logos
 

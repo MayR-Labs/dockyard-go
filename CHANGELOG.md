@@ -6,6 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2027-01-01
+
+### Added
+
+- **Personal finance**: your accounts, cash and debts, what you spend and earn, regular payments with what is due next, budgets for a month, and goals that you save for. You write it down yourself, and Dockyard never asks for your bank. It belongs to you, so all your profiles have it, and it goes along with sync and backups. Once there is something in it, an older Dockyard on the same computer doesn't open your data, so that it can't lose any. [Personal finance](docs/money.md).
+- **Contacts**: import them from Google, Apple, Outlook or a phone, or keep them the same as in Google, iCloud, Fastmail, Yahoo, Zoho, Nextcloud and any other that speaks CardDAV, both ways or only to here. Birthdays, labels, people that are there twice made one, `⌘K`, and suggestions when you write a letter. An older Dockyard on the same computer doesn't open your data once you have one. [Contacts](docs/contacts.md).
+- **Text from pictures**: the words of a photo, a screenshot or a scanned PDF, in 13 languages, in a tool of its own and in Image tools. It is read on your computer, and no picture is sent anywhere. [Text from pictures](docs/words.md).
+- **API client**: send requests and see what comes back, with sign-in, variables, folders and a history. It reads curl, Postman and OpenAPI. [API client](docs/api.md).
+- **Share your typing result as a card**: wide or tall, in four colours, with your speed, how much was right, the curve of the test, and your name if you want it there. Copy it, or save it as a picture.
+- **Many more texts in the Typing Test**: 66 passages in place of 16, and new kinds: short stories, true facts, proverbs and hard words. What you typed comes again only after all the others had their turn.
+- **Invoices: your address where you want it.** Under your name, side by side to save space, or at the bottom of the page. There is a field for your company number too, such as RC 123456. [Invoices](docs/invoices.md).
+- **Your logo as a watermark** on invoices, faint behind every page, as strong as you like.
+
+### Changed
+
+- **The SEO audit and the link preview float** over the page that they are about, and can be made larger. [Where tools open](docs/tools.md).
+- **The keys of the Typing Test sound real.** They are recordings of six keyboards now: soft, smooth, deep, clicky, a laptop and a typewriter. Two more play notes, Marimba and Bubbles.
+
+### Fixed
+
+- A tax ID that begins with what it is, such as TIN 1234, no longer has “Tax ID” in front of it as well.
+- A second click on your profile, at the top left, closes its menu again.
+
 ## [0.15.0] - 2027-01-01
 
 ### Added

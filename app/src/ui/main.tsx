@@ -15,7 +15,7 @@ import { Address, BrowsePanel, entryOf, TabMenu } from './tabs.tsx';
 import { addTask, reader, refresh } from './saved.ts';
 import { ring } from './sounds.ts';
 import { BarPanel, inUse, Pins } from './bar.tsx';
-import { ToolMenu, ToolPane } from './tools.tsx';
+import { ToolMenu, ToolFloat, ToolPane } from './tools.tsx';
 import { AppMenu, AppSettings, LayoutPanel, NewWorkspace, Notifications, Profiles, Shortcuts, Theme, WorkspaceMenu, WorkspacePanel } from './panels.tsx';
 import { MailPanel } from './mail.tsx';
 import { needsYou, SyncPanel } from './sync.tsx';
@@ -100,6 +100,10 @@ function Dockyard({ v }: { v: View }) {
   const apart = reading ?? page;
   /** One of our own tools, such as the PDF editor */
   const tool = asked && typeof asked === 'object' && 'tool' in asked ? v.tools.find((t) => t.id === asked.tool && !t.own) : undefined;
+  /** One that is about the page in front, and floats over it */
+  const [hung, setHung] = useState<string | null>(null);
+  const [, place] = useState(0);
+  const float = hung ? v.tools.find((t) => t.id === hung && !t.own) : undefined;
   const screen = asked && typeof asked === 'object' && !apart ? null : asked;
   const target: AppView | undefined = tool ? undefined : (asked === null || apart ? v.peek : null) ?? apart ?? w.apps.find((a) => a.id === active(w) && !(v.focusing && a.away));
   /** The game that is played without internet. It isn't taken away when there is a connection again */
@@ -109,8 +113,10 @@ function Dockyard({ v }: { v: View }) {
   const lost = !v.off.includes('games') && inSight.length > 0 && (inSight.every((a) => a.offline) || waiting !== null);
   const inFront = apart || tool ? null : typeof screen === 'string' ? screen : !w.apps.length ? 'catalogue' : lost ? 'offline' : null;
   /** A look at a link. It goes when something else comes in front of the pages */
-  const peek = inFront || tool ? null : v.peek;
-  useEffect(() => { if ((inFront || tool) && v.peek) void act('endPeek'); }, [inFront, tool?.id, v.peek?.id]);
+  const peek = inFront || tool || float ? null : v.peek;
+  useEffect(() => { if ((inFront || tool || float) && v.peek) void act('endPeek'); }, [inFront, tool?.id, float?.id, v.peek?.id]);
+  // Somebody went elsewhere
+  useEffect(() => setHung(null), [JSON.stringify(asked), w.id, active(w)]);
   const catalogue = inFront === 'catalogue';
   const look = v.profile.look;
   const side = look.hidden ? null : look.list;
@@ -136,7 +142,7 @@ function Dockyard({ v }: { v: View }) {
   /** What comes after it is another one of the same kind, or the apps */
   const shutTool = (t: ToolView) => {
     const next = v.tools.filter((x) => x.room === t.room && x !== t && !x.own).at(-1);
-    void act('closeTool', t.id).then((gone) => { if (gone && t === tool) { if (next) showTool(next.id); else { setScreen(null); void act('focusPage'); } } });
+    void act('closeTool', t.id).then((gone) => { if (gone && (t === tool || t === float)) { if (next) showTool(next.id); else { if (t === tool) setScreen(null); else setHung(null); void act('focusPage'); } } });
   };
   /** Fills the page, or asks for the password first and then goes on */
   const signIn = (app: string) => void act('passKey', app).then((x) => { if (x === 'locked') setOver({ pass: () => { close(); signIn(app); } }); else if (x === 'none') run.current('pass'); else close(); });
@@ -201,11 +207,12 @@ function Dockyard({ v }: { v: View }) {
     if (what in PINS && v.idle[what as Pin]) void act('used', what);
     const room = roomOf(what);
     if (what === 'fresh') refresh();
+    else if (what === 'away') setHung(null);
     else if (what === 'close') { close(); setScreen(null); }
     else if (what === 'enter') { close(); enter(); }
     else if (what === 'home') { close(); setScreen(screen === 'home' && w.apps.length ? null : 'home'); }
     // These two look at the page in front. Behind another tool that is the app that one was at
-    else if ((what === 'seo' || what === 'preview') && !(tool && v.tools.some((t) => t.room === what)) && looked) { close(); void act(what, looked.id); }
+    else if ((what === 'seo' || what === 'preview') && !((tool || float) && v.tools.some((t) => t.room === what)) && looked) { close(); void act(what, looked.id); }
     else if (room) { close(); void act('openTool', room); }
     else if (what === 'fill') { close(); if (target && !inFront) void act('fill', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can fill a form in it' }); }
     else if (what === 'print') { close(); if (target && !inFront) void act('print', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can print its page' }); }
@@ -233,11 +240,12 @@ function Dockyard({ v }: { v: View }) {
   };
   const pin = (p: Pin) => { if (p === 'focus') { void act('focus', !v.focusing); if (v.idle.focus) void act('used', 'focus'); }
     // A second click puts it away again, and it stays open
+    else if (!over && float && pinOf(float.room) === p) setHung(null);
     else if (!over && (tool ? pinOf(tool.room) === p : p === 'pass' && screen === 'pass')) setScreen(null);
     else run.current(p); };
-  const pinned: Pin | null = over === 'games' ? (game === 'typing' ? 'typing' : 'games') : noting ? 'jots' : asking || (page && !over) ? 'tabs' : safe ? 'pass' : layout ? 'layout' : typeof over === 'string' && over in PINS ? (over as Pin) : over ? null : tool ? pinOf(tool.room) : screen === 'pass' ? 'pass' : source && source === target?.id && !inFront ? 'source' : inFront === 'home' || inFront === 'catalogue' ? inFront : null;
+  const pinned: Pin | null = over === 'games' ? (game === 'typing' ? 'typing' : 'games') : noting ? 'jots' : asking || (page && !over) ? 'tabs' : safe ? 'pass' : layout ? 'layout' : typeof over === 'string' && over in PINS ? (over as Pin) : over ? null : float ? pinOf(float.room) : tool ? pinOf(tool.room) : screen === 'pass' ? 'pass' : source && source === target?.id && !inFront ? 'source' : inFront === 'home' || inFront === 'catalogue' ? inFront : null;
   useEffect(() => {
-    ears = { command: (x) => run.current(x), toast: setToast, find: setFound, held: setHeld, ring: (r) => ring(r.sound, r.volume), show: (id) => { entering.current = 0; setOver(null); setScreen(id.startsWith('tool') ? { tool: id } : { page: id }); } };
+    ears = { command: (x) => run.current(x), toast: setToast, find: setFound, held: setHeld, ring: (r) => ring(r.sound, r.volume), show: (id) => { entering.current = 0; setOver(null); if (id.startsWith('float')) return setHung(id); setHung(null); setScreen(id.startsWith('tool') ? { tool: id } : { page: id }); } };
     for (const f of early.splice(0)) f(ears);
     return () => { ears = null; };
   }, []);
@@ -257,7 +265,7 @@ function Dockyard({ v }: { v: View }) {
       return { id: el.dataset.page!, rect: { x, y, width: wide_, height }, ...(w_ && h_ ? { size: { w: w_, h: h_ } } : {}) };
     });
     const shut = over !== null || drag || inFront !== null || v.link !== null || v.ask !== null;
-    const l: Layout = { over: shut || peek !== null, lift: !shut && peek !== null, panes: inFront ? [] : panes };
+    const l: Layout = { over: shut || peek !== null || float !== undefined, lift: !shut && (peek !== null || float !== undefined), panes: inFront ? panes.filter((p) => p.id === float?.id) : panes };
     const text = JSON.stringify(l);
     if (text === last.current) return;
     last.current = text;
@@ -268,6 +276,7 @@ function Dockyard({ v }: { v: View }) {
     go: (text) => void act('go', text), tab: showTab, found: (f) => {
       if (f.kind === 'later') return reader.open(f.workspace, f.id);
       if (f.kind === 'doc') return void act('docs', f.id);
+      if (f.kind === 'contact') return void act('person', f.id);
       if (f.kind === 'note') return openApp(f.id);
       if (f.kind === 'visit') return void act('go', f.id);
       if (f.workspace !== w.id) void act('openWorkspace', f.workspace);
@@ -298,7 +307,7 @@ function Dockyard({ v }: { v: View }) {
   return (
     <div class={`window ${v.platform === 'darwin' ? 'mac' : 'other'} ${v.fullScreen ? 'full' : ''} ${v.dark ? 'dark' : ''}`} style={vars(c)}>
       <header onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('button')) setOver({ layout: { x: e.clientX, y: e.clientY } }); }}>
-        <button class="who" aria-label={`Profile ${v.profile.name}. Switch profile`} onClick={() => setOver('profiles')}>
+        <button class="who" aria-label={`Profile ${v.profile.name}. Switch profile`} aria-expanded={over === 'profiles'} onClick={() => setOver(over === 'profiles' ? null : 'profiles')}>
           <Face of={{ name: v.profile.name, color: c.on, art: v.profile.art }} on={c.frame} size={26} />
           {wide && <span class="cut">{v.profile.name}</span>}
           <Icon name="chevron" />
@@ -352,6 +361,7 @@ function Dockyard({ v }: { v: View }) {
         </div>
       </div>
 
+      {float && <ToolFloat key={float.room} t={float} tools={v.tools} show={showTool} shut={shutTool} away={() => { setHung(null); void act('focusPage'); }} moved={() => place((n) => n + 1)} />}
       {over === 'palette' && <Palette v={v} current={catalogue ? undefined : target} close={close} doors={doors} />}
       {liveMenu && <ToolMenu key={liveMenu.live} pin={liveMenu.live} tools={v.tools} at={liveMenu.at} close={close} show={showTool} shut={shutTool} bar={() => setOver({ bar: liveMenu.at })} own={liveMenu.live === 'pass' ? { show: () => run.current('pass'), shut: shutPass, lock: v.pass.state === 'open' ? () => void act('passLock') : null } : null} />}
       {over === 'split' && <SplitWith apps={w.apps.filter((a) => !onScreen.includes(a.id))} close={close} add={() => { close(); setScreen('catalogue'); }} />}
@@ -378,7 +388,7 @@ function Dockyard({ v }: { v: View }) {
       {bar && <BarPanel v={v} at={bar.bar} close={close} />}
       {over === 'timer' && <TimerPanel v={v} close={close} />}
       {over === 'count' && <CountPanel v={v} close={close} />}
-      {over === 'shot' && target && <Shot key={target.id} a={target} close={close} say={setToast} />}
+      {over === 'shot' && target && <Shot key={target.id} a={target} read={!v.off.includes('words')} close={close} say={setToast} />}
       {sharing && <Share w={sharing} close={close} say={setToast} />}
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
       {(over === 'backup' || over === 'weekly') && <Backup key={over} v={v} first={over === 'weekly' ? 'weekly' : 'make'} close={close} say={setToast} kept={v.pass.count} />}
@@ -432,7 +442,7 @@ function More({ locks, dev, news, stuck, off, run, shoot, close, show, go }: { l
   const line = (name: string, run: () => void, key?: KeyId) => <button key={name} class="hit" onClick={run}><span class="grow">{name}</span>{key && <span class="where">{keysFor(key)}</span>}</button>;
   const tools = ([
     ['tasks', 'Tasks', 'Tasks', () => show('tasks'), 'tasks'], ['jots', 'Notes', 'Notes', () => run('jots'), 'jots'], ['later', 'Read later', 'Read later', () => show('later')], ['timer', 'Pomodoro', 'Pomodoro and focus mode', () => show('timer'), 'timer'], ['count', 'Timer', 'Timer', () => show('count'), 'count'], ['tabs', 'Browser', 'Open a page', () => run('tabs'), 'address'],
-    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['convert', 'Converter', 'Converter', () => run('convert')], ['image', 'Image tools', 'Image tools', () => run('image')], ['bills', 'Business', 'Business', () => run('bills')], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['json', 'Data viewer', 'Data viewer', () => run('json')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['preview', 'Link preview', 'Link preview', () => run('preview')], ['devkit', 'Dev kit', 'Developer kit', () => run('devkit')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['pass', 'Passwords', 'Passwords', () => run('pass')], ['source', 'Source', 'View source', () => run('source'), 'source'], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
+    ['pdf', 'PDF', 'Edit a PDF', () => run('pdf')], ['shot', 'Screenshot', 'Screenshot', () => { close(); shoot(); }, 'shot'], ['print', 'Print', 'Print', () => run('print'), 'print'], ['qr', 'QR code', 'QR code', () => run('qr')], ['calc', 'Calculator', 'Calculator', () => run('calc'), 'calc'], ['convert', 'Converter', 'Converter', () => run('convert')], ['image', 'Image tools', 'Image tools', () => run('image')], ['words', 'Picture text', 'Text from pictures', () => run('words')], ['bills', 'Business', 'Business', () => run('bills')], ['money', 'Finance', 'Personal finance', () => run('money')], ['contacts', 'Contacts', 'Contacts', () => run('contacts')], ['draw', 'Drawing', 'Drawing board', () => run('draw')], ['docs', 'Markdown', 'Markdown editor', () => run('docs')], ['fill', 'Fake fill', 'Fake fill the form', () => run('fill')], ['json', 'Data viewer', 'Data viewer', () => run('json')], ['seo', 'SEO audit', 'SEO audit', () => run('seo')], ['preview', 'Link preview', 'Link preview', () => run('preview')], ['devkit', 'Dev kit', 'Developer kit', () => run('devkit')], ['api', 'API client', 'API client', () => run('api')], ['ads', 'Ad blocking', 'Ad blocking', () => run('ads')], ['pass', 'Passwords', 'Passwords', () => run('pass')], ['source', 'Source', 'View source', () => run('source'), 'source'], ['typing', 'Typing', 'Typing Test', () => run('typing'), 'typing'], ['games', 'Games', 'Games', () => run('games'), 'games'],
   ] as [Art, string, string, () => void, KeyId?][]).filter(([t]) => !isTool(t) || !off.includes(t));
   return (
     <Panel name="More" place="right menu" close={close}>

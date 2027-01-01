@@ -64,7 +64,8 @@ await step('an invoice is written, adds up, and is a PDF with words in it', asyn
   await give('#logo-file', 'logo.png', icon);
   await until(() => ui.run(`Boolean(document.querySelector('.logo_ img'))`), 'the logo');
   await click('Continue');
-  await fill('Address', '1 Marina Road\nLagos');
+  await fill('Address', '12 Allen Avenue,\nOff Obafemi Awolowo Way,\nIkeja,\nLagos State,\nNigeria');
+  for (const [k, v] of [['Email', 'hello@lampery.example'], ['Phone', '0800 000 0000'], ['Website', 'lampery.example'], ['Tax ID', 'TIN 1234567-0001'], ['Company number', 'RC 123456']]) await fill(k, v);
   await click('Continue');
   await fill('How to pay you', 'First Bank\n0123456789');
   await click('Continue');
@@ -97,6 +98,37 @@ await step('an invoice is written, adds up, and is a PDF with words in it', asyn
   for (const x of ['INV-0001', 'Ada Obi', 'Lampery Ltd', 'Solar lamps', '48,376.61', '0123456789']) assert.ok(words.includes(x), `${x} in ${words}`);
   assert.ok(!/New invoice|Save as PDF/.test(words), 'only the paper');
   if (process.env.SHOTS) fs.copyFileSync(file, path.join(process.env.SHOTS, 'kit-bill.pdf'));
+});
+await step('the address goes side by side or to the bottom, and the logo behind every page', async () => {
+  const high = () => ui.run(`document.querySelector('.sheet_ .bill header').getBoundingClientRect().height`);
+  const tick = (name) => ui.run(`([...document.querySelectorAll('.check_')].find((x) => x.textContent.startsWith(${JSON.stringify(name)})).querySelector('input').click(), true)`);
+  const looks = async (name) => { for (const t of ['Minimal', 'Bold', 'Elegant', 'Sidebar', 'Soft', 'Ledger', 'Classic', 'Modern']) { await click(t); await wait(60); assert.ok(await ui.run(`(() => { const b = document.querySelector('.sheet_ .bill'), r = b.getBoundingClientRect(); return [...b.querySelectorAll('.who, .what, .reach_, .row_ > span')].every((x) => { const q = x.getBoundingClientRect(); return q.left >= r.left - 1 && q.right <= r.right + 1; }); })()`), `${name} on ${t} is within the paper`); await ui.shot(`kit-bills-${name}-${t}`); } };
+  const before = await high();
+  await tick('Side by side');
+  await until(async () => (await high()) < before * 0.75, 'a lower head');
+  assert.ok((await text()).includes('12 Allen Avenue, Off Obafemi Awolowo Way, Ikeja, Lagos State, Nigeria'));
+  await looks('beside');
+  await click('At the bottom');
+  await until(() => ui.run(`document.querySelector('.sheet_ footer').textContent.includes('RC 123456') && !document.querySelector('.sheet_ header').textContent.includes('RC 123456')`), 'the address at the bottom');
+  await tick('The logo as a watermark');
+  await until(() => ui.run(`Boolean(document.querySelector('.sheet_ .mark_ img'))`), 'the watermark');
+  await looks('bottom');
+  await saved((s) => s.bills[0].look.reach === 'bottom' && s.bills[0].look.mark === 8 && s.brands[0].reg === 'RC 123456', 'it is kept');
+  // So much that it needs two pages
+  await click('What’s on it');
+  await fill('Notes', Array.from({ length: 30 }, (_, i) => `Note ${i + 1}`).join('\n'));
+  await ui.run(`(document.querySelector('.says [aria-label=Close]')?.click(), true)`);
+  const had = new Set(fs.readdirSync(downloads));
+  await click('Save as PDF');
+  const name = await until(async () => fs.readdirSync(downloads).find((f) => !had.has(f) && f.endsWith('.pdf') && fs.statSync(path.join(downloads, f)).size > 0), 'the second PDF');
+  await wait(200);
+  const d = await pdfjs.getDocument({ data: new Uint8Array(fs.readFileSync(path.join(downloads, name))), verbosity: 0 }).promise;
+  assert.equal(d.numPages, 2);
+  for (const n of [1, 2]) assert.ok((await (await d.getPage(n)).getOperatorList()).fnArray.includes(pdfjs.OPS.paintImageXObject), `the watermark is on page ${n}`);
+  assert.ok((await (await d.getPage(2)).getTextContent()).items.map((x) => x.str).join(' ').includes('RC 123456'), 'the address is at the end');
+  if (process.env.SHOTS) fs.copyFileSync(path.join(downloads, name), path.join(process.env.SHOTS, 'kit-bill-two.pdf'));
+  await fill('Notes', 'Thank you');
+  await click('Look');
 });
 await step('it is paid, gets a receipt, and the next has the next number', async () => {
   await click('What’s on it');

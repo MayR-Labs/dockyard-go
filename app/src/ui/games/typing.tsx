@@ -1,8 +1,11 @@
 import { Component } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { type Kind, KINDS, textFor, tidy } from '../../shared/games/texts.ts';
+import { isPieces, type Kind, KINDS, reached, textFor, tidy, typedNow } from '../../shared/games/texts.ts';
 import { judge, KEYS, learned, LENGTHS, type Point, readTyping, type Result, speed, type Stroke, type Typing as Kept, weakest } from '../../shared/games/typing.ts';
+import { act } from '../parts.tsx';
+import { useMe } from '../saved.ts';
 import { ding, tap, warm } from '../sounds.ts';
+import { cardOf, type Paint, PAINTS, pngOf, type Shape, SHAPES, wordsOf } from './card.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, useKeys, useKept } from './kit.tsx';
 
 /** One word. It is only drawn again when something in it changed, so that a long text stays quick. */
@@ -23,9 +26,12 @@ export function Typing({ back }: GameProps) {
   return <Test k={k} keep={keep} back={back} />;
 }
 
+/** A text of that kind that wasn't typed for the longest time */
+const fresh = (k: Kept, kind: Kind, own = k.own, letters = '', seen = k.seen) => textFor(kind, own, letters, Math.random, isPieces(kind) ? seen[kind] : []);
+
 function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; back: () => void }) {
   const [letters, setLetters] = useState('');
-  const [text, setText] = useState(() => textFor(k.kind, k.own));
+  const [text, setText] = useState(() => fresh(k, k.kind));
   const [typed, setTyped] = useState('');
   const [ms, setMs] = useState(0);
   const [done, setDone] = useState<Done | null>(null);
@@ -43,16 +49,22 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
     return (text.match(/\S+\s?/g) ?? []).map((want) => { const w = { want, at }; at += want.length; return w; });
   }, [text]);
 
+  const passed = () => (isPieces(k.kind) && !letters ? { ...k.seen, [k.kind]: typedNow(k.seen[k.kind] ?? [], reached(k.kind, text, now.current.length)) } : k.seen);
   const start = useCallback((x: { kind?: Kind; own?: string; letters?: string; same?: boolean } = {}) => {
     const l = x.letters ?? '';
     setLetters(l);
-    if (!x.same) setText(textFor(x.kind ?? k.kind, x.own ?? k.own, l));
+    if (!x.same) {
+      // What was begun and given up was read too. A few letters don't count
+      const seen = now.current.length > 40 ? passed() : k.seen;
+      if (seen !== k.seen) keep({ seen });
+      setText(fresh(k, x.kind ?? k.kind, x.own ?? k.own, l, seen));
+    }
     setTyped('');
     setMs(0);
     setDone(null);
     began.current = 0;
     strokes.current = [];
-  }, [k.kind, k.own]);
+  }, [k, text, letters]);
 
   const finish = (took: number) => {
     const right = [...now.current].filter((c, i) => c === text[i]).length;
@@ -62,7 +74,7 @@ function Test({ k, keep, back }: { k: Kept; keep: (x: Partial<Kept>) => void; ba
     const r: Result = { at: Date.now(), wpm: j.wpm, raw: j.raw, accuracy: j.accuracy, steady: j.steady, seconds: k.seconds, kind: k.kind };
     // Practice is no test, and a few letters are none either
     const counts = !letters && strokes.current.length >= 10;
-    keep({ keys: learned(k.keys, strokes.current), ...(counts ? { results: [...k.results, r].slice(-300) } : {}) });
+    keep({ keys: learned(k.keys, strokes.current), seen: passed(), ...(counts ? { results: [...k.results, r].slice(-300) } : {}) });
     setDone({ ...r, graph: j.graph, best });
     setMs(took);
     began.current = 0;
@@ -166,14 +178,17 @@ function Own({ text, done }: { text: string; done: (t: string | null) => void })
 }
 
 function Results({ d, k, practised, again, same, practise }: { d: Done; k: Kept; practised: string; again: () => void; same: () => void; practise: (letters: string) => void }) {
+  const [shares, setShares] = useState(false);
   const weak = weakest(k.keys, 5);
   const past = k.results.filter((r) => r.kind === d.kind && r.seconds === d.seconds).slice(-20);
   const ahead = Math.round((d.wpm - d.best) * 10) / 10;
+  const share = () => setShares(true);
+  if (shares) return <Share d={d} close={() => setShares(false)} />;
   return (
     <div class="results" role="status">
       <div class="hero"><strong>{Math.round(d.wpm)}</strong><span>words a minute</span><p>{practised ? `Practice for ${[...practised].join(' ').toUpperCase()}. It isn’t in your results.` : !d.best ? 'Your first test like this.' : ahead > 0 ? `Your best so far, by ${ahead}.` : `Your best is ${Math.round(d.best)}.`}</p></div>
       <dl><div><dt>Right</dt><dd>{d.accuracy}%</dd></div><div title="Every key you pressed, also the wrong ones"><dt>All keys</dt><dd>{Math.round(d.raw)} wpm</dd></div><div title="100% is the same speed all the way"><dt>Even pace</dt><dd>{Math.round(d.steady)}%</dd></div></dl>
-      <div class="row"><button class="main" onClick={again}>Next test</button><button class="calm" onClick={same}>The same text again</button><span class="hint">Enter goes on</span></div>
+      <div class="row"><button class="main" onClick={again}>Next test</button><button class="calm" onClick={same}>The same text again</button>{!practised && <button class="calm" onClick={share}>Share</button>}<span class="hint">Enter goes on</span></div>
       {d.graph.length > 2 && <Graph points={d.graph} />}
       <div class="two">
         <section>
@@ -184,6 +199,43 @@ function Results({ d, k, practised, again, same, practise }: { d: Done; k: Kept;
           <h2>Your last tests</h2>
           {past.length > 1 ? <History all={past} /> : <p class="hint">Do another test like this one to see how you get on.</p>}
         </section>
+      </div>
+    </div>
+  );
+}
+
+/** The result as a picture, to send to others */
+function Share({ d, close }: { d: Done; close: () => void }) {
+  const me = useMe();
+  const [name, setName] = useState<string | null>(null);
+  const [shape, setShape] = useState<Shape>('wide');
+  const [paint, setPaint] = useState<Paint>('sea');
+  const [shown, setShown] = useState('');
+  const [said, setSaid] = useState<{ text: string; file?: string } | null>(null);
+  const made = useRef<HTMLCanvasElement | null>(null);
+  const who = (name ?? me?.name ?? '').trim();
+  const best = d.best > 0 && d.wpm > d.best;
+  useEffect(() => {
+    let gone = false;
+    void cardOf({ r: d, graph: d.graph, best, name: who, shape, paint }).then((c) => { if (!gone) { made.current = c; setShown(c.toDataURL('image/png')); } });
+    return () => { gone = true; };
+  }, [who, shape, paint]);
+  const run = (f: (c: HTMLCanvasElement) => Promise<{ text: string; file?: string }>) => { if (made.current) void f(made.current).then(setSaid, (e: unknown) => setSaid({ text: e instanceof Error ? e.message : 'That didn’t work.' })); };
+  const copy = () => run(async (c) => { await act('copyPicture', await pngOf(c)); return { text: 'The card is copied. Paste it into a chat or a post.' }; });
+  const save = () => run(async (c) => { const file = String(await act('keepFile', `Typing Test ${Math.round(d.wpm)} words a minute`, 'png', await pngOf(c))); return { text: `${file.split(/[/\\]/).at(-1)} is in your Downloads.`, file }; });
+  const words = () => run(async () => { await act('copyText', wordsOf({ r: d, best, name: who })); return { text: 'The words are copied.' }; });
+  return (
+    <div class="share_">
+      <div class="pic_">{shown && <img src={shown} class={shape} alt={wordsOf({ r: d, best, name: who })} />}</div>
+      <div class="set_">
+        <h2>Share your result</h2>
+        <label for="card-name">Name on the card</label>
+        <input id="card-name" class="field" maxLength={32} placeholder="Without a name" value={name ?? me?.name ?? ''} onInput={(e) => setName(e.currentTarget.value)} />
+        <div class="choice" role="group" aria-label="Shape">{(Object.keys(SHAPES) as Shape[]).map((x) => <button key={x} class={x === shape ? 'on' : ''} aria-pressed={x === shape} onClick={() => setShape(x)}>{SHAPES[x][0]}</button>)}</div>
+        <div class="paints_" role="group" aria-label="Colour">{(Object.keys(PAINTS) as Paint[]).map((x) => <button key={x} class={x === paint ? 'on' : ''} aria-label={PAINTS[x][0]} title={PAINTS[x][0]} aria-pressed={x === paint} style={{ background: `linear-gradient(135deg, ${PAINTS[x][1]}, ${PAINTS[x][2]})` }} onClick={() => setPaint(x)} />)}</div>
+        <div class="row"><button class="main" disabled={!shown} onClick={copy}>Copy card</button><button class="calm" disabled={!shown} onClick={save}>Save as PNG</button></div>
+        <div class="row"><button class="calm" onClick={words}>Copy as words</button><button class="calm" onClick={close}>Back to the result</button></div>
+        <p class="hint" role="status">{said?.text}{said?.file && <button class="link" onClick={() => void act('showFile', said.file)}>Show it</button>}</p>
       </div>
     </div>
   );

@@ -201,6 +201,11 @@ function Look({ b, brand, look, business }: { b: Bill; brand: Brand; business: (
       <h2>Letters and paper</h2>
       <div class="two_"><Field label="Typeface"><select class="in_" value={l.font} onChange={(e) => look({ font: e.currentTarget.value as Font })}>{(Object.keys(FONTS) as Font[]).map((f) => <option key={f} value={f}>{FONTS[f].label}</option>)}</select></Field><Field label="Paper"><select class="in_" value={l.paper} onChange={(e) => look({ paper: e.currentTarget.value as BillLook['paper'] })}><option value="a4">A4</option><option value="letter">Letter</option></select></Field></div>
       {brand.logo ? <label class="slide_ tall_">Size of the logo<input type="range" min={40} max={250} value={l.logo} onInput={(e) => look({ logo: e.currentTarget.valueAsNumber })} /></label> : <button class="calm wide_" onClick={business}>Put your logo on it</button>}
+      <p class="says_" aria-hidden="true">Your address, phone and email</p>
+      <Choose<BillLook['reach']> label="Your address, phone and email" value={l.reach} options={[['top', 'Under your name'], ['bottom', 'At the bottom']]} set={(reach) => look({ reach })} />
+      {l.reach === 'top' && <label class="check_"><input type="checkbox" checked={l.beside} onChange={(e) => look({ beside: e.currentTarget.checked })} />Side by side, to save space</label>}
+      {brand.logo && <label class="check_"><input type="checkbox" checked={l.mark > 0} onChange={(e) => look({ mark: e.currentTarget.checked ? 8 : 0 })} />The logo as a watermark, faint behind it all</label>}
+      {brand.logo && l.mark > 0 && <label class="slide_ tall_">How strong the watermark is<input type="range" min={2} max={30} value={l.mark} onInput={(e) => look({ mark: e.currentTarget.valueAsNumber })} /></label>}
       <Field label="Its title"><input class="in_" maxLength={40} placeholder={BILL_KINDS[b.kind]} value={l.title} onInput={(e) => look({ title: e.currentTarget.value })} /></Field>
       <Field label="At the bottom of the page"><input class="in_" maxLength={300} placeholder="Registered in Lagos, RC 123456" value={l.footer} onInput={(e) => look({ footer: e.currentTarget.value })} /></Field>
       <label class="check_"><input type="checkbox" checked={l.qty} onChange={(e) => look({ qty: e.currentTarget.checked })} />How many, and the price of one</label>

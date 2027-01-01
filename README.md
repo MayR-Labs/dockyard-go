@@ -90,14 +90,18 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧮 A calculator**: basic, scientific, for programmers and for money, with units and currencies.
 - **🌍 A converter** for units, currencies and time zones, with the hours of all your places side by side.
 - **💼 Your business**: invoices, quotes and receipts with your logo, customers, stock, part payments and expenses, and who owes you what. For as many businesses as you have. [docs/business.md](docs/business.md).
+- **👛 Personal finance**: what you have and owe, what you spend it on, which payments are due next, budgets, and what you save for. Written down by you, without your bank. [docs/money.md](docs/money.md).
 - **✉️ Email from your own address**: send an invoice, a PDF or a picture through your Gmail, your domain or Resend. You see it before it goes. [docs/email.md](docs/email.md).
 - **🖼️ Image tools**: make pictures smaller, cut, turn and convert them, many at once, and take out where they were made.
+- **🔤 Text from pictures**: the words of a photo, a screenshot or a scanned PDF, in 13 languages, read on your computer and sent nowhere. [docs/words.md](docs/words.md).
+- **📇 Contacts**: bring them from Google, Apple, Outlook or a phone, or keep them the same as in Google, iCloud, Fastmail, Nextcloud and others. Finds those that are there twice. [docs/contacts.md](docs/contacts.md).
+- **📡 An API client**: send requests, see what comes back, and keep them with variables and folders. Reads curl, Postman and OpenAPI. [docs/api.md](docs/api.md).
 - **🛠️ A developer kit** of 23 tools: tokens, JSON and YAML, patterns, hashes, key pairs, curl to code, networks, times, cron, colours and more. It all stays on your computer. [What is in it](docs/tools.md#the-developer-kit).
 - **🔗 A link preview**: how a link looks on WhatsApp, X, LinkedIn, Slack and others, and which tags are missing.
 - **🧾 A data viewer** for CSV, TSV, JSON, XML, YAML, TOML and Markdown: tables to sort and search, trees with the path of each value, and pages that are easy to read. On a page, for a download, or for any file of yours.
 - **🔑 Passwords**, if you want: kept when you sign in, filled in with one click, and only on the exact site. They are locked with a key that only you have, and offered to the right login of a site. [How it works](docs/passwords.md).
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
-- **🎮 Games** for a break: Typing Test, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was. Without the internet they take the place of an app that can't be loaded.
+- **🎮 Games** for a break: a Typing Test with the sound of real keyboards and a card to share, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was. Without the internet they take the place of an app that can't be loaded.
 - **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database of your own only if you turn on sync.
 
 ---

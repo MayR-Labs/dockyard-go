@@ -1,0 +1,5 @@
+@import '../pdf/style.css';
+@import '../pdf/room.css';
+@import './words.css';
+
+.editor > .strip_ { flex: none; width: auto; display: flex; border-right: 0; gap: 6px; overflow-x: auto; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--surface); } .strip_ > span { flex: none; display: flex; align-items: center; max-width: 210px; padding-right: 4px; border-radius: 12px; } .strip_ > span:hover, .strip_ .on { background: var(--soft); } .strip_ span > button:first-child { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 5px; } .strip_ img { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; } .strip_ b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; } .strip_ .icon { width: 28px; height: 28px; }

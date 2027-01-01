@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 export interface Ready { colors: Record<string, string>; dark: boolean; mac: boolean }
 const w = window as unknown as {
   pdf: { ready(): Promise<Ready>; show(): Promise<void>; dirty(on: boolean): Promise<void> };
-  room: { kit(): Promise<unknown>; keep(what: unknown): Promise<void>; copy(text: string): Promise<void> };
+  room: { away(): Promise<void>; kit(): Promise<unknown>; keep(what: unknown): Promise<void>; copy(text: string): Promise<void> };
 };
+/** Escape puts a tool that floats out of sight, unless something in it had a use for the key */
+export const useEscape = () => useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented) void w.room.away(); }); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 export const showFile = () => void w.pdf.show();
 export const varsOf = (r: Ready) => Object.fromEntries(Object.entries(r.colors).map(([k, x]) => [`--${k}`, x]));
 

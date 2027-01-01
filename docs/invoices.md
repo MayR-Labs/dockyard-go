@@ -2,8 +2,10 @@
 
 **Tools → Business → Invoices** makes invoices, quotes, proforma invoices, receipts and credit notes, and saves them as PDFs.
 
-- **Your business**: name, address, logo, tax ID, and how to pay you. You can have several businesses, each with its own numbers.
+- **Your business**: name, address, logo, tax ID, company number, and how to pay you. You can have several businesses, each with its own numbers.
 - **Look**: eight templates, any colour, 9 typefaces, A4 or Letter, the size of the logo, a title and a line at the bottom of your own, and a stamp when it is paid. The next one begins with the look, the currency and the taxes of the last.
+- **Where your address stands**: under your name, each line under the other or side by side to save space, or all of it at the bottom of the last page. It is under **Look**.
+- **A watermark**: your logo, large and faint behind every page, as strong as you like.
 - **Totals**: each line and each tax is rounded by itself, the way it stands on the paper, with the digits of the currency: none for yen, three for dinars. A tax may be below zero, for one that is held back.
 - **How far it is**: draft, sent or paid. What was sent and is past its day is marked as late, and the sum still to come is below the list, for each currency.
 

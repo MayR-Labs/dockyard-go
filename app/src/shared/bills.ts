@@ -17,8 +17,10 @@ export interface BillLook {
   /** Percent of the usual height */
   logo: number; /** Its own word in place of “Invoice” */ title: string; /** At the very bottom */ footer: string;
   /** A large “Paid” over one that is */ stamp: boolean; qty: boolean;
+  /** Where the address and the rest of the business stand: under its name, or at the bottom */ reach: 'top' | 'bottom'; /** The address in one line, and phone, email and so on beside each other */ beside: boolean;
+  /** The logo, large and faint behind everything. Percent of its strength, and 0 is none */ mark: number;
 }
-export interface Brand { id: string; name: string; lines: string; email: string; phone: string; web: string; taxId: string; /** A small picture, or nothing */ logo: string; /** Where the money goes */ pay: string; /** That it mostly works in. Empty for one from before */ currency: string; at: number }
+export interface Brand { id: string; name: string; lines: string; email: string; phone: string; web: string; taxId: string; /** The number it is registered under, with what that is called: RC 123456 */ reg: string; /** A small picture, or nothing */ logo: string; /** Where the money goes */ pay: string; /** That it mostly works in. Empty for one from before */ currency: string; at: number }
 export interface Line { id: string; text: string; qty: number; price: number; /** What of the stock it is */ good?: string }
 export interface Bill {
   id: string; brand: string; kind: BillKind; number: string; state: BillState; /** 2027-01-31 */ date: string; due: string;
@@ -35,13 +37,14 @@ export function readBillLook(raw: unknown): BillLook {
   return {
     template: oneOf(l.template, Object.keys(TEMPLATES) as Template[], 'classic'), accent: isColor(l.accent) ? l.accent : '#0c6485', font: oneOf(l.font, Object.keys(FONTS) as Font[], 'hanken'), paper: oneOf(l.paper, ['a4', 'letter'] as const, 'a4'),
     logo: within(l.logo, 40, 250, 100), title: str(l.title, '').slice(0, 40), footer: str(l.footer, '').slice(0, 300), stamp: l.stamp !== false, qty: l.qty !== false,
+    reach: oneOf(l.reach, ['top', 'bottom'] as const, 'top'), beside: l.beside === true, mark: Math.round(within(l.mark, 0, 30, 0)),
   };
 }
 const isLogo = (x: unknown): x is string => typeof x === 'string' && x.length <= MOST_BILLS.logo && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(x);
 const words = (x: unknown, most: number) => str(x, '').slice(0, most);
 export function readBrand(raw: unknown): Brand {
   const b = rec(raw);
-  return { id: id(b.id), name: words(b.name, 120), lines: words(b.lines, 600), email: words(b.email, 200), phone: words(b.phone, 80), web: words(b.web, 200), taxId: words(b.taxId, 80), logo: isLogo(b.logo) ? b.logo : '', pay: words(b.pay, 1000), currency: isCoin(b.currency) ? b.currency : '', at: num(b.at, 0) };
+  return { id: id(b.id), name: words(b.name, 120), lines: words(b.lines, 600), email: words(b.email, 200), phone: words(b.phone, 80), web: words(b.web, 200), taxId: words(b.taxId, 80), reg: words(b.reg, 80), logo: isLogo(b.logo) ? b.logo : '', pay: words(b.pay, 1000), currency: isCoin(b.currency) ? b.currency : '', at: num(b.at, 0) };
 }
 const isCoin = (x: unknown): x is string => typeof x === 'string' && /^[A-Z]{3}$/.test(x);
 const isDay = (x: unknown): x is string => typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) && !Number.isNaN(Date.parse(x));
@@ -118,6 +121,10 @@ export function owed(all: Bill[]): [string, number][] {
   for (const b of all) if (b.state === 'sent' && b.kind === 'invoice') out.set(b.currency, round((out.get(b.currency) ?? 0) + totals(b).due, digitsOf(b.currency)));
   return [...out].filter(([, n]) => n !== 0);
 }
+/** Some write what it is in front of their number. Then it isn't said twice */
+export const taxText = (n: string): string => (/^(tax|tin|vat|gst|ein|nif|pin|utr)\b/i.test(n.trim()) ? n.trim() : `Tax ID ${n.trim()}`);
+/** An address of several lines in one, without two commas in a row */
+export const inOneLine = (lines: string): string => lines.split('\n').map((x) => x.trim().replace(/,+$/, '')).filter(Boolean).join(', ');
 /** Black or white, whichever is easier to read on that colour */
 export function inkOn(c: string): '#ffffff' | '#111417' {
   const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(c.slice(i, i + 2), 16) / 255).map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)) as [number, number, number];
