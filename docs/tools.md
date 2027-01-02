@@ -42,7 +42,7 @@ If a site is too bright, too narrow or too busy, change how it looks. Open the a
 
 ## Where to find a tool
 
-The three dots at the top right have all of them, in groups and from A to Z. `⌘K` finds them by name.
+The three dots at the top right have all of them, in groups and from A to Z. [`⌘K`](palette.md) finds them by name, and does much by itself.
 
 ## The dot
 

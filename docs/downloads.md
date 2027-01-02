@@ -1,6 +1,6 @@
 # Downloads
 
-**⋯ → Downloads**, or `⌘K` and “downloads”, has everything that your apps and tabs download. While something is on its way, its progress is in the bar at the top. You can also [put the button in the bar](tools.md).
+**⋯ → Downloads**, or `⌘K` and “downloads”, has everything that your apps and tabs download. While something is on its way, its progress is in the bar at the top. **Keep it in the top bar**, at the bottom of the list, puts a button there that stays.
 
 - **While it runs** you see how much is there, how fast it goes and how long it still takes. Pause it, go on, or stop it.
 - **If it breaks off**, choose **Go on** or **Try again**. Some sites give a link that works only once. Then download it from the page again.

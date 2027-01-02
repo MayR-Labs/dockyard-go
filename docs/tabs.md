@@ -8,6 +8,7 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 - `⌘L` goes to an address, or searches for what isn't one. In a tab it goes there in that tab, and with `⌘Enter` in a new one.
 - `⌘W` closes the tab, and the one that it came from is in front again. `⌘⇧T` brings back the last one that was closed. A middle-click closes one too.
 - A tab that nobody looked at for a day closes. Under **⋯ → Settings → Browser** that can be a week, or never. There are at most 30 in a workspace. When there would be more, the oldest closes.
+- **Where a link leads** is shown small at the bottom left of the page while the pointer is on it. Stay on it to see a long one whole. Turn it off under **⋯ → Settings → Browser**.
 - **Keep as app** makes an app of a tab. The cookies of that site come along, so in most cases you stay signed in.
 - **Read later** puts it on your list and closes it.
 

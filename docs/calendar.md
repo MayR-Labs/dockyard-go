@@ -42,7 +42,7 @@ The list at the side says which is which, and hides those that you don't want to
 
 ## Kept the same as in an account
 
-**Connect a calendar** asks for your name there and an app password, which you make in the security settings of the account. Then you choose which of its calendars to show.
+**Connect a calendar** asks for your name there and an app password, which you make in the security settings of the account. Then you choose which of its calendars to show, and what to call them. Each gets a colour of its own, which you can change, and its events have that colour. Calendars from a link have a name and a colour too.
 
 - **When.** Soon after Dockyard starts, every ten minutes, shortly after you change something, and with **Sync now**.
 - **What Dockyard doesn't show stays.** Who is invited, the link of a meeting and attachments are left as they are in the account. Dockyard says how many are invited, but doesn't invite anybody and doesn't answer invitations. If you change or delete an event with guests, your account may tell them.
@@ -57,7 +57,7 @@ The list at the side says which is which, and hides those that you don't want to
 ## Where it is
 
 - `calendar.json` has your events. It isn't encrypted, as your notes aren't.
-- `calendars.json` has the app passwords, and only your account on this computer can read it. On Windows it is encrypted for your account too. It is never in a [backup](backup.md) and never goes along with [sync](sync.md), so connect the account on each computer where you want it to sync.
+- `calendars.json` has the app passwords, and only your account on this computer can read it. On Windows it is encrypted for your account too. It is never in a [backup](backup.md). With [sync](sync.md) the account goes to your other computers, locked before it leaves this one, unless you turn that off under **What is synced**.
 - With sync, your events go to your other computers, locked before they leave this one.
 
 There is room for 10,000 events. Once you have one, a Dockyard from before 0.20 on the same computer doesn't open your data, so that it can't lose any of it.

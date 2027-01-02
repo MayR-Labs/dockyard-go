@@ -2,11 +2,11 @@
 
 Dockyard can use an AI that you choose: Claude, ChatGPT's models, Gemini, Grok, one of the many at OpenRouter or Cloudflare, or a model that runs on your own computer with Ollama or LM Studio. It explains pages, helps you write, and saves you some typing.
 
-**It sees only what you hand it, and gives back only text or a suggestion.** It can't click, send, pay, delete or open a file. Until you set it up, it is off and there are no buttons for it.
+**It sees only what you hand it, and gives back only text or a suggestion.** It can't click, send, pay, delete or open a file. Until you set it up, it is off. The sparkle above each page is there all the same, and leads to where you set it up.
 
 ## Set it up
 
-**⋯ → Settings → You → AI**, or type `ai` in `⌘K`. Choose a provider, paste your key, and choose one of the models that the provider lists. You can keep several providers and switch between them.
+**⋯ → Settings → AI**, the sparkle above a page, or type `ai` in `⌘K`. Choose a provider, follow its steps, paste your key, and choose one of the models that the provider lists. You can keep several providers and switch between them.
 
 | Provider | Where the key is made |
 | --- | --- |
@@ -20,10 +20,25 @@ Dockyard can use an AI that you choose: Claude, ChatGPT's models, Gemini, Grok, 
 
 **ChatGPT Plus or Claude Pro is not a key.** Those are for the apps of the same companies. A key is paid for separately, by how much you use, and most providers want you to add some credit first.
 
+### What is free
+
+The providers that can be used without paying are at the top, under **Free to start**, and their models are marked **free**:
+
+| Provider | Free |
+| --- | --- |
+| Gemini | The models marked free, each up to a limit for the day. Google may use what you send there to improve its products |
+| OpenRouter | The models marked free, up to 50 questions a day |
+| Cloudflare Workers AI | The models marked free, up to an allowance for the day |
+| Ollama, LM Studio | All of them. They run on your computer, and what you ask stays there |
+
+This is how it was in January 2027. Providers change what they give away, so look at their page if it matters.
+
 ## What it does
 
 - **About a page.** Click the sparkle above the page, or right-click the page. A panel beside it summarises, explains or translates, and answers your questions. If you selected some text, only that is sent. Of a very long page only the beginning goes, and the panel says how much was left out.
 - **Writing.** Right-click a text field on any page and choose **Write with AI**: write, shorten, mend, or change the tone. You see the text and can change it. It goes into the field only when you click, and nothing is ever sent from there.
+- **A small mark in the field** does the same with one click. It is there while you write in a field of a page. Under **⋯ → Settings → AI → Mark in the fields of pages** you choose all fields, only large ones, or off, and its menu turns it off for one site. Nothing is read or sent until you choose something in it.
+- **A question in `⌘K`.** Type `ask` and your question, and the answer comes [right there](palette.md).
 - **Plain words in `⌘K`.** Type what you want, such as `ada wants a call on friday at 3`, and choose **Ask AI what to do**. It fills in one command from a short list, shows it, and waits for Enter. Nothing on that list deletes, sends or pays.
 - **Tasks from a note.** **Find the tasks in it**, under a note, makes a list. Tick what you want on your list of tasks.
 - **Receipts.** When you add spending in [Personal finance](money.md) or an expense in [Business](business.md), a photo of a receipt fills in the form. Your computer reads the photo, and only its words go to the AI. If they can't be read well, you can choose to send the photo itself. Nothing is saved until you save it.

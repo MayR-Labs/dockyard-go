@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.20.0] - 2027-01-01
+## [0.20.0] - 2027-01-02
 
 ### Added
 
@@ -26,10 +26,23 @@ All notable changes to this project are documented here. The format follows
 - **Your cloud.** Connect a storage of your own, at Cloudflare R2, Amazon S3 or any other that speaks S3, and keep files in it. They are locked before they leave your computer, and all your computers have them. Attach them to tasks, notes, invoices and expenses. A bin keeps what you delete for 30 days. It needs [sync](docs/sync.md). [Your cloud](docs/cloud.md).
 - **Send a file as a link** that works for an hour, a day or a week. After a screenshot, a recording, a download or a PDF, **Copy a link** does it in one click.
 - **Publish a document** of the Markdown editor as a web page, in a bucket of your own, and take it down again.
+- **`⌘K` does things by itself.** It sets alarms, works out sums, changes units and money, tells the time elsewhere, writes notes and events, and asks your AI, with the answer right there. Examples show what you can type. [The ⌘K bar](docs/palette.md).
+- **What is synced** is a page of the settings: what goes to your other computers, what never leaves this one, and a switch for each thing that you can choose. [Sync](docs/sync.md#what-goes-along).
+- **Accounts sync too**: the calendars and contacts that you connected, the address for your email and the keys of your AI, all locked with your password. Connect them once.
+- **Which AI models are free** is marked, those that cost nothing are at the top, and each provider has its steps. A small mark in the text fields of pages writes, mends and shortens. It can be for large fields only, or off. [AI](docs/ai.md#what-is-free).
+- **Calendars have a name and a colour** of their own, also those from a link.
+- **Where a link leads** is shown small at the bottom left of a page. You can turn it off under **Settings → Browser**.
+- **Downloads can stay in the top bar**, with a new icon.
+- **From data on a page to the Data editor** with one click.
 - **An installer for Windows**, `Dockyard-Setup.exe`, with no terminal and no administrator. It adds the `dockyard` command too, and uninstalls from the Windows settings. [Installation](README.md#-installation).
 
 ### Changed
 
+- **The world clock is new.** Each place has the sky of its own hour.
+- **Adding an app is new too**, with the name already filled in.
+- **The first start offers tools in groups**, and only the few that everybody needs are ticked.
+- **Small windows open at once.** They could take up to three seconds.
+- **Recovery keys say what they open**, on the screen and in the name of their file. If sync and passwords share one, Dockyard says that the older key has stopped working.
 - **The settings are a small window that floats** over your apps, so you see what you change. Move it by its top, pull its corner, and turn off its pin to have it close when you go on elsewhere. [Small windows](docs/tools.md#small-windows-that-stay).
 - **Sync and backup are two pages of the settings**: **Your cloud** and **Backup and sharing**.
 - **`⌘,` (`Ctrl+,`) opens the settings.** The theme, which had that key, is now on `⌥⌘,` (`Alt+,`).

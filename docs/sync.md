@@ -25,13 +25,16 @@ One database holds one Dockyard. It makes three tables whose names begin with `d
 
 ## What goes along
 
+**⋯ → Settings → What is synced** lists all of it, with how much there is, and there you choose. Tasks, notes, documents, the calendar, contacts, connected accounts, your business, your money, passwords, email, the AI and signatures can each stay on a computer. Each computer chooses for itself. What you turn off stays there as it is, and in the database for your others. Turn it on again, and both are put together. Profiles, workspaces and apps always go along, because everything else has its place in them.
+
 | Goes along | Stays on each computer |
 | :-- | :-- |
 | Profiles, identities, workspaces and apps, with names, pictures, icons, colours, settings and [your own CSS](tools.md#your-own-css-for-an-app) | Your logins. You sign in once on each computer |
 | Tasks with their [reminders](clock.md#reminders), aims, notes, and Markdown documents with their pictures | What is open or asleep, and the size of the windows |
 | The list of your [files](cloud.md), and the keys of your storage | The files that you keep on a computer, and what is on its way |
 | Themes, and the layout, unless a computer has its own | Your own photos behind Home, and results of games |
-| Your name, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Alarms, the timer, downloads and their folder, zoom, permissions of sites, backups, and [what happens without a window](background.md) |
+| The accounts that your calendar and contacts are connected with, the address that your [email](email.md) goes out from, and the providers and keys of your [AI](ai.md) | [Whiteboards](tools.md), [recordings](recorder.md) that you haven't saved, and the requests of the [API client](api.md) |
+| Your name, the places of the world clock, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Alarms, the timer, downloads and their folder, zoom, permissions of sites, backups, and [what happens without a window](background.md) |
 
 Each computer has a full copy, so everything works without the internet, and what you did meanwhile goes along later. If two computers changed the same thing, the last change counts, for each detail by itself. If both wrote in the same note, you get both, and nothing that you wrote is lost.
 
@@ -86,13 +89,13 @@ Whoever runs the database can't read your things. They can see: your hint, how m
 
 ## Passwords
 
-If you keep [passwords](passwords.md) in Dockyard, they go along, locked twice: with a key of their own, and then as every other record. They have the same password and the same recovery key as the sync, so there is one to remember. A computer that is connected, but where they aren't unlocked, carries them without being able to read them.
+If you keep [passwords](passwords.md) in Dockyard, they go along, locked twice: with a key of their own, and then as every other record. They have the same password and the same recovery key as the sync, so there is one to remember. If you turn on the second of the two later, you get a new recovery key that opens both, and the key from before stops working. Its file is named after what it opens. A computer that is connected, but where they aren't unlocked, carries them without being able to read them.
 
 A Dockyard before 0.4 carries them too and doesn't show them. If you use **I lost a computer** on such an old one, the passwords don't get their new key there. A newer Dockyard notices, and asks you to lock them again.
 
 ## Signatures, your business, your money and your contacts
 
-The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses, all of your [personal finance](money.md), your [contacts](contacts.md), and your [calendar](calendar.md). The passwords of accounts that contacts and calendars are synced with stay on each computer, and so do the requests of the [API client](api.md). A Dockyard from before these tools carries them and doesn't show them.
+The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses, all of your [personal finance](money.md), your [contacts](contacts.md), and your [calendar](calendar.md). The accounts that contacts and calendars are connected with go along too, with their app passwords, so you connect each only once. The requests of the [API client](api.md) stay on each computer. A Dockyard from before these tools carries them and doesn't show them.
 
 A backup is still a good idea: what you delete on one computer is deleted on all of them.
 

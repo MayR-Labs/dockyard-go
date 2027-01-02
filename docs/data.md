@@ -4,7 +4,7 @@
 
 Choose a file, drop it there, paste with `⌘V`, or begin a new one. A file that you downloaded has **Look at it** in its message, and **Open it in the Data editor** in the developer kit takes along the JSON that you have there. Nothing leaves your computer.
 
-A page that is only data is still shown so that you can read it, as before. There it can't be changed. Save it, and open the file.
+A page that is only data is still shown so that you can read it, as before. **Data editor**, above it, opens it here as a copy that you can change. The page stays as it is.
 
 ## As a tree, a table or text
 

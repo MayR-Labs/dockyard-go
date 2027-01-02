@@ -55,7 +55,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
 - **🪟 Split view** shows up to four apps beside each other, and each workspace remembers its own.
 - **👀 Peek.** Hold Shift and click a link to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [docs/tabs.md](docs/tabs.md#peek).
-- **⌨️ ⌘K** goes to any app or workspace, runs the common commands, and finds what you wrote: notes, tasks, documents and more.
+- **⌨️ ⌘K** goes to any app or workspace, finds what you wrote, and does things itself: type `alarm 7:30 on weekdays`, `15% of 240`, `100 usd in eur`, `time in Tokyo`, or a question for your AI. It shows you what to try. [docs/palette.md](docs/palette.md).
 - **🌐 Browser tabs** for all that isn't an app. A link opens under your apps, with the login of the app that it belongs to, and closes by itself when nobody looks at it for a day. `⌘L` goes to an address or searches. [docs/tabs.md](docs/tabs.md).
 - **🔗 Your default browser**, if you like. A link from your mail or a chat opens in the profile and with the login that you choose, and Dockyard remembers it for each site. [docs/browser.md](docs/browser.md).
 - **⬇️ Downloads** in one list: pause, go on, try again, search, and a folder of your choice. [docs/downloads.md](docs/downloads.md).
@@ -79,6 +79,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **📺 Picture in picture**: the video of a page in a small window on top, while you work in another app.
 - **🖌️ Your own CSS** for any app, which changes while you type. [How it works](docs/tools.md#your-own-css-for-an-app).
 - **🧰 Developer mode**: the inspector, phone and tablet sizes, light and dark, slow connections, how people see it who don't see all colours, outlines, and clearing what one site keeps. [What it has](docs/tools.md#developer-mode).
+- **☑️ You choose what is synced**: one page lists what goes to your other computers, and what never leaves this one. [docs/sync.md](docs/sync.md#what-goes-along).
 - **📤 Share a workspace** as a small file, without your logins.
 - **🔄 Sync, in a database that is yours.** Have your workspaces, apps, tasks and notes on all your computers. They live in a PostgreSQL, MySQL or MongoDB database that you own, and are locked with your password before they leave your computer. Dockyard shows you how to get one in a few minutes, at no cost. [How it works](docs/sync.md).
 - **📄 PDFs**: write on them in five typefaces and any colour, draw, highlight, add shapes, pictures and your signature, also from a photo of it without the paper, and kept for the next time, on all your computers, [behind a password](docs/signatures.md), and arrange their pages. Dockyard saves a copy.
@@ -95,7 +96,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🌍 A converter** for units, currencies and time zones, with the hours of all your places side by side.
 - **💼 Your business**: invoices, quotes and receipts with your logo, customers, stock, part payments and expenses, and who owes you what. For as many businesses as you have. [docs/business.md](docs/business.md).
 - **👛 Personal finance**: what you have and owe, what you spend it on, which payments are due next, budgets, and what you save for. Written down by you, without your bank. [docs/money.md](docs/money.md).
-- **✨ AI with your own key**: Claude, OpenAI, Gemini and others, or a model on your own computer. It explains a page, helps you write, and turns notes into tasks. It sees only what you hand it, and is off until you set it up. [docs/ai.md](docs/ai.md).
+- **✨ AI with your own key**: Claude, OpenAI, Gemini and others, or a model on your own computer. It explains a page, helps you write, and turns notes into tasks. Some models are free, and marked so. It sees only what you hand it, and is off until you set it up. [docs/ai.md](docs/ai.md).
 - **☁️ Your cloud.** Keep files in a storage that is yours, such as Cloudflare R2 or Amazon S3, locked before they leave your computer. Attach them to tasks, notes and invoices, send a link that ends by itself, and publish a document as a web page. [Your cloud](docs/cloud.md).
 - **🎥 A recorder**: a page, a window or the whole screen as a film, with your camera and voice, or only your voice. Cut it and save it as an MP4. [The recorder](docs/recorder.md).
 - **✉️ Email from your own address**: send an invoice, a PDF or a picture through your Gmail, your domain or Resend. You see it before it goes. [docs/email.md](docs/email.md).
