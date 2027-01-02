@@ -180,7 +180,9 @@ export const add = async (url, label, login) => {
   await ui.type(url);
   await until(async () => (await text()).includes('Any web address') || ui.run(`Boolean([...document.querySelectorAll('.found button')][0])`), 'the address');
   await ui.key('Enter', 'Enter', 13);
-  await until(() => ui.run(`document.activeElement?.id === 'acct'`), 'the question about the login');
+  await until(() => ui.run(`document.activeElement?.id === 'app-name'`), 'the question about the name');
+  if (!await ui.run(`Boolean(document.querySelector('#acct'))`)) await click('Add a line under the name');
+  await until(() => ui.run(`(document.querySelector('#acct')?.focus(), document.activeElement?.id === 'acct')`), 'the line under it');
   await ui.type(label);
   if (login) await click(login);
   await wait(50);
