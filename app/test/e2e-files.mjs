@@ -35,18 +35,36 @@ await page.ready();
 const tab = async (where) => { await page.run(`(() => { const a = document.createElement('a'); a.href = ${JSON.stringify(url + where)}; a.target = '_blank'; a.textContent = 'x'; document.body.append(a); a.click(); a.remove(); })()`); return Line.to((t) => t.url === url + where); };
 const has = (name) => ui.run(`[...document.querySelectorAll('.pane .bar button')].some((x) => x.textContent === ${JSON.stringify(name)})`);
 
+/** Presses a button of the viewer, which is out of the reach of the page's scripts */
+const inViewer = async (f, name) => {
+  const l = await Line.to((t) => t.url === `${url}${f}`);
+  const find = (n) => (n.nodeName.toLowerCase() === 'button' && n.children?.[0]?.nodeValue === name ? n : [...(n.children ?? []), ...(n.shadowRoots ?? [])].map(find).find(Boolean));
+  const box = (await l.send('DOM.getBoxModel', { nodeId: find((await l.send('DOM.getDocument', { depth: -1, pierce: true })).result.root).nodeId })).result.model.content;
+  const [x, y] = [(box[0] + box[4]) / 2, (box[1] + box[5]) / 2];
+  await l.mouse('mousePressed', x, y); await l.mouse('mouseReleased', x, y);
+};
 for (const f of ['/a.json', '/a.csv', '/a.md']) await step(`${f} is shown for reading in a new tab of the same site too`, async () => {
   const l = await tab(f);
   await until(() => l.run(`document.title.startsWith(${JSON.stringify(f.slice(1))}) && !document.querySelector('pre')`), 'the viewer');
   await l.shot(`files${f.replace('/', '-')}`);
+  if (f === '/a.md') return;
+  // And from there to the Data editor, as a copy
+  await inViewer(f, 'Data editor');
+  await until(() => ui.run(`[...document.querySelectorAll('.pane .bar *')].some((x) => x.textContent === ${JSON.stringify(f.slice(1))})`), 'its tab in the editor');
+  const word = /[A-Za-z]{3,}/.exec(files[f][1])[0];
+  await until(async () => {
+    const all = (n) => (n.nodeValue ?? '') + [...(n.children ?? []), ...(n.shadowRoots ?? [])].map(all).join(' ');
+    for (const t of (await targets()).filter(at('dockyard-pdf://app/data.html'))) {
+      const room = await Line.to((x) => x.id === t.id);
+      if (!all((await room.send('DOM.getDocument', { depth: -1, pierce: true })).result.root).includes(word)) continue;
+      await room.shot(`files-room${f.replace('/', '-')}`);
+      return true;
+    }
+    return false;
+  }, `“${word}” in the editor`);
 });
 await step('Markdown goes to the editor, as a copy', async () => {
-  const l = await Line.to((t) => t.url === `${url}/a.md`);
-  const { result } = await l.send('DOM.getDocument', { depth: -1, pierce: true });
-  const find = (n) => (n.nodeName.toLowerCase() === 'button' && n.children?.[0]?.nodeValue === 'Edit' ? n : [...(n.children ?? []), ...(n.shadowRoots ?? [])].map(find).find(Boolean));
-  const box = (await l.send('DOM.getBoxModel', { nodeId: find(result.root).nodeId })).result.model.content;
-  const [x, y] = [(box[0] + box[4]) / 2, (box[1] + box[5]) / 2];
-  await l.mouse('mousePressed', x, y); await l.mouse('mouseReleased', x, y);
+  await inViewer('/a.md', 'Edit');
   await until(async () => state().docs.some((d) => d.title === 'a' && d.text === files['/a.md'][1]), 'the copy');
   await until(async () => (await targets()).some(at('dockyard-pdf://app/docs.html')), 'the editor');
 });

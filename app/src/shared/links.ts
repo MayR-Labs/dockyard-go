@@ -70,3 +70,14 @@ export function browserInEntry(text: string): string | null {
   if (!get('MimeType').split(';').includes('x-scheme-handler/https') || /^true$/i.test(get('NoDisplay')) || /^true$/i.test(get('Hidden'))) return null;
   return get('Name') || null;
 }
+
+/** An address as one reads it, with the site apart. Letters that only look like others stay as the computer writes them */
+export function leadsTo(url: string): { before: string; host: string; after: string } | null {
+  const u = URL.parse(url);
+  if (!u) return null;
+  if (!/^https?:$/.test(u.protocol)) return { before: '', host: '', after: url.slice(0, 300) };
+  let after = url.slice(url.indexOf(u.host) + u.host.length);
+  // Only what is whole and can be seen. A hidden letter could turn the line around
+  try { const t = decodeURI(after); if (!/[\p{C}\p{Z}\u200b-\u200f\u2028-\u202e\u2066-\u2069]/u.test(t)) after = t; } catch { /* it stays as it is */ }
+  return { before: u.protocol === 'http:' ? 'http://' : '', host: u.host, after: after === '/' ? '' : after.slice(0, 600) };
+}

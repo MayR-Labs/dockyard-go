@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { leftText, sizeText } from '../shared/loads.ts';
 import type { LoadView, View } from '../shared/view.ts';
+import { type Pin } from '../shared/model.ts';
 import { act, ago, Icon, Panel } from './parts.tsx';
 import { Ring } from './timer.tsx';
 
@@ -38,6 +39,8 @@ function Line({ x, go }: { x: LoadView; go: (how: string) => void }) {
 export function DownloadsPanel({ v, close, settings }: { v: View; close: () => void; settings: () => void }) {
   const [all, setAll] = useState<LoadView[] | null>(null);
   const [q, setQ] = useState('');
+  const pins: Pin[] = v.profile.look.pins;
+  const pinned = pins.includes('downloads');
   const load = () => act('loads').then((x) => setAll(x as LoadView[]));
   useEffect(() => void load(), [v.loads.turn]);
   const words = plain(q).split(/\s+/).filter(Boolean);
@@ -50,7 +53,7 @@ export function DownloadsPanel({ v, close, settings }: { v: View; close: () => v
       {all && !all.length && <p class="lead" style={{ margin: '12px 0' }}>What your apps download shows here. The list stays on this computer, and nothing from a private tab is in it.</p>}
       {all && all.length > 0 && !some.length && <p class="lead" style={{ margin: '12px 0' }}>Nothing is called that.</p>}
       <ul class="dl-list">{some.map((x) => <Line key={x.id} x={x} go={go(x)} />)}</ul>
-      <button class="link" onClick={settings}>Where they go</button>
+      <div class="dl-foot"><button class="link" onClick={settings}>Where they go</button>{!v.off.includes('downloads' as never) && <button class="link" aria-pressed={pinned} onClick={() => void act('look', { pins: pinned ? pins.filter((p) => p !== 'downloads') : [...pins, 'downloads'] })}>{pinned ? 'Take it out of the top bar' : 'Keep it in the top bar'}</button>}</div>
     </Panel>
   );
 }

@@ -51,7 +51,7 @@ test('tabs, locks and settings of them survive being read again', () => {
   const s = firstState();
   const w = s.profiles[0]!.workspaces[0]!.id;
   s.tabs = { [w]: [{ id: 'tabone1', url: 'https://a.example/', name: 'A', login: 'login001', at: 5 }] };
-  s.browse = { links: 'browser', engine: 'ecosia', days: 7, history: false, swipe: false, pull: { look: 'band', ink: 'theme', size: 'large' }, where: 'town', town: { name: 'Jos, Nigeria', lat: 9.92, lon: 8.89 } };
+  s.browse = { links: 'browser', engine: 'ecosia', days: 7, history: false, swipe: false, hover: false, pull: { look: 'band', ink: 'theme', size: 'large' }, where: 'town', town: { name: 'Jos, Nigeria', lat: 9.92, lon: 8.89 } };
   s.locks = { [s.profiles[0]!.id]: { salt: 'a'.repeat(32), hash: 'b'.repeat(64), recovery: 'c'.repeat(64), pin: false, minutes: 0, wrong: 0, until: 0 } };
   const again = readState(JSON.parse(JSON.stringify(s)))!;
   assert.deepEqual([again.tabs, again.browse, again.locks], [s.tabs, s.browse, s.locks]);

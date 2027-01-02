@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
+import { BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, nativeTheme, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
 import { cssOf, type SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
@@ -101,6 +101,7 @@ export class Page {
     wc.on('media-started-playing', () => { this.#plays = true; this.#look(); });
     wc.on('media-paused', () => { this.#plays = false; this.#look(); });
     wc.on('focus', () => to.focused(this.id));
+    wc.on('update-target-url', (_, url) => { if (to.state.browse.hover || !url) wc.mainFrame.send('page:leads', url.slice(0, 3000), nativeTheme.shouldUseDarkColors); });
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
     wc.on('context-menu', (_, p) => void contextMenu(to, wc, p));
     guard(to, wc, () => this.#saved?.url ?? saved.url);

@@ -77,9 +77,10 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <path d="M18 21h22M18 29h15M18 37h10" stroke="#a65f00" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" /><Pen x={33} y={44} k={1.05} />
   </>,
   downloads: <>
-    <G id="d1" a="#8ef0c8" b="#0c8a63" /><G id="d2" a="#fff" b="#d9f5e9" up /><Ground y={58} r={21} />
-    <path d="M8 38h9l4 6h22l4-6h9v10a8 8 0 0 1-8 8H16a8 8 0 0 1-8-8Z" fill={on('d1')} /><Shine d="M10 39.200h6.500M47.500 39.200H54" />
-    <path d="M27 9a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v13h6.500c2.700 0 4 3.200 2.100 5.100L34.100 38.600a3 3 0 0 1-4.200 0L18.400 27.100c-1.900-1.900-.6-5.100 2.100-5.100H27Z" fill={on('d2')} stroke="#0c8a63" stroke-width="2" stroke-linejoin="round" />
+    <G id="d1" a="#7af0cf" b="#067a63" /><G id="d2" a="#ffffff" b="#c9f3e4" up /><G id="d3" a="#0a5f50" b="#064338" up /><Ground y={59} r={22} />
+    <rect x="6" y="5" width="52" height="52" rx="15" fill={on('d1')} /><path d="M6.700 20A15 15 0 0 1 21 5.700h22A15 15 0 0 1 57.300 20c-9 6.500-41.600 6.500-50.600 0Z" fill="#fff" fill-opacity=".2" />
+    <path d="M14 37.500h9.200c1.400 0 2.300.8 2.800 2 .9 2.300 3.200 3.500 6 3.500s5.100-1.200 6-3.500c.5-1.200 1.400-2 2.800-2H50v4.800a8.700 8.700 0 0 1-8.700 8.700H22.700a8.700 8.700 0 0 1-8.700-8.700Z" fill={on('d3')} /><Shine d="M14.800 38.300h8.200M41 38.300h8.200" o={0.5} />
+    <path d="M28.700 12.500h6.600a1.700 1.700 0 0 1 1.700 1.700v9.300h4.300c1.900 0 2.800 2.200 1.500 3.600l-9.300 9.700a2.100 2.100 0 0 1-3 0l-9.300-9.700c-1.300-1.400-.4-3.600 1.500-3.600H27v-9.300a1.700 1.700 0 0 1 1.700-1.700Z" fill={on('d2')} /><Shine d="M29 14.600h6" o={0.9} />
   </>,
   clock: <>
     <G id="q1" a="#8fd3ff" b="#1f5fd0" /><G id="q2" a="#fff" b="#dfeafb" up /><G id="q3" a="#ffb648" b="#ef7d0e" /><Ground y={58} r={19} />

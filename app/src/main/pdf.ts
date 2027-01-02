@@ -387,7 +387,7 @@ export class Rooms {
     ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'calendar', 'api', 'files'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
     ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills', 'words', 'contacts', 'api'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
     // What was tried in the developer kit goes on in the Data editor
-    ipcMain.handle('room:data', (e, text: unknown) => { of(e, 'devkit'); if (typeof text === 'string' && text.length < BIGGEST && !state().off.includes('json')) this.open('data', { data: { name: 'Data.json', data: new Uint8Array(Buffer.from(text)) } }); });
+    ipcMain.handle('room:data', (e, text: unknown) => { of(e, 'devkit'); if (typeof text === 'string' && text.length < BIGGEST && !state().off.includes('json')) this.data('Data.json', text); });
     /** Out of sight, and still open */
     ipcMain.handle('room:canLink', (e) => { of(e); return to.sync.storage() !== null; });
     ipcMain.handle('room:link', async (e) => { const { saved } = of(e); try { if (saved) await to.files.share({ path: saved }, 'week'); return null; } catch (x) { return x instanceof Error ? x.message : 'That didn’t work.'; } });
@@ -413,6 +413,11 @@ export class Rooms {
 
   #listed: (docs: Doc[]) => Doc[] = (docs) => docs;
   /** A new document, from text that came from elsewhere */
+  /** In the Data editor, as if it was a file that was never saved */
+  data(name: string, text: string): void {
+    if (text.length > BIGGEST) throw new Error('It is too long');
+    this.open('data', { data: { name, data: new Uint8Array(Buffer.from(text)) } });
+  }
   write(title: string, text: string): void {
     const { docs } = this.#to.state;
     if (text.length > MOST.text) throw new Error('It is too long');

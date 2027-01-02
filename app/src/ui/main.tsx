@@ -485,7 +485,7 @@ function WeeklyBar({ is, open }: { is: WeeklyView; open: () => void }) {
 
 /** The tools by what they are for. In each group they go from A to Z */
 const KITS: [string, [Art, string, string, KeyId?][]][] = [
-  ['Every day', [['tasks', 'Tasks', 'Tasks', 'tasks'], ['jots', 'Notes', 'Notes', 'jots'], ['later', 'Read later', 'Read later'], ['ai', 'AI', 'AI for the page in front'], ['clock', 'Clock', 'Clock', 'count'], ['tabs', 'Browser', 'Open a page', 'address'], ['calc', 'Calculator', 'Calculator', 'calc'], ['convert', 'Converter', 'Converter'], ['contacts', 'Contacts', 'Contacts'], ['calendar', 'Calendar', 'Calendar'], ['files', 'Files', 'Files'], ['pass', 'Passwords', 'Passwords']]],
+  ['Every day', [['tasks', 'Tasks', 'Tasks', 'tasks'], ['jots', 'Notes', 'Notes', 'jots'], ['later', 'Read later', 'Read later'], ['ai', 'AI', 'AI for the page in front'], ['clock', 'Clock', 'Clock', 'count'], ['tabs', 'Browser', 'Open a page', 'address'], ['downloads', 'Downloads', 'Downloads'], ['calc', 'Calculator', 'Calculator', 'calc'], ['convert', 'Converter', 'Converter'], ['contacts', 'Contacts', 'Contacts'], ['calendar', 'Calendar', 'Calendar'], ['files', 'Files', 'Files'], ['pass', 'Passwords', 'Passwords']]],
   ['Work and files', [['pdf', 'PDF', 'Edit a PDF'], ['shot', 'Screenshot', 'Screenshot', 'shot'], ['record', 'Recorder', 'Recorder'], ['print', 'Print', 'Print', 'print'], ['qr', 'QR code', 'QR code'], ['image', 'Image tools', 'Image tools'], ['words', 'Picture text', 'Text from pictures'], ['bills', 'Business', 'Business'], ['money', 'Finance', 'Personal finance'], ['draw', 'Drawing', 'Drawing board'], ['docs', 'Markdown', 'Markdown editor']]],
   ['For the web', [['fill', 'Fake fill', 'Fake fill the form'], ['json', 'Data editor', 'Data editor'], ['seo', 'SEO audit', 'SEO audit'], ['preview', 'Link preview', 'Link preview'], ['devkit', 'Dev kit', 'Developer kit'], ['api', 'API client', 'API client'], ['ads', 'Ad blocking', 'Ad blocking'], ['source', 'Source', 'View source', 'source']]],
   ['Play', [['typing', 'Typing', 'Typing Test', 'typing'], ['games', 'Games', 'Games', 'games']]],
@@ -510,7 +510,6 @@ function More({ locks, news, stuck, off, run, close, go }: { locks: boolean; new
       {off.length > 0 && <button class="hit rest_" onClick={() => run('bar')}><Icon name="plus" /><span class="grow">More tools<small>{off.filter((t) => t !== 'timer' && t !== 'count').length} are turned off</small></span></button>}
       <div class="ways_">
         {way('home', 'Home', () => go('home'), 'home')}
-        {way('down', 'Downloads', () => run('downloads'))}
         {way('bell', 'Notifications', () => run('notifications'), 'notifications')}
         {locks && way('lock', 'Lock', () => run('lock'), 'lock', 'Lock this profile')}
         {way('tune', 'Settings', () => run('prefs'), undefined, 'Settings of Dockyard')}

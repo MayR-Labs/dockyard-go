@@ -46,6 +46,7 @@ export const SETTINGS = {
   engine: one('browser', 'Search with', 'google duckduckgo bing engine', 'tabs'),
   history: one('browser', 'Remember the pages of tabs', 'history suggestions private privacy', 'tabs'),
   searches: one('browser', 'Forget pages and searches', 'clear history cookies google delete privacy', 'tabs'),
+  hover: one('browser', 'Show where a link leads', 'address url href status bar corner hover mouse bottom left'),
   swipe: one('browser', 'Swipe to go back and forward', 'trackpad gesture fingers slime droplet wave ring'),
   default: one('browser', 'Default browser', 'links other apps mail open system', 'tabs'),
   safe: one('browser', 'Warn about dangerous sites', 'phishing security safety malware scam', 'tabs'),

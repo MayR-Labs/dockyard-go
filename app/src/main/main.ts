@@ -148,10 +148,13 @@ function start(): void {
   });
   ipcMain.on('page:viewing', page((p) => { p.viewing = true; }));
   ipcMain.on('page:shows', page((p, type: unknown) => { p.shows = showsOf(String(type)); dockyard.changed(); }));
-  // Markdown of a page, in the editor: a copy, which is one's own from then on
-  ipcMain.on('page:write', page((p, name: unknown, text: unknown) => {
-    if (!p.viewing || dockyard.state.off.includes('docs') || typeof text !== 'string') return;
-    try { dockyard.rooms.write(String(name), text); } catch (e) { dockyard.toast(p.contents, { text: 'It couldn’t be opened in the editor', detail: e instanceof Error ? e.message : '' }); }
+  // What a page shows, in the Markdown editor or the Data editor: a copy, which is one's own from then on
+  ipcMain.on('page:write', page((p, raw: unknown, kind: unknown, text: unknown) => {
+    if (!p.viewing || typeof text !== 'string' || typeof kind !== 'string' || !Object.hasOwn(FORMATS, kind)) return;
+    const name = cleanName(String(raw).replace(/\.\w+$/, ''), 'Data', 100);
+    try {
+      if (kind !== 'md') { if (!dockyard.state.off.includes('json')) dockyard.rooms.data(`${name}.${kind}`, text); } else if (!dockyard.state.off.includes('docs')) dockyard.rooms.write(name, text);
+    } catch (e) { dockyard.toast(p.contents, { text: 'It couldn’t be opened in the editor', detail: e instanceof Error ? e.message : '' }); }
   }));
   ipcMain.on('page:copy', page((p, text: string) => { if (p.viewing && typeof text === 'string') clipboard.writeText(text); }));
   ipcMain.on('page:keep', page((p, name: string, kind: string, text: string) => {

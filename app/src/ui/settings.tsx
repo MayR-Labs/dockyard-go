@@ -127,6 +127,7 @@ function BrowserPage({ v, run }: Ways) {
         <Flip id="askWhere" text="What your apps download. Files that Dockyard makes itself go to the folder above." on={v.folder.ask} set={(on) => void act('askWhere', on)} />
       </Group>
       <Group name="Back and forward">
+        <Flip id="hover" text="Small, in the corner of the page, while the pointer is on the link." on={b.hover} set={(hover) => set({ hover })} />
         <Flip id="swipe" text="With two fingers on a trackpad. The page turns when you let go, unless it has something to scroll there." on={b.swipe} set={(swipe) => set({ swipe })} />
         {b.swipe && <Door id="swipe" name="How the swipe looks" text="Slime, droplet, wave, rubber band or ring, and its colour" go={() => run('swipe')} />}
       </Group>

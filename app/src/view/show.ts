@@ -133,7 +133,7 @@ export function show(host_: Host, format: Format, raw: string, is: Shown): Scree
     views, ...(!work && (bad || !is.roots) ? [] : [...(work ? [glyph('M4 6.500l5 5 5-5M4 2.500h10', 'Open all', () => all(true), 'treeonly'), glyph('M4 11l5-5 5 5M4 15h10', 'Close all', () => all(false), 'treeonly')] : [button('Open all', 'Open everything', () => all(true)), button('Close all', 'Close everything', () => all(false))])]),
     ...(work ? work.menus() : [button('Copy', is.roots && !own ? 'Copy all of it, in neat lines' : 'Copy all of it as it came', () => copy(neat(), format === 'md' ? 'The Markdown' : `The ${name}`)),
     ...(bad || !(sheet_ || own) ? [] : [button('Copy as JSON', 'For a program', () => copy(roots().map((n) => write(n)).join('\n'), 'The JSON'))]),
-    ...(host_.edit && format === 'md' ? [button('Edit', 'In the Markdown editor, as a copy', host_.edit)] : []),
+    ...(host_.edit ? [format === 'md' ? button('Edit', 'In the Markdown editor, as a copy', host_.edit) : button('Data editor', 'Open it in the Data editor, as a copy', host_.edit)] : []),
     ...(host_.keep ? [button('Save', 'Save it in your Downloads', () => host_.keep!(format, raw))] : [])]), ...(host_.open ? [button('Open…', 'Another file', host_.open)] : []));
   const box = h('div', { class: `viewer ${told.dark ? 'dark' : ''}` }, header, body, ...(work ? [h('div', { class: 'write' }, h('slot', { name: 'text' }))] : []), foot);
   for (const [k, v] of Object.entries(told.colors)) box.style.setProperty(`--${k}`, v);

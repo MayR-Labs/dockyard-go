@@ -30,6 +30,8 @@ export interface Browse {
   history: boolean;
   /** Two fingers to the side go back and forward */
   swipe: boolean;
+  /** Where a link leads is shown in the corner while the pointer is on it */
+  hover: boolean;
   /** What comes out of the edge then */
   pull: Pull;
   /** What a site is told that may know where somebody is: where this computer is, or a town */
@@ -37,7 +39,7 @@ export interface Browse {
   /** The town for that. Null: the one of the weather */
   town: Place | null;
 }
-export const USUAL_BROWSE: Browse = { links: 'here', engine: 'google', days: 1, history: true, swipe: true, pull: USUAL_PULL, where: 'here', town: null };
+export const USUAL_BROWSE: Browse = { links: 'here', engine: 'google', days: 1, history: true, swipe: true, hover: true, pull: USUAL_PULL, where: 'here', town: null };
 export const DAYS = [1, 7, 0] as const;
 /** In one workspace. More are too many to find anything in */
 export const MOST_TABS = 30;
@@ -45,7 +47,7 @@ const LONGEST = 4000;
 
 export function readBrowse(raw: unknown, was: Browse): Browse {
   const b = rec(raw);
-  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: oneOf(b.engine, Object.keys(ENGINES) as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history), swipe: bool(b.swipe, was.swipe), pull: readPull(b.pull, was.pull), where: oneOf(b.where, ['here', 'town'], was.where), town: 'town' in b ? readPlace(b.town) : was.town };
+  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: oneOf(b.engine, Object.keys(ENGINES) as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history), swipe: bool(b.swipe, was.swipe), hover: bool(b.hover, was.hover), pull: readPull(b.pull, was.pull), where: oneOf(b.where, ['here', 'town'], was.where), town: 'town' in b ? readPlace(b.town) : was.town };
 }
 
 export const isPage = (url: unknown): url is string => typeof url === 'string' && url.length <= LONGEST && /^https?:\/\/[^/]/i.test(url);

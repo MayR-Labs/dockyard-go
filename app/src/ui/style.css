@@ -1580,3 +1580,4 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 .hits .say_ { grid-column: span 1; min-height: 54px; } .hit.answer_ .grow { display: flex; flex-direction: column-reverse; font: 800 25px/1.25 'Nunito', system-ui, sans-serif !important; font-variant-numeric: tabular-nums; } .hit.answer_ small { font: 500 13.5px/1.4 'Hanken Grotesk', system-ui, sans-serif; } .hit.answer_ { min-height: 68px; }
 @media (max-width: 560px) { .hits .say_ { grid-column: 1 / -1; } }
 .ai-say .ai-said { max-height: min(460px, calc(100vh - 260px)); overflow: auto; } .ai-say .q_ { font-weight: 700; margin-top: 12px; } .ai-say .ai-ask { display: flex; gap: 8px; align-items: center; margin-top: 14px; } .ai-say .ai-ask .field { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; font-size: 15px; }
+.dl-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }

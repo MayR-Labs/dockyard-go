@@ -39,6 +39,12 @@ await step('a file goes to the folder that was chosen, and is on the list', asyn
   await until(async () => /5 bytes[\s\S]*127\.0\.0\.1[\s\S]*Open[\s\S]*Edit[\s\S]*Show/.test(await row('report.pdf')), 'its line');
   const [x] = list();
   assert.deepEqual([x.state, x.file, x.size], ['done', path.join(dir, 'report.pdf'), 5]);
+  // It can stay in the bar at the top
+  await click('Keep it in the top bar');
+  await until(() => ui.run(`Boolean(document.querySelector('.pins [aria-label^="Downloads"]'))`), 'its button');
+  await ui.shot('loads-pinned');
+  await click('Take it out of the top bar');
+  await until(() => ui.run(`!document.querySelector('.pins [aria-label^="Downloads"]')`), 'the end of its button');
 });
 await step('one that runs shows how far it is, pauses, goes on, and arrives', async () => {
   await get('slow.bin');
