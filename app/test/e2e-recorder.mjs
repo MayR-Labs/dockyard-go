@@ -40,6 +40,9 @@ let crashed;
 const colour = (x, y) => ui.run(`(() => { const c = document.querySelector('.film_ canvas'); return [...c.getContext('2d').getImageData(Math.floor(c.width * ${x}), Math.floor(c.height * ${y}), 1, 1).data].slice(0, 3); })()`);
 const green = (c) => c[1] > 150 && c[0] < 60 && c[2] < 60;
 const time = () => ui.run(`document.querySelector('.time_')?.textContent ?? ''`);
+/** So many seconds or more. A slow computer may never be seen at the one second that is waited for */
+const secs = async () => { const m = /^(\d+):(\d\d)$/.exec(await time()); return m ? m[1] * 60 + Number(m[2]) : -1; };
+const past = async (n) => (await secs()) >= n;
 
 await step('it opens from the window, and asks what to record', async () => {
   await open();
@@ -69,7 +72,7 @@ await step('it counts down, records, waits and goes on', async () => {
   await press('Start recording');
   await until(async () => (await text()).includes('It begins in a moment'), 'the count');
   await ui.shot('recorder-count');
-  await until(async () => (await time()) === '0:02', 'two seconds', 20_000);
+  await until(() => past(2), 'two seconds', 20_000);
   await until(async () => /\.(mp4|webm)$/.test(left()[0]) && fs.statSync(path.join(dir, left()[0])).size > 1000, 'it is in the file while it grows');
   await ui.shot('recorder-bar');
   await press('Pause');
@@ -85,16 +88,17 @@ await step('it counts down, records, waits and goes on', async () => {
   await press('Hide the camera');
   await until(async () => !green(await colour(0.93, 0.15)), 'it is hidden');
   await press('Turn the microphone off');
-  await until(async () => (await time()) === '0:05', 'five seconds', 20_000);
+  await until(() => past(5), 'five seconds', 20_000);
   // As if Dockyard had ended here, without a word
   crashed = left()[0].replace(/^.*\./, '2026-12-31 23.59.58.');
   fs.copyFileSync(path.join(dir, left()[0]), path.join(dir, crashed));
 });
 await step('closing its window only stops it, and what there is can be seen', async () => {
+  const clock = await secs();
   await ui.run('recorder.close()');
   await until(async () => (await text()).includes('Drag the two ends'), 'the film', 30_000);
   const long = await ui.run(`Number(document.querySelector('.track_ input').max)`);
-  assert.ok(long > 3.5 && long < 8, `without the time that it waited: ${long}`);
+  assert.ok(long > 3.5 && long < clock + 3, `without the time that it waited: ${long}`);
   await until(() => ui.run(`(() => { const v = document.querySelector('video'); return v.readyState >= 2 && v.videoWidth > 100 && Number.isFinite(v.duration); })()`), 'the picture of the film');
   await ui.shot('recorder-made');
 });
@@ -119,7 +123,7 @@ await step('only the voice', async () => {
   await ui.shot('recorder-voice');
   await press('None');
   await press('Start recording');
-  await until(async () => (await time()) === '0:02', 'two seconds', 15_000);
+  await until(() => past(2), 'two seconds', 15_000);
   await press('Stop');
   await until(async () => (await text()).includes('Drag the two ends'), 'the sound', 20_000);
   await press('Save');
@@ -133,7 +137,7 @@ await step('a locked profile pauses it, and says so', async () => {
   await click('This page');
   await until(async () => (await colour(0.5, 0.9))[2] > 150, 'the page');
   await press('Start recording');
-  await until(async () => (await time()) === '0:01', 'a second', 15_000);
+  await until(() => past(1), 'a second', 15_000);
   await main.run(`dockyard.act('setLock', '4711', 0, '').then(() => dockyard.act('lock'))`);
   await until(async () => (await text()).includes('The profile was locked'), 'the reason');
   const stood = await time();
@@ -154,7 +158,7 @@ await step('what wasn’t saved is still there the next time, and goes with two 
   await click('This page');
   await until(async () => (await colour(0.5, 0.9))[2] > 150, 'the page');
   await press('Start recording');
-  await until(async () => (await time()) === '0:02', 'two seconds', 15_000);
+  await until(() => past(2), 'two seconds', 15_000);
   await press('Stop');
   await until(async () => (await text()).includes('Drag the two ends'), 'the film', 20_000);
   await ui.run('recorder.close()').catch(() => {});
