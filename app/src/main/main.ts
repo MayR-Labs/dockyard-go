@@ -20,6 +20,12 @@ import { ID, NAME } from './which.ts';
 // Only for tests and for trying things out: a folder of its own
 const home = process.env.DOCKYARD_HOME;
 app.setName(NAME);
+// An error is shown in a box of the system, and all of Dockyard waits for a click on it. In a test nobody clicks, so there it is said
+if (home && process.env.DOCKYARD_TEST_SAYS) {
+  const say = (what: string) => console.error(`DOCKYARD ERROR ${what.replaceAll('\n', ' | ')}`);
+  dialog.showErrorBox = (title, text) => say(`${title}: ${text}`);
+  process.on('uncaughtException', (e) => say(e instanceof Error ? e.stack ?? e.message : String(e)));
+}
 // The first Dockyard kept its own things in a folder called Dockyard, and they stay as they are
 const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', NAME);
 fs.mkdirSync(kept, { recursive: true });

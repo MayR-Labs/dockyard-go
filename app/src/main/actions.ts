@@ -717,7 +717,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const shut = to.locks.other(w.profile);
       if (shut) return { error: `${shut} is locked. Unlock it first, because a backup replaces every profile.` };
       // This window goes too, so it gets its answer first
-      setImmediate(() => void to.restore(b).catch((e: unknown) => dialog.showErrorBox('The backup could not be brought back', e instanceof Error ? e.message : String(e))));
+      setImmediate(() => void to.restore(b).catch((e: unknown) => dialog.showErrorBox('The backup could not be brought back', process.env.DOCKYARD_TEST_SAYS && e instanceof Error ? e.stack ?? e.message : e instanceof Error ? e.message : String(e))));
       return true;
     },
 
