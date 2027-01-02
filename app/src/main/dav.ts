@@ -4,8 +4,14 @@ import { one } from './api.ts';
 
 /** What went wrong, in words for the person */
 export class DavTrouble extends Error { readonly status: number; constructor(text: string, status = 0) { super(text); this.status = status; } }
-export interface Book { url: string; name: string }
-export interface Node { name: string; kids: Node[]; text: string }
+export interface Book { url: string; name: string; /** Of a calendar */ color?: string; /** It can only be looked at */ still?: true; /** It is connected already, with the name and colour that it has here */ known?: true }
+export interface Node { name: string; kids: Node[]; text: string; /** What is in its tag besides its name */ tag?: string }
+export type What = 'contacts' | 'events';
+/** Contacts and events speak the same language, in other words */
+const WORDS = {
+  contacts: { ns: 'carddav', home: 'addressbook-home-set', is: 'addressbook', ask: 'addressbook-multiget', data: 'address-data', type: 'text/vcard', other: /(calendar|html|xml|json)/i, all: 'contacts', speaks: 'CardDAV', one: 'Contacts' },
+  events: { ns: 'caldav', home: 'calendar-home-set', is: 'calendar', ask: 'calendar-multiget', data: 'calendar-data', type: 'text/calendar', other: /(vcard|html|xml|json|vtodo|vjournal)/i, all: 'calendars', speaks: 'CalDAV', one: 'Calendar' },
+} as const;
 
 const SIGNS: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
 const plain = (s: string) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, h, d, n: string) => { const c = h ? parseInt(h, 16) : d ? Number(d) : 0; return c ? (c <= 0x10ffff ? String.fromCodePoint(c) : '') : (SIGNS[n] ?? all); });
@@ -17,7 +23,7 @@ export function readXml(text: string): Node {
     const now = on.at(-1)!;
     if (m[1] !== undefined) now.text += m[1];
     else if (m[2]) { if (on.length > 1) on.pop(); }
-    else if (m[3]) { const n: Node = { name: m[3].replace(/^.*:/, '').toLowerCase(), kids: [], text: '' }; now.kids.push(n); if (!m[5] && on.length < 60) on.push(n); }
+    else if (m[3]) { const n: Node = { name: m[3].replace(/^.*:/, '').toLowerCase(), kids: [], text: '', ...(m[4]?.trim() ? { tag: m[4] } : {}) }; now.kids.push(n); if (!m[5] && on.length < 60) on.push(n); }
     else if (m[6]) now.text += plain(m[6]);
   }
   return top;
@@ -26,15 +32,16 @@ const all = (n: Node, name: string): Node[] => n.kids.flatMap((k) => (k.name ===
 const first = (n: Node | undefined, ...path: string[]): Node | undefined => path.reduce<Node | undefined>((x, p) => (x ? all(x, p)[0] : undefined), n);
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const NS = 'xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"';
-const FIND = `<?xml version="1.0" encoding="utf-8"?><d:propfind ${NS}><d:prop><d:current-user-principal/><c:addressbook-home-set/><d:resourcetype/><d:displayname/><d:current-user-privilege-set/></d:prop></d:propfind>`;
-const LIST = `<?xml version="1.0" encoding="utf-8"?><d:propfind ${NS}><d:prop><d:getetag/><d:resourcetype/><d:getcontenttype/></d:prop></d:propfind>`;
+const ns = (w: What) => `xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:${WORDS[w].ns}"`;
+const find = (w: What) => `<?xml version="1.0" encoding="utf-8"?><d:propfind ${ns(w)}><d:prop><d:current-user-principal/><c:${WORDS[w].home}/><d:resourcetype/><d:displayname/><d:current-user-privilege-set/>${w === 'events' ? '<c:supported-calendar-component-set/><a:calendar-color xmlns:a="http://apple.com/ns/ical/"/>' : ''}</d:prop></d:propfind>`;
+const LIST = `<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:getetag/><d:resourcetype/><d:getcontenttype/></d:prop></d:propfind>`;
 
 /** Talks to one account. Its password only goes to that site, and never over a line that others can read */
 export class Dav {
   readonly #url: string;
   readonly #sign: string;
-  constructor(url: string, user: string, secret: string) { this.#url = url; this.#sign = `Basic ${Buffer.from(`${user}:${secret}`, 'utf8').toString('base64')}`; }
+  readonly #what: What;
+  constructor(what: What, url: string, user: string, secret: string) { this.#what = what; this.#url = url; this.#sign = `Basic ${Buffer.from(`${user}:${secret}`, 'utf8').toString('base64')}`; }
 
   async #ask(method: string, url: string, more: [string, string][] = [], body: string | null = null, fine: readonly number[] = []): Promise<Answer> {
     for (let at = url, hops = 0; ; hops++) {
@@ -43,16 +50,16 @@ export class Dav {
       if (at !== url && u.host !== new URL(this.#url).host && !sameSite(at, this.#url)) throw new DavTrouble('It wanted to send your password to another site, so Dockyard stopped.');
       let stop = () => {};
       const late = setTimeout(() => stop(), 60_000);
-      const a = await one(u, method, [['Authorization', this.#sign], ...(body === null ? [] : [['Content-Type', method === 'PUT' ? 'text/vcard; charset=utf-8' : 'application/xml; charset=utf-8'] as [string, string]]), ...more], body === null ? null : Buffer.from(body, 'utf8'), false, (f) => { stop = f; }).finally(() => clearTimeout(late));
+      const a = await one(u, method, [['Authorization', this.#sign], ...(body === null ? [] : [['Content-Type', method === 'PUT' ? `${WORDS[this.#what].type}; charset=utf-8` : 'application/xml; charset=utf-8'] as [string, string]]), ...more], body === null ? null : Buffer.from(body, 'utf8'), false, (f) => { stop = f; }).finally(() => clearTimeout(late));
       if (typeof a === 'string') throw new DavTrouble(a === 'stopped' ? `${u.host} didn’t answer in time.` : a);
       if (a.error) throw new DavTrouble(`${u.host} didn’t answer whole.`);
       const to = a.headers.find(([n]) => n.toLowerCase() === 'location')?.[1];
       if ([301, 302, 307, 308].includes(a.status) && to && hops < 6) { at = new URL(to, u).href; continue; }
       if ((a.status >= 200 && a.status < 300) || fine.includes(a.status)) return { ...a, chain: [], url: u.href };
       if (a.status === 401) throw new DavTrouble('The name or the password isn’t right. Most want a password that is only for programs, not the one that you sign in with.', 401);
-      if (a.status === 403) throw new DavTrouble(`${u.host} doesn’t let Dockyard in. Contacts may be turned off there.`, 403);
+      if (a.status === 403) throw new DavTrouble(`${u.host} doesn’t let Dockyard in. ${this.#what === 'events' ? 'The calendar may be turned off there, or only to look at.' : 'Contacts may be turned off there.'}`, 403);
       if (a.status === 429 || a.status === 503) throw new DavTrouble(`${u.host} is busy. Dockyard tries again later.`, a.status);
-      throw new DavTrouble(a.status === 404 ? `There are no contacts at ${u.host}${u.pathname}.` : `${u.host} answered with an error, ${a.status}.`, a.status);
+      throw new DavTrouble(a.status === 404 ? `There are no ${WORDS[this.#what].all} at ${u.host}${u.pathname}.` : `${u.host} answered with an error, ${a.status}.`, a.status);
     }
   }
   /** Each thing that it tells of, with only what it found */
@@ -66,42 +73,45 @@ export class Dav {
     });
   }
 
-  /** The lists of contacts that this person has */
+  /** The lists of contacts, or the calendars, that this person has */
   async books(): Promise<Book[]> {
-    const look = async (url: string, depth: '0' | '1') => this.#each(await this.#ask('PROPFIND', url, [['Depth', depth]], FIND));
-    const isBook = (p: Node) => Boolean(first(p, 'resourcetype', 'addressbook'));
+    const say = WORDS[this.#what];
+    const events = this.#what === 'events';
+    const look = async (url: string, depth: '0' | '1') => this.#each(await this.#ask('PROPFIND', url, [['Depth', depth]], find(this.#what)));
+    const isBook = (p: Node) => { const holds = first(p, 'supported-calendar-component-set'); return Boolean(first(p, 'resourcetype', say.is)) && (!events || !holds || !all(holds, 'comp').length || all(holds, 'comp').some((c) => /VEVENT/i.test(c.tag ?? ''))); };
     const writes = (p: Node) => { const may = first(p, 'current-user-privilege-set'); return !may || ['write', 'write-content', 'all', 'bind'].some((x) => all(may, x).length); };
-    const named = (x: { url: string; prop: Node }): Book => ({ url: x.url, name: first(x.prop, 'displayname')?.text.trim() || 'Contacts' });
+    const named = (x: { url: string; prop: Node }): Book => ({ url: x.url, name: first(x.prop, 'displayname')?.text.trim() || say.one, ...(events && !writes(x.prop) ? { still: true as const } : {}), ...(events && /^#[\da-f]{6}/i.test(first(x.prop, 'calendar-color')?.text.trim() ?? '') ? { color: first(x.prop, 'calendar-color')!.text.trim().slice(0, 7) } : {}) });
     let trouble: unknown;
-    for (const start of [this.#url, new URL('/.well-known/carddav', this.#url).href]) {
+    for (const start of [this.#url, new URL(`/.well-known/${say.ns}`, this.#url).href]) {
       try {
         let [me] = await look(start, '0');
         if (!me) continue;
         if (isBook(me.prop)) return [named(me)];
-        let home = first(me.prop, 'addressbook-home-set', 'href')?.text.trim();
+        let home = first(me.prop, say.home, 'href')?.text.trim();
         let from = me.url;
         const who = first(me.prop, 'current-user-principal', 'href')?.text.trim();
-        if (!home && who) { from = new URL(who, me.url).href; [me] = await look(from, '0'); home = me && first(me.prop, 'addressbook-home-set', 'href')?.text.trim(); }
+        if (!home && who) { from = new URL(who, me.url).href; [me] = await look(from, '0'); home = me && first(me.prop, say.home, 'href')?.text.trim(); }
         if (!home) continue;
         const found = (await look(new URL(home, from).href, '1')).filter((x) => isBook(x.prop));
         const mine = found.filter((x) => writes(x.prop));
-        if (found.length) return (mine.length ? mine : found).map(named);
+        if (found.length) return (mine.length && !events ? mine : found).map(named);
       } catch (e) { if (e instanceof DavTrouble && (e.status === 401 || !e.status)) throw e; trouble ??= e; }
     }
-    throw trouble instanceof DavTrouble && trouble.status !== 404 && trouble.status !== 405 ? trouble : new DavTrouble('There are no contacts at that address. Look at its help pages for the address of CardDAV.');
+    throw trouble instanceof DavTrouble && trouble.status !== 404 && trouble.status !== 405 ? trouble : new DavTrouble(`There are no ${say.all} at that address. Look at its help pages for the address of ${say.speaks}.`);
   }
-  /** Each contact with a mark that changes whenever it does */
+  /** Each of them with a mark that changes whenever it does */
   async list(book: string): Promise<Map<string, string>> {
     const a = await this.#ask('PROPFIND', book, [['Depth', '1']], LIST);
     if (!/multistatus/i.test(new TextDecoder().decode(a.body.subarray(0, 2000)))) throw new DavTrouble('Its answer makes no sense to Dockyard.');
-    return new Map(this.#each(a).filter((x) => !same(x.url, book) && !first(x.prop, 'resourcetype', 'collection') && !/(calendar|html|xml|json)/i.test(first(x.prop, 'getcontenttype')?.text ?? '') && first(x.prop, 'getetag')).map((x) => [x.url, first(x.prop, 'getetag')!.text.trim()]));
+    return new Map(this.#each(a).filter((x) => !same(x.url, book) && !first(x.prop, 'resourcetype', 'collection') && !WORDS[this.#what].other.test(first(x.prop, 'getcontenttype')?.text ?? '') && first(x.prop, 'getetag')).map((x) => [x.url, first(x.prop, 'getetag')!.text.trim()]));
   }
   async cards(book: string, urls: readonly string[]): Promise<Map<string, { etag: string; text: string }>> {
     const out = new Map<string, { etag: string; text: string }>();
+    const say = WORDS[this.#what];
     const parts = Array.from({ length: Math.ceil(urls.length / 60) }, (_, i) => urls.slice(i * 60, i * 60 + 60));
     await few(parts, 3, async (some) => {
-      const body = `<?xml version="1.0" encoding="utf-8"?><c:addressbook-multiget ${NS}><d:prop><d:getetag/><c:address-data/></d:prop>${some.map((u) => `<d:href>${esc(new URL(u).pathname)}</d:href>`).join('')}</c:addressbook-multiget>`;
-      for (const x of this.#each(await this.#ask('REPORT', book, [['Depth', '1']], body))) { const text = first(x.prop, 'address-data')?.text; if (text) out.set(x.url, { etag: first(x.prop, 'getetag')?.text.trim() ?? '', text }); }
+      const body = `<?xml version="1.0" encoding="utf-8"?><c:${say.ask} ${ns(this.#what)}><d:prop><d:getetag/><c:${say.data}/></d:prop>${some.map((u) => `<d:href>${esc(new URL(u).pathname)}</d:href>`).join('')}</c:${say.ask}>`;
+      for (const x of this.#each(await this.#ask('REPORT', book, [['Depth', '1']], body))) { const text = first(x.prop, say.data)?.text; if (text) out.set(x.url, { etag: first(x.prop, 'getetag')?.text.trim() ?? '', text }); }
     });
     return out;
   }

@@ -56,11 +56,12 @@ export const Meter = ({ n, of, name, bad = false }: { n: number; of: number; nam
 export const Amount = ({ label, value, set, currency, below = false }: { label: string; value: number; set: (n: number) => void; currency: string; below?: boolean }) => <Field label={`${label}, in ${currency}`}><NumberIn label={label} min={below ? -1e12 : 0} max={1e12} step={10 ** -digitsOf(currency)} value={value} set={set} /></Field>;
 export const WhichPurse = ({ label = 'Account', value, set, m, but }: { label?: string; value: string; set: (id: string) => void; m: Money; /** Not this one */ but?: string }) => <Field label={label}><select class="in_" value={value} onChange={(e) => set(e.currentTarget.value)}><option value="">Choose one</option>{m.purses.filter((p) => (!p.shut || p.id === value) && p.id !== but).map((p) => <option key={p.id} value={p.id}>{named(p)}, {p.currency}</option>)}</select></Field>;
 /** What it is for: one of the usual ones, one that they made before, or a new one */
+/** All the categories that there are, with their own */
+export const kindsOf = (m: Money, is: 'out' | 'in'): string[] => [...new Set([...(is === 'out' ? SPENT : EARNED), ...m.entries.filter((e) => e.is === is).map((e) => e.kind), ...m.plans.filter((p) => p.is === is).map((p) => p.kind), ...(is === 'out' ? m.limits.map((l) => l.kind) : [])])].filter(Boolean);
 export function Category({ value, set, m, is = 'out' }: { value: string; set: (x: string) => void; m: Money; is?: 'out' | 'in' }) {
   const [own, setOwn] = useState(false);
   if (own) return <Field label="Your own category"><input class="in_" autofocus maxLength={40} value={value} onInput={(e) => set(e.currentTarget.value)} /></Field>;
-  const used = [...m.entries.filter((e) => e.is === is).map((e) => e.kind), ...m.plans.filter((p) => p.is === is).map((p) => p.kind), ...(is === 'out' ? m.limits.map((l) => l.kind) : []), value];
-  const all = [...new Set([...(is === 'out' ? SPENT : EARNED), ...used])].filter(Boolean);
+  const all = [...new Set([...kindsOf(m, is), value])].filter(Boolean);
   return <Field label="Category"><select class="in_" value={value} onChange={(e) => { const x = e.currentTarget.value; if (x === '+') { setOwn(true); set(''); } else set(x); }}><option value="">None</option>{all.map((k) => <option key={k} value={k}>{k}</option>)}<option value="+">One of my own…</option></select></Field>;
 }
 export const ARROWS = 'M3 6.500h11M11 3.500l3 3-3 3M15 11.500H4M7 8.500l-3 3 3 3';

@@ -4,6 +4,7 @@ import { bits, fit, inBase, type Word } from '../src/shared/calc/bits.ts';
 import { irr, loan, savings, worth } from '../src/shared/calc/money.ts';
 import { neat, work, Wrong } from '../src/shared/calc/sum.ts';
 import { convert, type Kind, KINDS, readRates, unitsOf } from '../src/shared/calc/units.ts';
+import { worked } from './worked.ts';
 
 const is = (text: string, n: number, degrees = true) => { const r = work(text, { degrees, ans: 7, memory: 3 }); assert.ok(Math.abs(r - n) <= Math.abs(n) * 1e-12, `${text} is ${r}, not ${n}`); };
 test('sums, as people write them', () => {
@@ -64,10 +65,10 @@ test('units', () => {
 });
 test('the edges: large ones at once, and small ones true', () => {
   const ask = { degrees: true, ans: 0, memory: 0 };
-  const t = performance.now();
+  const t = worked();
   assert.throws(() => work('ncr(1000000000000, 100000000000)', ask), Wrong);
   assert.throws(() => work('npr(1000000000000, 100000000000)', ask), Wrong);
-  assert.ok(performance.now() - t < 500);
+  assert.ok(worked() - t < 500);
   assert.equal(work('ncr(1000000000000, 999999999999)', ask), 1e12);
   assert.equal(work('ncr(49, 6)', ask), 13_983_816);
   assert.deepEqual(['round(0.0000001)', 'round(1.005, 2)', 'round(2.5)', 'round(1e21)', 'sin(1800)', 'cos(-720)', 'sin(-30)'].map((x) => work(x, ask) + 0), [0, 1.01, 3, 1e21, 0, 1, -0.5].map((x, i) => (i === 6 ? work('sin(-30)', ask) : x)));

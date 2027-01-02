@@ -45,7 +45,6 @@ const (
 	capabilities = client + `\Capabilities`
 	registered   = `Software\RegisteredApplications`
 	linkClass    = `Software\Classes\` + linkID
-	linkID       = "DockyardURL"
 )
 
 // browser is every value of it. The first is the key, then the name and the value
@@ -162,14 +161,27 @@ func register(at, version string) error {
 // app, this program is only there for the moment, and the one from before stays.
 func remover(k registry.Key) (string, error) {
 	if had, _, err := k.GetStringValue("UninstallString"); err == nil {
-		if exe, ok := strings.CutSuffix(had, `" remove`); ok {
-			if _, err := os.Stat(strings.TrimPrefix(exe, `"`)); err == nil && os.Getenv("DOCKYARD_UPDATING") != "" {
-				return had, nil
-			}
+		exe := strings.Trim(strings.TrimSuffix(had, " remove"), `"`)
+		if _, err := os.Stat(exe); err == nil && os.Getenv("DOCKYARD_UPDATING") != "" {
+			return had, nil
 		}
+	}
+	// The installer brings a window for it
+	if own := OwnUninstaller(); own != "" {
+		return `"` + own + `"`, nil
 	}
 	self, err := os.Executable()
 	return `"` + self + `" remove`, err
+}
+
+// unregisterStartup takes Dockyard off the programs that start with the computer.
+// Electron puts it there under the id of the app, when somebody asks for it
+func unregisterStartup() error {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Microsoft\Windows\CurrentVersion\Run`, registry.SET_VALUE)
+	if err != nil {
+		return gone(err)
+	}
+	return errors.Join(gone(k.DeleteValue(ID)), k.Close())
 }
 
 func unregister() error {
@@ -180,7 +192,7 @@ func unregister() error {
 	if err := os.Remove(link); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	return errors.Join(unregisterBrowser(), gone(registry.DeleteKey(registry.CURRENT_USER, listEntry)))
+	return errors.Join(unregisterBrowser(), unregisterStartup(), gone(registry.DeleteKey(registry.CURRENT_USER, listEntry)))
 }
 
 // Running tells whether Dockyard is open: Windows lets nobody write to a program

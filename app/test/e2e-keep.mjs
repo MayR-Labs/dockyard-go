@@ -22,13 +22,13 @@ await step('two apps of one site are signed in, and a second profile has a windo
 });
 await step('a workspace goes into a file for somebody else, and comes back without the logins', async () => {
   const from = state().profiles[0].workspaces[0];
-  await prefs('Sync and backup', 'Share this workspace');
+  await prefs('Backup and sharing', 'Share this workspace');
   await click('Save the file');
   const file = path.join(home, 'Downloads', `${from.name}.dockyard.json`);
   await until(async () => fs.existsSync(file), 'the file');
   const text = fs.readFileSync(file, 'utf8');
   for (const a of from.apps) assert.ok(!text.includes(a.login), 'no login is in it');
-  await prefs('Sync and backup', 'Open a shared workspace');
+  await prefs('Backup and sharing', 'Open a shared workspace');
   await give('#shared-file', path.basename(file), file);
   await ui.shot('shared');
   await click('Add the workspace');
@@ -46,7 +46,7 @@ await step('a locked backup brings everything back, also the logins', async () =
   for (const t of (await targets()).filter(at(signed.url))) { const l = await Line.to((x) => x.id === t.id); await l.ready(); if ((await l.run('document.cookie')).includes('login=first')) page = l; }
   await page.run(`(document.cookie = 'kept=yes; max-age=9999; path=/', 1)`);
   await ui.run(`dockyard.act('saveJots', ${JSON.stringify(s.profiles[0].workspaces[0].id)}, [{ id: 'jotjot001', text: 'before the backup', at: 1 }])`);
-  await prefs('Sync and backup', 'Backup');
+  await prefs('Backup and sharing', 'Backup');
   await until(() => ui.run(`document.activeElement?.id === 'b-one'`), 'the password');
   const password = 'only for this test';
   await ui.type(password);
@@ -62,7 +62,7 @@ await step('a locked backup brings everything back, also the logins', async () =
   await ui.run(`dockyard.act('saveJots', ${JSON.stringify(s.profiles[0].workspaces[0].id)}, [])`);
   await ui.run(`dockyard.act('addWorkspace', 'After the backup')`);
   await saved((x) => x.profiles[0].workspaces.some((w) => w.name === 'After the backup'), 'the change');
-  await prefs('Sync and backup', 'Backup');
+  await prefs('Backup and sharing', 'Backup');
   await click('Bring one back');
   await give('#backup-file', name, path.join(dir, name));
   const tell = async (word) => { await ui.run(`(document.querySelector('#b-open').focus(), document.querySelector('#b-open').select(), 1)`); await ui.type(word); await click('Look inside'); };
@@ -71,10 +71,12 @@ await step('a locked backup brings everything back, also the logins', async () =
   await tell(password);
   await until(async () => (await text()).includes('This replaces what is in Dockyard now'), 'what is in it');
   await ui.shot('restore');
+  const old = new Set((await targets()).filter(isUi).map((t) => t.id));
   await click('Replace everything');
   await saved((x) => !x.profiles[0].workspaces.some((w) => w.name === 'After the backup'), 'the state from before');
   ui.ws.close();
-  await until(async () => (await targets()).filter(isUi).length === state().windows.length, 'the new windows');
+  // Those from before are still there for a moment
+  await until(async () => { const now = (await targets()).filter(isUi); return now.length === state().windows.length && !now.some((t) => old.has(t.id)); }, 'the new windows');
   for (const t of (await targets()).filter(isUi)) {
     const l = await Line.to((x) => x.id === t.id);
     await l.ready();

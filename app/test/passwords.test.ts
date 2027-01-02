@@ -176,10 +176,11 @@ test('it locks itself without use, also when the clock ran while the computer sl
 test('looking at the list says what is used twice, and never a password', async () => {
   const v = new Vault(folder());
   await v.make(WORD, CODE);
-  v.addAll([git, { ...git, site: 'https://gitlab.com' }, { site: 'https://a.example', user: 'x', password: 'abc' }, { site: 'nonsense', user: 'x', password: 'abc' }]);
+  v.addAll([git, { ...git, site: 'https://gitlab.com' }, { site: 'https://a.example', user: 'x', password: 'xyz' }, { site: 'nonsense', user: 'x', password: 'xyz' }]);
   const l = v.list();
+  // Not letters that an id may have: those are a to f
   assert.deepEqual(l.map((x) => [x.site, x.again, x.short, x.note]), [['https://github.com', 1, false, true], ['https://gitlab.com', 1, false, true], ['https://a.example', 0, true, false]]);
-  assert.ok(!JSON.stringify(l).includes(git.password) && !JSON.stringify(l).includes('abc') && !JSON.stringify(l).includes('Ikeja'));
+  assert.ok(!JSON.stringify(l).includes(git.password) && !JSON.stringify(l).includes('xyz') && !JSON.stringify(l).includes('Ikeja'));
 });
 test('a new key locks everything again, and the one from before opens nothing of it', async () => {
   const dir = folder();

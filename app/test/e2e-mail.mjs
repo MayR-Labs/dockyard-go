@@ -1,7 +1,9 @@
 // Email from the person's own address: it is set up, an invoice goes out, and a PDF: node test/e2e-mail.mjs <Electron itself> dist
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import http from 'node:http';
-import { at, begin, click, finish, isUi, Line, prefs, saved, site, start, step, text, ui, until, use, usual, wait } from './drive.mjs';
+import path from 'node:path';
+import { Line, at, back, begin, click, finish, home, isUi, prefs, saved, site, start, step, stop, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const got = [];
 let no = '';
@@ -77,6 +79,38 @@ await step('an invoice is shown as an email, goes with its PDF, and is marked as
   await says('Whether it arrived, only they know');
   assert.equal(got.length, 2, 'once');
 });
+await step('a recovery key goes to them only now, and only when they ask for it', async () => {
+  use(main);
+  await ui.run(`dockyard.act('openApp', 'none')`).catch(() => {});
+  const code = (await ui.run(`dockyard.act('passMake', 'correct horse battery staple', '')`)).recovery;
+  assert.match(code, /^(\w{4}-){7}\w{4}$/);
+  const n = got.length;
+  for (const [key, to] of [['hello', 'me@example.com'], [code, 'nobody']]) assert.ok(await ui.run(`dockyard.act('mailRecovery', ${JSON.stringify(key)}, 'pass', 'x', ${JSON.stringify(to)}).then((x) => Boolean(x?.error), () => true)`));
+  assert.equal(got.length, n, 'nothing but a key is sent, and only to an address');
+  await ui.run(`dockyard.act('keyAnswer', 'yes')`);
+  await click('More');
+  await click('Passwords');
+  await click('Options');
+  await click('New recovery key');
+  await click('Make a new key');
+  await says('Your recovery key for your passwords');
+  await click('Email it to me');
+  await until(() => ui.run(`document.activeElement?.id === 'k-to' && document.activeElement.value === 'sales@lampery.example'`), 'their own address');
+  await ui.shot('mail-key');
+  no = 'The lampery.example domain is not verified.';
+  await click('Send it');
+  await says('has to be verified there first');
+  no = '';
+  await click('Send it');
+  await says('It is on its way to sales@lampery.example');
+  const shown = await ui.run(`[...document.querySelectorAll('.code_ span')].map((x) => x.textContent).join('-')`);
+  const m = got.at(-1);
+  assert.equal(got.length, n + 1, 'once');
+  assert.deepEqual([m.to, m.subject], [['sales@lampery.example'], 'Dockyard recovery key for passwords']);
+  assert.ok(m.text.includes(shown) && shown !== code);
+  await ui.shot('mail-key-sent');
+  await click('I’ve kept it safe');
+});
 await step('a document goes as a PDF, and the screen of the person has the address', async () => {
   use(main);
   await click('More');
@@ -102,9 +136,31 @@ await step('a document goes as a PDF, and the screen of the person has the addre
   await says('sales@lampery.example');
   await ui.shot('mail-you');
   await click('Manage: Email');
+  back();
   await click('Remove sales@lampery.example');
   await click('Remove it');
   await says('Send email from Dockyard');
+});
+await step('now and then it asks whether the key is still there, and a new one is a click away', async () => {
+  await stop();
+  fs.writeFileSync(path.join(home, 'recovery.json'), JSON.stringify({ version: 1, next: 1, never: false }));
+  await start({ DOCKYARD_TEST_RESEND: `http://127.0.0.1:${server.address().port}/` });
+  use(await Line.to(isUi));
+  await ui.ready();
+  await says('Do you still have your recovery key for your passwords?');
+  await ui.shot('key-asked');
+  await click('Make a new one');
+  await until(() => ui.run(`Boolean(document.querySelector('#s-word'))`), 'the password first');
+  await ui.run(`document.querySelector('#s-word').focus()`);
+  await ui.type('correct horse battery staple');
+  await click('Unlock');
+  await says('the one from before stops working');
+  await click('Make a new key');
+  await says('Your recovery key for your passwords');
+  await until(async () => !(await text()).includes('Do you still have'), 'nobody asks after a new one');
+  await click('Copy');
+  await click('I’ve kept it safe');
+  assert.ok(JSON.parse(fs.readFileSync(path.join(home, 'recovery.json'), 'utf8')).next > Date.now() + 80 * 86_400_000);
 });
 await finish();
 server.close();

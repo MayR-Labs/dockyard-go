@@ -25,7 +25,7 @@ var (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "dockyard",
+	Use:   desktop.Command,
 	Short: "All your web apps in one window, each with its own login",
 	Long: `Dockyard keeps your web apps in one window: Gmail twice, Slack, WhatsApp,
 GitHub and whatever else you use, each with its own login, in workspaces.
@@ -53,7 +53,7 @@ After that you open it like any other app, or with this command.`,
 				return err
 			}
 		case !a.Current(Version):
-			warn("This is version %s. Quit Dockyard and run `dockyard` again to get %s.", a.Made, Version)
+			warn("This is version %s. Quit %s and run `%s` again to get %s.", a.Made, desktop.Name, desktop.Command, Version)
 		}
 		if openNone {
 			return nil
@@ -71,15 +71,15 @@ func makeApp(ctx context.Context) (*desktop.App, error) {
 		return nil, err
 	}
 	if first == nil {
-		info("Setting up Dockyard. This downloads the Dockyard engine, about 120 MB, and takes a few minutes.")
+		info("Setting up " + desktop.Name + ". This downloads the Dockyard engine, about 120 MB, and takes a few minutes.")
 	} else {
-		info("Updating Dockyard. Your apps and logins stay as they are.")
+		info("Updating " + desktop.Name + ". Your apps and logins stay as they are.")
 	}
 	a, err := desktop.Make(ctx, Version, progress())
 	if err != nil {
 		return nil, err
 	}
-	success("Dockyard is ready: %s", a.At)
+	success("%s is ready: %s", desktop.Name, a.At)
 	for _, t := range a.Trouble() {
 		warn("%s", t)
 	}

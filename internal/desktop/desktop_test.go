@@ -50,7 +50,7 @@ func TestOtherApps(t *testing.T) {
 	at := t.TempDir()
 	res := filepath.Join(resources(runtime.GOOS, at), "app")
 	os.MkdirAll(res, 0o755)
-	for text, ours := range map[string]bool{`{"name":"dockyard","build":"x"}`: true, `{"name":"dockyard"}`: false, `{"name":"other","build":"x"}`: false, `no`: false} {
+	for text, ours := range map[string]bool{`{"name":"` + Command + `","build":"x"}`: true, `{"name":"` + Command + `"}`: false, `{"name":"other","build":"x"}`: false, `no`: false} {
 		os.WriteFile(filepath.Join(res, "package.json"), []byte(text), 0o600)
 		if (open(runtime.GOOS, at) != nil) != ours {
 			t.Errorf("%s", text)
@@ -121,7 +121,7 @@ func TestOnlyItsOwn(t *testing.T) {
 		p := program(runtime.GOOS, at)
 		os.MkdirAll(res, 0o755)
 		os.MkdirAll(filepath.Dir(p), 0o755)
-		os.WriteFile(filepath.Join(res, "package.json"), []byte(`{"name":"dockyard","build":"x","made":"v0.1.0"}`), 0o600)
+		os.WriteFile(filepath.Join(res, "package.json"), []byte(`{"name":"`+Command+`","build":"x","made":"v0.1.0"}`), 0o600)
 		os.WriteFile(p, nil, 0o755)
 		return p
 	}

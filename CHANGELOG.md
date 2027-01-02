@@ -6,6 +6,69 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-02
+
+Dockyard is 1.0. It is the largest release so far, and it opens everything that you have from before.
+
+### Added
+
+- **Dockyard can keep running when you close its last window**, in the menu bar or the tray. Alarms, reminders and downloads go on, and apps that never sleep, such as chat and email, stay awake. It is off until you turn it on in **Settings → Apps**. [When no window is open](docs/background.md).
+- **Start with the computer**, in the same place.
+- **Dockyard asks before it quits**, and says what would stop: a download, a call, a timer, or something that isn't saved. You can turn that off.
+- **One clock**: Pomodoro, timer, a stopwatch with laps, alarms and the time elsewhere, in one small window that can stay on top. [The clock](docs/clock.md).
+- **Reminders.** A task can have a time and repeat. Write `send report by 2pm` or `stand-up every weekday at 9:15`. [Reminders](docs/clock.md#reminders).
+- **A list of downloads**, with progress, pause, go on, try again and a search. Choose the folder, or be asked for each file. [Downloads](docs/downloads.md).
+- **Your own CSS for an app.** The page changes while you type, and one command turns it off again. It is synced, and never in a workspace that you share. [Your own CSS](docs/tools.md#your-own-css-for-an-app).
+- **Picture in picture**: put the video of a page in a small window that stays on top while you work in another app. [Picture in picture](docs/tools.md#picture-in-picture).
+- **A calendar of your own**, by day, week, month and as a list, with events that repeat, reminders, and the tasks that have a time. Keep it the same as in iCloud, Fastmail, Nextcloud and others, and bring in or save `.ics` files. [Calendar](docs/calendar.md).
+- **The Data viewer is now the Data editor.** Change JSON as a tree or as text, and tables in their cells, rows and columns, with one undo for all. It marks mistakes on their line, checks against a JSON Schema, and saves as JSON, YAML, TOML, XML, CSV or TSV. What can't be kept is said before. [Data editor](docs/data.md).
+- **Markdown for Word and as RTF.** Headings, lists, tables, footnotes, pictures and equations can be changed there. What can't be kept is said before. [Word](docs/word.md).
+- **AI with your own key**, from Claude, OpenAI, Gemini, Grok, OpenRouter or Cloudflare, or on your own computer with Ollama or LM Studio. It explains, summarises and translates a page, helps you write in any text field, turns notes into tasks and receipts into expenses, and understands plain words in `⌘K`. It sees only what you hand it, you see what is sent, and it is off until you set it up. [AI](docs/ai.md).
+- **A recorder.** Make a film of a page, a window or the whole screen, with your camera in any corner, your voice and the sound of the page or the computer. Or record only your voice. Pause it, cut off the beginning and the end, and save it as an MP4. Nothing leaves your computer. [The recorder](docs/recorder.md).
+- **Your cloud.** Connect a storage of your own, at Cloudflare R2, Amazon S3 or any other that speaks S3, and keep files in it. They are locked before they leave your computer, and all your computers have them. Attach them to tasks, notes, invoices and expenses. A bin keeps what you delete for 30 days. It needs [sync](docs/sync.md). [Your cloud](docs/cloud.md).
+- **Send a file as a link** that works for an hour, a day or a week. After a screenshot, a recording, a download or a PDF, **Copy a link** does it in one click.
+- **Publish a document** of the Markdown editor as a web page, in a bucket of your own, and take it down again.
+- **`⌘K` does things by itself.** It sets alarms, works out sums, changes units and money, tells the time elsewhere, writes notes and events, and asks your AI, with the answer right there. Examples show what you can type. [The ⌘K bar](docs/palette.md).
+- **Help for `⌘K`.** Type `help` there, or click **Help** at its bottom, and a small window shows all that it can do, with examples. Click one to try it. [The ⌘K bar](docs/palette.md#help).
+- **Search where you like.** Type `@google red shoes` or `@bing red shoes` in `⌘L` or `⌘K`, and add search engines of your own, each with its word. [Search engines](docs/tabs.md#search-engines).
+- **Move your sync to a new database**, also of another kind, with a new password if you like. Everything is copied and compared before the old one is left, and your other computers follow with one click. [Moving](docs/sync.md#moving-to-a-new-database).
+- **Tell us what you think.** Report a problem, suggest an app or a set of apps, or leave a review at [dockyard.mlabs.ng/feedback](https://dockyard.mlabs.ng/feedback), also without a GitHub account. The buttons are in the settings under **Help**, in **About Dockyard** and in `⌘K`.
+- **Keys for the tabs**: `⌃1` to `⌃9` on a Mac, `Ctrl+Shift+1` to `Ctrl+Shift+9` on Windows and Linux. Hold them to see the numbers.
+- **Every game ends with a card to share**, as the typing test does: your result, the board and your name, wide or tall, in four colours. The card of Five Letters doesn't give the word away.
+- **Your recovery key can be emailed to you**, from an address that you set up in Dockyard, when the key is made. About twice a year Dockyard asks whether you still have it, and makes a new one if you don't. [Recovery keys](docs/passwords.md#your-recovery-key).
+- **What is synced** is a page of the settings: what goes to your other computers, what never leaves this one, and a switch for each thing that you can choose. [Sync](docs/sync.md#what-goes-along).
+- **Accounts sync too**: the calendars and contacts that you connected, the address for your email and the keys of your AI, all locked with your password. Connect them once.
+- **Which AI models are free** is marked, those that cost nothing are at the top, and each provider has its steps. A small mark in the text fields of pages writes, mends and shortens. It can be for large fields only, or off. [AI](docs/ai.md#what-is-free).
+- **Calendars have a name and a colour** of their own, also those from a link.
+- **Where a link leads** is shown small at the bottom left of a page. You can turn it off under **Settings → Browser**.
+- **Downloads can stay in the top bar**, with a new icon.
+- **From data on a page to the Data editor** with one click.
+- **An installer for Windows**, `Dockyard-Setup.exe`, with no terminal and no administrator. It adds the `dockyard` command too, and uninstalls from the Windows settings. [Installation](README.md#-installation).
+
+### Changed
+
+- **The workspaces and the tools share the top bar fairly**, with the search in the middle and room on both sides of it to move the window. What doesn't fit is one click away, under **+3** and **⋯**. [The bar](docs/tools.md).
+- **The world clock is new.** Each place has the sky of its own hour.
+- **Adding an app is new too**, with the name already filled in.
+- **The first start offers tools in groups**, and only the few that everybody needs are ticked.
+- **Small windows open at once.** They could take up to three seconds.
+- **Recovery keys say what they open**, on the screen and in the name of their file. If sync and passwords share one, Dockyard says that the older key has stopped working.
+- **The settings are a small window that floats** over your apps, so you see what you change. Move it by its top, pull its corner, and turn off its pin to have it close when you go on elsewhere. [Small windows](docs/tools.md#small-windows-that-stay).
+- **Sync and backup are two pages of the settings**: **Your cloud** and **Backup and sharing**.
+- **`⌘,` (`Ctrl+,`) opens the settings.** The theme, which had that key, is now on `⌥⌘,` (`Alt+,`).
+- **Only a right-click opens the menu of a workspace** in the top bar. A click on a workspace goes to it, and does nothing if you are in it. From the keyboard, type **Change this workspace** in `⌘K`.
+- **The AI opens in a small window over the page**, which you can move and make larger. A button puts it at the side of the page, and what was said goes along. [AI](docs/ai.md#what-it-does).
+- **The Pomodoro and the timer share one button in the top bar**, the clock. Their keys are the same as before.
+
+### Fixed
+
+- **Enter in `⌘K` and `⌘L` always does what you typed.** If the pointer happened to rest over the list, it could take another line.
+- **On Linux, Dockyard no longer freezes when two of its windows open together**, such as after a backup was brought back. They took the keyboard from each other for ever.
+- **On Windows, a document that you save again is no longer refused** because a virus scanner is just reading the file. Dockyard waits for it.
+- **The keyboard stays where you type.** An app that loaded in the background, such as one that never sleeps, could take it from you in the first seconds.
+- **An app that you go to has the keyboard at once**, also when it was loaded before. You sometimes had to click into it first.
+- **Very large tables open.** A CSV file with more than about 100,000 rows stayed empty.
+
 ## [0.19.0] - 2027-01-01
 
 ### Added

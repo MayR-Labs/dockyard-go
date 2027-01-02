@@ -24,17 +24,8 @@ import (
 	"github.com/MayR-Labs/dockyard-go/internal/electron"
 )
 
-const (
-	Name = "Dockyard"
-	ID   = "ng.mlabs.dockyard"
-)
-
-var (
-	//go:embed icon.icns
-	macIcon []byte
-	//go:embed icon.ico
-	windowsIcon []byte
-)
+//go:embed icon.ico
+var windowsIcon []byte
 
 // About is the package.json that the app has inside
 type About struct {
@@ -103,7 +94,7 @@ func open(goos, at string) *App {
 		return nil
 	}
 	a := &App{At: at}
-	if json.Unmarshal(b, &a.About) != nil || a.Name != "dockyard" || a.Build == "" {
+	if json.Unmarshal(b, &a.About) != nil || a.Name != Command || a.Build == "" {
 		return nil
 	}
 	return a
@@ -124,7 +115,7 @@ func Find() (*App, error) {
 }
 
 // ErrOpen is for when Dockyard has to be closed first
-var ErrOpen = errors.New("Dockyard is open. Quit it first, then try again")
+var ErrOpen = errors.New(Name + " is open. Quit it first, then try again")
 
 // place is where the app is, or will be
 func place() (string, error) {
@@ -212,7 +203,7 @@ func installed(at, version string) (*App, error) {
 // ---------- an update while Dockyard is open ----------
 
 // waiting is the folder with the next app, until Dockyard is closed for it
-func waiting(at string) string { return filepath.Join(filepath.Dir(at), ".dockyard-next") }
+func waiting(at string) string { return filepath.Join(filepath.Dir(at), "."+Command+"-next") }
 
 // its is the app that a program belongs to. Another one is never touched, such as
 // when somebody moved the app and has two.
@@ -353,6 +344,7 @@ func assemble(goos, archive, to, version string) error {
 	if err := json.Unmarshal(b, &about); err != nil {
 		return err
 	}
+	about.Name, about.ProductName = Command, Name // the app goes by it too, see which.ts
 	about.Version, about.Made, about.Build, about.Electron = Number(version), version, Build(), electron.Version
 	if b, err = json.MarshalIndent(about, "", "  "); err != nil {
 		return err
@@ -417,7 +409,7 @@ func dressMac(at, version string) error {
 	}{
 		{plistName, Name}, {plistRun, Name}, {plistID, ID}, {plistVer, version},
 		{plistKind, "public.app-category.productivity"},
-		{plistAsks, "A site you opened in Dockyard wants to use it, such as for a call."},
+		{plistAsks, "The recorder, or a site you opened in Dockyard, wants to use it, such as for a film or a call."},
 	} {
 		if !x.at.Match(b) {
 			return fmt.Errorf("this engine describes itself in another way: no %s", x.at)
@@ -477,6 +469,9 @@ func Remove() (*App, error) {
 		if err := errors.Join(os.RemoveAll(a.At), os.RemoveAll(waiting(a.At))); err != nil {
 			return nil, err
 		}
+	}
+	if Dev {
+		return a, nil // the download is the real Dockyard's too
 	}
 	cache, err := CacheDir()
 	if err != nil {

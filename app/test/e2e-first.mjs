@@ -47,8 +47,12 @@ await step('somebody new is asked for a name, colours, places and tools, and eac
   await calm(); await ui.shot('first-4'); await fits('first-4');
   await click('Sounds good');
   await saved((s) => s.profiles[0].name === 'Work' && s.profiles[0].workspaces[0].name === 'Every day', 'the names');
-  await click('Games');
-  await saved((s) => s.off.join() === 'games', 'no games');
+  await saved((s) => s.off.includes('games') && s.off.includes('bills') && !s.off.includes('tasks') && !s.off.includes('pass') && !s.off.includes('ads'), 'only a few to begin with');
+  await click('QR codes');
+  await click('All of: For a break');
+  await saved((s) => !s.off.includes('games') && !s.off.includes('typing') && !s.off.includes('qr') && s.off.includes('bills'), 'what was picked');
+  await click('None of: For a break');
+  await saved((s) => s.off.includes('games'), 'no games');
   await calm(); await ui.shot('first-5'); await fits('first-5');
   await click('Back');
   assert.equal(await ui.run(`document.querySelector('#first-profile').value`), 'Work');
@@ -78,7 +82,7 @@ await step('somebody new is asked for a name, colours, places and tools, and eac
   await ui.run(`document.querySelector('#s-two').focus()`);
   await ui.type('four words in a row');
   await click('Lock them with it');
-  await says('Keep your recovery key');
+  await says('Your recovery key for');
   assert.ok(!(await text()).includes('Skip this'), 'the key can’t be passed by');
   await click('Copy');
   await click('I’ve kept it safe');
@@ -99,7 +103,7 @@ await step('a tool that was put away is nowhere, and comes back', async () => {
   await ui.key('Escape', 'Escape', 27);
   await prefs('Look', 'Top bar and tools');
   await click('Games');
-  await saved((s) => s.off.length === 0, 'the games again');
+  await saved((s) => !s.off.includes('games') && s.off.includes('bills'), 'the games again');
   await until(async () => (await names()).includes('Games'), 'its button');
   await ui.key('Escape', 'Escape', 27);
 });

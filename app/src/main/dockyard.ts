@@ -1,17 +1,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, type DownloadItem, dialog, Menu, nativeImage, nativeTheme, Notification, type WebContents, safeStorage } from 'electron';
+import { app as electron, dialog, Menu, nativeImage, nativeTheme, Notification, net, type WebContents, safeStorage } from 'electron';
 import * as m from '../shared/model.ts';
 import { type Dress, dressOf } from '../shared/pull.ts';
 import { palette } from '../shared/theme.ts';
 import { Mail } from './mail.ts';
-import { People } from './people.ts';
+import { Ai } from './ai.ts';
+import { Desk } from './desk.ts';
+import { Nearing } from './diary.ts';
+import { Diary, People } from './people.ts';
 import { moneyOf } from '../shared/money.ts';
 import { shopOf } from '../shared/shop.ts';
 import { Fresh } from './fresh.ts';
 import { dayNumber, hereToday, idles, tidied } from '../shared/bar.ts';
 import type { AppView, Note, Toast, View } from '../shared/view.ts';
 import { hostOf, placeIn, sameSite } from '../shared/web.ts';
+import { PHASES, type Rules } from '../shared/timer.ts';
 import { Icons } from './icons.ts';
 import { Online } from './online.ts';
 import { Rooms } from './pdf.ts';
@@ -30,28 +34,50 @@ import { clearLogin, isPrivate, Page, partition, popupsOf } from './page.ts';
 import { Locks } from './locks.ts';
 import { Reads } from './reads.ts';
 import type { Store } from './store.ts';
+import type { Carried } from './sync/carried.ts';
 import { Sync } from './sync/engine.ts';
 import { Tabs } from './tabs.ts';
+import { Clock } from './clocktool.ts';
+import { Reminders } from './reminders.ts';
 import { Counter } from './count.ts';
+import { Downloads } from './downloads.ts';
+import { Bell } from './bell.ts';
+import { Startup } from './startup.ts';
+import { Leave } from './leave.ts';
 import { Timer } from './timer.ts';
+import { Files } from './files.ts';
+import { Recorder } from './recorder.ts';
+import { Tray } from './tray.ts';
 import { Weekly } from './weekly.ts';
+import { Drawer } from './drawer.ts';
 import { ProfileWindow } from './window.ts';
 
 /** A minute. The tests have shorter ones. */
 const MINUTE = Number(process.env.DOCKYARD_TEST_MINUTE) || 60_000;
 
+/** Without a window, Dockyard ends. A Mac keeps it. The tests can be as the others on a Mac too */
+export const ENDS = process.platform !== 'darwin' || Boolean(process.env.DOCKYARD_TEST_ENDS);
+
 /** Everything that is running: the windows, the pages that are awake, and what they said */
 export class Dockyard {
   readonly windows = new Map<string, ProfileWindow>();
   readonly pages = new Map<string, Page>();
-  readonly downloads = new Map<DownloadItem, WebContents>();
+  readonly downloads: Downloads;
   readonly icons: Icons;
   readonly photos: Photos;
   readonly online = new Online();
   /** The tools that are pages of their own */
   readonly rooms: Rooms;
+  readonly recorder: Recorder;
+  readonly files: Files;
   readonly timer: Timer;
   readonly counter: Counter;
+  readonly clock: Clock;
+  readonly reminders: Reminders;
+  readonly leave = new Leave(this);
+  readonly tray = new Tray(this);
+  readonly startup = new Startup();
+  readonly #bell = new Bell();
   readonly shots = new Shots();
   readonly dev = new Dev(() => this.changed());
   readonly sync: Sync;
@@ -68,8 +94,15 @@ export class Dockyard {
   readonly asks = new Asks(this);
   readonly locks: Locks;
   readonly weekly: Weekly;
+  readonly drawer: Drawer;
   readonly mail: Mail;
+  /** The AI that the person has set up, if any */
+  readonly ai: Ai;
+  readonly desk: Desk;
   readonly people: People;
+  readonly diary: Diary;
+  readonly carried: readonly Carried[];
+  readonly nearing: Nearing;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
   readonly #calls = new Set<number>();
@@ -78,7 +111,7 @@ export class Dockyard {
   quitting = false;
   readonly fresh = new Fresh(this);
   /** Something keeps it open after all */
-  stay(): void { this.quitting = false; this.news.stay(); }
+  stay(): void { this.quitting = false; this.rooms.sure = false; this.news.stay(); }
   /** Everything is being replaced by what is in a backup */
   restoring = false;
 
@@ -92,22 +125,42 @@ export class Dockyard {
     this.news = new News(this);
     this.photos = new Photos(dir);
     this.rooms = new Rooms(this);
+    this.recorder = new Recorder(this);
     this.keeper = new Keeper(this, dir);
     this.sync = new Sync(this, dir);
     this.sync.load();
     store.onSave = () => this.sync.saved();
     this.timer = new Timer(this, 60_000 / MINUTE);
     this.counter = new Counter(this, 60_000 / MINUTE);
+    this.clock = new Clock(this);
+    this.reminders = new Reminders(this);
+    this.nearing = new Nearing(this);
     this.icons = new Icons(dir, () => this.changed());
     this.locks = new Locks(this);
     this.tabs = new Tabs(this, dir);
+    this.downloads = new Downloads(this, dir);
+    this.downloads.apply();
     this.tabs.load();
     this.counter.load();
+    this.clock.load();
+    this.reminders.load();
     this.weekly = new Weekly(this, dir);
-    this.mail = new Mail(dir, () => this.state, safeStorage);
-    this.people = new People(dir, { contacts: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
-    setTimeout(() => void this.people.all(), 15_000).unref(); // not while everything else starts
+    this.drawer = new Drawer(this, dir);
+    /** What has a password in it goes along with the sync too, but not through the state */
+    const carry = (kind: Carried['kind']) => (gone?: string) => { if (gone === undefined) this.sync.saved(true); else this.sync.forgot(kind, gone); };
+    this.mail = new Mail(dir, () => this.state, safeStorage, carry('sender'));
+    this.ai = new Ai(dir, safeStorage, (url, how) => net.fetch(url, how), () => this.changed(), carry('mind'));
+    this.desk = new Desk(this);
+    this.files = new Files(this, dir);
+    this.people = new People(dir, { all: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived(), kept: carry('book') }, safeStorage);
+    this.diary = new Diary(dir, { all: () => this.state.events, set: (all) => { this.state.events = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived(), kept: carry('diary') }, safeStorage);
+    this.carried = [
+      { kind: 'book', group: 'accounts', all: () => this.people.carried(), take: (id, x) => this.people.take(id, x) }, { kind: 'diary', group: 'accounts', all: () => this.diary.carried(), take: (id, x) => this.diary.take(id, x) },
+      { kind: 'sender', group: 'mail', all: () => this.mail.carried(), take: (id, x) => { this.mail.take(id, x); this.changed(); } }, { kind: 'mind', group: 'ai', all: () => this.ai.carried(), take: (id, x) => this.ai.take(id, x) },
+    ];
+    setTimeout(() => { void this.people.all(); void this.diary.all(); }, 15_000).unref(); // not while everything else starts
     setInterval(() => void this.people.all(), 30 * 60_000).unref();
+    setInterval(() => void this.diary.all(), 10 * 60_000).unref(); // others put something in a calendar more often
     nativeTheme.on('updated', () => this.changed());
     setInterval(() => this.#rest(), Math.max(50, MINUTE / 4)).unref();
   }
@@ -137,11 +190,13 @@ export class Dockyard {
 
   /** Saves, if asked to, and draws the windows again. Several calls in a row are one. */
   changed(save = false): void {
-    if (save) this.store.save();
+    if (save) { this.files?.follow(); this.store.save(); }
     this.#drawing ??= setImmediate(() => {
       this.#drawing = null;
       if (this.quitting) return;
       for (const w of this.windows.values()) w.draw();
+      for (const p of this.pages.values()) p.wear();
+      this.tray.draw();
       this.#count();
     });
   }
@@ -178,7 +233,7 @@ export class Dockyard {
     this.notes = this.notes.filter((n) => after.has(n.app) || this.tabs.has(n.app));
     const gone = [...this.windows].filter(([id]) => !m.profileOf(next, id));
     // Another window comes first: without any, Dockyard would end on Windows and Linux
-    if (gone.length === this.windows.size) {
+    if (gone.length && gone.length === this.windows.size) {
       const first = next.profiles[0]!;
       first.bounds ??= gone[0]?.[1].win.getNormalBounds();
       this.openProfile(first.id);
@@ -189,15 +244,18 @@ export class Dockyard {
       this.shots.forget(id);
       w.win.destroy();
     }
-    next.windows = [...this.windows.keys()];
+    if (this.windows.size) next.windows = [...this.windows.keys()];
+    for (const id of this.#behind) if (!m.profileOf(next, id)) this.#behind.delete(id);
     for (const [id, w] of this.windows) {
       this.wakeShown(id);
       w.fresh();
     }
     if (moved.length) void this.#follow(moved, next);
     this.changed(true);
-    if (JSON.stringify([old.docs, old.pics.length, shopOf(old), moneyOf(old), old.contacts]) !== JSON.stringify([next.docs, next.pics.length, shopOf(next), moneyOf(next), next.contacts])) this.rooms.arrived();
+    if (JSON.stringify([old.docs, old.pics.length, shopOf(old), moneyOf(old), old.contacts, old.events]) !== JSON.stringify([next.docs, next.pics.length, shopOf(next), moneyOf(next), next.contacts, next.events])) this.rooms.arrived();
+    if (JSON.stringify([old.files, old.folders, old.shares, old.pages]) !== JSON.stringify([next.files, next.folders, next.shares, next.pages])) this.rooms.stored();
     if (old.contacts !== next.contacts) this.people.changed(); // an account here may have to hear of it
+    if (old.events !== next.events) this.diary.changed();
   }
 
   async #follow(moved: { id: string; url: string; from: string; into: string }[], next: m.Saved): Promise<void> {
@@ -223,6 +281,8 @@ export class Dockyard {
     }
     const w = new ProfileWindow(this, id);
     this.windows.set(id, w);
+    this.#behind.delete(id);
+    for (const a of m.appsOf(profile)) { const page = this.pages.get(a.id); if (page) w.attach(page); } // it went on without a window
     this.state.windows = [...this.windows.keys()];
     this.changed(true);
     this.wakeShown(id);
@@ -239,13 +299,57 @@ export class Dockyard {
     this.shots.forget(id);
     this.windows.delete(id);
     const p = m.profileOf(this.state, id);
-    if (p) for (const a of m.appsOf(p)) { this.sleep(a.id); this.#slept.delete(a.id); }
+    const on = this.state.behind && !this.quitting && !this.restoring && this.windows.size === 0;
+    if (p) for (const a of m.appsOf(p)) { if (on && a.sleep === 0) continue; this.sleep(a.id); this.#slept.delete(a.id); }
     for (const x of this.reads.of(id)) this.sleep(x);
     this.tabs.left(id);
     this.locks.shut(id);
     // The last one is remembered, so that there is something to open next time
     if (!this.quitting && this.windows.size > 0) this.state.windows = [...this.windows.keys()];
     this.changed(true);
+    if (on && p) { this.goOn(id); this.#sayOnce(); }
+  }
+
+  /** Profiles without a window, whose apps that never sleep are awake all the same */
+  readonly #behind = new Set<string>();
+  goOn(id: string): void {
+    const p = m.profileOf(this.state, id);
+    if (!p || this.windows.has(id)) return;
+    this.#behind.add(id);
+    m.appsOf(p).filter((a) => a.sleep === 0 && !this.pages.has(a.id)).forEach((a, i) => setTimeout(() => { if (this.#behind.has(id) && this.find(a.id)?.app.sleep === 0) this.wake(a.id); }, 500 + i * 1200));
+    this.changed();
+  }
+  setBehind(on: boolean): void { this.state.behind = on; this.changed(true); }
+  #sayOnce(): void {
+    if (this.state.kit.behind || !Notification.isSupported()) return;
+    this.state.kit.behind = { said: true };
+    this.store.save();
+    const where = process.platform === 'darwin' ? 'Open it from the menu bar or the Dock.' : 'Open it from the tray, or start it again.';
+    const n = new Notification({ title: 'Dockyard goes on without a window', body: `${where} You can turn this off in Settings, Apps.`, silent: true });
+    n.on('click', () => this.again());
+    n.show();
+  }
+  /** The window that somebody was at, or the one from before */
+  again(): void {
+    const w = this.front();
+    if (w) w.show();
+    else this.openProfile(this.state.windows[0] ?? this.state.profiles[0]!.id);
+  }
+
+  /** It rings in the window, or without one. A locked window hears nothing */
+  ring(how: Rules): void {
+    const w = this.front();
+    if (w && !this.locks.is(w.profile)) w.tell('ring', how);
+    else this.#bell.ring(how);
+  }
+  /** What makes a sound next */
+  nextRing(): { name: string; at: number } | null {
+    const [c, t] = [this.counter.view, this.timer.view];
+    return [
+      ...(c?.ends ? [{ name: c.name || 'Timer', at: c.ends }] : []),
+      ...(t?.ends ? [{ name: PHASES[t.phase], at: t.ends }] : []),
+      ...this.clock.next(), ...this.reminders.next(), ...this.nearing.next(),
+    ].sort((a, b) => a.at - b.at)[0] ?? null;
   }
 
   front(): ProfileWindow | undefined {
@@ -262,13 +366,13 @@ export class Dockyard {
     if (this.restoring) return;
     const at = this.find(id);
     const w = this.windowOf(id);
-    if (!at || !w) return;
+    if (!at || (!w && !this.#behind.has(at.profile.id))) return;
     const there = this.pages.get(id);
     if (there) return there;
     this.#slept.delete(id);
     const page = new Page(this, at.app, this.placeOf(at.app), given);
     this.pages.set(id, page);
-    w.attach(page);
+    w?.attach(page);
     this.changed();
     return page;
   }
@@ -336,8 +440,10 @@ export class Dockyard {
   /** A tool of the bar was used. Once a day is enough to know */
   used(p: m.Profile, pin: m.Pin): void {
     const today = dayNumber(new Date());
-    if (p.used[pin] === today) return;
-    p.used[pin] = today;
+    // One button, so both are used
+    const pins: m.Pin[] = pin === 'clock' || pin === 'timer' || pin === 'count' ? ['timer', 'count'] : [pin];
+    if (pins.every((x) => p.used[x] === today)) return;
+    for (const x of pins) p.used[x] = today;
     this.changed(true);
   }
   #today = 0;
@@ -352,8 +458,11 @@ export class Dockyard {
     this.#today = today;
     this.state.here = hereToday(this.state.here, today);
     for (const p of this.state.profiles) {
-      const { pins, gone, used } = tidied(p.look.pins, p.used, this.state.here, today);
+      // One of the two may have been used before there was a clock
+      if (p.used.timer && p.used.count) p.used.timer = p.used.count = Math.max(p.used.timer, p.used.count);
+      const { pins, gone: all, used } = tidied(p.look.pins, p.used, this.state.here, today);
       p.used = used;
+      const gone = m.barPins(all);
       if (!gone.length || !p.look.tidy) continue;
       p.look = { ...p.look, pins };
       this.windows.get(p.id)?.tell('toast', { text: `${gone.length === 1 ? m.PINS[gone[0]!] : `${gone.length} tools`} left the top bar`, detail: 'Not used for 10 days. Still under the three dots', pins: gone });
@@ -375,7 +484,7 @@ export class Dockyard {
     return busy.length;
   }
 
-  downloading(wc: WebContents): boolean { return [...this.downloads.values()].includes(wc); }
+  downloading(wc: WebContents): boolean { return this.downloads.busy(wc); }
 
   /** A page with the camera or the microphone may be in a call, even a silent one */
   inCall(wc: WebContents): boolean { return this.#calls.has(wc.id); }
@@ -428,6 +537,7 @@ export class Dockyard {
   keep(): void {
     this.store.flush();
     this.tabs.history.flush();
+    this.downloads.flush();
     for (const s of new Set([...this.pages.values()].map((p) => p.view.webContents.session))) void s.cookies.flushStore();
   }
 
@@ -469,8 +579,8 @@ export class Dockyard {
     } else electron.setBadgeCount(all);
   }
 
-  toast(wc: WebContents, t: Toast): void {
-    const page = this.pageOf(wc);
+  toast(wc: WebContents | undefined, t: Toast): void {
+    const page = wc && this.pageOf(wc);
     ((page && this.windowOf(page.id)) ?? this.front())?.tell('toast', t);
   }
 
@@ -610,6 +720,7 @@ export class Dockyard {
       next.tabs = old.tabs;
       next.places = m.readPlaces(old.places, next.profiles);
       next.links = old.links;
+      next.behind = old.behind;
       this.store.replace(next);
       this.tabs.tidy();
       this.locks.tidy();
@@ -622,6 +733,7 @@ export class Dockyard {
     // The new windows come first: without any, Dockyard would end on Windows and Linux
     const before = [...this.windows];
     this.windows.clear();
+    this.#behind.clear();
     for (const id of [...next.windows]) this.openProfile(id);
     for (const [id, w] of before) {
       this.shots.forget(id);
@@ -645,26 +757,27 @@ export class Dockyard {
     const app = (a: m.SavedApp): AppView => {
       const page = this.pages.get(a.id);
       const h = page && !page.gone ? page.contents.navigationHistory : null;
-      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? this.placeOf(a), shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
+      return { ...a, icon: this.icons.get(a.id), awake: Boolean(page), loading: page?.loading ?? false, video: page?.video ?? 'none', failed: page?.failed ?? null, danger: page?.danger ? hostOf(page.danger) : null, offline: page?.offline ?? false, badge: this.badgeOf(a.id), address: page?.address ?? this.placeOf(a), shows: page?.shows && !this.state.off.includes(page.shows) ? page.shows : null, keys: this.keeper.keysOf(a.id), look: page && !page.gone && this.state.dev ? this.dev.of(page.contents) : null, back: h?.canGoBack() ?? false, forward: h?.canGoForward() ?? false };
     };
     const lock = this.locks.view(p.id);
+    const off = m.offOf(this.state.off);
     const count = (apps: m.SavedApp[]) => apps.reduce((n, a) => n + this.badgeOf(a.id), 0);
     return {
-      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view, count: this.counter.view,
+      platform: process.platform, version: electron.getVersion(), fullScreen, dnd: this.state.dnd, focusing: this.timer.focusing, timer: this.timer.view, count: this.counter.view, clock: this.clock.view,
       dark: p.look.mode === 'dark' || (p.look.mode === 'system' && nativeTheme.shouldUseDarkColors),
-      profile: { id: p.id, name: p.name, look: p.look, art: p.art },
+      profile: { id: p.id, name: p.name, look: { ...p.look, pins: m.barPins(p.look.pins, off) }, art: p.art },
       identities: lock.locked ? [] : [{ id: m.mainLogin(p.id), name: p.name, color: card(p.look).solid, art: p.art, main: true }, ...p.identities.map((x) => ({ ...x, main: false }))],
       sort: !lock.locked && !m.wasAsked(this.state, p.id) && m.ownLogins(p).length > 0,
       workspaces: lock.locked ? [] : p.workspaces.map((w) => ({ id: w.id, name: w.name, emblem: w.emblem, identity: w.identity, apps: w.apps.map(app), tabs: this.tabs.view(w.id, (a) => app(a)), open: w.open, second: w.second, rest: w.rest, side: w.side, ratio: w.ratio, low: w.low, badge: count(w.apps), homeFirst: w.home.first })),
       reads: lock.locked ? [] : this.reads.view(p.id, app),
-      tools: lock.locked ? [] : this.rooms.view(p.id), idle: p.look.tidy ? idles(p.look.pins, p.used, this.state.here) : {},
+      tools: lock.locked ? [] : this.rooms.view(p.id), idle: p.look.tidy ? idles(m.barPins(p.look.pins), { ...p.used, clock: p.used.timer ?? p.used.count }, this.state.here) : {},
       peek: lock.locked ? null : this.tabs.viewPeek(m.workspaceOf(p).id, app),
       floats: lock.locked ? [] : (this.windows.get(profile)?.floats.view() ?? []),
       open: m.workspaceOf(p).id,
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
-      notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)),
+      notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)), due: lock.locked ? [] : [...this.nearing.view(), ...this.reminders.view(p)], diary: lock.locked ? 0 : this.nearing.stamp,
       mine: this.state.mine,
-      dev: this.state.dev, off: this.state.off, welcomed: this.state.welcomed, sync: this.sync.view(), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      aiSide: this.state.aiSide, dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), cloud: this.files.cloud.view(), attached: lock.locked ? {} : this.files.attached(['task', 'jot']), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, loads: lock.locked ? { on: 0, part: null, turn: 0 } : this.downloads.view(p.id), folder: { at: electron.getPath('downloads'), own: this.state.folder !== null, ask: this.state.askWhere }, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), recovery: lock.locked ? { ask: null, never: false } : this.drawer.view(), engines: lock.locked ? [] : this.state.me.engines, ai: lock.locked ? { on: null, lines: [], cap: null, used: {}, month: '', told: false, mark: 'off', quiet: [] } : this.ai.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

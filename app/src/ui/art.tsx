@@ -3,7 +3,7 @@ import type { Edge } from '../shared/model.ts';
 
 // A drawing for each tool, on a field of 64 by 64. The light comes from the top left, and each stands on its own shadow.
 
-export type Art = 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'api' | 'mail' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
+export type Art = 'clock' | 'downloads' | 'tasks' | 'jots' | 'timer' | 'count' | 'typing' | 'games' | 'shot' | 'record' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'json' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'calendar' | 'files' | 'contacts' | 'api' | 'mail' | 'ai' | 'devkit' | 'fill' | 'ads' | 'pass' | 'later' | 'tabs' | 'source' | 'home' | 'notifications' | 'focus' | 'catalogue' | 'layout' | 'theme';
 
 /** From the top left to the bottom right */
 const G = ({ id, a, b, up = false }: { id: string; a: string; b: string; up?: boolean }) => <linearGradient id={`art-${id}`} x1="0" y1="0" x2={up ? 0 : 1} y2="1"><stop stop-color={a} /><stop offset="1" stop-color={b} /></linearGradient>;
@@ -76,6 +76,18 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <Ground /><path d="M15 9h34a5 5 0 0 1 5 5v26L39 55H15a5 5 0 0 1-5-5V14a5 5 0 0 1 5-5Z" fill={on('j1')} /><path d="M54 40H44a5 5 0 0 0-5 5v10Z" fill={on('j2')} /><Shine d="M16 10.200h32" o={0.8} />
     <path d="M18 21h22M18 29h15M18 37h10" stroke="#a65f00" stroke-opacity=".55" stroke-width="3" stroke-linecap="round" /><Pen x={33} y={44} k={1.05} />
   </>,
+  downloads: <>
+    <G id="d1" a="#7af0cf" b="#067a63" /><G id="d2" a="#ffffff" b="#c9f3e4" up /><G id="d3" a="#0a5f50" b="#064338" up /><Ground y={59} r={22} />
+    <rect x="6" y="5" width="52" height="52" rx="15" fill={on('d1')} /><path d="M6.700 20A15 15 0 0 1 21 5.700h22A15 15 0 0 1 57.300 20c-9 6.500-41.600 6.500-50.600 0Z" fill="#fff" fill-opacity=".2" />
+    <path d="M14 37.500h9.200c1.400 0 2.300.8 2.800 2 .9 2.300 3.200 3.500 6 3.500s5.100-1.200 6-3.500c.5-1.200 1.400-2 2.800-2H50v4.800a8.700 8.700 0 0 1-8.700 8.700H22.700a8.700 8.700 0 0 1-8.700-8.700Z" fill={on('d3')} /><Shine d="M14.800 38.300h8.200M41 38.300h8.200" o={0.5} />
+    <path d="M28.700 12.500h6.600a1.700 1.700 0 0 1 1.700 1.700v9.300h4.300c1.900 0 2.800 2.200 1.500 3.600l-9.300 9.700a2.100 2.100 0 0 1-3 0l-9.300-9.700c-1.300-1.400-.4-3.600 1.500-3.600H27v-9.300a1.700 1.700 0 0 1 1.700-1.700Z" fill={on('d2')} /><Shine d="M29 14.600h6" o={0.9} />
+  </>,
+  clock: <>
+    <G id="q1" a="#8fd3ff" b="#1f5fd0" /><G id="q2" a="#fff" b="#dfeafb" up /><G id="q3" a="#ffb648" b="#ef7d0e" /><Ground y={58} r={19} />
+    <path d="M17 51 12.500 57M47 51l4.500 6" stroke="#17479f" stroke-width="4.600" stroke-linecap="round" /><path d="M8.500 20A9.500 9.500 0 0 1 22 7.500ZM55.500 20A9.500 9.500 0 0 0 42 7.500Z" fill={on('q3')} /><path d="M32 5v6" stroke="#17479f" stroke-width="4" stroke-linecap="round" />
+    <circle cx="32" cy="34" r="23.500" fill={on('q1')} /><circle cx="32" cy="34" r="17.500" fill={on('q2')} /><Shine d="M15.500 23.500A20.500 20.500 0 0 1 32 13.500" w={1.8} />
+    <path d="M32 20v2M32 46v2M18 34h2M44 34h2" stroke="#8aa9d6" stroke-width="2" stroke-linecap="round" /><path d="M32 24.500V34l6.500 4" fill="none" stroke="#17479f" stroke-width="3.400" stroke-linecap="round" stroke-linejoin="round" /><circle cx="32" cy="34" r="2" fill="#ef7d0e" />
+  </>,
   count: <>
     <G id="k1" a="#ffd98a" b="#c26a1c" /><G id="k2" a="#eaf7ff" b="#9fd0ec" /><G id="k3" a="#ffb648" b="#ef7d0e" /><Ground y={58} r={18} />
     <path d="M18 13h28v6c0 6.500-5 9.500-9 12.500v1C41 35.500 46 38.500 46 45v7H18v-7c0-6.500 5-9.500 9-12.500v-1C23 28.500 18 25.500 18 19Z" fill={on('k2')} />
@@ -102,6 +114,11 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="s1" a="#56687a" b="#1b2733" /><G id="s2" a="#8a9bab" b="#4b5b6b" /><radialGradient id="art-s3" cx=".35" cy=".3" r=".8"><stop stop-color="#a5f3fc" /><stop offset=".4" stop-color="#2b8be0" /><stop offset="1" stop-color="#172554" /></radialGradient>
     <Ground y={55} r={24} /><path d="M22 16l3-5a4 4 0 0 1 3.500-2h7a4 4 0 0 1 3.500 2l3 5Z" fill={on('s2')} /><rect x="5" y="15" width="54" height="38" rx="9" fill={on('s1')} /><path d="M5 25h54v5H5z" fill="#fff" fill-opacity=".1" /><Shine d="M13 16.300h38" o={0.4} />
     <circle cx="32" cy="35" r="14.500" fill="#e9eef3" /><circle cx="32" cy="35" r="11.500" fill={on('s3')} /><circle cx="28" cy="31" r="3" fill="#fff" fill-opacity=".85" /><circle cx="36" cy="39.500" r="1.500" fill="#fff" fill-opacity=".5" /><rect x="47" y="19.500" width="7" height="4.500" rx="1.800" fill="#ffd23f" /><circle cx="13" cy="21.500" r="2.200" fill="#ff5a5f" />
+  </>,
+  record: <>
+    <G id="rc1" a="#ff8a8f" b="#c8143c" /><G id="rc2" a="#4b6072" b="#1a2530" /><G id="rc3" a="#8a9bab" b="#42525f" /><Ground y={55} r={24} />
+    <path d="M43 27l13-7a3 3 0 0 1 4 2.700v20.600a3 3 0 0 1-4 2.700l-13-7Z" fill={on('rc3')} /><rect x="4" y="14" width="43" height="38" rx="10" fill={on('rc2')} /><Shine d="M13 15.300h25" o={0.4} />
+    <circle cx="25" cy="33" r="13" fill="#e9eef3" /><circle cx="25" cy="33" r="9.500" fill={on('rc1')} /><circle cx="21.500" cy="29.500" r="2.600" fill="#fff" fill-opacity=".75" />
   </>,
   pdf: <>
     <G id="d1" a="#ff7a6b" b="#c4161c" /><G id="d2" a="#ffd3cc" b="#ff9d92" /><Ground />
@@ -158,6 +175,12 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <rect x="6" y="9" width="47" height="42" rx="9" fill={on('k1')} /><Shine d="M15 10.200h29" /><rect x="11" y="14" width="37" height="32" rx="5" fill={on('k2')} /><circle cx="21" cy="23" r="4" fill="#ffb648" /><path d="m11 42 11-12 8 8 6-6 12 11a5 5 0 0 1-5 3H16a5 5 0 0 1-5-4z" fill={on('k3')} />
     <path d="M60 60H47M60 60V47M60 60 47.500 47.500" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" /><path d="M59 59H48.500M59 59V48.500M59 59 48 48" stroke="#4c1d95" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
   </>,
+  ai: <>
+    <G id="ai1" a="#a5f3fc" b="#0e7490" /><G id="ai2" a="#fff" b="#dff3f7" up /><G id="ai3" a="#fde047" b="#f59e0b" /><Ground r={20} />
+    <path d="M14 7h32a9 9 0 0 1 9 9v20a9 9 0 0 1-9 9H30L17 56V45h-3a9 9 0 0 1-9-9V16a9 9 0 0 1 9-9z" fill={on('ai1')} /><Shine d="M15 8.500h29" />
+    <path d="M28 13.500c1.600 7.600 4.900 10.900 12.500 12.500C32.900 27.600 29.600 30.900 28 38.500 26.400 30.900 23.100 27.600 15.500 26 23.100 24.400 26.400 21.100 28 13.500z" fill={on('ai2')} />
+    <path d="M49 39c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8z" fill={on('ai3')} stroke="#fff" stroke-width="1.600" stroke-linejoin="round" />
+  </>,
   mail: <>
     <G id="m1" a="#fff" b="#dbe7f3" up /><G id="m2" a="#38bdf8" b="#1d4ed8" /><G id="m3" a="#fb7185" b="#be123c" /><Ground r={22} />
     <rect x="5" y="13" width="54" height="40" rx="8" fill={on('m2')} /><path d="M9 19a4 4 0 0 1 4-4h38a4 4 0 0 1 4 4L32 38z" fill={on('m1')} stroke="#a9bed3" stroke-width="1.200" stroke-linejoin="round" /><path d="M7 50 25 33M57 50 39 33" stroke="#fff" stroke-opacity=".6" stroke-width="2.400" stroke-linecap="round" />
@@ -178,6 +201,16 @@ const DRAWN: Record<Exclude<Art, 'layout'>, ComponentChildren> = {
     <G id="z1" a="#c4b5fd" b="#6d28d9" /><G id="z2" a="#fff" b="#ede9fe" up /><G id="z3" a="#fde68a" b="#f59e0b" /><Ground r={22} />
     <rect x="6" y="10" width="40" height="34" rx="8" fill={on('z1')} /><Shine d="M14 11.200h24" /><circle cx="17" cy="21" r="4" fill={on('z3')} /><path d="m6 37 11-10 9 8 6-5 14 11v-1a8 8 0 0 1-8 4H14a8 8 0 0 1-8-7Z" fill="#4c1d95" fill-opacity=".55" />
     <rect x="25" y="26" width="33" height="29" rx="8" fill={on('z2')} stroke="#c4b5fd" stroke-width="1.200" /><path d="M32 33.500h12M38 33.500v15M34.500 48.500h7" stroke="#5b21b6" stroke-width="3.400" stroke-linecap="round" /><path d="M48 39h5M48 44h5M48 49h3" stroke="#a78bfa" stroke-width="2.600" stroke-linecap="round" />
+  </>,
+  calendar: <>
+    <G id="d7" a="#fff" b="#e0f2fe" up /><G id="d8" a="#fb7185" b="#e11d48" /><Ground r={21} />
+    <rect x="9" y="12" width="46" height="43" rx="10" fill={on('d7')} stroke="#bae6fd" stroke-width="1.200" /><path d="M9 26v-4a10 10 0 0 1 10-10h26a10 10 0 0 1 10 10v4Z" fill={on('d8')} /><Shine d="M19 13.400h26" /><path d="M21 7v9M43 7v9" stroke="#9f1239" stroke-width="4.400" stroke-linecap="round" />
+    <path d="M18 34h5M29.500 34h5M41 34h5M18 44h5" stroke="#7dd3fc" stroke-width="5" stroke-linecap="round" /><rect x="27" y="38.500" width="20" height="11" rx="5" fill="#0ea5e9" />
+  </>,
+  files: <>
+    <G id="f7" a="#7dd3fc" b="#0369a1" /><G id="f8" a="#fff" b="#e0f2fe" up /><G id="f9" a="#fcd34d" b="#f59e0b" /><Ground r={22} />
+    <path d="M7 19a7 7 0 0 1 7-7h11l6 6h19a7 7 0 0 1 7 7v4H7Z" fill="#075985" /><rect x="15" y="15" width="34" height="26" rx="5" fill={on('f8')} /><path d="M21 22h16M21 28h10" stroke="#7dd3fc" stroke-width="3" stroke-linecap="round" />
+    <path d="M7 27h50v19a8 8 0 0 1-8 8H15a8 8 0 0 1-8-8Z" fill={on('f7')} /><Shine d="M9 28.200h46" /><rect x="26" y="39" width="12" height="9" rx="2.500" fill={on('f9')} /><path d="M28.500 39v-2.500a3.500 3.500 0 0 1 7 0V39" fill="none" stroke="#fde68a" stroke-width="2.200" />
   </>,
   contacts: <>
     <G id="k7" a="#fda4af" b="#e11d48" /><G id="k8" a="#fff" b="#ffe4e6" up /><Ground r={19} />
@@ -218,6 +251,7 @@ const SIGNS = {
   warn: 'M9 2.800 16 15H2zM9 7.200v3.600M9 12.900v.1',
   lock: 'M4.300 8h9.400v6.800H4.300zM6 8V6a3 3 0 0 1 6 0v2',
   home: 'M2.800 8.600 9 3.200l6.200 5.400M4.600 7.400v7.400h8.800V7.400', workspace: 'M2.500 6.500h13v8h-13zM2.500 6.500v-3h5l1.500 3', person: 'M9 9.200a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM3.500 15.200c.6-2.800 2.600-4.200 5.500-4.200s4.900 1.400 5.500 4.200', play: 'M6 3.800v10.400l8-5.200z', focus: 'M9 2.500a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13ZM9 6.700a2.300 2.300 0 1 0 0 4.600 2.300 2.300 0 0 0 0-4.600Z', add: 'M9 3.500v11M3.500 9h11',
+  pip: 'M2.500 3.500h13v11h-13zM9 9h4.500v3.500H9z',
   back: 'M11 4 6 9l5 5', reload: 'M14 6.500A5.500 5.500 0 1 0 14.500 10M14.500 3v4h-4', split: 'M3 3.500h12v11H3zM9 3.500v11', moon: 'M14.800 10.800A6.300 6.300 0 0 1 7.200 3.200a6.300 6.300 0 1 0 7.600 7.600Z', sun: 'M9 6.200a2.800 2.800 0 1 0 0 5.600 2.800 2.800 0 0 0 0-5.600ZM9 2v1.200M9 14.800V16M2 9h1.200M14.800 9H16M4 4l.9.900M13.100 13.100l.9.900M14 4l-.9.900M4.900 13.100 4 14', settings: 'M3 5.500h6M13 5.500h2M3 12.500h2M9 12.500h6M11 3.600a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800ZM7 10.600a1.900 1.900 0 1 0 0 3.800 1.900 1.900 0 0 0 0-3.800Z',
   code: 'm6.500 5-4 4 4 4M11.500 5l4 4-4 4M10 3.500l-2 11', clear: 'M3.500 5h11M7 5V3.200h4V5M5 5l.7 9.800h6.600L13 5', link: 'M7.500 10.500l3-3M8 5.300l1.600-1.600a3.100 3.100 0 0 1 4.700 4.700L12.700 10M10 12.700l-1.600 1.600a3.100 3.100 0 0 1-4.700-4.700L5.300 8', out: 'M7.500 4H4v10h10v-3.500M10 3.500h4.500V8M14.500 3.500 8.500 9.500', quiet: 'M5 8a4 4 0 0 1 6.500-3.200M13 8c0 3 1 4 1 4H7M7.500 14.500a1.700 1.700 0 0 0 3 0M3 3l12 12', bell: 'M5 7.500a4 4 0 0 1 8 0c0 3.500 1.200 4.500 1.200 4.500H3.800S5 11 5 7.500ZM7.500 14.500a1.700 1.700 0 0 0 3 0',
   palette: 'M9 2.700a6.300 6.300 0 1 0 0 12.600c1.300 0 1.600-.8 1.300-1.700-.4-1.200.3-2.100 1.500-2.100h1.500c1.300 0 2-.8 2-2.300 0-3.700-2.800-6.500-6.300-6.500ZM5.500 9h.01M7.200 5.900h.01M10.800 5.900h.01', layout: 'M3 3.500h12v11H3zM7 3.500v11', bar: 'M3 3.500h12v11H3zM3 7h12M11 5.300h.01M13 5.300h.01', left: 'M3 3.500h12v11H3zM6.700 3.500v11M4.900 6.500h.01M4.900 9h.01', right: 'M3 3.500h12v11H3zM11.300 3.500v11M13.100 6.500h.01M13.100 9h.01', top: 'M3 3.500h12v11H3zM3 7h12M5.500 5.300h.01M8 5.300h.01', bottom: 'M3 3.500h12v11H3zM3 11h12M5.500 12.800h.01M8 12.800h.01', names: 'M3 5h2.500M3 9h2.500M3 13h2.500M8.500 5H15M8.500 9H15M8.500 13H13',

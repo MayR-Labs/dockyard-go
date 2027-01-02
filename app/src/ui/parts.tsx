@@ -62,8 +62,13 @@ export function ArtField({ app, set, none }: { app: { name: string; color: strin
 }
 
 const PATHS = {
+  cloud: 'M5.500 14a3.300 3.300 0 0 1-.4-6.600 4.300 4.300 0 0 1 8.200.9A2.900 2.900 0 0 1 13 14z',
+  star: 'M9 2.600 10.900 6.700 15.400 7.200 12.100 10.300 13 14.800 9 12.500 5 14.800 5.900 10.300 2.600 7.200 7.100 6.700Z',
+  grid: 'M3 3h4.800v4.800H3zM10.200 3H15v4.800h-4.800zM3 10.200h4.800V15H3zM10.200 10.200H15V15h-4.800z',
   tune: 'M2.500 5.500h6.500M13 5.500h2.500M11 3.500v4M2.500 12.500H5M9 12.500h6.500M7 10.500v4',
   image: 'M2.500 4h13v10h-13zM2.500 12l3.500-3.500 3 3 2-2 4.500 4M11.500 7h.01',
+  pip: 'M2.500 3.500h13v11h-13zM9 9h4.500v3.500H9z',
+  panel: 'M2.500 3.500h13v11h-13zM10.500 3.500v11',
   back: 'M11 4 6 9l5 5', forward: 'm7 4 5 5-5 5', reload: 'M14 6.5A5.5 5.5 0 1 0 14.5 10M14.5 3v4h-4', stop: 'm5 5 8 8m0-8-8 8', close: 'm4.5 4.5 9 9m0-9-9 9',
   split: 'M3 3.5h12v11H3zM9 3.5v11', edit: 'm3.5 14.5 .8-3.3L12 3.5l2.5 2.5-7.7 7.7-3.3.8ZM10.5 5l2.5 2.5', up: 'm4.5 11 4.5-4.5 4.5 4.5', down: 'm4.5 7 4.5 4.5L13.5 7', chevron: 'm5 7 4 4 4-4', check: 'm3.5 9.5 3.5 3.5 7.5-8', plus: 'M9 3.5v11M3.5 9h11', note: 'M4 2.5h10v9l-4 4H4zM14 11.5h-4v4M6.5 6h5M6.5 9h3',
   game: 'M5.6 5h6.800a3.600 3.600 0 0 1 3.500 3l.7 4a1.900 1.900 0 0 1-3.300 1.500L11.600 11.500H6.400L4.700 13.500A1.900 1.900 0 0 1 1.400 12l.7-4a3.600 3.600 0 0 1 3.500-3ZM6.300 6.800v2.600M5 8.100h2.600M11.800 7.400h.01M13 9h.01',
@@ -74,12 +79,14 @@ const PATHS = {
   copy: 'M6.500 6.500h8v8h-8zM11.500 6.500v-3h-8v8h3',
   eye: 'M1.800 9S4.500 4.200 9 4.200 16.200 9 16.200 9 13.500 13.800 9 13.800 1.800 9 1.800 9ZM9 6.900a2.100 2.100 0 1 0 0 4.200 2.100 2.100 0 0 0 0-4.200Z',
   glass: 'M4.500 2.500h9M4.500 15.500h9M5.500 2.500v2.300C5.500 7 9 7.800 9 9s-3.500 2-3.500 4.200v2.300M12.500 2.500v2.300C12.500 7 9 7.800 9 9s3.500 2 3.500 4.200v2.300',
+  clip: 'M13.500 8.500 8.700 13.300a3 3 0 0 1-4.300-4.300l5.300-5.200a2 2 0 0 1 2.900 2.900l-5.200 5.200a1 1 0 0 1-1.500-1.500l4.600-4.500', warn: 'M9 3 16 15H2zM9 7.500v3.500M9 13h.01',
   bell: 'M4.500 12.500V8a4.500 4.500 0 0 1 9 0v4.500l1.300 1.300H3.200zM7.500 15.800h3',
   home: 'M2.8 8.6 9 3.2l6.2 5.4M4.6 7.4v7.4h8.8V7.4',
   out: 'M7.5 4H4v10h10v-3.5M10 3.5h4.500V8M14.500 3.5l-6 6',
   info: 'M9 8.2v4.6M9 5.2v.9M2.4 9a6.6 6.6 0 1 0 13.2 0a6.6 6.6 0 1 0-13.2 0',
 };
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export type IconId = keyof typeof PATHS;
+export function Icon({ name }: { name: IconId }) {
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d={PATHS[name]} /></svg>;
 }
 /** The number that goes with ⌘ or ⌥⌘, over what it opens */
@@ -110,7 +117,8 @@ export function lazy<P extends object>(load: () => Promise<FunctionComponent<P>>
   let Part: FunctionComponent<P> | null = null;
   return function Lazy(p: P) {
     const [, again] = useState(0);
-    useEffect(() => {
+    // Not `useEffect`: that waits for a frame, and a window that is still out of sight has none for up to a second
+    useLayoutEffect(() => {
       if (!Part) void load().then((x) => { Part = x; again((n) => n + 1); });
     }, []);
     return Part ? <Part {...p} /> : null;
@@ -123,39 +131,46 @@ export interface Point { x: number; y: number }
  * What makes a panel look like glass. Over Dockyard's own things, CSS does it. A page of an app is
  * a view that CSS can't reach, so there it is a small picture of the page, blurred, in the same place.
  */
+const NEAR = 80;
 export function Glass() {
   const box = useRef<HTMLDivElement>(null);
   const [over] = useState(() => Boolean(document.querySelector('[data-page]')));
   const [all, set] = useState<Behind[]>([]);
+  /** It is asked for anew when the panel is larger, or was moved */
+  const [size, setSize] = useState('');
   useEffect(() => {
     if (!over) return;
     let gone = false;
     // A page that has only just come has no picture yet
-    const ask = (left: number) => void act('behind').then((x) => {
+    // Only what is near it: a whole page on a large screen is a lot to copy, and that would hold up the panel itself
+    const near = () => { const r = box.current!.getBoundingClientRect(); return { x: r.x - NEAR, y: r.y - NEAR, width: r.width + 2 * NEAR, height: r.height + 2 * NEAR }; };
+    const ask = (left: number) => box.current && void act('behind', near()).then((x) => {
       if (gone) return;
       if ((x as Behind[]).length || !left) set(x as Behind[]);
       else setTimeout(() => ask(left - 1), 200);
     }, () => {});
-    ask(5);
-    return () => { gone = true; };
-  }, []);
+    // The panel comes first, and what is behind it a moment later
+    const t = setTimeout(() => ask(5), 60);
+    return () => { gone = true; clearTimeout(t); };
+  }, [size]);
   const place = () => {
     const el = box.current;
-    const far = el?.firstElementChild as HTMLElement | null;
+    const far = el?.firstElementChild?.firstElementChild as HTMLElement | null | undefined;
     if (!el || !far) return;
     const r = el.getBoundingClientRect();
-    far.style.translate = `${-r.left}px ${-r.top}px`;
+    far.style.translate = `${NEAR - r.left}px ${NEAR - r.top}px`;
   };
   useLayoutEffect(place);
   useEffect(() => {
     if (!over) return;
-    const o = new ResizeObserver(place);
+    const first = box.current!.getBoundingClientRect();
+    const o = new ResizeObserver(() => { place(); const r = box.current!.getBoundingClientRect(); if (r.width > first.width + 40 || r.height > first.height + 40) setSize(`${Math.ceil(r.width / 200)} ${Math.ceil(r.height / 200)}`); });
     o.observe(box.current!);
     return () => o.disconnect();
   }, []);
   return (
     <div ref={box} class={`glass ${over ? 'far_' : ''}`} aria-hidden="true">
-      {over && <div style={{ width: `${window.innerWidth}px`, height: `${window.innerHeight}px` }}>{all.map((b, i) => <img key={i} src={b.src} alt="" style={{ left: `${b.rect.x}px`, top: `${b.rect.y}px`, width: `${b.rect.width}px`, height: `${b.rect.height}px` }} />)}</div>}
+      {over && <div><div style={{ width: `${window.innerWidth}px`, height: `${window.innerHeight}px` }}>{all.map((b, i) => <img key={i} src={b.src} alt="" style={{ left: `${b.rect.x}px`, top: `${b.rect.y}px`, width: `${b.rect.width}px`, height: `${b.rect.height}px` }} />)}</div></div>}
     </div>
   );
 }

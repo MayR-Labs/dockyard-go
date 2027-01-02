@@ -75,6 +75,11 @@ jobs:
           fi
           cat "$RUNNER_TEMP/release-notes.md"
 
+      - name: Make the Windows installer
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+          installer/build.sh "$GITHUB_REF_NAME"
+
       - name: Build and publish
         uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
         with:

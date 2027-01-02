@@ -8,7 +8,7 @@ import { EVERY, isDue, isLate, isOffered, outdated, weeklyName } from '../shared
 import { keyOf, newSalt, sealWith, SHORTEST, unsealWith } from './backup.ts';
 import type { Dockyard } from './dockyard.ts';
 import { pack } from './inside.ts';
-import { writeSafely } from './store.ts';
+import { replace, writeSafely } from './store.ts';
 import type { ProfileWindow } from './window.ts';
 
 /** `key` is what the password was made into. With it the file can be written without asking for the password each week */
@@ -127,7 +127,7 @@ export class Weekly {
       await fs.promises.writeFile(`${file}.part`, all, { mode: 0o600, flush: true });
       // A backup that can't be read is worse than none. So it is read once before it counts
       await unsealWith(await fs.promises.readFile(`${file}.part`), () => key);
-      await fs.promises.rename(`${file}.part`, file);
+      await replace(`${file}.part`, file);
       Object.assign(i, { last: Date.now(), file: name, bad: '' });
       for (const old of outdated(await fs.promises.readdir(i.dir), os.hostname().replace(/\.(local|lan|home)$/i, ''))) await fs.promises.rm(path.join(i.dir, old), { force: true });
     } catch (e) {

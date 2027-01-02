@@ -80,7 +80,8 @@ await step('one that shouldn’t stay goes when somebody goes on elsewhere, and 
   await calc.run(`document.querySelector('.pin_').click()`);
   await saved((x) => x.passing.join() === 'calc', 'the choice');
   await until(() => calc.run(`document.querySelector('.pin_').getAttribute('aria-pressed') === 'false'`), 'the other look');
-  await wait(300);
+  // Apps that never sleep load one after the other, and none of them takes the keyboard, which would put it away
+  await until(() => deep(`electron.webContents.getAllWebContents().filter((w) => w.getURL().startsWith('http') && !w.isLoading()).length === 3`), 'all three apps');
   await lie('ui page jots calc');
   // As when somebody clicks on the page
   await deep(`(() => { const all = electron.BaseWindow.getAllWindows()[0].contentView.children; all.find((v) => v.webContents?.getURL().startsWith('http')).webContents.emit('focus'); return true; })()`);

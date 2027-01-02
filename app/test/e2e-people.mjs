@@ -1,7 +1,7 @@
 // Profiles, the person they belong to, and the passwords as a screen: node test/e2e-people.mjs <Electron itself> dist
 import assert from 'node:assert/strict';
 import { SETTINGS } from '../src/shared/prefs.ts';
-import { begin, click, finish, isUi, Line, prefs, site, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { back, begin, click, finish, isUi, Line, prefs, small, site, start, state, step, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 begin(usual(one, two));
@@ -91,24 +91,28 @@ await step('the profiles are looked after on a screen', async () => {
   use(main);
   await click('Profile Personal');
   await click('Manage profiles');
+  use(await small('prefs'));
   await until(() => ui.run(`document.querySelectorAll('.prof_').length === 2`), 'both');
   await wait(400);
   await ui.shot('people-profiles');
   assert.ok(await fits());
   await click('Lock');
+  use(main);
   await says('Lock Personal');
   await click('Cancel');
+  use(await small('prefs'));
   await click('Manage Studio');
   await write(`m-${state().profiles[1].id}`, 'Atelier');
   await ui.key('Enter', 'Enter', 13);
   await until(async () => state().profiles[1].name === 'Atelier', 'the new name');
+  use(main);
 });
 await step('what belongs to the person is on one of its own', async () => {
   await click('More');
   await wait(300);
   await ui.shot('people-menu');
   await ui.key('Escape', 'Escape', 27);
-  for (const page of ['Look', 'Apps', 'Browser', 'Sync and backup', 'Help and updates']) { await prefs(page); await wait(150); assert.ok(await fits(), page); await ui.shot(`people-prefs-${page.split(' ')[0].toLowerCase()}`); }
+  for (const page of ['Look', 'Apps', 'Browser', 'Your cloud', 'Backup and sharing', 'Help and updates']) { await prefs(page); await wait(150); assert.ok(await fits(), page); await ui.shot(`people-prefs-${page.split(' ')[0].toLowerCase()}`); }
   await prefs('You');
   await says('Hello, Ada');
   await wait(400);
@@ -116,7 +120,8 @@ await step('what belongs to the person is on one of its own', async () => {
   await write('my-name', 'Grace');
   await ui.key('Enter', 'Enter', 13);
   await until(async () => state().me.name === 'Grace', 'the name');
-  await prefs('Sync and backup', 'Connect: Sync');
+  back();
+  await prefs('Your cloud', 'Connect: Sync');
   await until(() => ui.run(`Boolean(document.querySelector('.panel.sync'))`), 'the sync');
   await ui.run(`document.querySelector('.panel.sync').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 });
@@ -141,8 +146,25 @@ await step('a search finds every setting, and goes to it', async () => {
   await until(() => ui.run(`document.querySelector('.p-says b')?.textContent === 'Sleep apps not in view'`), 'what was found');
   await ui.shot('people-prefs-found');
 });
+await step('the settings float: they can be moved and made larger, and are over the app that they change', async () => {
+  const size = () => ui.run('[innerWidth, innerHeight, screenX]');
+  const [w, h] = await size();
+  const pull = async (sel, x, y) => { const [a, b] = await ui.run(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); await ui.mouse('mousePressed', a, b); await ui.mouse('mouseMoved', a + x, b + y); await ui.mouse('mouseReleased', a + x, b + y); };
+  await pull('.grow_', -180, -120);
+  await until(async () => { const [x, y] = await size(); return x < w - 100 && y < h - 60; }, 'a smaller one');
+  await ui.shot('people-prefs-small');
+  assert.ok(await ui.run('document.documentElement.scrollWidth <= innerWidth'));
+  await pull('.grow_', 180, 120);
+  await until(async () => (await size())[0] > w - 60, 'a larger one');
+  back();
+  // The same button puts them away, and they come back on the first page
+  await click('More');
+  await click('Settings of Dockyard');
+  await until(async () => !(await targets()).some((t) => t.url.endsWith('#prefs')), 'their end');
+});
 await step('most settings are changed on the page itself', async () => {
-  await prefs('Look', 'Dark');
+  await prefs('Look');
+  await click('Dark');
   await until(async () => state().profiles[0].look.mode === 'dark', 'dark');
   await click('Deep water');
   await until(async () => state().profiles[0].look.blend, 'the gradient');
@@ -152,17 +174,20 @@ await step('most settings are changed on the page itself', async () => {
   await until(async () => state().profiles[0].look.list === 'right', 'the list');
   await click('Put the list and the bars back');
   await until(async () => state().profiles[0].look.list === 'left', 'the list as it was');
-  await prefs('Apps', 'Do not disturb');
+  await prefs('Apps');
+  await click('Do not disturb');
   await until(async () => state().dnd, 'do not disturb');
   await ui.run(`(() => { const x = document.querySelector('.p-app select'); x.value = '60'; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await until(async () => state().profiles[0].workspaces.some((w) => w.apps.some((a) => a.sleep === 60)), 'how long it stays awake');
-  await prefs('Browser', 'After a week');
+  await prefs('Browser');
+  await click('After a week');
   await until(async () => state().browse.days === 7, 'a week');
   await click('Never');
   await until(async () => state().browse.days === 0, 'never');
 });
 await step('the passwords are a screen, which stays in the bar until it is closed', async () => {
   await prefs('You', 'Set up: Passwords');
+  await until(async () => !(await targets()).some((t) => t.url.endsWith('#prefs')), 'the settings to make room');
   await says('Keep your passwords here');
   await wait(300);
   await ui.shot('people-pass');

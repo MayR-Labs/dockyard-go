@@ -6,7 +6,7 @@ import { type Art, Drawing } from './art.tsx';
 import { Icon } from './parts.tsx';
 import { Whole } from './whole.tsx';
 
-export const Page = ({ of, title, text, close, children }: { of: Prefs; title?: string; text: string; close: () => void; children: ComponentChildren }) => <Whole name={PREFS[of]} title={title ?? PREFS[of]} text={text} close={close}>{children}</Whole>;
+export const Page = ({ of, title, text, children }: { of: Prefs; title?: string; text: string; children: ComponentChildren }) => <Whole name={PREFS[of]} title={title ?? PREFS[of]} text={text}>{children}</Whole>;
 
 /** Rows that belong together */
 export const Group = ({ name, text, children }: { name: string; text?: string; children: ComponentChildren }) => <section class="p-group" aria-label={name}><h2>{name}</h2>{text && <p class="lead">{text}</p>}<div class="p-slab">{children}</div></section>;

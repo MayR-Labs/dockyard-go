@@ -5,6 +5,7 @@ import type { AppView, FindResult, PassView, ReadView, Size, TabView, Toast, Wor
 import { hostOf } from '../shared/web.ts';
 import { DevBar } from './dev.tsx';
 import { AskBar } from './pass.tsx';
+import { Spark } from './aibox.tsx';
 import { act, Dots, focusOnce, full, Icon, keysFor, lazy, Moon, Toggle } from './parts.tsx';
 
 const Source = lazy(() => import('./source.tsx').then((x) => x.Source));
@@ -50,7 +51,7 @@ export interface Tabbing { secret: boolean; address: () => void; keep: () => voi
 /** What a link that somebody peeks at has there */
 export interface Peeking { keep: () => void; later: (() => void) | null; close: () => void }
 /** Whose source is shown, and what else a pane can open */
-export interface More { /** The whole address of a page, to read */ address: (id: string) => void; /** What its site may do */ allowed: (id: string) => void; source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; say: (t: Toast) => void; /** An app that sleeps wakes as soon as somebody turns to it */ wakes: boolean; /** What the button for leaving Dockyard says */ out: string }
+export interface More { /** The whole address of a page, to read */ address: (id: string) => void; /** What its site may do */ allowed: (id: string) => void; source: string | null; endSource: () => void; /** Something to do while there is no internet */ play: (() => void) | null; /** The AI beside the page, or the way to set one up */ ai: () => void; aiReady: boolean; aiOn: boolean; say: (t: Toast) => void; /** An app that sleeps wakes as soon as somebody turns to it */ wakes: boolean; /** What the button for leaving Dockyard says */ out: string }
 
 /** Enter is enough, unless somebody is at something else */
 const atHand = (el: HTMLElement | null): void => { if (el && !el.dataset.was && !document.querySelector('[role=dialog]')) { el.dataset.was = '1'; el.focus({ preventScroll: true }); } };
@@ -71,13 +72,15 @@ function Pane({ read, tab, peek, more, dev, safe, a, side, focus, split, roomy, 
       {bar && <div class="bar">
         <i class="corner" style={{ left: 0 }} /><i class="corner" style={{ right: 0 }} />
         <button aria-label="Back" title="Back" disabled={!a.back} onClick={() => void act('back', a.id)}><Icon name="back" /></button>
-        {roomy && <button aria-label="Forward" title="Forward" disabled={!a.forward} onClick={() => void act('forward', a.id)}><Icon name="forward" /></button>}
+        {roomy && !(room.w && room.w < 480) && <button aria-label="Forward" title="Forward" disabled={!a.forward} onClick={() => void act('forward', a.id)}><Icon name="forward" /></button>}
         <button aria-label={a.loading && live ? 'Stop' : 'Reload'} title={a.loading && live ? 'Stop' : 'Reload'} onClick={() => void act(a.loading && live ? 'stop' : 'reload', a.id)}><Icon name={a.loading && live ? 'stop' : 'reload'} /></button>
         {tab ? <button class="address_ grow" title={`Go somewhere else ${keysFor('address')}`} aria-label={`Address: ${a.address}`} onClick={tab.address}>{tab.secret && <span class="mask"><Icon name="lock" />Private</span>}<b>{hostOf(a.address)}</b>{!finding && <span class="cut">{a.name}</span>}</button> : <button class="title address_ grow" title="The whole address" aria-label={`Address of ${full(a)}: ${a.address}`} onClick={() => more.address(a.id)}><b>{a.name}</b>{a.label && <span>{a.label}</span>}{!finding && <span class="cut">{hostOf(a.address)}</span>}</button>}
         {live && !finding && <button aria-label="Permissions of this site" title="What this site may do" onClick={() => more.allowed(a.id)}><Icon name="tune" /></button>}
         {finding && live && <FindBar a={a} result={result} close={endFind} />}
         {live && a.shows && <button class="read_ done" disabled={fetching} title={a.shows === 'pdf' ? 'Write on it, sign it, or move its pages, in a copy' : 'Make it smaller, cut it, turn it, or save it as another kind of file'} onClick={edit}><Icon name={a.shows === 'pdf' ? 'edit' : 'image'} />{fetching ? 'Opening' : a.shows === 'pdf' ? 'Edit PDF' : 'Image tools'}</button>}
         {live && a.keys !== null && <button class={a.keys ? 'has_' : ''} aria-label={safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords for this page'} title={`${safe.v.state === 'locked' ? 'Unlock passwords' : a.keys ? 'Sign in with a kept password' : 'Passwords'} (${keysFor('key')})`} onClick={() => safe.key(a.id)}><Icon name="key" /></button>}
+        {live && a.video !== 'none' && <button class={a.video === 'small' ? 'has_' : ''} aria-pressed={a.video === 'small'} aria-label="Picture in picture" title={a.video === 'small' ? 'Put the video back in its page' : 'The video in a small window that stays on top'} onClick={() => void act('pip', a.id)}><Icon name="pip" /></button>}
+        {live && !tab?.secret && <button class={more.aiOn ? 'has_' : ''} aria-pressed={more.aiReady ? more.aiOn : undefined} aria-label={more.aiReady ? 'Ask AI about this page' : 'Set up an AI'} title={more.aiReady ? 'Ask AI about this page' : 'Set up an AI. Some are free'} onClick={more.ai}><Spark /></button>}
         {peek ? <>
           {peek.later && <button aria-label="Read this page later" title="Keep it for later" onClick={peek.later}><Icon name="note" /></button>}
           <button aria-label={more.out} title={more.out} onClick={() => void act('outside', a.id)}><Icon name="out" /></button>

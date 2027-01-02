@@ -87,7 +87,7 @@ await step('an app of one’s own has a name and an icon, and comes back in the 
   await ui.run(`dockyard.act('addWorkspace', 'Own')`);
   await until(async () => (await text()).includes('Own'), 'the workspace');
   await click('Add an app');
-  await until(() => ui.run(`Boolean(document.querySelector('.cats'))`), 'the catalogue');
+  await until(() => ui.run(`Boolean(document.querySelector('.store_ nav'))`), 'the catalogue');
   await click('My apps');
   await click('Make your own app');
   await until(() => ui.run(`document.activeElement?.id === 'mk-url'`), 'the form');
@@ -99,7 +99,7 @@ await step('an app of one’s own has a name and an icon, and comes back in the 
   assert.equal(await ui.run(`[...document.querySelectorAll('.suggest button')][0].disabled`), true, 'an address on this computer can’t be suggested');
   await ui.shot('own');
   await click('Save and add');
-  await until(() => ui.run(`document.activeElement?.id === 'acct'`), 'the question about the login');
+  await until(() => ui.run(`document.activeElement?.id === 'app-name' && document.activeElement.value === 'Shop admin'`), 'its name is there already');
   await click('Add to');
   const s = await saved((x) => x.mine.length === 1 && x.profiles.flatMap((p) => p.workspaces).find((w) => w.name === 'Own')?.apps[0] && x, 'the app');
   const a = apps(s).find((x) => x.name === 'Shop admin');
@@ -186,10 +186,10 @@ await step('the bar for developers changes what a page sees, and it ends with it
   await click('Inspect');
   await wait(2500);
   const other = async () => (await again.run(`matchMedia('(prefers-color-scheme: dark)').matches`)) !== was;
-  assert.ok(await other(), 'also beside the inspector');
+  await until(other, 'the same also beside the inspector');
   await click('Inspect');
   await wait(2000);
-  assert.ok(await other(), 'and after it');
+  await until(other, 'the same after it');
   await ui.run(`dockyard.act('dev', false)`);
   await until(async () => (await again.run(`matchMedia('(prefers-color-scheme: dark)').matches`)) === was && (await again.run(`getComputedStyle(document.body).outlineStyle`)) === 'none', 'all as it was');
 });

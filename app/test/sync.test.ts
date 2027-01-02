@@ -397,6 +397,33 @@ test('what a newer Dockyard has there, and this one doesn’t know, stays as it 
   assert.deepEqual(s.rows.get('secret:abc')!.rec, { f: { x: ['locked', t] } });
   assert.deepEqual([s.rows.get(key)!.rec.f.shiny![0], s.rows.get(key)!.rec.f.name![0]], [true, 'Post']);
 });
+test('when a task is due goes along, and is gone on both when somebody takes it away', () => {
+  const { a, b, s, first, both } = pair();
+  const put = (c: Computer, x: object) => { const w = first(c); w.home.tasks = [{ id: 'taskrent', text: 'Rent', done: false, ...x }]; };
+  put(a, { due: '2027-01-31T09:00', rep: 'month 31', through: true });
+  both();
+  assert.deepEqual(first(b).home.tasks, [{ id: 'taskrent', text: 'Rent', done: false, due: '2027-01-31T09:00', rep: 'month 31', through: true }]);
+  put(b, { due: '2027-02-28T09:00', rep: 'month 31' });
+  both();
+  assert.deepEqual(first(a).home.tasks, [{ id: 'taskrent', text: 'Rent', done: false, due: '2027-02-28T09:00', rep: 'month 31' }]);
+  put(a, {});
+  both();
+  assert.deepEqual(first(b).home.tasks, [{ id: 'taskrent', text: 'Rent', done: false }]);
+  assert.equal(s.rows.get('task:taskrent')!.rec.f.due![0], null, 'written down as gone');
+});
+test('the CSS of an app goes along, and is gone on both when somebody empties it', () => {
+  const { a, b, s, first, both } = pair();
+  both();
+  const app = (c: Computer) => first(c).apps[0]!;
+  assert.ok(!('css' in s.rows.get(`app:${app(a).id}`)!.rec.f), 'nothing is written of an app without any');
+  Object.assign(app(a), { css: 'body { color: red; }', cssOff: true });
+  both();
+  assert.deepEqual([app(b).css, app(b).cssOff], ['body { color: red; }', true]);
+  delete app(b).css;
+  delete app(b).cssOff;
+  both();
+  assert.ok(!('css' in app(a)) && !('cssOff' in app(a)));
+});
 test('a window that has an old list doesn’t undo what came in', () => {
   const x = (id: string, text = id) => ({ id, text });
   const seen = [x('a'), x('b'), x('c')];

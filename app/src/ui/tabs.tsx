@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { type Browse, DAYS, type Engine, ENGINES } from '../shared/tabs.ts';
+import { type Browse, DAYS } from '../shared/tabs.ts';
+import { askedOf, type Engine, waysFor, wayOf, waysOf } from '../shared/engines.ts';
 import type { AppView, TabView, View, WorkspaceView } from '../shared/view.ts';
 import { addressFrom, hostOf, nameFrom, sameSite } from '../shared/web.ts';
 import { Drawing } from './art.tsx';
@@ -14,7 +15,7 @@ export function entryOf(t: TabView): Entry {
   return known ? { ...known, url: known.url } : { name: nameFrom(t.address), url: t.address, category: 'Any web address', color: '#26323a' };
 }
 
-interface Line { key: string; name: string; more: string; tile?: AppView; run: (anew: boolean) => void; forget?: () => void }
+interface Line { key: string; name: string; more: string; tile?: AppView; /** It only writes the word of an engine */ way?: boolean; run: (anew: boolean) => void; forget?: () => void }
 /** ⌘L: an address, or words to search for */
 export function Address({ v, w, tab, secret: first, close, open, app, settings }: { v: View; w: WorkspaceView; /** The one in front. Without it, this makes a new one */ tab: TabView | undefined; secret: boolean; close: () => void; open: (id: string) => void; app: (id: string) => void; settings: () => void }) {
   const [text, setText] = useState(tab?.address ?? '');
@@ -37,11 +38,16 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
   };
   const url = addressFrom(q);
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
-  const engine = ENGINES[v.browse.engine][0];
+  const usual = wayOf(v.browse.engine, v.engines);
+  const asked = askedOf(text, v.engines);
+  const ways = same ? null : waysFor(text, v.engines);
+  const write = (word: string) => { setText(`@${word} `); setAt(0); field.current?.focus(); };
+  const more = () => { close(); void act('float', 'prefs', { page: 'browser' }); };
+  const engine = usual.name;
   const low = q.toLowerCase();
   const has = (a: AppView) => `${a.name} ${a.label} ${a.address}`.toLowerCase().includes(low);
-  const search: Line = { key: 'search', name: q, more: `Search ${engine}`, run: go(url ? ENGINES[v.browse.engine][1] + encodeURIComponent(q) : q) };
-  const lines: Line[] = !q ? [] : [
+  const search: Line = { key: 'search', name: q, more: `Search ${engine}`, run: go(usual.to(q)) };
+  const lines: Line[] = !q ? [] : ways?.length ? [...ways.map((x): Line => ({ key: `way ${x.id}`, name: `@${x.words[0]}`, more: x.name, way: true, run: () => write(x.words[0]!) })), { key: 'way', name: 'Add a search engine', more: 'Settings', way: true, run: more }] : asked ? [{ key: 'search', name: asked.text || `What should ${asked.way.name} look for?`, more: `Search ${asked.way.name}`, run: asked.text ? go(asked.way.to(asked.text)) : () => {} }] : [
     ...(url ? [{ key: 'go', name: hostOf(url) + (URL.parse(url)!.pathname + URL.parse(url)!.search).replace(/^\/$/, ''), more: 'Go there', run: go(url) }] : [search]),
     ...(same ? [] : [
       ...w.tabs.filter((t) => t.id !== tab?.id && has(t)).slice(0, 3).map((t): Line => ({ key: t.id, name: t.name, more: 'Open in a tab', tile: t, run: () => { close(); open(t.id); } })),
@@ -53,7 +59,7 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
   const pick = Math.min(at, Math.max(0, lines.length - 1));
   const key = (e: KeyboardEvent) => {
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (by && lines.length) { e.preventDefault(); setAt((pick + by + lines.length) % lines.length); }
+    if (by && lines.length) { e.preventDefault(); const next = (pick + by + lines.length) % lines.length; setAt(next); document.getElementById(`place-${next}`)?.scrollIntoView({ block: 'nearest' }); }
     if (e.key === 'Enter' && !e.isComposing) lines[pick]?.run(e.metaKey || e.ctrlKey);
   };
   return (
@@ -62,14 +68,14 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
       <div class="hits" id="places" role="listbox">
         {lines.map((h, i) => (
           <div key={h.key} class="place_">
-            <button id={`place-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => h.run(e.metaKey || e.ctrlKey)}>
-              {h.tile ? <Tile app={h.tile} size={26} /> : <span class="spot"><Icon name={h.key === 'search' ? 'find' : h.key === 'go' ? 'forward' : 'past'} /></span>}
+            <button id={`place-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={(e) => i !== at && (e.movementX || e.movementY) && setAt(i)} onClick={(e) => h.run(e.metaKey || e.ctrlKey)}>
+              {h.tile ? <Tile app={h.tile} size={26} /> : <span class="spot"><Icon name={h.key === 'way' ? 'plus' : h.key === 'search' || h.way ? 'find' : h.key === 'go' ? 'forward' : 'past'} /></span>}
               <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}</span><span class="where cut">{h.more}</span>
             </button>
             {h.forget && <button class="take" tabIndex={-1} aria-label={`Forget ${h.name}`} title="Don’t suggest it again" onClick={h.forget}><Icon name="close" /></button>}
           </div>
         ))}
-        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps, and you are signed in there as in the rest of the profile.'}</p></div>}
+        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><div><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps, and you are signed in there as in the rest of the profile.'}</p><p class="engs_"><span>Search with</span>{['google', 'bing', 'duckduckgo', ...v.engines.map((x) => x.word)].slice(0, 6).map((x) => <button key={x} type="button" onClick={() => write(x)}>@{x}</button>)}<button type="button" class="add_" onClick={more}>Add one</button></p></div></div>}
       </div>
       <div class="keys"><span>↵ {tab && !secret ? 'in this tab' : 'in a new tab'}</span>{tab && !secret && <span>{mod}↵ in a new tab</span>}<span class="grow" /><button aria-pressed={secret} onClick={() => { setSecret(!secret); field.current?.focus(); }}>{secret ? '✓ Private' : 'Private'}</button><button onClick={settings}>Settings</button></div>
     </Panel>
@@ -107,7 +113,7 @@ export function BrowsePanel({ v, swipe, close, links }: { v: View; /** Opened fo
       <Choice title="Links in your apps open" value={b.links} options={[['Here, in a tab', 'here'], [v.links.is ? 'In another browser' : 'In your browser', 'browser']] as const} pick={(links) => set({ links })} hint="Links within the same site stay where they are, and mail links go to your mail app." />
       <Choice title="A tab that nobody looks at closes after" value={b.days} options={DAYS.map((d) => [d === 1 ? 'A day' : d === 7 ? 'A week' : 'Never', d] as const)} pick={(days) => set({ days })} hint={`Keep a page as an app, or for reading later, and it stays. ${keysFor('reopen')} brings back what closed.`} />
       <label for="engine">Search with</label>
-      <select id="engine" class="field" value={b.engine} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{(Object.keys(ENGINES) as Engine[]).map((x) => <option key={x} value={x}>{ENGINES[x][0]}</option>)}</select>
+      <select id="engine" class="field" value={wayOf(b.engine, v.engines).id} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{waysOf(v.engines).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
       <p class="hint">What you type goes there only when you press Enter.</p>
       <Switch title="Remember the pages of tabs" text="For suggestions, for three months, on this computer only. Not those of private tabs, and not your apps." on={b.history} set={(history) => set({ history })} />
       <div class="row"><button class="calm soft_" onClick={() => void act('clearVisits')}>Forget them now</button></div>

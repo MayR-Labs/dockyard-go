@@ -11,6 +11,12 @@ export const MLABS = {
 export const YEAR = 2026;
 export const COPYRIGHT = `Copyright © ${YEAR} ${MLABS.name}`;
 
+export const FEEDBACK = ['problem', 'app', 'set', 'review'] as const;
+export type Feedback = (typeof FEEDBACK)[number];
+/** The page where people tell us something, with a form or on GitHub. It fills in the version and the system, and nothing else goes along. */
+export const feedback = (at: Feedback, version: string, platform: string) =>
+  `${LINKS.site}/feedback?${new URLSearchParams({ v: version, on: platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : 'Linux' })}#${at}`;
+
 export const LINKS = {
   site: 'https://dockyard.mlabs.ng',
   code: 'https://github.com/MayR-Labs/dockyard-go',
@@ -36,9 +42,11 @@ export const PARTS: readonly (readonly [name: string, licence: string, url: stri
   ['Nunito', 'SIL Open Font License 1.1', 'https://github.com/googlefonts/nunito'],
   ['Caveat', 'SIL Open Font License 1.1', 'https://github.com/googlefonts/caveat'],
   ['Faker', 'MIT', 'https://github.com/faker-js/faker'],
+  ['Mediabunny', 'MPL-2.0', 'https://github.com/Vanilagy/mediabunny'],
   ['Ghostery Adblocker', 'MPL-2.0', 'https://github.com/ghostery/adblocker'],
   ['yaml', 'ISC', 'https://github.com/eemeli/yaml'],
   ['smol-toml', 'BSD-3-Clause', 'https://github.com/squirrelchat/smol-toml'],
+  ['@cfworker/json-schema', 'MIT', 'https://github.com/cfworker/cfworker/tree/main/packages/json-schema'],
   ['unified, remark and rehype', 'MIT', 'https://unifiedjs.com'],
   ['KaTeX', 'MIT', 'https://katex.org'],
   ['Mermaid', 'MIT', 'https://mermaid.js.org'],

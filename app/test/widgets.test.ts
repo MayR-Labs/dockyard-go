@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { calendarFrom, happenings, moment } from '../src/shared/calendar.ts';
 import { degrees, readPlace, readPlaces, readWeather, skyOf } from '../src/shared/weather.ts';
+import { worked } from './worked.ts';
 
 const cal = (...events: string[]) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\n${events.map((e) => `BEGIN:VEVENT\r\n${e.replaceAll('\n', '\r\n')}\r\nEND:VEVENT`).join('\r\n')}\r\nEND:VCALENDAR\r\n`;
 const utc = (s: string) => Date.parse(`${s}Z`);
@@ -40,9 +41,9 @@ test('one time of it can be moved, left out or called off', () => {
 });
 
 test('a rule that never fits ends, and what isn’t a calendar is refused', () => {
-  const t = Date.now();
+  const t = worked();
   assert.deepEqual(days(cal('UID:1\nDTSTART:20260105T090000Z\nRRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=30'), '2026-01-01', '2027-01-01'), []);
-  assert.ok(Date.now() - t < 500);
+  assert.ok(worked() - t < 500);
   assert.throws(() => happenings('<html>Sign in</html>', 0, 1));
 });
 

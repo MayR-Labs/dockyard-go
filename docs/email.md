@@ -31,6 +31,6 @@ The button with the envelope is beside **Save as PDF** on an invoice, and beside
 
 ## Where the password is
 
-In `mail.json` in Dockyard's folder, in a file that only your user on this computer can read, the same as the address of your sync database. On Windows it is encrypted with your Windows account as well. It doesn't go along with [sync](sync.md) and isn't in a [backup](backup.md), so you set it up once on each computer.
+In `mail.json` in Dockyard's folder, in a file that only your user on this computer can read, the same as the address of your sync database. On Windows it is encrypted with your Windows account as well. It isn't in a [backup](backup.md). With [sync](sync.md) it goes to your other computers, locked before it leaves this one, unless you turn that off under **What is synced**.
 
 Dockyard sends it only over an encrypted connection, and only to the server that you chose. If you change the server, it asks for the password again. An app password or a key can be taken back at Google or Resend at any time, without changing your own.

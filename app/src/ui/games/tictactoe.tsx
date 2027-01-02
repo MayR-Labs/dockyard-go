@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { choose, full, line, type Mark } from '../../shared/games/tictactoe.ts';
 import { num, oneOf, rec } from '../../shared/read.ts';
+import { ticScore } from '../../shared/games/scores.ts';
 import { Fact, Frame, type GameProps, Pick, Says, useKeys, useKept } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -52,7 +53,7 @@ export function TicTacToe({ back }: GameProps) {
           </button>
         ))}
       </div>
-      {over && <Says title={!l ? 'A draw' : !alone ? `${b[l[0]!]} wins` : b[l[0]!] === 'X' ? 'You win' : 'Dockyard wins'} again={again} tone={!l ? 'bad' : alone && b[l[0]!] === 'O' ? 'lose' : 'win'} />}
+      {over && <Says score={ticScore(b, alone ? LEVELS.find((x) => x[1] === kept.level)![0] : null, kept)} title={!l ? 'A draw' : !alone ? `${b[l[0]!]} wins` : b[l[0]!] === 'X' ? 'You win' : 'Dockyard wins'} again={again} tone={!l ? 'bad' : alone && b[l[0]!] === 'O' ? 'lose' : 'win'} />}
     </Frame>
   );
 }

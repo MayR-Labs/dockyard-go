@@ -40,8 +40,9 @@ export function Make({ from, place, close, add }: { from: Partial<Mine>; place: 
       </div>
       <div class="suggest">
         <b>Would others use it too?</b>
-        <p>{!url || onTheWeb(url) ? <>Suggest it for the catalogue. GitHub opens in your browser with the name, the category and {url ? <b>{hostOf(url)}</b> : 'the address'} filled in, and you send it from there. You need a GitHub account.</> : 'Only sites that anybody can open can be in the catalogue, and this one is on your own network.'}</p>
-        <button class="calm" disabled={!url || !onTheWeb(url)} onClick={() => void act('suggest', { name, url, category: x.category })}>Suggest this app</button>
+        <p>{!url || onTheWeb(url) ? <>Suggest it for the catalogue. On GitHub, the name, the category and {url ? <b>{hostOf(url)}</b> : 'the address'} are filled in, and you need an account there. The form is for everybody else. Both open in your browser, and you send it from there.</> : 'Only sites that anybody can open can be in the catalogue, and this one is on your own network.'}</p>
+        <button class="calm" disabled={!url || !onTheWeb(url)} onClick={() => void act('suggest', { name, url, category: x.category })}>Suggest it on GitHub</button>
+        <button class="calm" style={{ marginLeft: 0 }} disabled={Boolean(url) && !onTheWeb(url!)} onClick={() => void act('tellUs', 'app')}>Use the form</button>
       </div>
     </Panel>
   );

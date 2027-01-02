@@ -74,9 +74,9 @@ await step('a place for them is made, and the recovery key is shown once', async
   await field('#s-two', PASSWORD);
   await field('#s-hint', 'What the comic says');
   await click('Lock them with it');
-  await until(async () => (await text()).includes('Keep your recovery key'), 'the key');
+  await until(async () => (await text()).includes('Your recovery key for your passwords'), 'the key');
   await ui.key('Escape', 'Escape', 27);
-  assert.ok((await text()).includes('Keep your recovery key'), 'a stray Escape doesn’t take it away');
+  assert.ok((await text()).includes('Your recovery key for your passwords'), 'a stray Escape doesn’t take it away');
   assert.ok(!(await has('Go on without it')), 'with passwords it can’t be left out');
   await click('Copy');
   await click('I’ve kept it safe');

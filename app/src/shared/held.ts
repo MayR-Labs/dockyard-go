@@ -1,6 +1,6 @@
-// The numbers that appear on apps or workspaces while ⌘, or ⌥⌘, is held down
+// The numbers that appear on apps, workspaces or tabs while ⌘, ⌥⌘ or ⌃ is held down
 
-export type Held = 'apps' | 'workspaces';
+export type Held = 'apps' | 'workspaces' | 'tabs';
 /** What a key press says, as Electron tells it */
 export interface Press { type: string; key: string; meta: boolean; control: boolean; alt: boolean; shift: boolean }
 
@@ -8,15 +8,15 @@ export interface Press { type: string; key: string; meta: boolean; control: bool
 export const HOLD = 550;
 const NAMES: Record<string, 'meta' | 'control' | 'alt' | 'shift'> = { Meta: 'meta', Control: 'control', Alt: 'alt', Shift: 'shift' };
 
-/** Which numbers work with the keys that are down now. The keys are those of `appN` and `workspaceN` */
+/** Which numbers work with the keys that are down now. The keys are those of `appN`, `workspaceN` and `tabN` */
 export function heldBy(p: Press, mac: boolean): Held | null {
   const down = { meta: p.meta, control: p.control, alt: p.alt, shift: p.shift };
   // Systems differ in whether a key counts itself, so what happens to it decides
   const own = NAMES[p.key];
   if (own) down[own] = p.type !== 'keyUp';
   const { meta, control, alt, shift } = down;
-  if (shift) return null;
-  if (mac) return meta && !control ? (alt ? 'workspaces' : 'apps') : null;
+  if (mac) return shift ? null : meta && !control ? (alt ? 'workspaces' : 'apps') : control && !meta && !alt ? 'tabs' : null;
+  if (shift) return control && !alt && !meta ? 'tabs' : null;
   // Both at once are AltGr, which writes letters
   return meta || control === alt ? null : control ? 'apps' : 'workspaces';
 }

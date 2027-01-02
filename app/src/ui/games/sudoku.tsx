@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { clashes, type Grid, type Level, LEVELS, make, peers } from '../../shared/games/sudoku.ts';
 import { bool, num, oneOf, rec } from '../../shared/read.ts';
+import { sudokuScore } from '../../shared/games/scores.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -90,7 +91,7 @@ export function Sudoku({ back }: GameProps) {
           <button class={`calm ${k.check ? 'on' : ''}`} aria-pressed={k.check} onClick={() => keep({ check: !k.check })}>Show clashes</button>
         </div>
       </div>
-      {k.done && <Says title="Solved" text={`${clockOf(k.seconds)}${k.hints ? `, with ${k.hints} given` : ''}`} again={() => start(k.level)} />}
+      {k.done && <Says score={sudokuScore({ ...k, best: k.best[k.level] }, NAMES.find((n) => n[1] === k.level)![0])} title="Solved" text={`${clockOf(k.seconds)}${k.hints ? `, with ${k.hints} given` : ''}`} again={() => start(k.level)} />}
     </Frame>
   );
 }

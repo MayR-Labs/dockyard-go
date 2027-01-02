@@ -2,10 +2,10 @@ import { Component } from 'preact';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { isPieces, type Kind, KINDS, reached, textFor, tidy, typedNow } from '../../shared/games/texts.ts';
 import { judge, KEYS, learned, LENGTHS, type Point, readTyping, type Result, speed, type Stroke, type Typing as Kept, weakest } from '../../shared/games/typing.ts';
-import { act, Icon } from '../parts.tsx';
-import { useMe } from '../saved.ts';
+import { Icon } from '../parts.tsx';
 import { ding, tap, warm } from '../sounds.ts';
-import { cardOf, type Paint, PAINTS, pngOf, type Shape, SHAPES, wordsOf } from './card.ts';
+import { cardOf, wordsOf } from './card.ts';
+import { Share } from './share.tsx';
 import { clockOf, Fact, Frame, type GameProps, Pick, useKeys, useKept } from './kit.tsx';
 
 /** One word. It is only drawn again when something in it changed, so that a long text stays quick. */
@@ -184,7 +184,8 @@ function Results({ d, k, practised, again, same, practise }: { d: Done; k: Kept;
   const past = k.results.filter((r) => r.kind === d.kind && r.seconds === d.seconds).slice(-20);
   const ahead = Math.round((d.wpm - d.best) * 10) / 10;
   const share = () => setShares(true);
-  if (shares) return <Share d={d} close={() => setShares(false)} />;
+  const best = d.best > 0 && d.wpm > d.best;
+  if (shares) return <Share draw={(l) => cardOf({ r: d, graph: d.graph, best, ...l })} words={(name) => wordsOf({ r: d, best, name })} file={`Typing Test ${Math.round(d.wpm)} words a minute`} close={() => setShares(false)} />;
   return (
     <div class="results" role="status">
       <div class="hero"><strong>{Math.round(d.wpm)}</strong><span>words a minute</span><p>{practised ? `Practice for ${[...practised].join(' ').toUpperCase()}. It isn’t in your results.` : !d.best ? 'Your first test like this.' : ahead > 0 ? `Your best so far, by ${ahead}.` : `Your best is ${Math.round(d.best)}.`}</p></div>
@@ -200,43 +201,6 @@ function Results({ d, k, practised, again, same, practise }: { d: Done; k: Kept;
           <h2>Your last tests</h2>
           {past.length > 1 ? <History all={past} /> : <p class="hint">Do another test like this one to see how you get on.</p>}
         </section>
-      </div>
-    </div>
-  );
-}
-
-/** The result as a picture, to send to others */
-function Share({ d, close }: { d: Done; close: () => void }) {
-  const me = useMe();
-  const [name, setName] = useState<string | null>(null);
-  const [shape, setShape] = useState<Shape>('wide');
-  const [paint, setPaint] = useState<Paint>('sea');
-  const [shown, setShown] = useState('');
-  const [said, setSaid] = useState<{ text: string; file?: string } | null>(null);
-  const made = useRef<HTMLCanvasElement | null>(null);
-  const who = (name ?? me?.name ?? '').trim();
-  const best = d.best > 0 && d.wpm > d.best;
-  useEffect(() => {
-    let gone = false;
-    void cardOf({ r: d, graph: d.graph, best, name: who, shape, paint }).then((c) => { if (!gone) { made.current = c; setShown(c.toDataURL('image/png')); } });
-    return () => { gone = true; };
-  }, [who, shape, paint]);
-  const run = (f: (c: HTMLCanvasElement) => Promise<{ text: string; file?: string }>) => { if (made.current) void f(made.current).then(setSaid, (e: unknown) => setSaid({ text: e instanceof Error ? e.message : 'That didn’t work.' })); };
-  const copy = () => run(async (c) => { await act('copyPicture', await pngOf(c)); return { text: 'The card is copied. Paste it into a chat or a post.' }; });
-  const save = () => run(async (c) => { const file = String(await act('keepFile', `Typing Test ${Math.round(d.wpm)} words a minute`, 'png', await pngOf(c))); return { text: `${file.split(/[/\\]/).at(-1)} is in your Downloads.`, file }; });
-  const words = () => run(async () => { await act('copyText', wordsOf({ r: d, best, name: who })); return { text: 'The words are copied.' }; });
-  return (
-    <div class="share_">
-      <div class="pic_">{shown && <img src={shown} class={shape} alt={wordsOf({ r: d, best, name: who })} />}</div>
-      <div class="set_">
-        <h2>Share your result</h2>
-        <label for="card-name">Name on the card</label>
-        <input id="card-name" class="field" maxLength={32} placeholder="Without a name" value={name ?? me?.name ?? ''} onInput={(e) => setName(e.currentTarget.value)} />
-        <div class="choice" role="group" aria-label="Shape">{(Object.keys(SHAPES) as Shape[]).map((x) => <button key={x} class={x === shape ? 'on' : ''} aria-pressed={x === shape} onClick={() => setShape(x)}>{SHAPES[x][0]}</button>)}</div>
-        <div class="paints_" role="group" aria-label="Colour">{(Object.keys(PAINTS) as Paint[]).map((x) => <button key={x} class={x === paint ? 'on' : ''} aria-label={PAINTS[x][0]} title={PAINTS[x][0]} aria-pressed={x === paint} style={{ background: `linear-gradient(135deg, ${PAINTS[x][1]}, ${PAINTS[x][2]})` }} onClick={() => setPaint(x)} />)}</div>
-        <div class="row"><button class="main" disabled={!shown} onClick={copy}>Copy card</button><button class="calm" disabled={!shown} onClick={save}>Save as PNG</button></div>
-        <div class="row"><button class="calm" onClick={words}>Copy as words</button><button class="calm" onClick={close}>Back to the result</button></div>
-        <p class="hint" role="status">{said?.text}{said?.file && <button class="link" onClick={() => void act('showFile', said.file)}>Show it</button>}</p>
       </div>
     </div>
   );

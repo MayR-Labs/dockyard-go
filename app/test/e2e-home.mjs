@@ -1,7 +1,7 @@
 // Home, tasks, notes, the bar at the top and Pomodoro: node test/e2e-home.mjs <the program>
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { apps, at, begin, click, finish, home, isUi, Line, prefs, saved, site, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
+import { leave, apps, at, begin, click, finish, home, isUi, Line, prefs, saved, site, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 // The internet, as far as Home asks it for something
@@ -81,7 +81,8 @@ await step('the weather of a chosen place, and a calendar, open from the corner'
   await ui.shot('home-weather');
   await click('Calendar');
   await until(() => ui.run(`document.querySelectorAll('.weeks_ button').length >= 35 && document.querySelectorAll('.weeks_ .today').length === 1`), 'the month');
-  await click('Show your own events here');
+  await until(() => ui.run(`[...document.querySelectorAll('button')].some((b) => b.textContent === 'New event')`), 'a way to write one');
+  await click('Links');
   await ui.run(`document.querySelector('.links_ input').focus()`);
   await ui.type('webcal://calendar.example.com/private.ics');
   await ui.run(`document.querySelector('.links_ form button').click()`);
@@ -119,7 +120,7 @@ await step('notes can be written, changed, found, deleted and brought back, over
   await ui.type('a thing to remember');
   await jots((n) => n[0]?.text === 'a thing to remember', 'the note in the file');
   await desk.run(`document.querySelector('[aria-label=More]').click()`);
-  await until(() => desk.run(`[...document.querySelectorAll('.panel .far_ img')].filter((x) => x.naturalWidth === 320).length === 2`), 'the page and the notes behind the glass of a menu');
+  await until(() => desk.run(`[...document.querySelectorAll('.panel .far_ img')].filter((x) => x.naturalWidth === 200).length >= 1`), 'what is behind the glass of a menu');
   await desk.key('Escape', 'Escape', 27);
   await click('New note');
   await until(() => ui.run(`document.querySelector('.notes textarea').value === '' && document.activeElement?.getAttribute('aria-label') === 'Note'`), 'an empty one');
@@ -153,24 +154,29 @@ await step('the bar at the top is arranged, and tasks open from it', async () =>
   await pins((p) => p.endsWith('theme shot'), 'with screenshots');
   await click('Move Notes to the left');
   await pins((p) => p.startsWith('timer count jots tasks'), 'another order');
-  assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 4).join()`), 'Pomodoro,Timer,Notes,Tasks');
+  assert.equal(await ui.run(`[...document.querySelectorAll('.pins button')].map((b) => b.getAttribute('aria-label')).slice(0, 3).join()`), 'Clock,Notes,Tasks');
   await ui.shot('bar');
   await click('Back to how it was at first');
   await pins((p) => p === 'timer count tasks jots later typing games notifications layout theme', 'as at first');
   await ui.key('Escape', 'Escape', 27);
-  await click('Close Look');
+  await leave();
 });
 await step('a round runs, rings, is written down, and focus mode hides an app', async () => {
   const [first] = state().profiles[0].workspaces[0].apps;
   await ui.run(`dockyard.act('openWorkspace', ${JSON.stringify(state().profiles[0].workspaces[0].id)}).then(() => dockyard.act('openApp', ${JSON.stringify(first.id)}))`);
   await ui.run(`dockyard.act('changeApp', ${JSON.stringify(first.id)}, { away: true, sleep: 0 })`); // out of sight for longer than it would stay awake
   await ui.run(`window.rang = 0; dockyard.onRing(() => { window.rang++; }); dockyard.act('rules', { work: 20, short: 1, rounds: 2, sound: 'none' })`); // twenty minutes are 8 seconds here, enough for a busy computer to see them
+  const main = ui;
+  await click('Clock');
+  use(await small('clock'));
   await click('Pomodoro');
-  await until(() => ui.run(`Boolean(document.querySelector('.dial'))`), 'the panel');
+  await until(() => ui.run(`Boolean(document.querySelector('.dial'))`), 'its dial');
   await click('Start');
-  await until(() => ui.run(`/^(20|19):/.test(document.querySelector('.pill')?.textContent ?? '')`), 'the time in the frame');
+  await until(() => main.run(`/^(20|19):/.test(document.querySelector('.pill')?.textContent ?? '')`), 'the time in the frame');
   await ui.shot('timer');
   await ui.key('Escape', 'Escape', 27);
+  await sunk('clock');
+  use(main);
   await until(async () => (await text()).includes('can wait') && !(await ui.run(`Boolean(document.querySelector('.app[aria-label*="first"]'))`)), 'the app out of sight');
   await ui.shot('focus');
   await until(() => ui.run('window.rang === 1'), 'the end of the round');

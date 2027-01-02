@@ -8,6 +8,7 @@ import { CHECK, Head, PLUS, today, useForm } from '../bills/parts.tsx';
 import { BudgetRows, Coming, GoalRows } from './ahead.tsx';
 import { newPurse, PurseFields } from './lists.tsx';
 import { type Does, latest, Meter, Rows } from './parts.tsx';
+import { InWords } from './words.tsx';
 
 export function Begin({ done, dirty }: { done: (p: Purse) => void; dirty: (on: boolean) => void }) {
   const { x, set } = useForm<Purse>(() => newPurse(), dirty);
@@ -70,6 +71,7 @@ export function Front(p: Does & { /** It is only on this computer, and they didn
       </div>
       <h2>Month by month</h2>
       <table class="months_"><thead><tr><th scope="col">Month</th><th scope="col">Came in</th><th scope="col">Went out</th><th scope="col">Left</th></tr></thead><tbody>{by.map((x) => <tr key={x.month}><th scope="row">{monthName(x.month)}</th><td>{x.came ? <><i class="in" style={{ width: `${(100 * x.came) / most}%` }} />{t(x.came)}</> : '–'}</td><td>{x.went ? <><i class="out" style={{ width: `${(100 * x.went) / most}%` }} />{t(x.went)}</> : '–'}</td><td>{x.came || x.went ? <b>{t(x.came - x.went)}</b> : '–'}</td></tr>)}</tbody></table>
+      <InWords m={m} coin={coin} day={day} />
       <p class="fine_">It is as right as what you write down. It helps you see where you stand, and is no advice on what to do with your money.</p>
     </div></main>
   );

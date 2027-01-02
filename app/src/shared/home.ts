@@ -1,13 +1,16 @@
 // Home: what every workspace has besides its apps
 
+import { type OwnEngine, readEngines } from './engines.ts';
+import { type CalLook, readLooks } from './accounts.ts';
 import { calendarFrom } from './calendar.ts';
 import { type Clock, newClock, readClock } from './clock.ts';
 import { bool, cleanName, id, list, num, oneOf, rec, str, within } from './read.ts';
+import { type Every, readWhen, type Wall } from './remind.ts';
 import { newSeasons, readSeasons, type Seasons } from './season.ts';
 import { type Place, readPlace } from './weather.ts';
 import { addressFrom, decoded, hostOf } from './web.ts';
 
-export interface Task { id: string; text: string; done: boolean; /** A page to read later. Reading it is the task */ url?: string }
+export interface Task { id: string; text: string; done: boolean; /** A page to read later. Reading it is the task */ url?: string; /** When it is due, by the clock on the wall */ due?: Wall; rep?: Every; /** Put off until then */ again?: Wall; /** It comes through do not disturb and focus mode */ through?: true }
 /** A note of the person's own. What sites send are notifications. */
 export interface Jot { id: string; title: string; text: string; at: number }
 
@@ -45,18 +48,22 @@ export interface Me {
   fahrenheit: boolean;
   /** The private links of their calendars */
   calendars: string[];
+  /** What they call those, and the colour of each */
+  looks: Record<string, CalLook>;
   /** How the time and the date look */
   clock: Clock;
   /** Words to live by, one on a line. With several, each day has another one */
   mantra: string;
   /** The holidays that Home is dressed for */
   seasons: Seasons;
+  /** Where else they search, and the word for each */
+  engines: OwnEngine[];
 }
 
 export const LIMIT = { tasks: 300, task: 300, url: 2000, jots: 300, jot: 40_000, title: 120, aim: 140, quotes: 8000, mantra: 1000, photos: 24, calendars: 8 };
 
 export const newHome = (): Home => ({ first: false, tasks: [], aim: { text: '', day: '', done: false }, show: { clock: true, greeting: true, mantra: true, aim: true, progress: false, timer: true, count: true, tasks: true, jots: true, quote: true, weather: true, calendar: true }, skip: 0 });
-export const newMe = (): Me => ({ name: '', asked: false, sounds: true, h24: true, photos: 'dockyard', quotes: '', place: null, fahrenheit: false, calendars: [], clock: newClock(), mantra: '', seasons: newSeasons() });
+export const newMe = (): Me => ({ name: '', asked: false, sounds: true, h24: true, photos: 'dockyard', quotes: '', place: null, fahrenheit: false, calendars: [], looks: {}, clock: newClock(), mantra: '', seasons: newSeasons(), engines: [] });
 
 const line = (v: unknown, max: number) => cleanName(str(v, ''), '', max);
 
@@ -83,7 +90,7 @@ export function readHome(raw: unknown, was: Home): Home {
   const show = rec(h.show);
   return {
     first: bool(h.first, was.first),
-    tasks: Array.isArray(h.tasks) ? h.tasks.slice(0, LIMIT.tasks).map(rec).map((t) => ({ id: id(t.id), text: line(t.text, LIMIT.task), done: bool(t.done, false), ...withUrl(linkFrom(t.url)) })).filter((t) => t.text) : was.tasks,
+    tasks: Array.isArray(h.tasks) ? h.tasks.slice(0, LIMIT.tasks).map(rec).map((t) => ({ id: id(t.id), text: line(t.text, LIMIT.task), done: bool(t.done, false), ...withUrl(linkFrom(t.url)), ...readWhen(t) })).filter((t) => t.text) : was.tasks,
     aim: 'aim' in h ? { text: line(aim.text, LIMIT.aim), day: /^\d{4}-\d\d-\d\d$/.test(str(aim.day, '')) ? (aim.day as string) : '', done: bool(aim.done, false) } : was.aim,
     show: Object.fromEntries((Object.keys(HOME_PARTS) as HomePart[]).map((k) => [k, bool(show[k], was.show[k])])) as Home['show'],
     skip: Math.round(within(h.skip, 0, 1e6, was.skip)),
@@ -95,7 +102,7 @@ export function readMe(raw: unknown, was: Me): Me {
   return { name: 'name' in m ? line(m.name, 40) : was.name, asked: bool(m.asked, was.asked), sounds: bool(m.sounds, was.sounds), h24: bool(m.h24, was.h24), photos: oneOf(m.photos, PHOTO_FROM, was.photos), quotes: str(m.quotes, was.quotes).slice(0, LIMIT.quotes),
     place: 'place' in m ? readPlace(m.place) : was.place, fahrenheit: bool(m.fahrenheit, was.fahrenheit),
     calendars: Array.isArray(m.calendars) ? [...new Set(m.calendars.flatMap((c) => calendarFrom(str(c, '')) ?? []))].slice(0, LIMIT.calendars) : was.calendars,
-    clock: readClock(m.clock, was.clock), mantra: str(m.mantra, was.mantra).slice(0, LIMIT.mantra), seasons: readSeasons(m.seasons, was.seasons) };
+    looks: 'looks' in m ? readLooks(m.looks) : was.looks, clock: readClock(m.clock, was.clock), mantra: str(m.mantra, was.mantra).slice(0, LIMIT.mantra), seasons: readSeasons(m.seasons, was.seasons), engines: 'engines' in m ? readEngines(m.engines) : was.engines };
 }
 
 export const readJots = (raw: unknown): Jot[] => list(raw).slice(0, LIMIT.jots).map(rec).map((j) => ({ id: id(j.id), title: str(j.title, '').slice(0, LIMIT.title), text: str(j.text, '').slice(0, LIMIT.jot), at: num(j.at, 0) })).filter((j) => j.title.trim() || j.text.trim());

@@ -30,6 +30,10 @@ Your apps, logins and settings are kept.`,
   dockyard update --force   # make the app again, whatever it is`,
 	Args: cobra.NoArgs,
 	RunE: func(cmd *cobra.Command, _ []string) error {
+		if desktop.Dev { // it comes from the code on this computer, and never from a release
+			_, err := makeApp(cmd.Context())
+			return err
+		}
 		a, err := desktop.Find()
 		if err != nil {
 			return err
@@ -70,6 +74,9 @@ Your apps, logins and settings are kept.`,
 		return err
 	},
 }
+
+// setupURL is always the newest installer for Windows
+const setupURL = "https://github.com/MayR-Labs/dockyard-go/releases/latest/download/Dockyard-Setup.exe"
 
 var releasesURL = "https://api.github.com/repos/MayR-Labs/dockyard-go/releases/latest"
 
@@ -139,6 +146,8 @@ func upgrade(exe string) string {
 		return "winget upgrade MayRLabs.Dockyard"
 	case strings.Contains(p, "/go/bin/"):
 		return "go install github.com/MayR-Labs/dockyard-go/cmd/dockyard@latest"
+	case strings.Contains(p, "/"+strings.ToLower(desktop.CommandDir)+"/"):
+		return "start " + setupURL // the browser gets the installer
 	}
 	return "curl -sSL https://raw.githubusercontent.com/MayR-Labs/dockyard-go/main/install.sh | bash"
 }

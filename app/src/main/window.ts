@@ -1,11 +1,12 @@
 import path from 'node:path';
-import { app as electron, BaseWindow, screen, type WebContents, WebContentsView } from 'electron';
+import { app as electron, BaseWindow, type Rectangle, screen, type WebContents, WebContentsView, webContents } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
 import type { Behind, Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import { Holding, type Held } from '../shared/held.ts';
-import type { Dockyard } from './dockyard.ts';
+import { keyboardTo } from './keyboard.ts';
+import { type Dockyard, ENDS } from './dockyard.ts';
 import { Floats } from './floats.ts';
 import type { Inside } from './inside.ts';
 import type { Page } from './page.ts';
@@ -29,6 +30,8 @@ export class ProfileWindow {
   #sent = '';
   #frame = '';
   lastFocus = Date.now();
+  /** What the AI said, on its way between its two places */
+  moved: unknown = null;
   readonly #holding = new Holding((x) => { if (this.#ready && !this.win.isDestroyed()) this.tell('held', x); }, process.platform === 'darwin');
   /** The app that had the focus before this one */
   before: string | null = null;
@@ -72,21 +75,21 @@ export class ProfileWindow {
     // maximising, snapping to a side, or an app that arranges windows
     this.win.on('resize', () => { this.#fit(); this.floats.fit(); moved(); });
     this.win.on('move', moved);
+    keyboardTo(this.win, () => this.focusPage());
     this.win.on('focus', () => {
       void to.browsers.look();
       this.lastFocus = Date.now();
-      // On a Mac, the keyboard for a page brings its window to the front too. If another window of ours came there
-      // meanwhile, the two would take it from each other for ever, such as when both open at the start
-      this.focusPage();
       to.sync.looked();
     });
     this.win.on('blur', () => { this.#holding.end(); setTimeout(() => to.sync.left(), 200); }); // another window of ours may have it by then
     this.win.on('enter-full-screen', () => to.changed());
     this.win.on('leave-full-screen', () => to.changed());
     // Windows shuts down without asking the app to quit
-    if (process.platform === 'win32') this.win.on('query-session-end', () => to.keep());
+    if (process.platform === 'win32') this.win.on('query-session-end', () => { to.keep(); to.leave.ending = true; setTimeout(() => { to.leave.ending = false; }, 60_000).unref(); });
     // The tools that are screens in it go first, and may have something to save or to ask
     this.win.on('close', (e) => {
+      // Without this window, Dockyard would end
+      if (ENDS && !to.quitting && !to.state.behind && !to.restoring && !to.leave.ending && BaseWindow.getAllWindows().every((x) => x === this.win)) { e.preventDefault(); void to.leave.quit(); return; }
       if (!to.rooms.has(profile)) return;
       e.preventDefault();
       void to.rooms.leaveAll(profile).then((gone) => {
@@ -120,8 +123,9 @@ export class ProfileWindow {
 
   /** The keyboard is in the window's own page or in that of an app, so the keys that are held are heard in each */
   listen(wc: WebContents): void {
-    wc.on('before-input-event', (_, x) => this.#holding.press(x));
-    wc.on('focus', () => this.floats.heard(wc));
+    // An app may go on after this window, and come into another one
+    wc.on('before-input-event', (_, x) => { if (!this.win.isDestroyed()) this.#holding.press(x); });
+    wc.on('focus', () => { if (!this.win.isDestroyed()) this.floats.heard(wc); });
   }
 
   attach(page: Page): void {
@@ -164,6 +168,7 @@ export class ProfileWindow {
     if (l.over !== was && !l.over) this.win.contentView.addChildView(this.ui, 0);
     this.place();
     if ((l.over !== was || l.lift !== lift || this.tool !== tool) && this.focused) this.#focusRight();
+    else this.#nobody(); // the page that had it is out of sight, or the one that was given it wasn’t in sight yet
   }
 
   /**
@@ -235,18 +240,31 @@ export class ProfileWindow {
    * What is in sight behind the window's own things. A page is a view of its own, so CSS can't
    * blur it: glass that lies over it is given a small picture of it, which is all that blur needs.
    */
-  async behind(): Promise<Behind[]> {
-    const all = await Promise.all(this.#layout.panes.map(async ({ id, rect }): Promise<Behind | null> => {
+  async behind(raw?: unknown): Promise<Behind[]> {
+    const near = (raw ?? {}) as Partial<Rectangle>;
+    /** The part of a view that is asked for, in the window and in the view itself */
+    const part = (r: Rectangle): { rect: Rectangle; of: Rectangle } | null => {
+      const ok = [near.x, near.y, near.width, near.height].every((n) => Number.isFinite(n));
+      const [x, y] = ok ? [Math.max(r.x, Math.floor(near.x!)), Math.max(r.y, Math.floor(near.y!))] : [r.x, r.y];
+      const [width, height] = ok ? [Math.min(r.x + r.width, Math.ceil(near.x! + near.width!)) - x, Math.min(r.y + r.height, Math.ceil(near.y! + near.height!)) - y] : [r.width, r.height];
+      return width > 0 && height > 0 ? { rect: { x, y, width, height }, of: { x: x - r.x, y: y - r.y, width, height } } : null;
+    };
+    const small = (image: Electron.NativeImage) => `data:image/jpeg;base64,${image.resize({ width: 200, quality: 'good' }).toJPEG(72).toString('base64')}`;
+    const all = await Promise.all(this.#layout.panes.map(async ({ id }): Promise<Behind | null> => {
       const page = this.#to.pages.get(id);
       const wc = this.#to.rooms.pages(this.profile).find((t) => t.id === id)?.view.webContents ?? (page && !page.gone && !page.failed ? page.contents : null);
       if (!wc) return null;
+      const view = this.#to.rooms.pages(this.profile).find((t) => t.id === id)?.view ?? page!.view;
+      const it = part(view.getBounds());
+      if (!it) return null;
       if (page) page.glass++;
-      const image = await wc.capturePage().catch(() => null).finally(() => { if (page) page.glass--; });
-      return !image || image.isEmpty() ? null : { rect, src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` };
+      const image = await wc.capturePage(it.of).catch(() => null).finally(() => { if (page) page.glass--; });
+      return !image || image.isEmpty() ? null : { rect: it.rect, src: small(image) };
     }));
     for (const view of this.floats.views) {
-      const image = await view.webContents.capturePage().catch(() => null);
-      if (image && !image.isEmpty() && !view.webContents.isDestroyed()) all.push({ rect: view.getBounds(), src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` });
+      const it = part(view.getBounds());
+      const image = it && await view.webContents.capturePage(it.of).catch(() => null);
+      if (it && image && !image.isEmpty() && !view.webContents.isDestroyed()) all.push({ rect: it.rect, src: small(image) });
     }
     return all.filter((x) => x !== null);
   }
@@ -270,6 +288,9 @@ export class ProfileWindow {
   }
 
   focusPage(): void { if (this.focused) this.#focusRight(); }
+  /** A page that was given the keyboard before its site came has lost it on the way. Nobody else who has it loses it */
+  arrived(id: string): void { if (this.shows(id)) this.#nobody(); }
+  #nobody(): void { if (this.focused && !webContents.getAllWebContents().some((x) => x.isFocused())) this.#focusRight(); }
 
   draw(): void {
     if (this.win.isDestroyed()) return;

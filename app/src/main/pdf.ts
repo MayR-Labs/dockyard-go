@@ -2,8 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, BaseWindow, safeStorage, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents, WebContentsView } from 'electron';
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
+import { keyboardTo } from './keyboard.ts';
 import { type Attached, MailTrouble } from './mail.ts';
 import { keepContact, mailsFor, MOST_CONTACTS, readContacts } from '../shared/contacts.ts';
+import { freshColor, lookOfLink, withLook } from '../shared/accounts.ts';
+import { calendarFrom } from '../shared/calendar.ts';
+import { LIMIT } from '../shared/home.ts';
+import { keepEv, MOST_EVENTS, readEvents } from '../shared/events.ts';
 import { DavTrouble } from './dav.ts';
 import { isMoneyKind, keepIn, moneyOf, takeFrom } from '../shared/money.ts';
 import { isShopKind, putIn, shopOf, takeOut } from '../shared/shop.ts';
@@ -21,14 +26,18 @@ import type { Dockyard } from './dockyard.ts';
 import { freeName } from './page.ts';
 import { get, stopAll, visit } from './seo.ts';
 import { lockSign, openSign, relockSign, room as roomFor } from './signs.ts';
+import { replace } from './store.ts';
 
-const SCHEME = 'dockyard-pdf';
+export const SCHEME = 'dockyard-pdf';
 const BIGGEST = 400_000_000;
-const KINDS: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png' };
+export const KINDS: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png' };
 const RULES = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; base-uri 'none'; form-action 'none'";
 
+/** Nothing in a page can run, whatever was written in the document. And those who don't have the link don't find it */
+const asPage = (html: string): string => html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; font-src data:; base-uri 'none'; form-action 'none'">\n<meta name="robots" content="noindex">`);
+
 /** Has to come before Electron is ready */
-export const announcePdf = (): void => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+export const announcePdf = (): void => protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
 
 /** What each tool is called, and the size that it has in a window of its own */
 const ROOMS = {
@@ -42,6 +51,8 @@ const ROOMS = {
   image: { title: 'Image tools', width: 1140, height: 780 },
   words: { title: 'Text from pictures', width: 1160, height: 800 },
   contacts: { title: 'Contacts', width: 1180, height: 820 },
+  calendar: { title: 'Calendar', width: 1280, height: 860 },
+  files: { title: 'Files', width: 1180, height: 820 },
   api: { title: 'API client', width: 1320, height: 880 },
   bills: { title: 'Business', width: 1320, height: 880 },
   money: { title: 'Personal finance', width: 1240, height: 860 },
@@ -51,7 +62,7 @@ export type Room = m.RoomId | 'print';
 /** Of these there is one, because two would write over each other. Of the others there is one for each file, picture or page */
 const ONE: readonly Room[] = m.ROOMS.filter((r) => !m.MANY.includes(r));
 /** These save by themselves */
-const KEEPS: readonly Room[] = ['draw', 'docs', 'bills', 'money', 'contacts', 'api'];
+const KEEPS: readonly Room[] = ['draw', 'docs', 'bills', 'money', 'contacts', 'calendar', 'api'];
 const floats = (r: Room) => r !== 'print' && m.FLOATS.includes(r);
 interface Open {
   id: string; view: WebContentsView;
@@ -72,14 +83,24 @@ export class Rooms {
   readonly #open = new Map<number, Open>();
   readonly #to: Dockyard;
 
+  /** Who asks. Only a page that may */
+  readonly from = (e: Electron.IpcMainInvokeEvent, ...rooms: Room[]): Open => {
+    const o = this.#open.get(e.sender.id);
+    if (!o || e.senderFrame !== e.sender.mainFrame || (rooms.length && !rooms.includes(o.room))) throw new Error('Not for this page');
+    return o;
+  };
+
   constructor(to: Dockyard) {
     this.#to = to;
     const dir = path.join(import.meta.dirname, 'pdf');
     const langs = new Langs(path.join(dir, 'ocr'), path.join(to.store.dir, 'languages'));
-    for (const [name, rules, may] of [['pdf', RULES, /^(dockyard-pdf|data|blob|devtools):/], ['docs', RULES.replace('img-src', 'img-src https:'), /^(dockyard-pdf|data|blob|devtools|https):/]] as const) {
-      const s = session.fromPartition(name);
+    for (const [part, rules, may] of [['pdf', RULES, /^(dockyard-pdf|data|blob|devtools):/], ['docs', RULES.replace('img-src', 'img-src https:'), /^(dockyard-pdf|data|blob|devtools|https):/], ['files', `${RULES}; media-src 'self'`, /^(dockyard-pdf|data|blob|devtools):/]] as const) {
+      const s = session.fromPartition(part);
       s.protocol.handle(SCHEME, async (q) => {
         const name = decodeURIComponent(new URL(q.url).pathname).slice(1);
+        // Only the page of Files gets what is in the storage
+        const stored = /^cloud\/([a-z0-9]{6,32})$/.exec(name)?.[1];
+        if (stored) return part === 'files' ? to.files.answer(stored, q.headers.get('range')) : new Response(null, { status: 404 });
         const lang = /^ocr\/(\w+)\.traineddata$/.exec(name)?.[1];
         const file = lang ? langs.fileOf(lang) : path.resolve(/^(font|round|hand)-[a-z-]+\.woff2$/.test(name) ? import.meta.dirname : dir, name);
         if (!lang && !file.startsWith(import.meta.dirname + path.sep)) return new Response(null, { status: 404 });
@@ -92,15 +113,11 @@ export class Rooms {
       s.on('will-download', (e) => e.preventDefault());
     }
 
-    const of = (e: Electron.IpcMainInvokeEvent, ...rooms: Room[]): Open => {
-      const o = this.#open.get(e.sender.id);
-      if (!o || e.senderFrame !== e.sender.mainFrame || (rooms.length && !rooms.includes(o.room))) throw new Error('Not for this page');
-      return o;
-    };
+    const of = this.from;
     const keep = async (o: Open, name: string, data: Uint8Array) => {
       o.saved ??= freeName(electron.getPath('downloads'), name);
       await fs.promises.writeFile(`${o.saved}.part`, data);
-      await fs.promises.rename(`${o.saved}.part`, o.saved);
+      await replace(`${o.saved}.part`, o.saved);
       return path.basename(o.saved);
     };
     const stem = (name: unknown) => path.parse(path.basename(String(name).replace(/[/\\:]/g, '-'))).name.replace(/ \(edited\)$/, '').slice(0, 120) || 'Document';
@@ -177,7 +194,7 @@ export class Rooms {
       const text = JSON.stringify(scene);
       if (!scene || typeof scene !== 'object' || text.length > 60_000_000) throw new Error('Not a drawing');
       await fs.promises.writeFile(`${drawing}.part`, text, { mode: 0o600 });
-      await fs.promises.rename(`${drawing}.part`, drawing);
+      await replace(`${drawing}.part`, drawing);
     });
     ipcMain.handle('board:save', (e, kind: unknown, data: unknown) => {
       const o = of(e, 'draw');
@@ -220,14 +237,16 @@ export class Rooms {
       return keep(o, `${fileBase(String(name))}.pdf`, made);
     });
     ipcMain.handle('docs:paper', (e) => new Promise<void>((done, no) => { of(e, 'docs', 'seo', 'bills'); e.sender.print({ printBackground: true }, (ok, why) => (ok || /cancel/i.test(why) ? done() : no(new Error(why)))); }));
-    ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown) => {
+    ipcMain.handle('docs:file', (e, kind: unknown, name: unknown, text: unknown, again: unknown) => {
       const o = of(e, 'docs', 'seo', 'data');
-      if (!['html', 'md', 'csv'].includes(kind as string) || typeof text !== 'string' || text.length > BIGGEST) throw new Error('That can’t be saved');
-      o.saved = null;
-      return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text));
+      const may = ['html', 'md', 'csv', ...(o.room === 'data' ? ['json', 'yaml', 'toml', 'xml', 'tsv'] : o.room === 'docs' ? ['docx', 'rtf'] : [])].includes(kind as string);
+      if (!may || !(kind === 'docx' ? text instanceof Uint8Array : typeof text === 'string') || (text as string | Uint8Array).length > BIGGEST) throw new Error('That can’t be saved');
+      // Again means over the copy that this window made before
+      if (!again || !o.saved?.endsWith(`.${kind}`)) o.saved = null;
+      return keep(o, `${fileBase(String(name))}.${kind}`, Buffer.from(text as string));
     });
     ipcMain.handle('docs:copy', (e, html: unknown, text: unknown) => { const o = of(e, 'docs', 'seo', 'data'); if (o.room === 'data') return clipboard.writeText(String(text)); return clipboard.write([new ClipboardItem({ 'text/html': new Blob([String(html)], { type: 'text/html' }), 'text/plain': new Blob([String(text)], { type: 'text/plain' }) })]); });
-    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview', 'contacts'); if (/^(https?|mailto|tel):/i.test(String(url))) this.#to.browsers.outside(String(url)); });
+    ipcMain.handle('docs:link', (e, url: unknown) => { of(e, 'docs', 'seo', 'data', 'preview', 'contacts', 'calendar'); if (/^(https?|mailto|tel):/i.test(String(url))) this.#to.browsers.outside(String(url)); });
     // ---------- the SEO audit ----------
     ipcMain.handle('seo:start', (e) => { const { look } = of(e, 'seo', 'preview'); return { url: look?.url ?? '', app: look?.app ?? '' }; });
     ipcMain.handle('seo:get', (e, url: unknown, from: unknown, how: unknown) => { of(e, 'seo', 'preview'); return get(String(url), String(from), how === 'head' || how === 'picture' ? how : 'page'); });
@@ -284,6 +303,49 @@ export class Rooms {
     ipcMain.handle('contacts:add', (e, raw: unknown) => { of(e, 'contacts'); return tried(() => this.#to.people.add(raw)); });
     ipcMain.handle('contacts:forget', (e, id: unknown) => { of(e, 'contacts'); this.#to.people.forget(String(id)); return people(); });
     ipcMain.handle('contacts:again', async (e, id: unknown, answer: unknown) => { of(e, 'contacts'); if (typeof id === 'string') await this.#to.people.sync(id, answer === 'yes' || answer === 'no' ? answer : undefined); else await this.#to.people.all(); return people(); });
+    // ---------- the calendar ----------
+    const diary = (o: Open) => ({ events: state().events, accounts: this.#to.diary.view(), sync: this.#to.sync.on, tasks: this.#to.reminders.timed(o.profile), links: state().me.calendars.map((url, n) => ({ n, ...lookOfLink(state().me.looks, url) })), h24: state().me.h24, behind: state().behind });
+    const keepDiary = (all: m.Saved['events']) => { state().events = all; this.#to.diary.changed(); this.#to.changed(true); this.#to.nearing.look(); };
+    ipcMain.handle('calendar:load', (e) => diary(of(e, 'calendar')));
+    ipcMain.handle('calendar:put', (e, _: unknown, raw: unknown) => { of(e, 'calendar'); keepDiary(keepEv(state().events, raw)); });
+    ipcMain.handle('calendar:drop', (e, _: unknown, raw: unknown) => { const o = of(e, 'calendar'); const gone = new Set(list(raw).length ? list(raw) : [raw]); keepDiary(state().events.filter((x) => !gone.has(x.id))); return diary(o); });
+    /** Several at once: of a file, or the two that one becomes */
+    ipcMain.handle('calendar:bring', (e, raw: unknown) => { const o = of(e, 'calendar'); const by = new Map(state().events.map((x) => [x.id, x])); for (const x of readEvents(raw)) by.set(x.id, x); if (by.size > MOST_EVENTS) return { error: `Dockyard keeps ${MOST_EVENTS.toLocaleString('en')} events at most.` }; keepDiary([...by.values()]); return diary(o); });
+    ipcMain.handle('calendar:save', (e, name: unknown, text: unknown) => { const o = of(e, 'calendar'); o.saved = null; const file = path.basename(String(name).replace(/[/\\:]/g, '-')); if (!/^[^.].*\.ics$/.test(file)) throw new Error('Not a file of a calendar'); return keep(o, file, Buffer.from(String(text))); });
+    ipcMain.handle('calendar:wanted', (e) => { of(e, 'calendar'); const x = this.#day; this.#day = null; return x; });
+    ipcMain.handle('calendar:tick', (e, id: unknown) => { const o = of(e, 'calendar'); this.#to.reminders.tick(o.profile, String(id)); return diary(o); });
+    /** What is in the calendars of links, which are only looked at */
+    ipcMain.handle('calendar:links', async (e, from: unknown, to: unknown, again: unknown) => {
+      of(e, 'calendar');
+      const { calendars } = state().me;
+      const each = await Promise.all(calendars.map(async (url, n) => { const x = await this.#to.online.events([url], Number(from), Number(to), again === true); return { n, bad: x.bad.length > 0, all: x.all }; }));
+      return { all: each.flatMap((x) => x.all.map((h) => ({ ...h, link: x.n }))), bad: each.filter((x) => x.bad).map((x) => x.n) };
+    });
+    ipcMain.handle('calendar:link', (e, text: unknown, drop: unknown, look: unknown) => {
+      const o = of(e, 'calendar');
+      const { me } = state();
+      const url = typeof text === 'string' ? calendarFrom(text) : null;
+      const named = (to: string) => { const was = lookOfLink(me.looks, to); const x = rec(look); me.looks = withLook(me.looks, me.calendars, to, { name: typeof x.name === 'string' ? x.name : was.name, color: typeof x.color === 'string' ? x.color : was.color }); };
+      const at = typeof drop === 'number' ? me.calendars[drop] : undefined;
+      if (at && look) named(at);
+      else if (typeof drop === 'number') me.calendars = me.calendars.filter((_, n) => n !== drop);
+      else if (!url) return { error: 'That isn’t the link of a calendar. It begins with https:// or webcal://, and often ends in .ics' };
+      else if (me.calendars.length >= LIMIT.calendars) return { error: `There are ${LIMIT.calendars} already.` };
+      else {
+        const had = me.calendars.includes(url);
+        const used = [...me.calendars.map((c) => lookOfLink(me.looks, c).color), ...this.#to.diary.view().map((a) => a.color)];
+        me.calendars = [...new Set([...me.calendars, url])];
+        look = { ...(had ? {} : { color: freshColor(used) }), ...rec(look) };
+        named(url);
+      }
+      this.#to.changed(true);
+      return diary(o);
+    });
+    ipcMain.handle('calendar:look', (e, raw: unknown) => { of(e, 'calendar'); return tried(() => this.#to.diary.look(raw)); });
+    ipcMain.handle('calendar:add', (e, raw: unknown, books: unknown) => { of(e, 'calendar'); return tried(() => { for (const b of list(books)) this.#to.diary.add({ ...rec(raw), ...rec(b) }); return 'ok'; }); });
+    ipcMain.handle('calendar:call', (e, id: unknown, raw: unknown) => { const o = of(e, 'calendar'); this.#to.diary.call(String(id), raw); return diary(o); });
+    ipcMain.handle('calendar:forget', (e, id: unknown, drop: unknown) => { const o = of(e, 'calendar'); this.#to.diary.forget(String(id)); keepDiary(drop === true ? state().events.filter((x) => x.home !== id) : state().events.map((x) => (x.home === id ? { ...x, home: '' } : x))); return diary(o); });
+    ipcMain.handle('calendar:again', async (e, id: unknown, answer: unknown) => { const o = of(e, 'calendar'); if (typeof id === 'string') await this.#to.diary.sync(id, answer === 'yes' || answer === 'no' ? answer : undefined); else await this.#to.diary.all(); return diary(o); });
     // ---------- pictures ----------
     for (const room of ['image', 'words'] as const) ipcMain.handle(`${room}:wanted`, (e) => { of(e, room); return this.#pictures[room].splice(0); });
     ipcMain.handle('words:how', (e, x: unknown) => { of(e, 'image'); if (x && small(x)) { state().kit.words = x; this.#to.store.save(); } return state().kit.words ?? null; });
@@ -324,9 +386,19 @@ export class Rooms {
     ipcMain.handle('api:look', (e, name: unknown, data: unknown) => { of(e, 'api'); if (data instanceof Uint8Array && data.length < BIGGEST) this.open('data', { data: { name: `${stem(name)}.json`, data } }); });
     // ---------- the other tools ----------
     ipcMain.handle('room:kit', (e) => state().kit[of(e).room] ?? null);
-    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'api'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
+    ipcMain.handle('room:keep', (e, what: unknown) => { const o = of(e, 'image', 'devkit', 'preview', 'bills', 'money', 'words', 'contacts', 'calendar', 'api', 'files'); if (!small(what)) throw new Error('That is too much to keep'); state().kit[o.room] = what; this.#to.store.save(); });
     ipcMain.handle('room:copy', (e, text: unknown) => { of(e, 'image', 'devkit', 'preview', 'bills', 'words', 'contacts', 'api'); return clipboard.writeText(String(text).slice(0, 20_000_000)); });
+    // What was tried in the developer kit goes on in the Data editor
+    ipcMain.handle('room:data', (e, text: unknown) => { of(e, 'devkit'); if (typeof text === 'string' && text.length < BIGGEST && !state().off.includes('json')) this.data('Data.json', text); });
     /** Out of sight, and still open */
+    ipcMain.handle('room:canLink', (e) => { of(e); return to.sync.storage() !== null; });
+    ipcMain.handle('room:link', async (e) => { const { saved } = of(e); try { if (saved) await to.files.share({ path: saved }, 'week'); return null; } catch (x) { return x instanceof Error ? x.message : 'That didn’t work.'; } });
+    ipcMain.handle('docs:page', (e, id: unknown) => { of(e, 'docs'); return { on: to.sync.storage() !== null, link: state().pages.find((p) => p.id === id)?.link ?? '' }; });
+    ipcMain.handle('docs:publish', async (e, id: unknown, title: unknown, html: unknown) => {
+      of(e, 'docs');
+      if (!state().docs.some((d) => d.id === id) || typeof html !== 'string' || html.length > BIGGEST) throw new Error('That can’t be a page');
+      try { const link = await to.files.cloud.publish(String(id), String(title).trim() || 'Page', asPage(html)); clipboard.writeText(link); return { link }; } catch (x) { return { error: x instanceof Error ? x.message : 'That didn’t work.' }; }
+    });
     ipcMain.handle('room:away', (e) => { const o = of(e, ...m.FLOATS); if (!o.own) this.#to.windows.get(o.profile)?.tell('command', 'away'); });
     ipcMain.handle('room:close', (e) => { void this.close(of(e).id); });
   }
@@ -343,6 +415,11 @@ export class Rooms {
 
   #listed: (docs: Doc[]) => Doc[] = (docs) => docs;
   /** A new document, from text that came from elsewhere */
+  /** In the Data editor, as if it was a file that was never saved */
+  data(name: string, text: string): void {
+    if (text.length > BIGGEST) throw new Error('It is too long');
+    this.open('data', { data: { name, data: new Uint8Array(Buffer.from(text)) } });
+  }
   write(title: string, text: string): void {
     const { docs } = this.#to.state;
     if (text.length > MOST.text) throw new Error('It is too long');
@@ -356,6 +433,10 @@ export class Rooms {
   /** Somebody that is opened by their name */
   #who: string | null = null;
   person(id: string): void { this.#who = id; this.open('contacts'); for (const o of this.#open.values()) if (o.room === 'contacts') o.view.webContents.send('docs:tell', 'open'); }
+
+  /** A day of the calendar that is opened, and an event on it. `new` writes one */
+  #day: { at: number; id: string | null } | null = null;
+  day(at: number, id: string | null): void { this.#day = { at, id }; this.open('calendar'); for (const o of this.#open.values()) if (o.room === 'calendar') o.view.webContents.send('docs:tell', 'open'); }
 
   /** A document that is opened by its name. Its window asks for it when it is there */
   #wanted: string | null = null;
@@ -378,7 +459,7 @@ export class Rooms {
     // One is enough for what is printed
     if (room === 'print') for (const x of this.#open.values()) if (x.room === room) this.#remove(x);
     const at = this.#to.front();
-    const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : 'pdf' } });
+    const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'pdf.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: room === 'docs' && process.platform === 'darwin', partition: room === 'docs' || room === 'data' ? 'docs' : room === 'files' ? 'files' : 'pdf' } });
     const wc = view.webContents;
     const key = wc.id;
     const o: Open = { id: `${floats(room) ? 'float' : 'tool'}${key}`, view, profile: at?.profile ?? this.#to.state.profiles[0]!.id, own: null, title: '', used: Date.now(), going: null, look_: '', room, file: what.file ?? null, data: what.data ?? null, paper: what.paper ?? null, look: what.look ?? null, saved: null, dirty: false, made: null };
@@ -434,7 +515,8 @@ export class Rooms {
     o.view.setVisible(true);
     fit();
     win.on('resize', fit);
-    win.on('focus', () => { o.used = Date.now(); if (win.isFocused()) o.view.webContents.focus(); }); // not if another came to the front meanwhile: see ProfileWindow
+    win.on('focus', () => { o.used = Date.now(); });
+    keyboardTo(win, () => o.view.webContents?.focus()); // it may be closed by then
     win.on('close', (e) => { if (o.own !== win || !this.#open.has(o.view.webContents.id)) return; e.preventDefault(); void this.close(o.id).then((gone) => { if (gone && this.#to.quitting) electron.quit(); }); });
     if (o.dirty) win.setDocumentEdited(true);
     o.view.webContents.focus();
@@ -460,6 +542,7 @@ export class Rooms {
   async #may(o: Open): Promise<boolean> {
     const wc = o.view.webContents;
     const ask = (message: string, detail: string) => {
+      if (this.sure) return true;
       const win = o.own ?? this.#to.windows.get(o.profile)?.win;
       if (!o.own) this.show(o.id);
       const options = { type: 'question' as const, message, detail, buttons: ['Close it', 'Cancel'], defaultId: 1, cancelId: 1 };
@@ -471,6 +554,18 @@ export class Rooms {
       return kept !== false || ask(`Close ${ROOMS[o.room].title} without the last changes?`, 'They couldn’t be saved. Is the disk full?');
     }
     return !o.dirty || ask('Close it without saving?', `What you changed in ${o.title || 'this PDF'} is lost.`);
+  }
+  /** They have said that everything may go, when Dockyard asked */
+  sure = false;
+  /** What would be lost if all of them closed now. What saves by itself does so first */
+  async unsaved(): Promise<string[]> {
+    const said = await Promise.all([...new Set(this.#open.values())].map(async (o) => {
+      const name = this.#to.locks.is(o.profile) ? 'a tool' : o.title || ROOMS[o.room].title;
+      if (!KEEPS.includes(o.room)) return o.dirty ? `What you changed in ${name} isn’t saved.` : null;
+      const kept = await Promise.race([o.view.webContents.executeJavaScript('window.leave?.()').catch(() => undefined), new Promise((done) => setTimeout(done, 2000))]);
+      return kept === 'form' ? `What you typed in a form in ${name} isn’t saved.` : kept === false ? `The last changes in ${name} couldn’t be saved.` : null;
+    }));
+    return said.filter((x) => x !== null);
   }
   /** It says whether it is gone */
   close(id: string): Promise<boolean> {
@@ -494,6 +589,9 @@ export class Rooms {
     if ((o.room === 'seo' || o.room === 'preview') && ![...this.#open.values()].some((x) => x.room === 'seo' || x.room === 'preview')) stopAll();
     this.#to.changed();
   }
+  /** Which tool a page is, if it is one */
+  roomOf(wc: WebContents): Room | null { return this.#open.get(wc.id)?.room ?? null; }
+
   /** The window that they were in went without a question, such as when its profile was deleted at another computer */
   left(profile: string): void {
     for (const o of this.#in(profile)) {
@@ -533,7 +631,11 @@ export class Rooms {
   /** Closes what shows a page of a profile that is locked now */
   leave(is: (wc: WebContents) => boolean): void { for (const o of [...this.#open.values()]) if (o.paper && !o.paper.from.isDestroyed() && is(o.paper.from)) this.#remove(o); }
   /** Something came from another computer */
-  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills' || o.room === 'money' || o.room === 'contacts') o.view.webContents.send('docs:tell', 'changed'); }
+  arrived(): void { for (const o of this.#open.values()) if (o.room === 'docs' || o.room === 'bills' || o.room === 'money' || o.room === 'contacts' || o.room === 'calendar') o.view.webContents.send('docs:tell', 'changed'); }
+  /** Tasks with a time, and the links, are in the calendar too */
+  /** Something about the files is new, or one of them is to be shown */
+  stored(what: 'changed' | 'open' = 'changed'): void { for (const o of this.#open.values()) if (o.room === 'files' || (o.room === 'bills' && what === 'changed')) o.view.webContents.send('docs:tell', what === 'open' ? 'open' : 'stored'); }
+  timed(): void { for (const o of this.#open.values()) if (o.room === 'calendar') o.view.webContents.send('docs:tell', 'changed'); }
   /** ⌘P in one of them */
   print(id: string): void { this.#of(id)?.view.webContents.send('docs:tell', 'print'); }
 }

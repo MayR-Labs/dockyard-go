@@ -6,7 +6,7 @@ Dockyard can have your profiles, workspaces, apps, tasks, notes and Markdown doc
 
 ## Set it up
 
-**⋯ → Settings → Sync and backup → Sync** on the first computer. Choose where the database should be, and Dockyard shows the steps. It takes about five minutes, and these have more room than Dockyard needs, at no cost:
+**⋯ → Settings → Your cloud → Sync** on the first computer. Choose where the database should be, and Dockyard shows the steps. It takes about five minutes, and these have more room than Dockyard needs, at no cost:
 
 | Where | Kind | Good to know |
 | :-- | :-- | :-- |
@@ -17,7 +17,7 @@ Dockyard can have your profiles, workspaces, apps, tasks, notes and Markdown doc
 | [MongoDB Atlas](https://dockyard.mlabs.ng/guides/atlas) | MongoDB | Pauses after 30 days without use |
 | A server of your own | PostgreSQL, MySQL, MariaDB, or MongoDB as a replica set | |
 
-Then you choose a password. Dockyard shows a **recovery key** once. Keep it: without the password and without that key nobody can open what is in the database, and that includes us.
+Then you choose a password. Dockyard shows a **recovery key** once. Keep it: without the password and without that key nobody can open what is in the database, and that includes us. You can save it, or [email it to yourself](passwords.md#your-recovery-key).
 
 **On the next computer**, click **I already use Dockyard** on the first screen. Give the same address and the password, and a name for that computer.
 
@@ -25,12 +25,16 @@ One database holds one Dockyard. It makes three tables whose names begin with `d
 
 ## What goes along
 
+**⋯ → Settings → What is synced** lists all of it, with how much there is, and there you choose. Tasks, notes, documents, the calendar, contacts, connected accounts, your business, your money, passwords, email, the AI and signatures can each stay on a computer. Each computer chooses for itself. What you turn off stays there as it is, and in the database for your others. Turn it on again, and both are put together. Profiles, workspaces and apps always go along, because everything else has its place in them.
+
 | Goes along | Stays on each computer |
 | :-- | :-- |
-| Profiles, identities, workspaces and apps, with names, pictures, icons, colours and settings | Your logins. You sign in once on each computer |
-| Tasks, aims, notes, and Markdown documents with their pictures | What is open or asleep, and the size of the windows |
+| Profiles, identities, workspaces and apps, with names, pictures, icons, colours, settings and [your own CSS](tools.md#your-own-css-for-an-app) | Your logins. You sign in once on each computer |
+| Tasks with their [reminders](clock.md#reminders), aims, notes, and Markdown documents with their pictures | What is open or asleep, and the size of the windows |
+| The list of your [files](cloud.md), and the keys of your storage | The files that you keep on a computer, and what is on its way |
 | Themes, and the layout, unless a computer has its own | Your own photos behind Home, and results of games |
-| Your name, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Downloads, zoom, permissions of sites, backups |
+| The accounts that your calendar and contacts are connected with, the address that your [email](email.md) goes out from, and the providers and keys of your [AI](ai.md) | [Whiteboards](tools.md), [recordings](recorder.md) that you haven't saved, and the requests of the [API client](api.md) |
+| Your name, the places of the world clock, the town for the weather, the links of your calendars, the Pomodoro and its minutes | Alarms, the timer, downloads and their folder, zoom, permissions of sites, backups, and [what happens without a window](background.md) |
 
 Each computer has a full copy, so everything works without the internet, and what you did meanwhile goes along later. If two computers changed the same thing, the last change counts, for each detail by itself. If both wrote in the same note, you get both, and nothing that you wrote is lost.
 
@@ -48,7 +52,7 @@ Many databases sleep when nobody asks them anything, and count the hours that th
 | You stay | It looks after 15 minutes, then 30, then every hour while nothing new comes |
 | You have only one computer connected | It doesn't look while you stay, and once an hour at most when you come back |
 
-**Sync now**, under **⋯ → Settings → Sync and backup → Sync**, never waits. Use it on both computers if you want something there this minute.
+**Sync now**, under **⋯ → Settings → Your cloud → Sync**, never waits. Use it on both computers if you want something there this minute.
 
 An app that you delete on one computer goes on the others. Its login stays there for 30 days, in case it was a mistake.
 
@@ -75,23 +79,38 @@ Whoever runs the database can't read your things. They can see: your hint, how m
 
 | | |
 | :-- | :-- |
-| You forgot the password | Type the recovery key in its place. Then choose a new password under **⋯ → Settings → Sync and backup → Sync** |
+| You forgot the password | Type the recovery key in its place. Then choose a new password under **⋯ → Settings → Your cloud → Sync** |
 | You have neither | A computer that is still connected can choose a new password. If there is none, it can't be opened, by anyone |
 | You lost a computer | **I lost a computer** shows two steps: a new password for the database, and a new key for everything. What is on that computer is still there, so sign out of your sites elsewhere too, and change the passwords that you kept |
-| The database moved | **Another address** |
+| You want another database | **Move to a new database**. See [below](#moving-to-a-new-database) |
+| The database has a new password or address | **Another address** |
 | Somebody put the database back to an older time | Dockyard stops and says so. Click **Put it together** on each computer |
 | You want to leave | **Stop syncing**. Everything stays on this computer. If you connect it again later and keep both, what you changed in the meantime goes along. You can also delete it from the database, for all computers |
 | You bring back a backup | Sync is turned off on this computer, so that old things don't replace new ones elsewhere. Connect it again afterwards |
 
+## Moving to a new database
+
+**⋯ → Settings → Your cloud → Sync → Move to a new database** takes everything to an empty database, also one of another kind, such as from PostgreSQL to MongoDB.
+
+1. Give the address of the new one, and your current password.
+2. Dockyard copies everything, reads it back and compares it. Until that is done, the old database stays in use, and if something goes wrong nothing has changed.
+3. The old one is closed, with a locked note that says where it went. Nothing is deleted there.
+4. Your other computers find the note. Click **Go on there** on each, and it follows. What you did on it in the meantime goes along.
+5. Once all of them have moved, **Clear it** takes Dockyard out of the old database. Nothing else in that database is touched. If a computer hasn't moved yet, Dockyard says which one, because it couldn't find the way any more.
+
+You can choose **a new password too**. Then everything is locked with a new key, and you get a new recovery key. The note doesn't say where it went in that case, because whoever knows the old password could read it. So you type the new address and the new password on each of your other computers.
+
+Files in your [storage](cloud.md) stay where they are. A computer with a Dockyard before 1.0 stops, and asks to be updated first.
+
 ## Passwords
 
-If you keep [passwords](passwords.md) in Dockyard, they go along, locked twice: with a key of their own, and then as every other record. They have the same password and the same recovery key as the sync, so there is one to remember. A computer that is connected, but where they aren't unlocked, carries them without being able to read them.
+If you keep [passwords](passwords.md) in Dockyard, they go along, locked twice: with a key of their own, and then as every other record. They have the same password and the same recovery key as the sync, so there is one to remember. If you turn on the second of the two later, you get a new recovery key that opens both, and the key from before stops working. Its file is named after what it opens. A computer that is connected, but where they aren't unlocked, carries them without being able to read them.
 
 A Dockyard before 0.4 carries them too and doesn't show them. If you use **I lost a computer** on such an old one, the passwords don't get their new key there. A newer Dockyard notices, and asks you to lock them again.
 
 ## Signatures, your business, your money and your contacts
 
-The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses, all of your [personal finance](money.md), and your [contacts](contacts.md). The passwords of accounts that contacts are synced with stay on each computer, and so do the requests of the [API client](api.md). A Dockyard from before these tools carries them and doesn't show them.
+The [signatures](signatures.md) that you keep go along, still locked with their own password. So does all of [your business](business.md): invoices, customers, products, stock, payments and expenses, all of your [personal finance](money.md), your [contacts](contacts.md), and your [calendar](calendar.md). The accounts that contacts and calendars are connected with go along too, with their app passwords, so you connect each only once. The requests of the [API client](api.md) stay on each computer. A Dockyard from before these tools carries them and doesn't show them.
 
 A backup is still a good idea: what you delete on one computer is deleted on all of them.
 

@@ -8,6 +8,7 @@
 // with the records. So what this Dockyard leaves out, because it is too much or too new for it, is
 // never taken for something that the person deleted.
 
+import type { Cloud } from '../cloud.ts';
 import type { Doc } from '../docs.ts';
 import { type Home, type Jot, type Me, newMe } from '../home.ts';
 import { type Look, mainLogin, type Mine, type Profile, readState, type Saved, type SavedApp, type Workspace } from '../model.ts';
@@ -104,14 +105,14 @@ const otherTitle = (title: string, text: string, from: string) => `${(title.trim
 /** Of how the window is laid out. A computer may keep its own */
 const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'bar', 'count', 'pins', 'tidy'] as const satisfies readonly (keyof Look)[];
 const THEME = ['mode', 'color', 'blend', 'tint'] as const satisfies readonly (keyof Look)[];
-const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'clock', 'mantra', 'seasons'] as const satisfies readonly (keyof Me)[];
+const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'looks', 'clock', 'mantra', 'seasons', 'engines'] as const satisfies readonly (keyof Me)[];
 const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound', 'away', 'art'] as const satisfies readonly (keyof SavedApp)[];
 const MINE = ['name', 'url', 'category', 'color', 'art'] as const satisfies readonly (keyof Mine)[];
 const DOC = ['title', 'text', 'at', 'style'] as const satisfies readonly (keyof Doc)[];
 const JOT = ['title', 'text', 'at'] as const satisfies readonly (keyof Jot)[];
-/** What is in a business, what somebody has for themself, and the people they know, with what each is called among the records */
+/** What is in a business, what somebody has for themself, the people they know and their calendar, with what each is called among the records */
 const SHOPS = [['bills', 'bill'], ['brands', 'brand'], ['clients', 'client'], ['goods', 'good'], ['moves', 'move'], ['pays', 'pay'], ['costs', 'cost'],
-  ['purses', 'purse'], ['entries', 'entry'], ['plans', 'plan'], ['limits', 'limit'], ['goals', 'goal'], ['puts', 'put'], ['contacts', 'contact']] as const satisfies readonly (readonly [ShopKind | MoneyKind | 'contacts', string])[];
+  ['purses', 'purse'], ['entries', 'entry'], ['plans', 'plan'], ['limits', 'limit'], ['goals', 'goal'], ['puts', 'put'], ['contacts', 'contact'], ['events', 'event'], ['files', 'file'], ['folders', 'folder'], ['shares', 'share'], ['pages', 'page']] as const satisfies readonly (readonly [ShopKind | MoneyKind | 'contacts' | 'events' | keyof Cloud, string])[];
 const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.fromEntries(keys.map((k) => [as + k, (from as Fields)[k]]));
 
 /** What came with 0.10, and how it is until somebody changes it. That is no news to other computers, and what they say about it is new here after an update */
@@ -120,7 +121,7 @@ export const NEWER: Record<string, Fields> = {
   workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
   bill: { client: '', sale: false, mailed: null },
   brand: { currency: '' },
-  me: { clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
+  me: { looks: {}, clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value, engines: [] },
 };
 
 export interface How {
@@ -131,6 +132,8 @@ export interface How {
   /** The minutes that were spent at the other computers. They are in the state too */
   others: Days;
 }
+/** What is here, as if it had come from another computer */
+export const asRecords = (all: Flat): Records => Object.fromEntries(Object.entries(all).map(([key, f]) => [key, { f: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, [v, '0'] as [Value, Stamp]])) }]));
 
 export function flatten(s: Saved, before: Flat, how: How): Flat {
   const out: Flat = {};
@@ -146,8 +149,8 @@ export function flatten(s: Saved, before: Flat, how: How): Flat {
     lists('identity', p.identities, (x) => ({ profile: p.id, name: x.name, color: x.color, art: x.art }));
     lists('workspace', p.workspaces, (w) => ({ profile: p.id, name: w.name, ...since(`workspace:${w.id}`, 'identity', w.identity), ...since(`workspace:${w.id}`, 'emblem', w.emblem && { name: w.emblem.name, color: w.emblem.color }), first: w.home.first, aim: w.home.aim, skip: w.home.skip, ...usual('workspace', w.id, pick(w.home.show, Object.keys(w.home.show), 'show.')) }));
     for (const w of p.workspaces) {
-      lists('app', w.apps, (a) => ({ workspace: w.id, ...pick(a, APP) }));
-      lists('task', w.home.tasks, (t) => ({ workspace: w.id, text: t.text, done: t.done, ...(t.url ? { url: t.url } : {}) }));
+      lists('app', w.apps, (a) => ({ workspace: w.id, ...pick(a, APP), ...since(`app:${a.id}`, 'css', a.css ?? null), ...since(`app:${a.id}`, 'cssOff', a.cssOff ?? null) }));
+      lists('task', w.home.tasks, (t) => ({ workspace: w.id, text: t.text, done: t.done, ...(t.url ? { url: t.url } : {}), ...since(`task:${t.id}`, 'due', t.due ?? null), ...since(`task:${t.id}`, 'rep', t.rep ?? null), ...since(`task:${t.id}`, 'again', t.again ?? null), ...since(`task:${t.id}`, 'through', t.through ?? null) }));
       lists('jot', w.jots, (j) => ({ workspace: w.id, ...pick(j, JOT) }));
     }
   }
@@ -285,7 +288,7 @@ function sum(now: Days, before: Days, after: Days): Days {
 // ---------- two Dockyards that become one ----------
 
 /** Whether there is anything here that somebody would miss */
-export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.signs.length > 0 || s.contacts.length > 0 || [...KINDS, ...MONEY_KINDS].some((k) => s[k].length > 0) || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
+export const worthKeeping = (s: Saved): boolean => s.mine.length > 0 || s.docs.length > 0 || s.signs.length > 0 || s.contacts.length > 0 || s.events.length > 0 || s.files.length > 0 || [...KINDS, ...MONEY_KINDS].some((k) => s[k].length > 0) || s.profiles.some((p) => p.workspaces.some((w) => w.apps.length || w.home.tasks.length || w.jots.length));
 
 /**
  * Gets what is here ready to go to a Dockyard that is there already: a profile of the same name becomes

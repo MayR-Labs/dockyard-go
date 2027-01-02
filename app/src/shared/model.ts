@@ -3,6 +3,8 @@
 
 import { emptyShop, readShop, type Shop } from './shop.ts';
 import { type Contact, readContacts } from './contacts.ts';
+import { type Cloud, emptyCloud, readCloud } from './cloud.ts';
+import { type Ev, readEvents } from './events.ts';
 import { type Money, noMoney, readMoney } from './money.ts';
 import { type Doc, type Pic, readDocs, readPics } from './docs.ts';
 import { readGames, small } from './games/index.ts';
@@ -42,7 +44,15 @@ export interface SavedApp {
   away: boolean;
   /** The icon that the person chose, in place of the usual one */
   art: string | null;
+  /** CSS of the person's own, for every page of it. Nobody else gets it with a shared workspace */
+  css?: string;
+  /** It is kept, and not used */
+  cssOff?: true;
 }
+/** So much CSS fits for one app */
+export const MOST_CSS = 50_000;
+export const cssOf = (a: Pick<SavedApp, 'css' | 'cssOff'>): string => (a.cssOff ? '' : (a.css ?? ''));
+export const readCss = (a: Record<string, unknown>): Pick<SavedApp, 'css' | 'cssOff'> => (typeof a.css === 'string' && a.css.trim() ? { css: a.css.slice(0, MOST_CSS), ...(a.cssOff === true ? { cssOff: true as const } : {}) } : {});
 
 /** An app that the person added to the catalogue, for themself */
 export interface Mine { id: string; name: string; url: string; category: string; color: string; art: string | null }
@@ -77,10 +87,10 @@ export interface Workspace {
 export type Edge = 'left' | 'right' | 'top' | 'bottom';
 
 /** What can be in the bar at the top. The person chooses which, and in which order. */
-export const PINS = { home: 'Home', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', shot: 'Screenshot', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
+export const PINS = { home: 'Home', clock: 'Clock', timer: 'Pomodoro', count: 'Timer', tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Open a page', typing: 'Typing Test', games: 'Games', notifications: 'Notifications', downloads: 'Downloads', shot: 'Screenshot', record: 'Record', pdf: 'Edit a PDF', print: 'Print', qr: 'QR code', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown', fill: 'Fake fill a form', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', calendar: 'Calendar', files: 'Files', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data editor', pass: 'Passwords', source: 'View source', focus: 'Focus mode', catalogue: 'Add an app', layout: 'Layout', theme: 'Theme' } as const;
 export type Pin = keyof typeof PINS;
 /** The tools that open as a screen of the window. Each is a page of its own */
-export const ROOMS = ['pdf', 'image', 'words', 'docs', 'draw', 'bills', 'money', 'contacts', 'data', 'seo', 'preview', 'devkit', 'api'] as const;
+export const ROOMS = ['pdf', 'image', 'words', 'docs', 'draw', 'bills', 'money', 'contacts', 'calendar', 'data', 'seo', 'preview', 'devkit', 'api', 'files'] as const;
 export type RoomId = (typeof ROOMS)[number];
 /** These are about the page in front, so they float over it, as the notes do */
 export const FLOATS: readonly RoomId[] = ['seo', 'preview'];
@@ -91,11 +101,27 @@ export const MANY: readonly RoomId[] = ['pdf', 'image', 'data', 'seo', 'preview'
 export const USUAL_PINS: readonly Pin[] = ['timer', 'count', 'tasks', 'jots', 'later', 'typing', 'games', 'notifications', 'layout', 'theme'];
 
 /** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
-export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data viewer', pass: 'Passwords', source: 'View source' } as const;
+export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', clock: 'Clock', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', record: 'Recorder', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', calendar: 'Calendar', files: 'Files', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data editor', pass: 'Passwords', source: 'View source' } as const;
 export type Tool = keyof typeof TOOLS;
+/** What is ticked at the first start: what anybody has a use for. The rest is there to be picked */
+export const FIRST_TOOLS: readonly Tool[] = ['tasks', 'jots', 'clock', 'timer', 'count', 'calendar', 'calc', 'pass', 'ads', 'tabs', 'shot', 'pdf'];
+/** The Pomodoro and the timer were tools of their own before there was a clock. They are still written down as two, so that an older Dockyard on the same database keeps its buttons */
+const IN_CLOCK: readonly string[] = ['timer', 'count'] satisfies Tool[];
+/** What is put away. Without the clock its parts are gone, and those who had put both away don't get a clock */
+export const offOf = (off: readonly Tool[]): Tool[] => (off.includes('clock') || IN_CLOCK.every((t) => off.includes(t as Tool)) ? [...new Set<Tool>([...off, 'clock', 'timer', 'count'])] : [...off]);
+/** The bar as it is seen: the two are one button, where the first of them is */
+export function barPins(pins: readonly Pin[], off: readonly Tool[] = []): Pin[] {
+  let had = false;
+  return pins.flatMap((p) => { if (!IN_CLOCK.includes(p)) return [p]; if (had || off.includes(p as Tool)) return []; had = true; return ['clock' as const]; });
+}
+/** And back again. Whoever had only one of them still has only that one written down */
+const keptPins = (pins: unknown[], was: readonly Pin[]): Pin[] => {
+  const two = was.filter((p) => IN_CLOCK.includes(p));
+  return [...new Set(pins.flatMap((p): readonly unknown[] => (p === 'clock' ? (two.length ? two : IN_CLOCK) : [p])))].filter((x): x is Pin => typeof x === 'string' && Object.hasOwn(PINS, x));
+};
 export const isTool = (x: string): x is Tool => Object.hasOwn(TOOLS, x);
 /** The tool that a button of the bar, or a command, belongs to */
-export const toolOf = (x: string): Tool | null => (x === 'focus' ? 'timer' : x === 'key' ? 'pass' : x === 'address' ? 'tabs' : isTool(x) ? x : null);
+export const toolOf = (x: string): Tool | null => (x === 'focus' ? 'timer' : x === 'key' ? 'pass' : x === 'address' ? 'tabs' : x === 'watch' || x === 'alarm' || x === 'world' ? 'clock' : isTool(x) ? x : null);
 
 export interface Look {
   mode: Mode;
@@ -162,6 +188,13 @@ export interface Saved extends Shop, Money {
   pics: Pic[];
   /** The people that somebody knows. All profiles have the same ones */
   contacts: Contact[];
+  /** Their calendar, also the same in all profiles */
+  events: Ev[];
+  /** What is in their storage: how each file is called, and what opens it. The files themselves are there */
+  files: Cloud['files'];
+  folders: Cloud['folders'];
+  shares: Cloud['shares'];
+  pages: Cloud['pages'];
   /** Signatures for PDFs, each locked with its own password */
   signs: Signature[];
   mine: Mine[];
@@ -180,8 +213,18 @@ export interface Saved extends Shop, Money {
   browse: Browse;
   /** An app that sleeps wakes as soon as somebody turns to it, on this computer. Otherwise it says that it sleeps, with a button */
   wakes: boolean;
+  /** Without a window, Dockyard goes on, and so do the apps that never sleep. On this computer */
+  behind: boolean;
+  /** Before it quits, it asks. What would be cut off is asked about in any case */
+  askQuit: boolean;
+  /** Where downloads go on this computer. Null is where the computer puts them */
+  folder: string | null;
+  /** It asks for each file */
+  askWhere: boolean;
   /** The small windows that go away when somebody goes on elsewhere. The others stay over the apps */
   passing: FloatId[];
+  /** The AI opens at the side of the page, which makes room for it, and not in a small window over it */
+  aiSide: boolean;
   /** The page that each app was at last, by the id of the app. An app opens there again. It belongs to this computer, and no other hears of it */
   places: Record<string, string>;
   /** Dockyard as the browser of this computer */
@@ -255,7 +298,7 @@ export function newProfile(name: string, color: ColorId = 'harbour'): Profile {
 
 export function firstState(): Saved {
   const p = newProfile('Personal');
-  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, here: [], games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], contacts: [], ...emptyShop(), ...noMoney(), mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, wakes: false, places: {}, passing: [], links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
+  return { version: 1, profiles: [p], windows: [p.id], dnd: false, me: newMe(), pomodoro: { ...USUAL_RULES }, days: {}, here: [], games: {}, kit: {}, docs: [], pics: [], loose: {}, signs: [], contacts: [], events: [], ...emptyCloud(), ...emptyShop(), ...noMoney(), mine: [], dev: false, news: true, off: [], ads: { on: false, trackers: true, except: [] }, tabs: {}, browse: { ...USUAL_BROWSE }, wakes: false, behind: false, askQuit: true, folder: null, askWhere: false, places: {}, passing: [], aiSide: false, links: { ...USUAL_LINKS, sites: {} }, locks: {}, welcomed: false, mark: 0, allowed: {}, trash: [], resting: {} };
 }
 
 // ---------- finding things ----------
@@ -475,7 +518,7 @@ export function readLook(raw: unknown, was: Look): Look {
     blend: l.blend === null ? null : isColor(b.from) && isColor(b.to) ? { from: b.from, to: b.to, angle: Math.round(within(b.angle, 0, 360, 105)) } : was.blend, tint: bool(l.tint, was.tint),
     list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
     width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count), tidy: bool(l.tidy, was.tidy),
-    pins: Array.isArray(l.pins) ? [...new Set(l.pins)].filter((x): x is Pin => typeof x === 'string' && Object.hasOwn(PINS, x)) : was.pins,
+    pins: Array.isArray(l.pins) ? keptPins(l.pins, was.pins) : was.pins,
   };
 }
 
@@ -488,7 +531,7 @@ export function readEmblem(raw: unknown): Emblem | null {
 /** Makes a whole state of what was in the file, whoever changed it. It throws if it is from a newer Dockyard. */
 export function readState(raw: unknown): Saved {
   const from = rec(raw);
-  if (num(from.version, 1) > 4) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
+  if (num(from.version, 1) > 6) throw new Error('This was saved by a newer Dockyard. Run `dockyard update` first.');
   const taken = new Set<string>(); // an identity belongs to one profile
   const profiles = list(from.profiles).map((x): Profile => {
     const p = rec(x);
@@ -499,7 +542,7 @@ export function readState(raw: unknown): Saved {
       const apps = list(w.apps).map(rec).filter((a) => isWebAddress(a.url)).map((a): SavedApp => ({
         id: id(a.id), name: cleanName(str(a.name, ''), 'App'), label: cleanName(str(a.label, ''), ''), url: a.url as string,
         color: color(a.color), login: id(a.login), sleep: oneOf(a.sleep, SLEEPS, 15), notify: oneOf(a.notify, ['on', 'badge', 'off'], 'on'),
-        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false), art: art(a.art),
+        sound: bool(a.sound, true), zoom: Math.max(-5, Math.min(7, num(a.zoom, 0))), away: bool(a.away, false), art: art(a.art), ...readCss(a),
       }));
       const has = (v: unknown) => (apps.some((a) => a.id === v) ? (v as string) : null);
       const open = has(w.open) ?? apps[0]?.id ?? null;
@@ -526,7 +569,7 @@ export function readState(raw: unknown): Saved {
   const trash = list(from.trash).filter((t): t is string => typeof t === 'string' && /^[a-z0-9]{6,32}$/.test(t) && !used.has(t));
   const resting = Object.fromEntries(Object.entries(rec(from.resting)).filter((e): e is [string, number] => /^[a-z0-9]{6,32}$/.test(e[0]) && num(e[1], 0) > 0 && !used.has(e[0]) && !trash.includes(e[0])));
   const kit = Object.fromEntries(Object.entries(rec(from.kit)).filter(([k, x]) => /^[a-z]{2,12}$/.test(k) && small(x)).slice(0, 40));
-  return { version: 1, here: list(from.here).filter(isDayNumber).slice(-20), kit, signs: readSigns(from.signs), ...readShop(from), ...readMoney(from), contacts: readContacts(from.contacts), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), wakes: bool(from.wakes, false), places: readPlaces(from.places, profiles), passing: [...new Set(list(from.passing))].filter(isFloat), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
+  return { version: 1, here: list(from.here).filter(isDayNumber).slice(-20), kit, signs: readSigns(from.signs), ...readShop(from), ...readMoney(from), contacts: readContacts(from.contacts), events: readEvents(from.events), ...readCloud(from), docs: readDocs(from.docs), pics: readPics(from.pics), loose: Object.fromEntries(Object.entries(rec(from.loose)).filter((e): e is [string, number] => isId(e[0]) && typeof e[1] === 'number')), profiles, windows: windows.length ? [...new Set(windows)] : [profiles[0]!.id], dnd: bool(from.dnd, false), me: readMe(from.me, newMe()), pomodoro: readRules(from.pomodoro, USUAL_RULES), days: readDays(from.days), games: readGames(from.games), mine: readMine(from.mine), dev: bool(from.dev, false), news: bool(from.news, true), off: [...new Set(list(from.off))].filter((x): x is Tool => typeof x === 'string' && isTool(x)), ads: { on: bool(rec(from.ads).on, false), trackers: bool(rec(from.ads).trackers, true), except: [...new Set(list(rec(from.ads).except).filter(isId))].slice(0, 1000) }, tabs: readTabs(from.tabs), browse: readBrowse(from.browse, USUAL_BROWSE), behind: bool(from.behind, false), askQuit: bool(from.askQuit, true), folder: typeof from.folder === 'string' && from.folder && from.folder.length < 4000 ? from.folder : null, askWhere: bool(from.askWhere, false), wakes: bool(from.wakes, false), places: readPlaces(from.places, profiles), passing: [...new Set(list(from.passing))].filter(isFloat), aiSide: bool(from.aiSide, false), links: readLinks(from.links), locks: readLocks(from.locks), welcomed: bool(from.welcomed, true), mark: Math.max(0, Math.trunc(num(from.mark, 0))), allowed, trash, resting };
 }
 
 /** Only of apps that are there, and only what can be opened */

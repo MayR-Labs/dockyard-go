@@ -50,11 +50,18 @@ archives:
 
 checksum:
   name_template: checksums.txt
+  # Only Dockyard has an installer: installer/build.sh makes it before GoReleaser runs
+  extra_files:
+    - glob: ./build/Dockyard-Setup.exe
 
 release:
+  extra_files:
+    - glob: ./build/Dockyard-Setup.exe
   footer: |
 
     ## Install
+
+    **Windows, with the installer**: download [Dockyard-Setup.exe](https://github.com/MayR-Labs/dockyard-go/releases/download/{{ .Tag }}/Dockyard-Setup.exe) and open it. It isn't signed yet, so Windows may say that it protected your PC: choose "More info", then "Run anyway".
 
     **macOS and Linux, with Homebrew**
     ```bash

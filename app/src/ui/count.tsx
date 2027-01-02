@@ -2,8 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { clockOf, type Count, countLeft, inWords, lengthFrom, LENGTHS } from '../shared/count.ts';
 import { type Rules, SOUNDS, type Sound } from '../shared/timer.ts';
 import type { View } from '../shared/view.ts';
-import { Drawing } from './art.tsx';
-import { act, Choice, keysFor, Panel } from './parts.tsx';
+import { act, Choice, keysFor } from './parts.tsx';
 import { ring } from './sounds.ts';
 import { Ring } from './timer.tsx';
 
@@ -25,7 +24,7 @@ export const startCount = (ms: number, name = '') => act('count', 'start', ms, n
 export function CountPill({ v, open }: { v: View; open: () => void }) {
   const c = v.count;
   const left = useCount(c);
-  if (!c) return <button class="icon" aria-label="Timer" title={`Timer ${keysFor('count')}`} onClick={open}><Drawing of="count" size={27} /></button>;
+  if (!c) return null;
   const says = c.over ? 'Time’s up' : clockOf(left);
   return (
     <button class={`pill ${c.over ? 'over_' : ''}`} aria-label={`Timer${c.name ? `, ${c.name}` : ''}, ${c.over ? 'time’s up' : `${says} left${c.ends ? '' : ', paused'}`}`} title={c.name || 'Timer'} onClick={open}>
@@ -69,16 +68,16 @@ export function Counting({ c, size }: { c: Count; size: number }) {
   );
 }
 
-export function CountPanel({ v, close }: { v: View; close: () => void }) {
+/** The timer, as a part of the clock */
+export function CountPart({ v }: { v: { count: Count | null } }) {
   const [rules, set] = useState<Rules | null>(null);
   useEffect(() => void act('pomodoro').then((x) => set((x as { rules: Rules }).rules)), []);
   const c = v.count;
   return (
-    <Panel name="Timer" place="right timer" close={close}>
-      <h2>Timer</h2>
+    <div class="ck-one">
       {c ? <Counting key="on" c={c} size={208} /> : <><p class="lead">So long, and then it rings. Without rounds or breaks.</p><HowLong key="off" /></>}
       {rules && <Choice<Sound> title="Sound at the end" value={rules.sound} options={SOUNDS} pick={(sound) => { set({ ...rules, sound }); void act('rules', { sound }); ring(sound, rules.volume); }} hint="The Pomodoro has the same one." />}
       <p class="hint">{`Quicker still: ${keysFor('palette')}, then “timer 1h” or “20 min tea”.`}</p>
-    </Panel>
+    </div>
   );
 }

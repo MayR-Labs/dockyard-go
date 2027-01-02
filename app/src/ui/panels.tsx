@@ -99,8 +99,17 @@ export function Notifications({ v, close }: { v: View } & Close) {
       <button class={`switch ${v.dnd ? 'on' : ''}`} role="switch" aria-checked={v.dnd} onClick={() => void act('dnd', !v.dnd)}>
         <span><b>Do not disturb</b><small>Badges still count, with no pop-ups or sound. It is for every profile.</small></span><span class="knob" />
       </button>
+      {v.due.length > 0 && <section class="rm-due" aria-label="Due">
+        <h3>Due</h3>
+        {v.due.map((d) => (
+          <div key={d.id} class="rm-one">
+            <b>{d.text}</b><small>{[d.says, d.where].filter(Boolean).join(', ')}</small>
+            <div class="row">{(d.kind === 'event' ? ([['ok', 'OK'], ['ten', 'In 10 minutes']] as const) : ([['done', 'Done'], ['ten', 'In 10 minutes'], ['tomorrow', 'Tomorrow']] as const)).map(([how, name]) => <button key={how} class="calm soft_" aria-label={`${name}: ${d.text}`} onClick={() => void act('due', how, d.id)}>{name}</button>)}</div>
+          </div>
+        ))}
+      </section>}
       {v.notes.map(line)}
-      {!v.notes.length && <p class="lead" style={{ margin: '18px 4px 6px' }}>You’re up to date.</p>}
+      {!v.notes.length && !v.due.length && <p class="lead" style={{ margin: '18px 4px 6px' }}>You’re up to date.</p>}
     </Panel>
   );
 }
@@ -213,6 +222,12 @@ export function AppSettings({ v, a, at: point, close, allowed }: { v: View; a: A
       <NameField id="app-label" value={a.label} placeholder="billing" save={(label) => set({ label })} />
       <label for="app-name">App</label>
       <NameField id="app-name" value={a.name} save={(name) => set({ name })} />
+      <section aria-label="Your CSS">
+        <h3>Your CSS</h3>
+        {a.css && <button class={`switch ${a.cssOff ? '' : 'on'}`} role="switch" aria-checked={!a.cssOff} onClick={() => void act('changeApp', a.id, { cssOff: !a.cssOff })}><span><b>Use it</b><small>Turned off, it is still kept.</small></span><span class="knob" /></button>}
+        <div class="row"><button class="calm soft_" onClick={() => { close(); void act('float', 'css', { app: a.id }); }}>{a.css ? 'Change the CSS…' : 'Write some…'}</button></div>
+        <p class="hint">It changes how the pages of this app look, as you type. It is never part of a workspace that you share.</p>
+      </section>
       <h3>Icon</h3>
       <ArtField app={a} set={(art) => set({ art })} none="The one from the catalogue, or from the site." />
       <label for="app-ws">Workspace</label>
@@ -248,6 +263,7 @@ export function AppMenu({ v, a, at, close, open, beside, settings, allowed, sour
     null,
     { name: 'Move to another workspace', run: () => show('move'), off: !others.length, note: '›', keep: true }, { name: 'Switch identity', run: () => show('who'), note: '›', keep: true }, { name: 'Permissions', run: allowed, note: '…' }, { name: 'Settings', run: settings, note: '…' },
     null,
+    ...(a.css ? [{ name: a.cssOff ? 'Use your CSS again' : 'Turn your CSS off', run: () => void act('changeApp', a.id, { cssOff: !a.cssOff }) }, null] : []),
     { name: 'Sign out', run: () => void act('signOut', a.id), stop: true }, { name: 'Remove', run: () => void act('removeApp', a.id), stop: true },
   ];
   return <Menu key={String(sub)} name={`Menu of ${full(a)}`} title={<><AppTile app={a} size={26} /><b class="cut">{sub === 'move' ? 'Move to' : sub === 'who' ? 'Use it as' : full(a)}</b></>} at={at} items={items} close={close} />;
@@ -261,7 +277,7 @@ export function WorkspaceMenu({ v, w, at, close, open, home, rename, icon, share
     null,
     { name: 'Sleep all apps', run: () => void act('sleepAll', w.id), off: !w.apps.some((a) => a.awake) },
     null,
-    { name: 'Rename', run: rename, note: '…' }, { name: 'Icon and colour', run: icon, note: '…' }, { name: 'Move left', run: () => void act('moveWorkspace', w.id, -1), off: i === 0 }, { name: 'Move right', run: () => void act('moveWorkspace', w.id, 1), off: i === v.workspaces.length - 1 }, { name: 'Share', run: share, off: !w.apps.length, note: '…' },
+    { name: 'Name and identity', run: rename, note: '…' }, { name: 'Icon and colour', run: icon, note: '…' }, { name: 'Move left', run: () => void act('moveWorkspace', w.id, -1), off: i === 0 }, { name: 'Move right', run: () => void act('moveWorkspace', w.id, 1), off: i === v.workspaces.length - 1 }, { name: 'Share', run: share, off: !w.apps.length, note: '…' },
     null,
     { name: 'New workspace', run: make, key: 'workspace' },
     null,

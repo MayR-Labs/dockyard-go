@@ -78,7 +78,7 @@ await step('Shift and a click peeks at a link, with the login that it belongs to
   await shift(l, '#far');
   await until(async () => (await peek()) === 'Two story', 'the peek');
   await until(async () => (await order()).join() === '/,ui,/story', 'the page, the shadow, and the link over both');
-  assert.ok(await deep(`electron.webContents.getAllWebContents().find((x) => x.getURL() === ${JSON.stringify(`${two}story`)}).session === electron.session.fromPartition('persist:login003')`), 'the login of App 3');
+  await until(() => deep(`electron.webContents.getAllWebContents().find((x) => x.getURL() === ${JSON.stringify(`${two}story`)}).session === electron.session.fromPartition('persist:login003')`), 'the login of App 3');
   assert.equal(await ui.run(`document.querySelectorAll('.list .app.page').length`), 0, 'it is in no list');
   assert.equal(Object.values(state().tabs ?? {}).flat().length, 0, 'and isn’t kept');
   await ui.shot('peek');

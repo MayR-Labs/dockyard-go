@@ -1,5 +1,6 @@
 @import '../pdf/style.css';
 @import '../pdf/room.css';
+@import '../ui/ai.css';
 
 .under > main { flex: 1; min-width: 0; overflow: auto; padding: 24px; display: flex; flex-direction: column; } .sheet_ { flex: none; margin: 0 auto; box-shadow: 0 1px 3px rgba(4, 10, 16, .2), 0 10px 40px rgba(4, 10, 16, .14); }
 .bills .under > aside { width: 352px; }
@@ -109,3 +110,4 @@
 @media print { .tops_ { display: none !important; } }
 @media screen and (max-width: 820px) { .tops_ { flex-wrap: wrap; } .tops_ .tabs_ { order: 3; flex-basis: 100%; } .strip_ { flex-wrap: wrap; } #root .bills .under > .doc_ { display: block; } }
 @media screen and (max-width: 820px) { #root .bills .under > main:has(> .page_) { border: 0; } }
+.clips-b { margin-top: 18px; } .clips-b h2 { margin: 0 0 4px; font: 800 15px/1.25 'Nunito', system-ui, sans-serif; } .clips-b .steps_ { margin: 0; padding: 0; list-style: none; } .clips-b li > span { flex: 1; min-width: 0; } .clips-b li :is(b, small) { display: block; overflow: hidden; text-overflow: ellipsis; } .clips-b small { color: var(--ink2); } .slim_ > .clips-b { padding: 18px 22px; border-radius: 20px; background: var(--surface); }

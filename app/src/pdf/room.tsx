@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 export interface Ready { colors: Record<string, string>; dark: boolean; mac: boolean }
 const w = window as unknown as {
   pdf: { ready(): Promise<Ready>; show(): Promise<void>; dirty(on: boolean): Promise<void> };
-  room: { away(): Promise<void>; kit(): Promise<unknown>; keep(what: unknown): Promise<void>; copy(text: string): Promise<void> };
+  room: { away(): Promise<void>; kit(): Promise<unknown>; keep(what: unknown): Promise<void>; copy(text: string): Promise<void>; data(text: string): Promise<void>; canLink(): Promise<boolean>; link(): Promise<string | null> };
 };
 /** Escape puts a tool that floats out of sight, unless something in it had a use for the key */
 export const useEscape = () => useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape') setTimeout(() => { if (!e.defaultPrevented) void w.room.away(); }); }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
@@ -34,9 +34,17 @@ export interface Says { text: string; file?: boolean }
 export function useSays(): [ComponentChildren, (x: Says | null) => void] {
   const [says, say] = useState<Says | null>(null);
   useEffect(() => { if (!says) return; const t = setTimeout(() => say(null), 8000); return () => clearTimeout(t); }, [says]);
-  return [says && <div class="says" role="status"><span>{says.text}</span>{says.file && <button class="calm" onClick={showFile}>Show it</button>}<button class="icon" aria-label="Close" onClick={() => say(null)}><Glyph d="m5 5 8 8M13 5l-8 8" /></button></div>, say];
+  return [says && <div class="says" role="status"><span>{says.text}</span>{says.file && <><button class="calm" onClick={showFile}>Show it</button><LinkIt say={say} /></>}<button class="icon" aria-label="Close" onClick={() => say(null)}><Glyph d="m5 5 8 8M13 5l-8 8" /></button></div>, say];
+}
+/** Beside “Show it”: a link to what was just saved, through the storage of the person */
+export function LinkIt({ say }: { say: (x: Says) => void }) {
+  const [on, set] = useState(false);
+  useEffect(() => void w.room.canLink().then(set), []);
+  return on ? <button class="calm" onClick={() => void w.room.link().then((bad) => say({ text: bad ?? 'The link is copied as soon as the file is in your storage.' }))}>Copy a link</button> : null;
 }
 export const copyText = (text: string) => w.room.copy(text);
+/** On to the Data editor, as something new */
+export const toData = (text: string): void => void w.room.data(text);
 
 export const Glyph = ({ d, size = 18 }: { d: string; size?: number }) => <svg aria-hidden="true" width={size} height={size} viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d={d} /></svg>;
 /** One of a few, side by side */

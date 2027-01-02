@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { agoText, bytesOf, CHANGES, contrast, cronText, diff, fromBase64, hashes, hexOf, hslOf, type IdKind, IDS, makeId, nextRuns, oklchOf, readCron, readJson, readJwt, readMoment, type Rgb, textOf, toBase64, typesFor, verifyJwt } from '../shared/devkit.ts';
 import { bytesText } from '../shared/images.ts';
 import { oneOf, rec } from '../shared/read.ts';
-import { copyText, Field, Glyph, NumberIn, Pick, useKit, useSays, varsOf } from '../pdf/room.tsx';
+import { copyText, Field, Glyph, NumberIn, Pick, toData, useKit, useSays, varsOf } from '../pdf/room.tsx';
 import { Bases, Characters, Curls, Escape, Formats, KeyPairs, Keys, Nets, Rights, Sizes, Status } from './more.tsx';
 import { Area, Bad, type Copy, Out, type P, Row } from './parts.tsx';
 import type { Asked, Said } from './pattern.ts';
@@ -120,6 +120,7 @@ function Json({ copy }: P) {
       {x?.ok === false && <Bad>Line {x.line}, column {x.column}: {x.why}.</Bad>}
       <Pick label="What to make of it" value={as} options={[['tidy', 'Tidy'], ['small', 'Small'], ['types', 'TypeScript'], ['string', 'As a string']]} set={setAs} />
       <Out label="Result" text={out} copy={copy} rows />
+      {x?.ok && <div><button class="calm soft" onClick={() => toData(text)}>Open it in the Data editor</button></div>}
     </>
   );
 }

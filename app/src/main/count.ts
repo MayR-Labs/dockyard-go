@@ -60,10 +60,10 @@ export class Counter {
     const c = this.#is!;
     this.#set({ ...c, left: 0, ends: null, over: true });
     // It rings three times, unless somebody has seen it
-    if (!late) this.#rings = [0, 2600, 5200].map((ms) => setTimeout(() => this.#to.front()?.tell('ring', this.#to.state.pomodoro), ms));
+    if (!late) this.#rings = [0, 2600, 5200].map((ms) => setTimeout(() => this.#to.ring(this.#to.state.pomodoro), ms));
     if (!Notification.isSupported()) return;
     const n = new Notification({ title: c.name ? `Time’s up: ${c.name}` : 'Time’s up', body: `Your timer of ${inWords(c.total)} ${late ? 'ended while Dockyard was closed' : 'is over'}.`, silent: true }); // it rings by itself
-    n.on('click', () => { const w = this.#to.front(); w?.show(); w?.tell('command', 'count'); });
+    n.on('click', () => { this.#to.again(); this.#to.front()?.tell('command', 'count'); });
     n.show();
     this.#shown = n;
   }

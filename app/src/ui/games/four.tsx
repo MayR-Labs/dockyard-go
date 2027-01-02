@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { type Board, choose, COLS, type Disc, empty, four, lands, ROWS } from '../../shared/games/four.ts';
 import { num, oneOf } from '../../shared/read.ts';
+import { fourScore } from '../../shared/games/scores.ts';
 import { Fact, Frame, type GameProps, Pick, Says, useKeys, useKept } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -58,7 +59,7 @@ export function Four({ back }: GameProps) {
           </button>
         ))}
       </div>
-      {over && <Says title={!won ? 'A draw' : !alone ? `${b[won[0]!] === 1 ? 'Yellow' : 'Red'} wins` : b[won[0]!] === 1 ? 'You win' : 'Dockyard wins'} again={again} tone={!won ? 'bad' : alone && b[won[0]!] === 2 ? 'lose' : 'win'} />}
+      {over && <Says score={fourScore(b, alone ? LEVELS.find((l) => l[1] === kept.level)![0] : null, kept)} title={!won ? 'A draw' : !alone ? `${b[won[0]!] === 1 ? 'Yellow' : 'Red'} wins` : b[won[0]!] === 1 ? 'You win' : 'Dockyard wins'} again={again} tone={!won ? 'bad' : alone && b[won[0]!] === 2 ? 'lose' : 'win'} />}
     </Frame>
   );
 }

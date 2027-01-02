@@ -40,10 +40,18 @@ const attr = (n, name) => { const i = (n.attributes ?? []).indexOf(name); return
 const lines = async () => (await nodes()).filter((n) => /^line /.test(attr(n, 'class') ?? '')).map(words);
 const shows = (w) => until(async () => (await nodes()).some((n) => n.nodeType === 3 && n.nodeValue.includes(w)), w);
 const push = async (test) => {
-  const n = await until(async () => (await nodes()).find(test), 'something to press');
-  const { result } = await page.send('DOM.getBoxModel', { nodeId: n.nodeId });
-  const q = result.model.content;
-  const [x, y] = [(q[0] + q[4]) / 2, (q[1] + q[5]) / 2];
+  // What is shown is drawn once more when it knows how large it is, and then the thing to press is another one.
+  // So it is looked for anew until the same one is twice at the same place
+  let was = '';
+  const [x, y] = await until(async () => {
+    await page.run('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
+    const n = (await nodes()).find(test);
+    const q = n && (await page.send('DOM.getBoxModel', { backendNodeId: n.backendNodeId })).result?.model.content;
+    const now = q ? [n.backendNodeId, ...q].join() : '';
+    const same = now !== '' && now === was;
+    was = now;
+    return same && [(q[0] + q[4]) / 2, (q[1] + q[5]) / 2];
+  }, 'something to press that stays where it is');
   await page.mouse('mousePressed', x, y);
   await page.mouse('mouseReleased', x, y);
 };

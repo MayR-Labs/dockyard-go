@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks';
 import { blown, clear, type Field, FIELDS, flag, lay, near, type Size, step, won } from '../../shared/games/mines.ts';
 import { num, oneOf, rec } from '../../shared/read.ts';
+import { minesScore } from '../../shared/games/scores.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -61,7 +62,7 @@ export function Mines({ back }: GameProps) {
           </button>;
         })}
       </div>
-      {(lost || done) && <Says title={done ? 'All clear' : 'That was a mine'} text={done ? clockOf(seconds) : `${f!.open.length} of ${w * h - mines} opened`} again={start} tone={done ? 'win' : 'lose'} />}
+      {(lost || done) && <Says score={minesScore(f!, k.size, seconds, k.best[k.size])} title={done ? 'All clear' : 'That was a mine'} text={done ? clockOf(seconds) : `${f!.open.length} of ${w * h - mines} opened`} again={start} tone={done ? 'win' : 'lose'} />}
     </Frame>
   );
 }

@@ -1,5 +1,5 @@
 import type { Kdf } from '../crypto.ts';
-import { type DeviceRow, KeyChanged, NAMES, parts, type Row, type Shelf, trailed, type Vault } from './shelf.ts';
+import { type DeviceRow, KeyChanged, MOVED, NAMES, parts, type Row, type Shelf, trailed, type Vault } from './shelf.ts';
 
 export type Line = Record<string, unknown>;
 /** What differs between PostgreSQL and MySQL */
@@ -97,6 +97,17 @@ export class SqlShelf implements Shelf {
       await this.#d.run(`delete from ${D}`);
       for (const d of devices) await this.putDevice({ ...d, seen: Date.now() });
       await this.#d.run(`update ${V} set epoch = ?, seq = ?, kdf = ?, salt = ?, wrapped_key = ?, wrapped_recovery = ?, hint = ?, trail = ? where id = 1`, [v.epoch, v.seq, JSON.stringify(v.kdf), v.salt, v.key, v.recovery, v.hint, v.trail]);
+      return true;
+    });
+  }
+
+  moved(was: Pick<Vault, 'epoch' | 'seq'>, note: Row): Promise<boolean> {
+    return this.#together(async () => {
+      const now = await this.#hold(was.epoch);
+      if (now.seq !== was.seq) return false;
+      await this.#write([note], was.seq + 1);
+      // With another number of the key, also those who looked a moment ago can't write any more
+      await this.#d.run(`update ${V} set format = ?, epoch = ?, seq = ?, trail = ? where id = 1`, [MOVED, was.epoch + 1, was.seq + 1, trailed(now.trail)]);
       return true;
     });
   }

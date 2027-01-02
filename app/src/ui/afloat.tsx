@@ -8,7 +8,7 @@ import { act, Icon } from './parts.tsx';
 export const Staying = createContext(true);
 
 /** It can be moved by its top. Escape closes it, unless what is in it had a use for the key */
-export function Afloat({ name, width, height, close, children }: { name: string; width: number; height: number; close: () => void; children: ComponentChildren }) {
+export function Afloat({ name, width, height, grows = false, close, children }: { name: string; width: number; height: number; /** Its corner can be pulled */ grows?: boolean; close: () => void; children: ComponentChildren }) {
   const box = useRef<HTMLElement>(null);
   const stays = useContext(Staying);
   const shut = useRef(close);
@@ -29,15 +29,17 @@ export function Afloat({ name, width, height, close, children }: { name: string;
   }, []);
   const hold = (e: PointerEvent) => {
     const on = e.target as HTMLElement;
-    if (e.button !== 0 || !on.closest('.top') || on.closest('button, input, select, a, .choice')) return;
+    const pull = on.closest('.grow_');
+    if (e.button !== 0 || (!pull && (!on.closest('.top') || on.closest('button, input, select, a, .choice')))) return;
     e.preventDefault();
     const el = box.current!;
     el.setPointerCapture(e.pointerId);
     void act('floatHold');
     // On the screen, because what it is measured in moves along
     const [x, y] = [e.screenX, e.screenY];
+    const [w, h_] = [innerWidth, innerHeight];
     let [to, next] = [[0, 0], 0];
-    const move = (m: PointerEvent) => { to = [m.screenX - x, m.screenY - y]; next ||= requestAnimationFrame(() => { next = 0; void act('floatMove', ...to); }); };
+    const move = (m: PointerEvent) => { to = [m.screenX - x, m.screenY - y]; next ||= requestAnimationFrame(() => { next = 0; void (pull ? act('floatGrow', w + to[0]!, h_ + to[1]!) : act('floatMove', ...to)); }); };
     const end = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', end); el.removeEventListener('pointercancel', end); };
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', end);
@@ -47,6 +49,7 @@ export function Afloat({ name, width, height, close, children }: { name: string;
     <section ref={box} role="dialog" aria-label={name} tabIndex={-1} class="float afloat_" onPointerDown={hold}>
       {children}
       <button class="icon pin_" aria-label="Keep it on top" aria-pressed={stays} title={stays ? 'It stays on top. Click, and it goes away when you go on elsewhere' : 'Keep it on top while you go on elsewhere'} onClick={() => void act('floatStay', !stays)}><Icon name="pin" /></button>
+      {grows && <div class="grow_" aria-hidden="true" />}
       <button class="icon shut" aria-label={`Close ${name}`} title="Close" onClick={close}><Icon name="close" /></button>
     </section>
   );

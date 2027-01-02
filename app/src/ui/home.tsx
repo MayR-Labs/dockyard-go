@@ -217,10 +217,10 @@ export function Home({ v, w, change, jots, timer }: { v: View; w: WorkspaceView;
         <div class="corner_">
           <div class="chips_">
             {show.weather && <Chip card="weather" {...chip} name="Weather"><WeatherChip me={me} /></Chip>}
-            {show.calendar && <Chip card="calendar" {...chip} name="Calendar"><CalendarChip me={me} now={now} /></Chip>}
+            {show.calendar && <Chip card="calendar" {...chip} name="Calendar"><CalendarChip me={me} now={now} stamp={v.diary} /></Chip>}
           </div>
           {open === 'weather' && <Opened name="Weather" kind="sky_"><WeatherCard me={me} /></Opened>}
-          {open === 'calendar' && <Opened name="Calendar" kind="month_"><CalendarCard me={me} now={now} /></Opened>}
+          {open === 'calendar' && <Opened name="Calendar" kind="month_"><CalendarCard me={me} now={now} stamp={v.diary} /></Opened>}
         </div>
       )}
       {(show.tasks || show.jots || show.timer || show.count) && (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { COPYRIGHT, LINKS, MLABS, PARTS } from '../shared/about.ts';
+import { COPYRIGHT, feedback, LINKS, MLABS, PARTS } from '../shared/about.ts';
 import { ASKED, FEATURES, finds, FIRST_KEYS, HOWTOS } from '../shared/help.ts';
 import { type KeyId, KEYS } from '../shared/keys.ts';
 import type { Tool } from '../shared/model.ts';
@@ -7,7 +7,7 @@ import type { Command, View } from '../shared/view.ts';
 import { type Art, Drawing, Mark, type Sign } from './art.tsx';
 import { act, Keys, Switch } from './parts.tsx';
 
-const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
+export const Out = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noreferrer">{children}</a>;
 
 /** Whether there is a newer one, and the way to it */
 function Newer({ n }: { n: View['news'] }) {
@@ -69,7 +69,7 @@ export function About({ v, done, go }: { v: View; done: () => void; /** Opens wh
             <h1>Dockyard</h1>
             <p class="big">Every web app you work in, in one window. Sign in once for all of them, and let the ones you aren’t using sleep.</p>
             <p class="which_">Version {v.version}{in_ && `, with Chromium ${in_.chrome.split('.')[0]}`}. Free and open source.</p>
-            <div class="links"><Out to={LINKS.site}>dockyard.mlabs.ng</Out><Out to={LINKS.code}>Source code</Out><Out to={LINKS.issues}>Report a problem</Out></div>
+            <div class="links"><Out to={LINKS.site}>dockyard.mlabs.ng</Out><Out to={LINKS.code}>Source code</Out><Out to={feedback('problem', v.version, v.platform)}>Report a problem</Out><Out to={feedback('review', v.version, v.platform)}>Leave a review</Out></div>
           </div>
         </div>
       </div>
@@ -99,14 +99,14 @@ export function About({ v, done, go }: { v: View; done: () => void; /** Opens wh
               {h.go && <button class="soft_ calm" onClick={() => go(h.go![1])}>{h.go[0]}</button>}
             </details>
           ))}
-          {!hows.length && <p class="under_" role="status">{asked.length ? 'No how-to about that. There is an answer under Questions.' : 'Nothing about that. Try another word, or ask us on GitHub.'}</p>}
+          {!hows.length && <p class="under_" role="status">{asked.length ? 'No how-to about that. There is an answer under Questions.' : 'Nothing about that. Try another word, or ask us.'}</p>}
         </section>
 
         <section id="about-asked">
           <h2>Questions</h2>
           {asked.map((x) => <details key={x.q} class="fold_" open={typed !== '' && hows.length + asked.length < 4}><summary>{x.q}</summary><p>{x.a}</p></details>)}
           {!asked.length && <p class="under_">No question about “{typed}”.</p>}
-          <p class="under_">Another question, or an idea? <Out to={LINKS.issues}>Write to us on GitHub</Out>, or to <Out to={`mailto:${MLABS.email}`}>{MLABS.email}</Out>.</p>
+          <p class="under_">Another question, or an idea? <Out to={feedback('problem', v.version, v.platform)}>Tell us</Out>, or write to <Out to={`mailto:${MLABS.email}`}>{MLABS.email}</Out>.</p>
         </section>
 
         <section id="about-keys">

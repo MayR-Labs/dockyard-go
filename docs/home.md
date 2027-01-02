@@ -43,4 +43,4 @@ If your computer is set to show less motion, the picture stands still.
 
 ## The timer
 
-A plain one, without rounds or breaks: `⌥⌘R`, or `Alt+R`. Click a length, or write one: `90` is minutes, and `1h 20m`, `1:20` and `half an hour` work too. In `⌘K`, “timer 1h” or “20 min tea” starts one. It is on Home and in the bar at the top, rings three times, and tells you what it was for. If Dockyard is closed it goes on, and says when you come back that the time is up. There is one at a time, on this computer.
+A plain one, without rounds or breaks. It is a part of [the clock](clock.md): `⌥⌘R`, or `Alt+R`. Click a length, or write one: `90` is minutes, and `1h 20m`, `1:20` and `half an hour` work too. In `⌘K`, “timer 1h” or “20 min tea” starts one. It is on Home and in the bar at the top, rings three times, and tells you what it was for. If Dockyard is closed it goes on, and says when you come back that the time is up. There is one at a time, on this computer.

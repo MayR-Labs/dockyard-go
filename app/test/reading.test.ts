@@ -5,6 +5,7 @@ import { cutPaper } from '../src/shared/ink.ts';
 import { firstState } from '../src/shared/model.ts';
 import { compose, flatten, record, changes, Clock, type Records } from '../src/shared/sync/records.ts';
 import { isPacked, tidy, tidyHtml } from '../src/shared/tidy.ts';
+import { worked } from './worked.ts';
 
 const url = 'https://example.org/a-long-read';
 
@@ -69,11 +70,11 @@ test('the source of a page is laid out, and what is written in it stays', () => 
   assert.equal(tidy('{"a":[1]}', 'code'), '{\n  "a": [\n    1\n  ]\n}');
   assert.equal(tidy('let a=1', 'code'), 'let a=1');
   assert.ok(isPacked('<a>'.repeat(400)) && !isPacked('<a>\n'.repeat(400)));
-  const start = performance.now();
+  const start = worked();
   tidyHtml('<div>'.repeat(60_000));
   tidyHtml(`<p ${'a="'.repeat(20_000)}`);
   tidyHtml('<!--'.repeat(20_000));
-  assert.ok(performance.now() - start < 4000, 'a page that was made to be slow isn’t');
+  assert.ok(worked() - start < 4000, 'a page that was made to be slow isn’t');
 });
 
 test('paper is taken away from ink, also in a photo with a shadow', () => {

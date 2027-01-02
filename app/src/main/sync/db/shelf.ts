@@ -7,6 +7,8 @@ export interface Row { id: string; rev: number; body: Buffer }
 export interface DeviceRow { id: string; body: Buffer; seen: number }
 
 export const FORMAT = 1;
+/** It went to another database, and a note says where. An older Dockyard takes it for a newer format, and stops. The next format is 3 */
+export const MOVED = 2;
 const SIGN = 4;
 export const trailed = (trail: string): string => (trail + randomBytes(3).toString('base64url')).slice(-500 * SIGN);
 /** What the sign was at a number. It is another one if the database was put back and then written on. Null if that is too long ago to say */
@@ -33,6 +35,8 @@ export interface Shelf {
   rewrap(epoch: number, v: Pick<Vault, 'kdf' | 'salt' | 'key' | 'recovery' | 'hint'>): Promise<void>;
   /** Everything again under a new key. False if something was changed in the meantime */
   renew(v: Vault, was: Pick<Vault, 'epoch' | 'seq'>, rows: Row[], devices: Omit<DeviceRow, 'seen'>[]): Promise<boolean>;
+  /** Closes it for good, and leaves a note. From then on nobody writes there. False if something was changed in the meantime */
+  moved(was: Pick<Vault, 'epoch' | 'seq'>, note: Row): Promise<boolean>;
   devices(): Promise<DeviceRow[]>;
   putDevice(d: DeviceRow): Promise<void>;
   removeDevice(id: string): Promise<void>;

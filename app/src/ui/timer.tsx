@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { dayOf } from '../shared/home.ts';
 import { countdown, type Days, inHours, leftOf, PHASES, READY, type Rules, type Run, SOUNDS, type Sound } from '../shared/timer.ts';
+import type { ClockNeeds } from '../shared/float.ts';
 import type { View } from '../shared/view.ts';
-import { Drawing } from './art.tsx';
-import { act, Choice, full, keysFor, Panel, Tile } from './parts.tsx';
+import { act, Choice, full, keysFor, Tile } from './parts.tsx';
 import { ring } from './sounds.ts';
 
 /** What is left, every second while it runs */
@@ -32,13 +32,7 @@ export function Ring({ part, size, line }: { part: number; size: number; line: n
 export function Pill({ v, open }: { v: View; open: () => void }) {
   const left = useLeft(v.timer);
   const r = v.timer;
-  if (!r && !v.focusing) {
-    return (
-      <button class="icon" aria-label="Pomodoro" title={`Pomodoro and focus mode ${keysFor('timer')}`} onClick={open}>
-        <Drawing of="timer" size={27} />
-      </button>
-    );
-  }
+  if (!r && !v.focusing) return null;
   const says = r ? countdown(left) : 'Focus';
   return (
     <button class={`pill ${v.focusing ? 'busy_' : ''}`} aria-label={`Pomodoro, ${r ? `${PHASES[r.phase]}, ${says} left${r.ends ? '' : ', paused'}` : 'focus mode is on'}`} onClick={open}>
@@ -79,7 +73,8 @@ function Week({ days }: { days: Days }) {
   );
 }
 
-export function TimerPanel({ v, close }: { v: View; close: () => void }) {
+/** The Pomodoro, as a part of the clock */
+export function TimerPart({ v }: { v: ClockNeeds }) {
   const [at, setAt] = useState<{ rules: Rules; days: Days } | null>(null);
   const load = () => act('pomodoro').then((x) => setAt(x as { rules: Rules; days: Days }));
   useEffect(() => void load(), [v.timer?.phase, v.timer?.round]);
@@ -92,10 +87,11 @@ export function TimerPanel({ v, close }: { v: View; close: () => void }) {
   };
   const r = v.timer;
   const total = r?.total ?? rules.work * 60_000;
-  const apps = v.workspaces.flatMap((w) => w.apps);
+  const { apps } = v;
   const toggle = (name: string, text: string, on: boolean, flip: () => void) => <button class={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} onClick={flip}><span><b>{name}</b><small>{text}</small></span><span class="knob" /></button>;
   return (
-    <Panel name="Pomodoro" place="right timer" close={close}>
+    <div class="ck-two">
+      <div>
       <div class="dial">
         <Ring part={(r ? left : total) / total} size={208} line={10} />
         <div><strong>{countdown(r ? left : total)}</strong><span>{r ? `${PHASES[r.phase]}${r.phase === 'work' ? ` ${r.round} of ${rules.rounds}` : ''}` : `${rules.rounds} rounds`}</span></div>
@@ -106,7 +102,8 @@ export function TimerPanel({ v, close }: { v: View; close: () => void }) {
         {r && <button class="calm" onClick={() => void act('timer', 'stop')}>Stop</button>}
       </div>
       <Week days={days} />
-
+      </div>
+      <div>
       <h2>Focus mode</h2>
       <p class="lead">Notifications wait, and the apps you choose are out of sight.</p>
       {toggle('On while a round runs', 'It ends with the round, and what you missed is in Notifications.', rules.focus, () => set({ focus: !rules.focus }))}
@@ -129,6 +126,7 @@ export function TimerPanel({ v, close }: { v: View; close: () => void }) {
       {toggle('Go on by itself', 'The next round or break starts when one is over.', rules.auto, () => set({ auto: !rules.auto }))}
       <Choice<Sound> title="Sound at the end" value={rules.sound} options={SOUNDS} pick={(sound) => { set({ sound }); ring(sound, rules.volume); }} />
       {rules.sound !== 'none' && <><label for="t-volume">How loud</label><div class="slider"><input id="t-volume" type="range" min={5} max={100} step={5} value={rules.volume} onInput={(e) => setAt({ days, rules: { ...rules, volume: Number(e.currentTarget.value) } })} onChange={(e) => { const volume = Number(e.currentTarget.value); set({ volume }); ring(rules.sound, volume); }} /></div></>}
-    </Panel>
+      </div>
+    </div>
   );
 }

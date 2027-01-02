@@ -10,6 +10,8 @@ export const KEYS = {
   // shared/held.ts shows their numbers while the keys are held down
   appN: ['Go', 'App 1 to 9 of this workspace', 'CmdOrCtrl+1…9'],
   workspaceN: ['Go', 'Workspace 1 to 9', alt('1…9', 'Alt+1…9')],
+  // On a Mac ⇧⌘3, 4 and 5 are the screenshots of the system, which takes them before any app
+  tabN: ['Go', 'Browser tab 1 to 9 of this workspace', { mac: 'Ctrl+1…9', other: 'Ctrl+Shift+1…9' }],
   home: ['Go', 'Home', alt('0', 'Alt+0')],
   games: ['Go', 'Games', alt('G', 'Ctrl+Shift+G')],
   calc: ['Go', 'Calculator', alt('C', 'Ctrl+Shift+U')],
@@ -42,12 +44,14 @@ export const KEYS = {
   otherSide: ['Window', 'Next side of the split', 'CmdOrCtrl+;'],
   hideList: ['Window', 'Show or hide the app list', 'CmdOrCtrl+Shift+\\'],
   notifications: ['Window', 'Notifications', 'CmdOrCtrl+Shift+N'],
-  theme: ['Window', 'Theme', 'CmdOrCtrl+,'],
+  prefs: ['Window', 'Settings', 'CmdOrCtrl+,'],
+  theme: ['Window', 'Theme', alt(',', 'Alt+,')],
   layout: ['Window', 'Layout', 'CmdOrCtrl+Shift+L'],
   settings: ['Window', 'App settings', 'CmdOrCtrl+Shift+,'],
   shortcuts: ['Window', 'This list', 'CmdOrCtrl+/'],
   lock: ['Window', 'Lock this profile', alt('X', 'Alt+X')],
   closeWindow: ['Window', 'Close window', 'CmdOrCtrl+Shift+W'],
+  quit: ['Window', 'Quit Dockyard', 'CmdOrCtrl+Q'],
 
   tasks: ['Make', 'Tasks', alt('K', 'Ctrl+Shift+K')],
   jots: ['Make', 'Notes', alt('N', 'Ctrl+Shift+J')],

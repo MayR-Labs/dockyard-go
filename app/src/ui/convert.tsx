@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { apartText, clockAt, type ConvertKept, daysApart, findZones, momentOf, offsetAt, offsetText, placeOf, readConvert } from '../shared/zones.ts';
 import { readUnits, Units } from './calc.tsx';
-import { act, Icon } from './parts.tsx';
+import { act, focusOnce, Icon } from './parts.tsx';
 import { Afloat } from './afloat.tsx';
 
 const HERE = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -28,9 +28,112 @@ const two = (n: number) => String(n).padStart(2, '0');
 /** When most people sleep, when they are up, and when they are at work */
 const partOf = (h: number, weekend: boolean) => (h < 7 || h >= 22 ? 'night' : h >= 9 && h < 17 && !weekend ? 'work' : 'day');
 
-function Zones({ k, set, copy }: { k: ConvertKept; set: (x: Partial<ConvertKept>) => void; copy: (text: string) => void }) {
+type Times = [picked: number | null, pick: (ms: number | null) => void];
+
+/** The sky at that hour: its colours, and what is in it */
+const skyOf = (h: number): 'night' | 'dawn' | 'day' | 'dusk' => (h < 5 || h >= 20 ? 'night' : h < 8 ? 'dawn' : h < 17 ? 'day' : 'dusk');
+/** What somebody there is likely to do */
+const doing = (h: number, weekend: boolean) => ({ night: 'Asleep', day: weekend ? 'Day off' : 'Awake', work: 'At work' })[partOf(h, weekend)];
+/** The sun goes over from six to six, and the moon has the other half */
+function Sky({ h }: { h: number }) {
+  const sun = h >= 6 && h < 18;
+  const t = ((h - (sun ? 6 : 18) + 24) % 24) / 12;
+  const [x, y] = [12 + 176 * t, 92 - 76 * Math.sin(Math.PI * t)];
+  return (
+    <svg class="wd-sky" viewBox="0 0 200 104" aria-hidden="true">
+      <path d="M12 92 A88 76 0 0 1 188 92" fill="none" stroke="currentColor" stroke-opacity=".38" stroke-width="1.5" stroke-dasharray="2 5" stroke-linecap="round" />
+      <path d="M0 92h200" stroke="currentColor" stroke-opacity=".38" stroke-width="1.5" />
+      {sun ? <><circle cx={x} cy={y} r="17" fill="#ffe9a8" opacity=".35" /><circle cx={x} cy={y} r="10" fill="#ffdf7a" /></> : <><circle cx={x} cy={y} r="16" fill="#dfe6ff" opacity=".18" /><path transform={`translate(${x - 9} ${y - 9})`} d="M12.500 1a8.500 8.500 0 1 0 4.500 11.500A7 7 0 0 1 12.500 1Z" fill="#eef1ff" /></>}
+    </svg>
+  );
+}
+const laterText = (minutes: number): string => {
+  if (!minutes) return 'Now';
+  const [h, m] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60];
+  return `${[h ? `${h} hour${h > 1 ? 's' : ''}` : '', m ? `${m} min` : ''].filter(Boolean).join(' ')} ${minutes > 0 ? 'from now' : 'ago'}`;
+};
+
+/** The world clock. It has the same places as the converter */
+export function World({ copy }: { copy: (text: string) => void }) {
+  const [k, setK] = useState<ConvertKept | null>(null);
+  const [table, setTable] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const times = useState<number | null>(null);
+  useEffect(() => { void act('kit', 'convert').then((x) => setK(readConvert(x, HERE))); }, []);
+  if (!k) return null;
+  const set = (x: Partial<ConvertKept>) => { const next = { ...k, ...x }; setK(next); void act('saveKit', 'convert', next); };
+  return (
+    <div class="wd">
+      <div class="wd-bar"><div class="choice" role="group" aria-label="How to see them">{([['Clocks', false], ['Compare hours', true]] as const).map(([name, on]) => <button key={name} type="button" class={table === on ? 'on' : ''} aria-pressed={table === on} onClick={() => setTable(on)}>{name}</button>)}</div>{!table && k.zones.length < 12 && !adding && <button type="button" class="calm wd-plus" onClick={() => setAdding(true)}><Icon name="plus" />Add a place</button>}</div>
+      {table ? <Zones k={k} set={set} copy={copy} times={times} /> : <Clocks k={k} set={set} copy={copy} times={times} adding={adding} setAdding={setAdding} />}
+    </div>
+  );
+}
+
+function Clocks({ k, set, copy, times: [picked, pick], adding, setAdding }: { adding: boolean; setAdding: (x: boolean) => void; k: ConvertKept; set: (x: Partial<ConvertKept>) => void; copy: (text: string) => void; times: Times }) {
+  const [now, setNow] = useState(Date.now());
+  const [text, setText] = useState('');
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const at = picked ?? now;
+  const first = k.zones[0]!;
+  const home = clockAt(first, at);
+  const time = (h: number, m: number) => (k.h24 ? <>{two(h)}:{two(m)}</> : <>{h % 12 || 12}:{two(m)}<small>{h < 12 ? 'am' : 'pm'}</small></>);
+  const plain_ = (h: number, m: number) => (k.h24 ? `${two(h)}:${two(m)}` : `${h % 12 || 12}:${two(m)} ${h < 12 ? 'am' : 'pm'}`);
+  const day = (zone: string, long = false) => new Date(at).toLocaleDateString(undefined, { timeZone: zone, weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short' });
+  const free = (c: { year: number; month: number; day: number }) => [0, 6].includes(new Date(Date.UTC(c.year, c.month - 1, c.day)).getUTCDay());
+  const shift = Math.round((at - now) / 60_000);
+  const found = findZones(text).filter((z) => !k.zones.includes(z));
+  const add = (z: string) => { set({ zones: [...k.zones, z].slice(0, 12) }); setText(''); setAdding(false); };
+  return (
+    <div class="wd-in">
+      <section class={`wd-home ${skyOf(home.hour)}`} aria-label={`${placeOf(first)}, ${plain_(home.hour, home.minute)}`}>
+        <div>
+          <p class="wd-at">{first === HERE ? <><Icon name="home" />{placeOf(first)}</> : placeOf(first)}</p>
+          <p class="wd-big">{time(home.hour, home.minute)}</p>
+          <p class="wd-day">{day(first, true)}<span>{offsetText(offsetAt(first, at))}</span></p>
+        </div>
+        <Sky h={home.hour + home.minute / 60} />
+      </section>
+      <div class="wd-when">
+        <label for="wd-shift">Look ahead or back</label>
+        <input id="wd-shift" type="range" min={-720} max={720} step={15} value={Math.max(-720, Math.min(720, shift))} aria-valuetext={`${laterText(shift)}, ${plain_(home.hour, home.minute)} in ${placeOf(first)}`} onInput={(e) => { const n = Number(e.currentTarget.value); pick(n ? now + n * 60_000 : null); }} />
+        <output for="wd-shift">{laterText(shift)}</output>
+        <button type="button" class="calm" disabled={picked === null} onClick={() => pick(null)}>Back to now</button>
+      </div>
+      <ul class="wd-all">
+        {adding && <li class="wd-new">
+          <div>
+            <input class="field" type="search" aria-label="Add a place" placeholder="City or country" value={text} ref={focusOnce} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { e.preventDefault(); add(found[0]); } if (e.key === 'Escape') { e.preventDefault(); setAdding(false); setText(''); } }} />
+            {text.trim() ? <div class="wd-found">{found.slice(0, 4).map((z) => <button key={z} type="button" onClick={() => add(z)}><span class="cut">{placeOf(z)}</span><small>{offsetText(offsetAt(z, at))}</small></button>)}{!found.length && <small>No place is called that. Try a large city near it.</small>}</div> : null}
+          </div>
+        </li>}
+        {k.zones.slice(1).map((z) => {
+          const c = clockAt(z, at);
+          const off = daysApart(home, c);
+          return (
+            <li key={z} class={skyOf(c.hour)}>
+              <div class="wd-top"><b class="cut">{placeOf(z)}</b><span class="wd-does">
+                <button type="button" aria-label={`Put ${placeOf(z)} first`} title="Make it the large one" onClick={() => set({ zones: [z, ...k.zones.filter((y) => y !== z)] })}><Icon name="up" /></button>
+                <button type="button" aria-label={`Take ${placeOf(z)} out`} title="Take it out" onClick={() => set({ zones: k.zones.filter((y) => y !== z) })}><Icon name="close" /></button>
+              </span></div>
+              <p class="wd-time">{time(c.hour, c.minute)}</p>
+              <p class="wd-says"><span>{apartText(offsetAt(z, at) - offsetAt(first, at))}{off ? <b>{off > 0 ? 'Tomorrow' : 'Yesterday'}</b> : null}</span><span>{doing(c.hour, free(c))}</span></p>
+            </li>
+          );
+        })}
+      </ul>
+      <div class="wd-foot">
+        <button type="button" class="calm" aria-pressed={k.h24} onClick={() => set({ h24: !k.h24 })}>{k.h24 ? '24 hours' : 'am and pm'}</button>
+        <button type="button" class="calm" onClick={() => copy(`${day(first, true)}: ${k.zones.map((z) => { const c = clockAt(z, at); return `${plain_(c.hour, c.minute)} ${placeOf(z)}${daysApart(home, c) ? ` (${day(z)})` : ''}`; }).join(', ')}`)}>Copy the times</button>
+      </div>
+    </div>
+  );
+}
+
+function Zones({ k, set, copy, times }: { k: ConvertKept; set: (x: Partial<ConvertKept>) => void; copy: (text: string) => void; times?: Times }) {
   /** Null follows the clock */
-  const [picked, pick] = useState<number | null>(null);
+  const own = useState<number | null>(null);
+  const [picked, pick] = times ?? own;
   const [now, setNow] = useState(Date.now());
   const [text, setText] = useState('');
   const field = useRef<HTMLInputElement>(null);

@@ -1,7 +1,7 @@
 import { Binary, type ClientSession, MongoClient } from 'mongodb';
 import type { Kdf } from '../crypto.ts';
 import { type Address, near, secure, Trouble, type Trust } from '../address.ts';
-import { type DeviceRow, KeyChanged, NAMES, parts, type Row, type Shelf, trailed, type Vault, within } from './shelf.ts';
+import { type DeviceRow, KeyChanged, MOVED, NAMES, parts, type Row, type Shelf, trailed, type Vault, within } from './shelf.ts';
 
 interface VaultDoc { _id: 1; format: number; vault: string; epoch: number; seq: number; kdf: Kdf; salt: Binary; wrapped_key: Binary; wrapped_recovery: Binary | null; hint: string; trail: string }
 interface RowDoc { _id: string; rev: number; seq: number; body: Binary }
@@ -62,6 +62,12 @@ export async function open(a: Address, trust: Trust | null, patience = 60_000): 
       await write(rows, v.seq, session);
       await devices.deleteMany({ _id: { $nin: all.map((d) => d.id) } }, { session });
       for (const d of all) await devices.replaceOne({ _id: d.id }, deviceDoc({ ...d, seen: Date.now() }), { session, upsert: true });
+    }),
+    moved: (was, note) => allOrNone(async (session) => {
+      const v = await vaults.findOne({ _id: 1 }, { session });
+      if (v?.epoch !== was.epoch) throw new KeyChanged();
+      if (!(await vaults.updateOne({ _id: 1, epoch: was.epoch, seq: was.seq }, { $set: { format: MOVED, epoch: was.epoch + 1, seq: was.seq + 1, trail: trailed(v.trail) } }, { session })).matchedCount) throw new Not();
+      await write([note], was.seq + 1, session);
     }),
     async devices() { return (await devices.find().toArray()).map((d) => ({ id: d._id, body: bytes(d.body), seen: d.seen_at })); },
     async putDevice(d) { await devices.replaceOne({ _id: d.id }, deviceDoc(d), { upsert: true }); },

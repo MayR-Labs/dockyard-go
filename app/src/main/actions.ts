@@ -1,13 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, clipboard, ClipboardItem, dialog, Menu, shell } from 'electron';
+import { happens, keepEv, readEv } from '../shared/events.ts';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
-import { LINKS } from '../shared/about.ts';
+import { FEEDBACK, feedback, LINKS } from '../shared/about.ts';
+import type { Group } from '../shared/sync/groups.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
-import { isArt, isColor } from '../shared/read.ts';
+import { isArt, isColor, newId } from '../shared/read.ts';
+import { isWall, wallOf } from '../shared/remind.ts';
 import { formatOf, showsOf } from '../shared/data.ts';
 import { placeFrom } from '../shared/weather.ts';
 import { addressFrom, hostOf, onTheWeb, samePage, sameSite } from '../shared/web.ts';
@@ -17,12 +20,17 @@ import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
 import { LEAST } from '../shared/lock.ts';
+import { isMail } from '../shared/mail.ts';
+import { keyFile, keyLetter, keyOfWhat } from '../shared/recovery.ts';
+import { readRecovery } from './sync/crypto.ts';
+import { MailTrouble } from './mail.ts';
 import { search } from '../shared/search.ts';
 import { goalOf } from '../shared/tabs.ts';
 import { siteName } from '../shared/secrets.ts';
 import { bothTexts, followed } from '../shared/sync/records.ts';
 import { fill } from './fill.ts';
-import { fileOf, freeName, partition } from './page.ts';
+import { fileOf, freeName, partition, prepare } from './page.ts';
+import { isProgram } from '../shared/loads.ts';
 import type { LinkAnswer } from './links.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
@@ -34,8 +42,17 @@ function copyBriefly(text: string): void {
   setTimeout(async () => { if ((await clipboard.readText()) === text) clipboard.clear(); }, 60_000);
 }
 
+/** A recovery key as it was shown, and nothing else: what comes from the page goes into a file or an email */
+function codeOf(text: unknown): string {
+  const code = String(text).trim();
+  if (code.length > 60 || !readRecovery(code)) throw new Error('That isn’t a recovery key.');
+  return code;
+}
+
 export function actions(to: Dockyard, w: ProfileWindow) {
   const s = () => to.state;
+  /** They got a new recovery key now, so nobody asks about it for a while */
+  const given = async <T>(x: Promise<T>): Promise<T> => { const y = await x; to.drawer.made(); return y; };
   const p = () => m.profileOf(s(), w.profile)!;
   const own = (id: unknown) => {
     const at = to.find(String(id));
@@ -86,7 +103,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     ready: () => w.ready(),
     layout: (l: Layout) => w.layout(l),
     focusPage: () => w.focusPage(),
-    behind: () => w.behind(),
+    behind: (near: unknown) => w.behind(near),
 
     // ---------- going somewhere ----------
     openApp(id: string) {
@@ -154,7 +171,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (made[0]) m.openApp(x, made[0].id);
       done();
     },
-    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound' | 'away' | 'art'>>) {
+    changeApp(id: string, to_: Partial<Pick<m.SavedApp, 'name' | 'label' | 'sleep' | 'notify' | 'sound' | 'away' | 'art'>> & { css?: unknown; cssOff?: unknown }) {
       const a = own(id).app;
       if (to_.name !== undefined) a.name = m.cleanName(String(to_.name), a.name);
       if (to_.label !== undefined) a.label = m.cleanName(String(to_.label), '');
@@ -162,6 +179,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (['on', 'badge', 'off'].includes(to_.notify as string)) a.notify = to_.notify!;
       if (typeof to_.away === 'boolean') a.away = to_.away;
       if (to_.art === null || isArt(to_.art)) a.art = to_.art;
+      if (to_.css !== undefined || to_.cssOff !== undefined) {
+        const next = m.readCss({ css: to_.css ?? a.css, cssOff: to_.cssOff ?? a.cssOff });
+        delete a.css;
+        delete a.cssOff;
+        Object.assign(a, next);
+      }
       if (typeof to_.sound === 'boolean') {
         a.sound = to_.sound;
         page(id)?.contents.setAudioMuted(!a.sound);
@@ -297,6 +320,11 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       s().mine = s().mine.filter((x) => x.id !== id);
       to.changed(true);
     },
+    /** The page of ours where people tell us something, in their browser */
+    tellUs(at: string) {
+      const what = FEEDBACK.find((x) => x === at);
+      if (what) to.browsers.outside(feedback(what, electron.getVersion(), process.platform));
+    },
     /** Opens a form on GitHub that is filled in already. The person reads it, and sends it or not. */
     suggest(what: { name: string; url: string; category: string }) {
       const url = addressFrom(String(what.url));
@@ -315,6 +343,37 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- sleep ----------
     wake: (id: string) => void to.wake(own(id).app.id),
     sleep: (id: string) => to.doze(own(id).app.id),
+    /** Without a window it goes on, and with the computer it starts */
+    /** The video of that page in a small window on top, or back */
+    async pip(id: string) {
+      const x = page(own(id).app.id);
+      if (x && !(await x.pip())) w.tell('toast', { text: 'There is no video to take out', detail: 'Play it first. Some sites don’t allow it' });
+    },
+    loads: () => to.downloads.list(w.profile),
+    async load(how: unknown, id: unknown) {
+      const x = to.downloads.one(w.profile, String(id));
+      if (x && how === 'open' && isProgram(x.file) && !(await sure(`Open ${x.name}?`, `It can run as a program and do anything on this computer. It came from ${x.site || 'a site'}.`, 'Open it'))) return;
+      if (x && how === 'trash' && !(await sure(`Delete ${x.name}?`, 'The file goes to the bin of this computer.', 'Delete'))) return;
+      await to.downloads.act(w.profile, how, String(id), (login) => prepare(to, login));
+    },
+    /** Where downloads go. Without a word it asks, and null is the usual place */
+    async folder(usual?: null) {
+      if (usual !== null) {
+        const { filePaths: [dir] } = await dialog.showOpenDialog(w.win, { title: 'Where downloads go', defaultPath: electron.getPath('downloads'), properties: ['openDirectory', 'createDirectory'], buttonLabel: 'Choose' });
+        if (!dir) return;
+        s().folder = dir;
+      } else s().folder = null;
+      const at = to.downloads.apply();
+      if (s().folder && at !== s().folder) { s().folder = null; w.tell('toast', { text: 'Dockyard can’t write in that folder', detail: 'Downloads go to the usual one' }); }
+      to.changed(true);
+    },
+    askWhere(on: unknown) { s().askWhere = on === true; to.changed(true); },
+    askQuit(on: boolean) { s().askQuit = on === true; to.changed(true); },
+    goOn: (on: boolean) => to.setBehind(on === true),
+    startup(on: boolean) {
+      if (!to.startup.set(on === true)) w.tell('toast', { text: 'The system didn’t allow it', detail: process.platform === 'darwin' ? 'Look in System Settings, General, Login Items' : 'Nothing was changed' });
+      to.changed();
+    },
     /** Whether an app that sleeps wakes as soon as somebody turns to it */
     wakes(on: boolean) {
       s().wakes = on === true;
@@ -323,7 +382,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     sleepIdle: () => to.sleepIdle(w.profile),
     sleepAll(workspace: string) {
       const busy = to.sleepAll(place(workspace));
-      if (busy) w.tell('toast', { text: busy === 1 ? 'One app stays awake' : `${busy} apps stay awake`, detail: 'In a call, with sound, or downloading' });
+      if (busy) w.tell('toast', { text: busy === 1 ? 'One app stays awake' : `${busy} apps stay awake`, detail: 'In a call, with sound or a small video, or downloading' });
     },
 
     // ---------- the page ----------
@@ -355,7 +414,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- browser tabs ----------
     /** An address, or words to search for. With `at` it goes there in that tab, and else in a new one */
     go(text: string, how: { at?: string; secret?: boolean } = {}) {
-      const url = goalOf(String(text).slice(0, 4000), s().browse.engine);
+      const url = goalOf(String(text).slice(0, 4000), s().browse.engine, s().me.engines);
       if (!url || !to.tabs.on) return null;
       if (how.at && !how.secret) { const id = tab(how.at); to.tabs.go(id, url); to.tabs.show(id); return id; }
       return to.tabs.open(w.profile, m.workspaceOf(p()).id, url, { secret: how.secret === true });
@@ -400,7 +459,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     },
     /** Everything that is written in this profile, for ⌘K */
-    search: (text: string) => search({ profile: p(), docs: s().docs, contacts: s().contacts, notes: to.notes.filter((n) => m.appsOf(p()).some((a) => a.id === n.app)), visits: to.tabs.history.of(w.profile), off: s().off }, String(text).slice(0, 200)),
+    search: (text: string) => search({ profile: p(), docs: s().docs, contacts: s().contacts, events: s().events, notes: to.notes.filter((n) => m.appsOf(p()).some((a) => a.id === n.app)), visits: to.tabs.history.of(w.profile), off: s().off }, String(text).slice(0, 200)),
 
     // ---------- the lock ----------
     lock: () => to.locks.shut(w.profile),
@@ -440,6 +499,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const { app } = own(id);
       return to.shots.take(w.profile, x, app.label ? `${app.name}, ${app.label}` : app.name, Boolean(whole));
     },
+    record: (id: string | null) => { if (!to.state.off.includes('record')) to.recorder.open(typeof id === 'string' && !to.locks.is(w.profile) && own(id) ? id : null); },
     copyShot: (part: Part | null) => to.shots.copy(w.profile, part),
     readShot: (part: Part | null) => to.rooms.picture(to.shots.png(w.profile, part), 'words'),
     saveShot: (part: Part | null) => to.shots.save(w.profile, part),
@@ -675,7 +735,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const shut = to.locks.other(w.profile);
       if (shut) return { error: `${shut} is locked. Unlock it first, because a backup replaces every profile.` };
       // This window goes too, so it gets its answer first
-      setImmediate(() => void to.restore(b).catch((e: unknown) => dialog.showErrorBox('The backup could not be brought back', e instanceof Error ? e.message : String(e))));
+      setImmediate(() => void to.restore(b).catch((e: unknown) => dialog.showErrorBox('The backup could not be brought back', process.env.DOCKYARD_TEST_SAYS && e instanceof Error ? e.stack ?? e.message : e instanceof Error ? e.message : String(e))));
       return true;
     },
 
@@ -712,6 +772,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (to.windows.size === (open ? 1 : 0)) to.openProfile(s().profiles[0]!.id);
       open?.win.destroy();
       to.tabs.history.clear(id);
+      to.downloads.forget(id);
       to.tabs.tidy();
       to.locks.tidy();
       to.changed(true);
@@ -744,9 +805,18 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       const x = place(id);
       const next = readHome(change, x.home);
       if (next.tasks !== x.home.tasks && Array.isArray(was)) next.tasks = followed(readHome({ tasks: was }, x.home).tasks, next.tasks, x.home.tasks);
+      const had = new Set(x.home.tasks.filter((t) => t.due).map((t) => t.id));
+      const first = !s().behind && !s().kit.offered && next.tasks.some((t) => t.due && !t.done && !had.has(t.id));
+      if (first) s().kit.offered = { behind: true };
       x.home = next;
       to.changed(true);
+      to.reminders.look();
+      to.rooms.timed();
+      // Once: a reminder comes only while Dockyard runs
+      return first ? 'offer' : null;
     },
+    /** Done, or put off */
+    due: (how: unknown, id: unknown) => to.reminders.act(how, String(id)),
     me: () => s().me,
     saveMe(change: unknown) {
       s().me = readMe(change, s().me);
@@ -765,7 +835,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return now;
     },
     weather: () => { const { place: at } = s().me; return at && to.online.weather(at); },
-    events: (from: number, until: number, again?: boolean) => to.online.events(s().me.calendars, Number(from), Number(until), Boolean(again)),
+    /** What is on, for Home: from the calendar, and from the links */
+    events: async (from: number, until: number, again?: boolean) => {
+      const own = s().off.includes('calendar') ? [] : s().events.flatMap((e) => happens(e, Number(from), Number(until))).map(({ mind: _, color: _1, ...h }) => h);
+      const { all, bad } = await to.online.events(s().me.calendars, Number(from), Number(until), Boolean(again));
+      return { all: [...own, ...all].sort((a, b) => a.from - b.from), bad };
+    },
+    /** Opens the calendar on a day, or at an event, or to write a new one */
+    diary: (day: unknown, id?: unknown) => to.rooms.day(Number(day) || Date.now(), id === undefined ? null : String(id)),
     myPhotos: () => to.photos.small(),
     addPhoto: (data: string) => to.photos.add(data),
     removePhoto: (name: string) => to.photos.remove(String(name)),
@@ -789,6 +866,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       else if (what === 'more') to.counter.more(Number(ms));
       else if (what === 'toggle' || what === 'again' || what === 'stop') to.counter[what]();
     },
+    watch: (what: unknown) => to.clock.watch(what),
+    alarm: (how: unknown, what: unknown) => to.clock.alarm(how, what),
     focus: (on: boolean) => to.timer.focus(Boolean(on)),
 
     // ---------- games ----------
@@ -801,7 +880,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- sync ----------
     syncLook: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.look(String(url), trusted && String(trusted))),
-    syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => { allOpen(); return to.sync.make(String(password), String(hint), String(computer)); }),
+    syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => { allOpen(); return given(to.sync.make(String(password), String(hint), String(computer))); }),
     syncEnter: (text: string) => to.sync.answer(() => to.sync.enter(String(text))),
     /** This window may go, so it gets its answer first */
     syncJoin: (how: string, computer: string, ownLayout: boolean) => to.sync.answer(async () => {
@@ -811,6 +890,18 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     syncState: () => to.sync.view(),
+    /** How many there are here of each group that can go along */
+    syncCounts: () => {
+      const x = s();
+      const spaces = x.profiles.flatMap((p) => p.workspaces);
+      const of = (...all: readonly unknown[][]) => all.reduce((n, a) => n + a.length, 0);
+      const own = (group: Group) => to.carried.filter((c) => c.group === group).reduce((n, c) => n + Object.keys(c.all()).length, 0);
+      return {
+        tasks: spaces.reduce((n, w) => n + w.home.tasks.length, 0), notes: spaces.reduce((n, w) => n + w.jots.length, 0), docs: x.docs.length, calendar: x.events.length, contacts: x.contacts.length, accounts: own('accounts'),
+        business: of(x.bills, x.brands, x.clients, x.goods, x.moves, x.pays, x.costs), money: of(x.purses, x.entries, x.plans, x.limits, x.goals, x.puts), pass: to.keeper.vault.count, mail: own('mail'), ai: own('ai'), signs: x.signs.length,
+      } satisfies Record<Group, number>;
+    },
+    syncGoes: (group: unknown, on: unknown) => to.sync.answer(async () => { await to.sync.goes(group, on === true); return true; }),
     syncNow: () => to.sync.run(),
     syncDevices: () => to.sync.devices(),
     syncRemoveDevice: (id: string) => to.sync.answer(async () => {
@@ -820,15 +911,53 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     syncPassword: (password: string, hint: string) => to.sync.answer(async () => { await to.sync.password(String(password), String(hint)); return true; }),
-    syncRecovery: () => to.sync.answer(() => to.sync.recovery()),
-    syncRenew: (password: string, hint: string) => to.sync.answer(() => to.sync.renew(String(password), String(hint))),
+    syncRecovery: () => to.sync.answer(() => given(to.sync.recovery())),
+    syncRenew: (password: string, hint: string) => to.sync.answer(() => given(to.sync.renew(String(password), String(hint)))),
     syncUnlock: (text: string) => to.sync.answer(async () => { await to.sync.unlock(String(text)); return true; }),
     syncAgain: () => to.sync.answer(async () => { await to.sync.again(); return true; }),
     syncMove: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.move(String(url), trusted && String(trusted))),
+    syncMigrate: (password: string, next: { password?: unknown; hint?: unknown } | null = null) => to.sync.answer(async () => {
+      const x = await to.sync.migrate(String(password), next && { password: String(next.password ?? ''), hint: String(next.hint ?? '') });
+      if (x.recovery) to.drawer.made();
+      return x;
+    }),
+    syncFollow: () => to.sync.answer(async () => { await to.sync.follow(); return true; }),
+    syncClearOld: () => to.sync.answer(async () => {
+      const left = to.sync.waits;
+      const who = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left.at(-1)} haven’t` : `${left[0]} hasn’t`;
+      if (!(await sure('Clear the old database?', `${left.length ? `${who} moved yet. What isn’t sent yet stays on that computer, but somebody has to type the new address there. ` : ''}Only what Dockyard keeps there is deleted. The new database has all of it.`, 'Clear it'))) return false;
+      await to.sync.clearOld();
+      return true;
+    }),
+    syncKeepOld: () => to.sync.keepOld(),
     syncChange: (x: { computer?: string; ownLayout?: boolean; ask?: boolean }) => to.sync.change(x ?? {}),
     mailTest: (raw: unknown, address: unknown) => to.mail.answer(() => to.mail.test(raw, address)),
     mailKeep: (raw: unknown) => to.mail.answer(() => { to.mail.keep(raw); to.changed(); return true; }),
     mailForget: (id: string) => to.mail.answer(() => { to.mail.forget(String(id)); to.changed(); return true; }),
+    aiLook: (raw: unknown) => to.ai.answer(() => to.ai.look(raw)),
+    aiKeep: (raw: unknown) => to.ai.answer(() => { to.ai.keep(raw); return true; }),
+    aiPick: (maker: unknown) => to.ai.pick(maker),
+    aiForget: (maker: unknown) => to.ai.forget(maker),
+    aiLimit: (raw: unknown) => to.ai.limit(raw),
+    aiMark: (raw: unknown) => to.ai.mark(raw),
+    aiQuiet: (host: unknown, on: unknown) => to.ai.quiet(String(host), on === true),
+    /** For the field that somebody was in when they opened ⌘K */
+    aiHere: (id: string, wish: unknown) => { const p = page(id); if (p) to.desk.here(p.contents, wish); },
+    aiFocus: () => w.ui.webContents.focus(),
+    /** From words in ⌘K, after they were looked at */
+    newEvent(raw: unknown): string | null {
+      const x = raw as { text?: unknown; day?: unknown; time?: unknown; minutes?: unknown } | null;
+      const from = `${String(x?.day)}T${typeof x?.time === 'string' ? x.time : '00:00'}`;
+      if (!isWall(from)) return null;
+      const all = typeof x?.time !== 'string';
+      const end = new Date(new Date(from).getTime() + (Number(x?.minutes) || 60) * 60_000);
+      const e = readEv({ id: newId(), title: String(x?.text ?? '').slice(0, 200), from, to: all ? from : wallOf(end), all, at: Date.now() });
+      if (!e) return null;
+      s().events = keepEv(s().events, e);
+      to.changed(true);
+      to.rooms.arrived();
+      return e.id;
+    },
     syncLeave: (wipe: boolean) => to.sync.answer(async () => {
       if (!(await (wipe === true ? sure('Delete your Dockyard from the database?', 'It can’t be brought back from there. Every computer keeps what it has now, and they no longer sync.', 'Delete it') : sure('Stop syncing on this computer?', 'Everything stays on this computer and in your database. You can connect again with the address and your password.', 'Stop syncing')))) return false;
       await to.sync.leave(wipe === true);
@@ -837,11 +966,26 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     syncCopyAddress: () => to.sync.url && copyBriefly(to.sync.url),
     copySecret: (text: string) => copyBriefly(String(text)),
     saveRecovery(text: string, what?: string) {
-      const lock = what === 'lock';
-      const file = freeName(electron.getPath('downloads'), lock ? `Recovery key of the profile ${p().name}.txt` : 'Dockyard recovery key.txt');
-      fs.writeFileSync(file, lock ? `Recovery key of the profile ${p().name} in Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens the profile if I forget its PIN or password. Keep it where only I can get at it.\n` : `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my Dockyard, with its sync and its passwords, if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });
+      const code = codeOf(text);
+      const f = keyFile(code, keyOfWhat(what), p().name, new Date());
+      const file = freeName(electron.getPath('downloads'), f.name);
+      fs.writeFileSync(file, f.text, { mode: 0o600 });
       w.tell('toast', { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file });
     },
+    /** To themselves, from an address that they set up. Only now: later Dockyard doesn't have it any more */
+    mailRecovery: (text: string, what: string, from: unknown, address: unknown) => to.mail.answer(() => {
+      const code = codeOf(text);
+      if (!isMail(address)) throw new MailTrouble('That isn’t an email address.');
+      return to.mail.send(from, { to: [address], ...keyLetter(code, keyOfWhat(what), p().name, new Date()) }, []);
+    }),
+    aiSide: (on: unknown) => { s().aiSide = on === true; to.changed(true); },
+    /** Which page the small window of the AI is about. It is the one in front */
+    aiAbout: (id: unknown) => w.floats.about(typeof id === 'string' ? id.slice(0, 60) : null),
+    // An answer goes along when the AI is moved to the side, or back. It is never written down
+    aiTalk: (x: unknown) => { w.moved = x; },
+    aiTalked: () => { const x = w.moved; w.moved = null; return x ?? null; },
+    keyAnswer: (how: unknown) => to.drawer.answered(how),
+    keyAsks: (on: unknown) => to.drawer.asks(on === true),
 
     // ---------- passwords ----------
     passList: () => to.keeper.answer(() => to.keeper.list()),
@@ -860,14 +1004,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     passMade: (kind: string, length = 20) => to.keeper.made(kind === 'words' ? 'words' : 'characters', Math.round(Number(length)) || 20),
-    passMake: (password: string, hint = '') => to.keeper.answer(() => to.keeper.make(String(password), String(hint))),
+    passMake: (password: string, hint = '') => to.keeper.answer(() => given(to.keeper.make(String(password), String(hint)))),
     passUnlock: (text: string) => to.keeper.answer(() => to.keeper.unlock(String(text))),
     passUnlockOld: (text: string) => to.keeper.answer(async () => { if (!(await to.keeper.vault.unlockOld(String(text)))) throw new Error('None of them opens with that.'); return true; }),
     passLock: () => to.keeper.vault.lock(),
     passState: () => to.keeper.view(),
     passPassword: (password: string, hint = '') => to.keeper.answer(() => to.keeper.password(String(password), String(hint))),
-    passRecovery: () => to.keeper.answer(() => to.keeper.recovery()),
-    passRenew: (password: string) => to.keeper.answer(() => to.keeper.renew(String(password))),
+    passRecovery: () => to.keeper.answer(() => given(to.keeper.recovery())),
+    passRenew: (password: string) => to.keeper.answer(() => given(to.keeper.renew(String(password)))),
     passMinutes: (n: number) => to.keeper.vault.minutesTo(Number(n)),
     passNevers: () => to.keeper.vault.forgetNevers(),
     /** Fills the page that is in front, or shows what there is to choose from */
@@ -902,20 +1046,28 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     }),
 
     // ---------- the rest ----------
+    /** Several at once, such as a group of them */
+    tools(ids: unknown, on: boolean) { if (Array.isArray(ids)) for (const id of ids.slice(0, 60)) if (m.isTool(id)) this.tool(id, on === true); },
+    toolsFirst() { if (!s().welcomed && s().off.length === 0) this.tools(Object.keys(m.TOOLS).filter((t) => !m.FIRST_TOOLS.includes(t as m.Tool)), false); },
     tool(id: string, on: boolean) {
       if (!m.isTool(id)) return;
+      const had = m.offOf(s().off);
       s().off = on ? s().off.filter((x) => x !== id) : [...new Set([...s().off, id])];
+      // The clock is there again with its parts, and a part brings the clock with it
+      if (on && id === 'clock' && m.offOf(s().off).includes('clock')) s().off = s().off.filter((x) => x !== 'timer' && x !== 'count');
+      if (on && (id === 'timer' || id === 'count')) s().off = [...new Set([...s().off.filter((x) => x !== 'clock'), ...had.filter((x) => x !== id && x !== 'clock' && (x === 'timer' || x === 'count'))])];
       if (id === 'ads') to.ads.apply();
       if (id === 'tabs' && !on) to.tabs.end();
-      if (id === 'count' && !on) to.counter.stop();
-      if (id === 'timer' && !on) { to.timer.stop(); to.timer.focus(false); }
+      if ((id === 'count' || id === 'clock') && !on) to.counter.stop();
+      if ((id === 'timer' || id === 'clock') && !on) { to.timer.stop(); to.timer.focus(false); }
       to.changed(true);
     },
     welcomed() {
       s().welcomed = true;
       to.changed(true);
     },
-    quit: () => electron.quit(),
+    /** `now`: without a question, for the tests */
+    quit: (now?: string) => (now === 'now' ? electron.quit() : void to.leave.quit()),
     versions: () => ({ electron: process.versions.electron, chrome: process.versions.chrome }),
     dnd(on: boolean) {
       s().dnd = Boolean(on);
@@ -926,7 +1078,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       to.changed();
     },
     pdf(file?: string) {
-      if (file === undefined || (/\.pdf$/i.test(file) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('pdf', file ? { file } : {});
+      if (file === undefined || (/\.pdf$/i.test(file) && to.downloads.holds(file))) to.rooms.open('pdf', file ? { file } : {});
     },
     /** The PDF or the picture that a page shows, in its tool. It is a copy: nothing goes back to the site */
     async editFile(id: string) {
@@ -945,11 +1097,24 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     /** A file of data, from the Downloads. Any other is chosen in the window itself */
     data(file?: string) {
-      if (file === undefined || (formatOf(String(file)) && path.dirname(file) === electron.getPath('downloads'))) to.rooms.open('data', file ? { file } : {});
+      if (file === undefined || (formatOf(String(file)) && to.downloads.holds(file))) to.rooms.open('data', file ? { file } : {});
     },
+    // ---------- their storage ----------
+    storageConnect: (raw: unknown) => answer(async () => { allOpen(); await to.files.connect(raw); return true; }),
+    storageSite: (raw: unknown) => answer(async () => { allOpen(); await to.files.site(raw); return true; }),
+    storageLeave: () => answer(async () => {
+      allOpen();
+      if (!(await sure('Disconnect the storage?', 'On your other computers too. The files stay in the storage, and the list of them stays here. Connect the same bucket again and they open as before.', 'Disconnect'))) return false;
+      to.files.leave();
+      return true;
+    }),
+    storageRoom: (bytes: unknown) => to.files.cloud.most(Number(bytes) || 0),
+    attach: (of: unknown) => answer(() => to.files.attach(of, [])),
+    unattach: (id: unknown) => to.files.bin([String(id)], true),
+    storedFile: (id?: unknown) => (typeof id === 'string' ? to.files.show({ file: id }) : to.rooms.go('files')),
+    linkFile: (file: string) => answer(async () => { if (!to.downloads.holds(file)) throw new Error('It isn’t there any more.'); await to.files.share({ path: path.resolve(String(file)) }, 'week'); return true; }),
     showFile(file: string) {
-      const dir = electron.getPath('downloads');
-      if (path.dirname(path.resolve(String(file))) === path.resolve(dir)) shell.showItemInFolder(path.resolve(String(file)));
+      if (to.downloads.holds(file)) shell.showItemInFolder(path.resolve(String(file)));
     },
   };
 }

@@ -275,7 +275,67 @@ await step('what was done in the last second goes too when Dockyard ends', async
   await desk.ui.ready();
   await until(async () => (await act(desk, 'syncDevices')).length === 2, 'it goes on after a start');
 });
+await step('the keys of a storage are at both, also after a new key, and a file of one opens at the other', async () => {
+  const { KEY, storage } = await import('./storage.mjs');
+  const bucket = await storage();
+  // What the window is told, each time that something changes
+  for (const who of [desk, lap]) await who.ui.run('(dockyard.onView((v) => { window.cloudy = v.cloud; }), true)');
+  const cloud = (who) => until(() => who.ui.run('window.cloudy'), 'word of the storage');
+  await good(act(desk, 'storageConnect', { provider: 'other', files: { at: bucket.at, region: 'auto', bucket: 'files', ...KEY } }));
+  await act(desk, 'syncNow');
+  await until(async () => (await act(lap, 'syncNow'), (await cloud(lap)).state === 'on'), 'the storage at the other');
+  const room = async (who) => { await act(who, 'storedFile'); return until(async () => { const t = (await who.targets()).find((x) => x.url.startsWith('dockyard-pdf:') && x.url.endsWith('/files.html')); return t && who.Line.to((x) => x.id === t.id); }, 'its files'); };
+  const [a, b] = [await room(desk), await room(lap)];
+  await until(() => a.run(`document.body.innerText.includes('Nothing is here yet')`), 'an empty page');
+  const file = path.join(desk.home, 'From the desk.txt');
+  fs.writeFileSync(file, 'read on the laptop');
+  for (const kind of ['dragEnter', 'dragOver', 'drop']) await a.send('Input.dispatchDragEvent', { type: kind, x: 500, y: 300, data: { items: [], files: [file], dragOperationsMask: 1 } });
+  await until(async () => desk.state().files.length === 1, 'the file in the list');
+  const opens = async () => {
+    await until(async () => (await act(desk, 'syncNow'), await act(lap, 'syncNow'), b.run(`(() => { const x = [...document.querySelectorAll('.list-f button')].find((y) => y.textContent.includes('From the desk')); x?.click(); return Boolean(x); })()`)), 'it at the laptop');
+    await until(() => b.run(`document.querySelector('.look-f pre')?.textContent === 'read on the laptop'`), 'its text');
+  };
+  await opens();
+  // With a new key of the sync, the keys of the storage are locked again with that
+  await good(act(desk, 'syncRenew', 'a fifth good one', ''));
+  assert.equal((await cloud(desk)).state, 'on');
+  await until(async () => (await act(lap, 'syncNow'), (await act(lap, 'syncState')).state === 'password'), 'it asks for the password');
+  assert.equal((await cloud(lap)).state, 'shut');
+  await good(act(lap, 'syncUnlock', 'a fifth good one'));
+  await until(async () => (await act(lap, 'syncNow'), (await cloud(lap)).state === 'on'), 'the storage again');
+  await opens();
+  const all = Buffer.concat((await (async () => { const s = await shelf(); const r = await s.since(0); await s.close(); return r; })()).map((r) => r.body)).toString('latin1');
+  assert.ok(!all.includes(KEY.secret) && !all.includes('From the desk'));
+  for (const who of [desk, lap]) assert.ok(!fs.readFileSync(path.join(who.home, 'sync.json'), 'utf8').includes(KEY.secret));
+  await bucket.close();
+});
 // So that the next run finds it empty
+await step('the keys of the AI and the addresses for email go along, and each computer chooses what it shares', async () => {
+  const file = (who, f) => { try { return JSON.parse(fs.readFileSync(path.join(who.home, f), 'utf8')); } catch { return {}; } };
+  const model = { id: 'some-model', name: 'Some model' };
+  await good(act(desk, 'aiKeep', { maker: 'claude', key: 'not-a-real-key-1', model }));
+  await good(act(desk, 'mailKeep', { kind: 'smtp', name: 'Ada', from: 'ada@example.com', host: 'mail.example.com', port: 465, user: 'ada', secret: 'mail-secret-1', brand: '' }));
+  await until(async () => (await act(lap, 'syncNow'), file(lap, 'ai.json').lines?.[0]?.key === 'not-a-real-key-1' && file(lap, 'mail.json').senders?.[0]?.secret === 'mail-secret-1'), 'both at the other');
+  for (const who of [desk, lap]) assert.ok(!/not-a-real-key|mail-secret/.test(fs.readFileSync(path.join(who.home, 'sync.json'), 'utf8')), 'the file of the sync has them only locked');
+  // A new key for the sync locks them again
+  await good(act(desk, 'syncRenew', 'the fifth good one', ''));
+  await good(act(lap, 'syncUnlock', 'the fifth good one'));
+  await good(act(desk, 'aiKeep', { maker: 'claude', key: 'not-a-real-key-2', model }));
+  await until(async () => (await act(lap, 'syncNow'), file(lap, 'ai.json').lines?.[0]?.key === 'not-a-real-key-2'), 'the new one at the other');
+  await act(lap, 'aiForget', 'claude');
+  await until(async () => (await act(desk, 'syncNow'), file(desk, 'ai.json').lines?.length === 0), 'it is gone at both');
+  await good(act(lap, 'syncGoes', 'tasks', false));
+  const name = (who) => first(who).home.tasks.map((t) => t.text);
+  const was = name(lap);
+  await act(desk, 'saveHome', first(desk).id, { tasks: [...first(desk).home.tasks, { id: 'taskofdesk1', text: 'Only for the desk', done: false }] });
+  await wait(300);
+  await act(desk, 'syncNow');
+  await act(lap, 'syncNow');
+  await wait(300);
+  assert.deepEqual(name(lap), was);
+  await good(act(lap, 'syncGoes', 'tasks', true));
+  await until(async () => (await act(lap, 'syncNow'), name(lap).includes('Only for the desk')), 'the task at the other after all');
+});
 await step('it is taken out of the database again', async () => {
   const s = await shelf();
   const all = Buffer.concat((await s.since(0)).map((r) => r.body)).toString('latin1');

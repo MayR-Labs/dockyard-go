@@ -4,7 +4,7 @@ import { Worker } from 'node:worker_threads';
 import { app, clipboard, dialog, ipcMain, nativeTheme, session, shell } from 'electron';
 import { COPYRIGHT, LINKS, MLABS } from '../shared/about.ts';
 import { actions } from './actions.ts';
-import { Dockyard, emptyTrash } from './dockyard.ts';
+import { Dockyard, emptyTrash, ENDS } from './dockyard.ts';
 import { fill, mayOffer } from './fill.ts';
 import { Fingers } from './fingers.ts';
 import { setMenu } from './menu.ts';
@@ -13,13 +13,21 @@ import { freeName } from './page.ts';
 import { cleanName } from '../shared/read.ts';
 import { FORMATS, showsOf } from '../shared/data.ts';
 import { palette } from '../shared/theme.ts';
+import { quiet } from './startup.ts';
 import { Store } from './store.ts';
+import { ID, NAME } from './which.ts';
 
 // Only for tests and for trying things out: a folder of its own
 const home = process.env.DOCKYARD_HOME;
-app.setName('Dockyard');
+app.setName(NAME);
+// An error is shown in a box of the system, and all of Dockyard waits for a click on it. In a test nobody clicks, so there it is said
+if (home && process.env.DOCKYARD_TEST_SAYS) {
+  const say = (what: string) => console.error(`DOCKYARD ERROR ${what.replaceAll('\n', ' | ')}`);
+  dialog.showErrorBox = (title, text) => say(`${title}: ${text}`);
+  process.on('uncaughtException', (e) => say(e instanceof Error ? e.stack ?? e.message : String(e)));
+}
 // The first Dockyard kept its own things in a folder called Dockyard, and they stay as they are
-const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', 'Dockyard');
+const kept = home ? path.resolve(home) : path.join(app.getPath('appData'), 'MayR Labs', NAME);
 fs.mkdirSync(kept, { recursive: true });
 app.setPath('userData', kept);
 if (home) {
@@ -35,7 +43,9 @@ announcePdf();
 const early: string[] = [];
 let arrive = (url: string): void => { early.push(url); };
 app.on('open-url', (e, url) => { e.preventDefault(); arrive(url); });
-if (!app.requestSingleInstanceLock()) app.quit();
+// From the menu of a Linux desktop, for those that show no tray. The one that runs hears of it
+const end = process.argv.includes('--quit');
+if (!app.requestSingleInstanceLock() || end) app.quit();
 else void app.whenReady().then(start, fail);
 
 function fail(e: unknown): void {
@@ -51,12 +61,12 @@ function start(): void {
     return fail(e);
   }
   if (process.platform === 'win32') {
-    app.setAppUserModelId('ng.mlabs.dockyard');
+    app.setAppUserModelId(ID);
     // Windows shows notifications only of an app whose shortcut has its id
-    shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs/Dockyard.lnk'), 'update', { target: process.execPath, appUserModelId: 'ng.mlabs.dockyard' });
+    shell.writeShortcutLink(path.join(app.getPath('appData'), 'Microsoft/Windows/Start Menu/Programs', `${NAME}.lnk`), 'update', { target: process.execPath, appUserModelId: ID });
   }
   app.setAboutPanelOptions({
-    applicationName: 'Dockyard',
+    applicationName: NAME,
     applicationVersion: app.getVersion(),
     version: `Chromium ${process.versions.chrome}`,
     copyright: `${COPYRIGHT}. MIT licence.`,
@@ -144,10 +154,13 @@ function start(): void {
   });
   ipcMain.on('page:viewing', page((p) => { p.viewing = true; }));
   ipcMain.on('page:shows', page((p, type: unknown) => { p.shows = showsOf(String(type)); dockyard.changed(); }));
-  // Markdown of a page, in the editor: a copy, which is one's own from then on
-  ipcMain.on('page:write', page((p, name: unknown, text: unknown) => {
-    if (!p.viewing || dockyard.state.off.includes('docs') || typeof text !== 'string') return;
-    try { dockyard.rooms.write(String(name), text); } catch (e) { dockyard.toast(p.contents, { text: 'It couldn’t be opened in the editor', detail: e instanceof Error ? e.message : '' }); }
+  // What a page shows, in the Markdown editor or the Data editor: a copy, which is one's own from then on
+  ipcMain.on('page:write', page((p, raw: unknown, kind: unknown, text: unknown) => {
+    if (!p.viewing || typeof text !== 'string' || typeof kind !== 'string' || !Object.hasOwn(FORMATS, kind)) return;
+    const name = cleanName(String(raw).replace(/\.\w+$/, ''), 'Data', 100);
+    try {
+      if (kind !== 'md') { if (!dockyard.state.off.includes('json')) dockyard.rooms.data(`${name}.${kind}`, text); } else if (!dockyard.state.off.includes('docs')) dockyard.rooms.write(name, text);
+    } catch (e) { dockyard.toast(p.contents, { text: 'It couldn’t be opened in the editor', detail: e instanceof Error ? e.message : '' }); }
   }));
   ipcMain.on('page:copy', page((p, text: string) => { if (p.viewing && typeof text === 'string') clipboard.writeText(text); }));
   ipcMain.on('page:keep', page((p, name: string, kind: string, text: string) => {
@@ -162,21 +175,19 @@ function start(): void {
 
   setMenu(dockyard);
   dockyard.ads.apply();
-  for (const id of [...store.state.windows]) dockyard.openProfile(id);
+  // The computer started it, and nobody asked for a window
+  if (store.state.behind && quiet()) for (const id of store.state.windows) dockyard.goOn(id);
+  else for (const id of [...store.state.windows]) dockyard.openProfile(id);
   if (store.broken) void dialog.showMessageBox({ type: 'warning', message: 'Dockyard’s list of apps was damaged', detail: `It uses the one from before. The damaged one is kept at ${store.broken}.` });
 
-  const again = () => {
-    const w = dockyard.front();
-    if (w) w.show();
-    else dockyard.openProfile(store.state.windows[0] ?? store.state.profiles[0]!.id);
-  };
+  const again = () => dockyard.again();
   // The others start Dockyard once more, with the link as what it is started with
-  app.on('second-instance', (_, args) => { if (!dockyard.links.from(args)) again(); });
+  app.on('second-instance', (_, args) => { if (args.includes('--quit')) app.quit(); else if (!dockyard.links.from(args)) again(); });
   arrive = (url) => dockyard.links.arrive(url);
   dockyard.links.from([...early.splice(0), ...process.argv.slice(1)]);
   app.on('activate', again);
-  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
-  app.on('before-quit', () => { dockyard.quitting = true; });
+  app.on('window-all-closed', () => { if (ENDS && !store.state.behind) app.quit(); });
+  app.on('before-quit', () => { dockyard.quitting = true; dockyard.leave.over(); });
   let ended = false;
   app.on('will-quit', (e) => {
     store.flush();

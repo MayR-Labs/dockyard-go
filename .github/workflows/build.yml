@@ -72,7 +72,7 @@ jobs:
           check-latest: true
 
       - name: Run tests
-        run: go test ./...
+        run: go test ./... && go test -tags dev ./internal/desktop
 
   # Makes the app the way people do, and uses it: two logins of one site, sleep,
   # split view, notifications, a restart
@@ -226,10 +226,67 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           node node_modules/electron/install.js
-          for t in e2e-sync e2e-join e2e-fill e2e-tabs e2e-lock e2e-identity e2e-peek e2e-around e2e-asks e2e-screens e2e-float; do
+          for t in e2e-sync e2e-join e2e-move e2e-fill e2e-tabs e2e-lock e2e-identity e2e-peek e2e-around e2e-asks e2e-screens e2e-float e2e-keyboard e2e-topbar e2e-behind e2e-quit e2e-cards e2e-ai; do
             echo "== $t"
             xvfb-run -a node "test/$t.mjs" "$(node -p 'require("electron")')" dist
           done
+
+  # The installer for Windows, made the way a release makes it
+  installer:
+    name: Make the Windows installer
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26'
+          check-latest: true
+
+      - name: Make it
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq nsis
+          installer/build.sh v0.0.1
+
+      - name: Keep it
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Dockyard-Setup
+          path: build/Dockyard-Setup.exe
+          retention-days: 7
+
+  # And used as a person does: install, open, install again, uninstall
+  installed:
+    name: Use the Windows installer
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the installer
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Dockyard-Setup
+          path: ${{ runner.temp }}/setup
+
+      - name: Use it
+        run: ./installer/try.ps1 "$env:RUNNER_TEMP/setup/Dockyard-Setup.exe"
 
   build:
     name: Build
@@ -305,7 +362,7 @@ jobs:
           if [ -n "$unformatted" ]; then echo "Not gofmt'ed:"; echo "$unformatted"; exit 1; fi
 
       - name: go vet
-        run: go vet ./...
+        run: go vet ./... && go vet -tags dev ./...
 
   vulncheck:
     name: Vulnerability check

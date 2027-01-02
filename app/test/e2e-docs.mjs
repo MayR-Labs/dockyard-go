@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { at, begin, click, finish, give, home, isUi, Line, site, start, state, step, stop, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { unzip } from './unzip.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 begin(usual(one, two));
@@ -98,6 +99,17 @@ await step('it is saved as a PDF, a page for the web and Markdown', async () => 
   await save('Web page', 'Yield.html');
   const html = fs.readFileSync(from('Yield.html'), 'utf8');
   assert.ok(html.includes('@font-face') && html.includes('data:image/webp') && html.includes('class="katex"') && !html.includes('dockyard-pdf:') && html.length < 3_000_000, `${html.length}`);
+  // What is lost is said before
+  const word = async (what, name, says) => { await click('Save as'); await wait(80); await ui.run(`([...document.querySelectorAll('.menu_ button')].find((x) => x.querySelector('b').textContent === ${JSON.stringify(what)}).click(), true)`); for (const t of says) await until(async () => (await text()).includes(t), t); await ui.shot(`docs-${name}`); await click('Save in Downloads'); await until(async () => (await text()).includes(`Downloads as ${name}`), `word of ${name}`); };
+  await word('Word', 'Yield.docx', ['This can’t be kept:', 'Georgia in place of Source Serif']);
+  const part = (n) => unzip(from('Yield.docx'), n).toString('utf8');
+  const doc_ = part('word/document.xml');
+  for (const is of ['"Title"', 'Heading2', '<m:oMathPara>', '<m:f>', '<w:tbl>', 'descr="Diagram"', 'ẹ̀kọ́']) assert.ok(doc_.includes(is), is);
+  assert.ok(part('word/_rels/document.xml.rels').includes('media/image2.'), 'the diagram and the picture');
+  await word('RTF', 'Yield.rtf', ['Equations. They stay as you wrote them', 'Diagrams that can be changed']);
+  const rich = fs.readFileSync(from('Yield.rtf'), 'latin1');
+  assert.ok(rich.startsWith('{\\rtf1') && (rich.match(/\\pict/g) ?? []).length === 2 && rich.includes('outlinelevel1'));
+  if (process.env.SHOTS) for (const n of ['Yield.docx', 'Yield.rtf']) fs.copyFileSync(from(n), path.join(process.env.SHOTS, n));
   await save('Markdown', 'Yield.md');
   assert.ok(fs.readFileSync(from('Yield.md'), 'utf8').includes('data:image/webp'));
 });
@@ -144,12 +156,15 @@ await step('another computer writes on it too, also while somebody types', async
   await ui.type('From the desk. ');
   await doc((all) => all.length === 2 && all.some((x) => x.title === 'From the laptop' && x.text.includes('From the desk.')));
   await until(() => ui.run(`document.querySelector('input[aria-label="Name of the document"], .title_ input, input.title_')?.value === 'From the laptop' || document.body.textContent.includes('From the laptop')`), 'the other name');
+  // Somebody is in the middle of it, however slow the computer is: the last words come after the other document
+  let more = true, n = 0;
+  const typed = (async () => { while (more) { await ui.type(`w${n++} `); await wait(60); } })();
+  const word = (x) => until(() => ui.run(`document.querySelector('.ProseMirror')?.textContent.includes('${x} ')`), `the word ${x}`);
+  await word('w0');
   await comes({ title: 'From the laptop', text: 'All of it is new' });
-  let typing = true;
-  const typed = (async () => { for (let i = 0; i < 12; i++) { await ui.type(`w${i} `); await wait(60); } typing = false; })();
-  await wait(350);
-  assert.ok(typing);
+  await word('w3');
   await other.run(`seo.keep('Note', 'A note').then(() => true)`);
+  more = false;
   await typed;
   const all = await doc((x) => x.some((y) => y.text === 'All of it is new') && x.some((y) => y.text.includes('w3 ')));
   assert.ok(all.length >= 4, `${all.length}`);

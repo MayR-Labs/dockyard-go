@@ -4,6 +4,7 @@ import type { Command } from '../shared/view.ts';
 import { type KeyId, KEYS, keyOf, keyText } from '../shared/keys.ts';
 import { actions, type Actions } from './actions.ts';
 import type { Dockyard } from './dockyard.ts';
+import { NAME } from './which.ts';
 
 /** The menu. Its keys work wherever the keyboard is, also inside a page. */
 export function setMenu(to: Dockyard): void {
@@ -30,7 +31,7 @@ export function setMenu(to: Dockyard): void {
     };
   };
   const onApp = (id: KeyId, f: (a: Actions, app: string) => unknown, more: MenuItemConstructorOptions = {}): MenuItemConstructorOptions => ({ ...k(id), click: run((a, app) => app && f(a, app)), ...more });
-  const nine = (id: 'workspaceN' | 'appN', name: string, click: (i: number) => () => void) => Array.from({ length: 9 }, (_, i): MenuItemConstructorOptions => ({ label: `${name} ${i + 1}`, accelerator: keyOf(id, mac).replace('1…9', String(i + 1)), click: click(i) }));
+  const nine = (id: 'workspaceN' | 'appN' | 'tabN', name: string, click: (i: number) => () => void) => Array.from({ length: 9 }, (_, i): MenuItemConstructorOptions => ({ label: `${name} ${i + 1}`, accelerator: keyOf(id, mac).replace('1…9', String(i + 1)), click: click(i) }));
   const profile = () => {
     const w = here();
     return w && m.profileOf(to.state, w.profile);
@@ -84,20 +85,22 @@ export function setMenu(to: Dockyard): void {
     else to.sleep(w.apart);
   };
 
+  const quit: MenuItemConstructorOptions = { ...k('quit'), click: () => void to.leave.quit() };
+
   Menu.setApplicationMenu(Menu.buildFromTemplate([
-    ...(mac ? [{ label: 'Dockyard', submenu: [
+    ...(mac ? [{ label: NAME, submenu: [
       { role: 'about' as const, label: 'About Dockyard' },
       { label: 'Dockyard and MLabs…', click: say('about') },
       { label: 'Check for updates…', click: check },
       line,
-      { label: 'Settings…', click: say('prefs') },
+      tell('prefs', 'prefs', '…'),
       tell('theme', 'theme', '…'),
       line,
       { role: 'services' as const },
       line,
       { role: 'hide' as const }, { role: 'hideOthers' as const }, { role: 'unhide' as const },
       line,
-      { role: 'quit' as const },
+      quit,
     ] satisfies MenuItemConstructorOptions[] }] : []),
     { label: 'File', submenu: [
       tell('catalogue', 'catalogue', '…'),
@@ -113,11 +116,12 @@ export function setMenu(to: Dockyard): void {
       line,
       { ...k('closeTab'), click: closeTab },
       { ...k('closeWindow'), click: () => (BaseWindow.getFocusedWindow() ?? to.front()?.win)?.close() },
-      ...(mac ? [] : [line, { role: 'quit' as const }]),
+      ...(mac ? [] : [line, quit]),
     ] },
     { role: 'editMenu' },
     { label: 'Tools', submenu: [
       { label: 'Edit a PDF…', click: say('pdf') },
+      { label: 'Recorder', click: say('record') },
       { label: 'Image tools', click: say('image') },
       { label: 'Text from pictures', click: say('words') },
       { label: 'Markdown editor', click: say('docs') },
@@ -125,6 +129,8 @@ export function setMenu(to: Dockyard): void {
       { label: 'Business', click: say('bills') },
       { label: 'Personal finance', click: say('money') },
       { label: 'Contacts', click: say('contacts') },
+      { label: 'Calendar', click: say('calendar') },
+      { label: 'Files', click: say('files') },
       line,
       tell('calc', 'calc'),
       { label: 'Converter', click: say('convert') },
@@ -133,7 +139,7 @@ export function setMenu(to: Dockyard): void {
       line,
       { label: 'SEO audit', click: say('seo') },
       { label: 'Link preview', click: say('preview') },
-      { label: 'Data viewer', click: say('json') },
+      { label: 'Data editor', click: say('json') },
       { label: 'Developer kit', click: say('devkit') },
       { label: 'API client', click: say('api') },
       { label: 'Fake fill the form', click: say('fill') },
@@ -157,6 +163,7 @@ export function setMenu(to: Dockyard): void {
       { ...k('previousApp'), click: () => step(-1) },
       { ...k('lastApp'), click: go((a) => a.lastApp()) },
       { label: 'Apps', submenu: nine('appN', 'App', (i) => go((a, _, w) => { const x = w.apps.filter((y) => !to.hides(y))[i]; if (x) a.openApp(x.id); })) },
+      { label: 'Tabs', submenu: nine('tabN', 'Tab', (i) => () => { const w = here(); const p = profile(); const id = w && p && to.tabs.of(p.id, m.workspaceOf(p).id)[i]; if (id) { w.tell('command', 'close'); to.tabs.show(id); } }) },
       line,
       { ...k('nextWorkspace'), click: () => beside(1) },
       { ...k('previousWorkspace'), click: () => beside(-1) },
@@ -184,7 +191,7 @@ export function setMenu(to: Dockyard): void {
       { label: 'Read later', click: say('later') },
       tell('notifications', 'notifications'),
       tell('settings', 'settings'),
-      ...(mac ? [] : [{ label: 'Settings of Dockyard', click: say('prefs') }, tell('theme', 'theme')]),
+      ...(mac ? [] : [{ ...tell('prefs', 'prefs'), label: 'Settings of Dockyard' }, tell('theme', 'theme')]),
       line,
       { label: 'App list', submenu: [
         ...([['On the left', 'left'], ['On the right', 'right'], ['On top', 'top'], ['At the bottom', 'bottom']] as const).map(([label, list]) => look(label, () => ({ list, hidden: false }))),

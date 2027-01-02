@@ -45,7 +45,7 @@ Dockyard notices people with the same name, number or email, and offers to make 
 ## Where it is
 
 - `contacts.json` has your contacts. It isn't encrypted, as your notes aren't.
-- `accounts.json` has the app passwords, and only your account on this computer can read it. On Windows it is encrypted for your account too. It is never in a [backup](backup.md) and never goes along with [sync](sync.md), so connect the account on each computer where you want it. A password is sent only to the account that it belongs to, and only over HTTPS, except to a server on your own computer or network.
+- `accounts.json` has the app passwords, and only your account on this computer can read it. On Windows it is encrypted for your account too. It is never in a [backup](backup.md). With [sync](sync.md) the account goes to your other computers, locked before it leaves this one, unless you turn that off under **What is synced**. A password is sent only to the account that it belongs to, and only over HTTPS, except to a server on your own computer or network.
 - With sync, your contacts go to your other computers, locked before they leave this one.
 
 Once you have a contact, a Dockyard from before this tool on the same computer doesn't open your data, so that it can't lose any of it.

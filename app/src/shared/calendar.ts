@@ -1,17 +1,17 @@
 // Reads the private link of a calendar (iCalendar, RFC 5545), which Google, Outlook, iCloud and
 // others can give. Only what a small calendar shows: titles, times and what repeats.
 
-export interface Happening { title: string; from: number; to: number; /** The whole day, or several */ all: boolean; where: string }
+export interface Happening { title: string; from: number; to: number; /** The whole day, or several */ all: boolean; where: string; /** One of Dockyard’s own, and which time of it */ id?: string; of?: string }
 
-interface Wall { y: number; mo: number; d: number; h: number; mi: number; s: number }
-interface When { wall: Wall; zone: string | null; all: boolean }
-interface Rule { freq: string; every: number; count: number; until: number | null; byDay: [number, number][]; byDate: number[]; byMonth: number[]; pos: number[]; first: number }
-interface Entry { uid: string; title: string; where: string; from: When; long: number; rule: Rule | null; not: Set<number>; of: number | null; off: boolean }
+export interface Clocked { y: number; mo: number; d: number; h: number; mi: number; s: number }
+export interface When { wall: Clocked; zone: string | null; all: boolean }
+export interface Rule { freq: string; every: number; count: number; until: number | null; byDay: [number, number][]; byDate: number[]; byMonth: number[]; pos: number[]; first: number }
+export interface Entry { uid: string; title: string; where: string; from: When; long: number; rule: Rule | null; not: Set<number>; of: number | null; off: boolean }
 
 const DAY = 86_400_000;
 const DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 /** Outlook has names of its own for the zones. These are the most used ones */
-const ZONES: Record<string, string> = {
+export const ZONES: Record<string, string> = {
   'W. Central Africa Standard Time': 'Africa/Lagos', 'South Africa Standard Time': 'Africa/Johannesburg', 'E. Africa Standard Time': 'Africa/Nairobi', 'Egypt Standard Time': 'Africa/Cairo', 'Morocco Standard Time': 'Africa/Casablanca',
   'GMT Standard Time': 'Europe/London', 'Greenwich Standard Time': 'Africa/Accra', 'W. Europe Standard Time': 'Europe/Berlin', 'Romance Standard Time': 'Europe/Paris', 'Central European Standard Time': 'Europe/Warsaw', 'Central Europe Standard Time': 'Europe/Budapest', 'E. Europe Standard Time': 'Europe/Chisinau', 'GTB Standard Time': 'Europe/Athens', 'FLE Standard Time': 'Europe/Helsinki', 'Turkey Standard Time': 'Europe/Istanbul', 'Russian Standard Time': 'Europe/Moscow',
   'Eastern Standard Time': 'America/New_York', 'Central Standard Time': 'America/Chicago', 'Mountain Standard Time': 'America/Denver', 'Pacific Standard Time': 'America/Los_Angeles', 'E. South America Standard Time': 'America/Sao_Paulo', 'Argentina Standard Time': 'America/Argentina/Buenos_Aires',
@@ -19,7 +19,7 @@ const ZONES: Record<string, string> = {
 };
 
 const clocks = new Map<string, Intl.DateTimeFormat | null>();
-function clockOf(zone: string): Intl.DateTimeFormat | null {
+export function clockOf(zone: string): Intl.DateTimeFormat | null {
   const known = clocks.get(zone);
   if (known !== undefined) return known;
   let made: Intl.DateTimeFormat | null = null;
@@ -27,11 +27,11 @@ function clockOf(zone: string): Intl.DateTimeFormat | null {
   clocks.set(zone, made);
   return made;
 }
-const flat = (w: Wall) => Date.UTC(w.y, w.mo, w.d, w.h, w.mi, w.s);
-const wallOf = (t: number): Wall => { const d = new Date(t); return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds() }; };
+const flat = (w: Clocked) => Date.UTC(w.y, w.mo, w.d, w.h, w.mi, w.s);
+const wallOf = (t: number): Clocked => { const d = new Date(t); return { y: d.getUTCFullYear(), mo: d.getUTCMonth(), d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds() }; };
 
 /** The moment at which a clock on the wall in a zone shows this */
-export function moment(w: Wall, zone: string | null): number {
+export function moment(w: Clocked, zone: string | null): number {
   const clock = zone === null ? null : clockOf(zone);
   if (!clock) return new Date(w.y, w.mo, w.d, w.h, w.mi, w.s).getTime();
   const want = flat(w);
@@ -44,7 +44,7 @@ export function moment(w: Wall, zone: string | null): number {
   return t;
 }
 
-function readWhen(value: string, params: Record<string, string>): When | null {
+export function readWhen(value: string, params: Record<string, string>): When | null {
   const m = /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)?(Z)?)?$/.exec(value.trim());
   if (!m) return null;
   const n = (i: number) => Number(m[i] ?? 0);
@@ -52,7 +52,7 @@ function readWhen(value: string, params: Record<string, string>): When | null {
 }
 const momentOf = (w: When) => moment(w.wall, w.zone);
 
-function readRule(value: string): Rule | null {
+export function readRule(value: string): Rule | null {
   const r = Object.fromEntries(value.split(';').map((x) => x.split('=') as [string, string]));
   if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(r.FREQ ?? '')) return null;
   const nums = (v?: string) => (v ? v.split(',').map(Number).filter(Number.isInteger) : []);
@@ -66,7 +66,7 @@ function readRule(value: string): Rule | null {
 }
 
 const words = (v: string) => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1').replace(/\s+/g, ' ').trim().slice(0, 200);
-function lasts(v: string): number {
+export function lasts(v: string): number {
   const m = /^\+?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v);
   return m ? (Number(m[1] ?? 0) * 7 + Number(m[2] ?? 0)) * DAY + (Number(m[3] ?? 0) * 3600 + Number(m[4] ?? 0) * 60 + Number(m[5] ?? 0)) * 1000 : 0;
 }
@@ -112,7 +112,7 @@ function readEntries(text: string): Entry[] {
 }
 
 /** Each day on which it is, as days since 1970, for one week, month or year of the rule */
-function daysIn(r: Rule, start: Wall, n: number): number[] {
+function daysIn(r: Rule, start: Clocked, n: number): number[] {
   const first = Math.floor(flat({ ...start, h: 0, mi: 0, s: 0 }) / DAY);
   const weekday = (d: number) => (d + 4) % 7;
   const fits = (d: number) => !r.byMonth.length || r.byMonth.includes(new Date(d * DAY).getUTCMonth());
@@ -139,7 +139,7 @@ function daysIn(r: Rule, start: Wall, n: number): number[] {
 const PERIOD: Record<string, number> = { DAILY: 1, WEEKLY: 7, MONTHLY: 28, YEARLY: 365 };
 
 /** When it begins, each time between two moments */
-function starts(e: Entry, from: number, to: number): number[] {
+export function starts(e: Pick<Entry, 'from' | 'long' | 'rule'>, from: number, to: number): number[] {
   const first = momentOf(e.from);
   if (!e.rule) return [first];
   const r = e.rule;

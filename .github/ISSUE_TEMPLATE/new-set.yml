@@ -1,0 +1,30 @@
+name: Suggest a set
+description: Web apps that go well together, for “Start with a set”
+title: 'New set: '
+labels: [catalogue]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Name of the set
+      description: Who or what it is for
+      placeholder: Design
+    validations:
+      required: true
+  - type: textarea
+    id: apps
+    attributes:
+      label: Apps in it
+      description: Three to six, one on each line. If one isn't in the catalogue yet, add its web address.
+      placeholder: |
+        Figma
+        Canva
+        Dribbble
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why do they go together?
+    validations:
+      required: false

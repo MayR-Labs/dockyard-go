@@ -31,14 +31,14 @@ await step('a newer Dockyard is told of, and that can be turned off', async () =
   await click('Done');
 });
 await step('every button of the bar opens what it says', async () => {
-  for (const [name, what] of [['Pomodoro', '.dial'], ['Tasks', '.panel .tasks'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['Layout', '.panel'], ['Theme', '.panel']]) {
+  for (const [name, what] of [['Tasks', '.panel .tasks'], ['Notifications', '.panel'], ['Screenshot', '.panel, .float'], ['Layout', '.panel'], ['Theme', '.panel']]) {
     await click(name);
     await there(what).catch((e) => { throw new Error(`${name}: ${e.message}`); });
     await ui.key('Escape', 'Escape', 27);
     await gone('.panel, .float').catch((e) => { throw new Error(`${name}: ${e.message}`); });
   }
   // These stay over the apps, and a second click on the button puts one away
-  for (const [name, id] of [['Notes', 'jots'], ['Typing Test', 'games'], ['Games', 'games'], ['QR code', 'qr'], ['Calculator', 'calc']]) {
+  for (const [name, id] of [['Clock', 'clock'], ['Notes', 'jots'], ['Typing Test', 'games'], ['Games', 'games'], ['QR code', 'qr'], ['Calculator', 'calc']]) {
     await click(name);
     await small(id);
     await until(() => ui.run(`document.querySelector('.pins [aria-label="${name}, open"]')?.classList.contains('on')`), `${name}, pressed`);

@@ -25,7 +25,7 @@ const word = 'correct horse battery';
 let key = '';
 
 await step('sync says what it is, where a database comes from, and what is wrong with an address', async () => {
-  await desk.prefs('Sync and backup', 'Connect: Sync');
+  await desk.prefs('Your cloud', 'Connect: Sync');
   await says(desk, 'Your data. Your database. Your key.');
   await seen(desk, 'sync-1');
   await desk.click('Choose my database');
@@ -61,11 +61,11 @@ if (url) {
     await fill(desk, '#s-computer', 'Desk');
     await seen(desk, 'sync-5');
     await desk.click('Lock it and connect');
-    await says(desk, 'Keep your recovery key');
+    await says(desk, 'Your recovery key for');
     key = await desk.ui.run(`[...document.querySelectorAll('.code_ span')].map((x) => x.textContent).join('-')`);
     assert.match(key, /^(\w{4}-){7}\w{4}$/);
     await desk.ui.key('Escape', 'Escape', 27);
-    await says(desk, 'Keep your recovery key');
+    await says(desk, 'Your recovery key for');
     await seen(desk, 'sync-6');
     await desk.click('Copy');
     await desk.click('I’ve kept it safe');
@@ -97,7 +97,7 @@ if (url) {
     await desk.click('Sync now');
     await says(desk, 'Laptop');
     await seen(desk, 'sync-8');
-    for (const [what, text] of [['Add a computer', 'Copy the address'], ['Change the password', 'The same password again'], ['New recovery key', 'stops working'], ['Another address', 'Use this address'], ['I lost a computer', 'Lock everything again'], ['Stop syncing', 'Delete it from the database']]) {
+    for (const [what, text] of [['Add a computer', 'Copy the address'], ['Change the password', 'The same password again'], ['New recovery key', 'stops working'], ['Move to a new database', 'Look at it'], ['Another address', 'Use this address'], ['I lost a computer', 'Lock everything again'], ['Stop syncing', 'Delete it from the database']]) {
       await desk.click(what);
       await says(desk, text);
       await seen(desk, `sync-${what.toLowerCase().replaceAll(' ', '-')}`);

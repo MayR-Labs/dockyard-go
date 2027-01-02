@@ -7,9 +7,26 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 - A link to **another site** opens in a tab. Links within the same site stay where they are, as before.
 - `⌘L` goes to an address, or searches for what isn't one. In a tab it goes there in that tab, and with `⌘Enter` in a new one.
 - `⌘W` closes the tab, and the one that it came from is in front again. `⌘⇧T` brings back the last one that was closed. A middle-click closes one too.
+- `⌃1` to `⌃9` go to a tab of this workspace by its place, on Windows and Linux `Ctrl+Shift+1` to `Ctrl+Shift+9`. Hold the keys to see the numbers. `⇧⌘3`, `4` and `5` take screenshots on a Mac, so the tabs couldn't have those.
 - A tab that nobody looked at for a day closes. Under **⋯ → Settings → Browser** that can be a week, or never. There are at most 30 in a workspace. When there would be more, the oldest closes.
+- **Where a link leads** is shown small at the bottom left of the page while the pointer is on it. Stay on it to see a long one whole. Turn it off under **⋯ → Settings → Browser**.
 - **Keep as app** makes an app of a tab. The cookies of that site come along, so in most cases you stay signed in.
 - **Read later** puts it on your list and closes it.
+
+## Search engines
+
+What isn't an address is searched for, with the engine that you choose under **⋯ → Settings → Browser → Search with**. To use another one this time, begin with `@` and its word in `⌘L` or [`⌘K`](palette.md). After `@` alone you see all of them, and can add one:
+
+| Type | Searches |
+| :-- | :-- |
+| `@google red shoes`, `@g red shoes` | Google |
+| `@duckduckgo`, `@ddg` | DuckDuckGo |
+| `@bing`, `@b` | Bing |
+| `@brave`, `@ecosia`, `@startpage` | Brave Search, Ecosia, Startpage |
+
+**Add your own** under **More search engines**, in the same place: a shop, a dictionary, or the documents of your company. Search for something on that site, copy the address of the results, and put `%s` in place of what you searched for. For YouTube that is `https://www.youtube.com/results?search_query=%s`. Give it a short word such as `yt`, and `@yt jazz` searches there. You can have 30, they are [synced](sync.md), and one of them can be the usual one.
+
+A search with an engine of your own has the logins of the workspace, because many such sites need one. The engines in the table have a [login of their own](#which-login-a-tab-has).
 
 ## Peek
 
@@ -56,7 +73,7 @@ If you would rather say less, choose **A town** under **⋯ → Settings → Bro
 
 ## Private tabs
 
-A private tab knows none of your logins. Its cookies are only in memory, its address isn't written anywhere, and Dockyard doesn't offer to keep the passwords that you type there. When the last one closes, everything is gone. It doesn't hide you from your network or from the site.
+A private tab knows none of your logins. Its cookies are only in memory, its address isn't written anywhere, and Dockyard doesn't offer to keep the passwords that you type there. When the last one closes, everything is gone. It doesn't hide you from your network or from the site. Files that you download stay, and aren't in the list of [downloads](downloads.md).
 
 ## What is remembered
 
@@ -76,7 +93,7 @@ It opens **where you left it**, and not at its start page. Dockyard remembers th
 
 After how long an app sleeps is in its own settings, with a right-click on it.
 
-To put a whole workspace to sleep now, right-click it and choose **Sleep all apps**. That includes the app in front of you, and those that otherwise never sleep. An app in a call, with sound or with a download stays awake, and Dockyard tells you so.
+To put a whole workspace to sleep now, right-click it and choose **Sleep all apps**. That includes the app in front of you, and those that otherwise never sleep. An app in a call, with sound, with a download or with its video in a [small window](tools.md#picture-in-picture) stays awake, and Dockyard tells you so.
 
 ## When to use another browser
 

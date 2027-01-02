@@ -18,6 +18,7 @@ const made = () => {
 
 test('a shared workspace has its apps, and nothing of the person', () => {
   const w = made();
+  Object.assign(w.apps[0]!, { css: 'body { background: url(https://private.example/) }' });
   const text = share(w);
   assert.doesNotMatch(text, /private|secret|ada/);
   for (const a of w.apps) assert.ok(!text.includes(a.login) && !text.includes(a.id));

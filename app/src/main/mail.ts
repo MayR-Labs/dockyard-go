@@ -16,15 +16,18 @@ const isHere = (host: string) => /^(localhost|127\.0\.0\.1)$/.test(host);
  * Email through an account of the person. Nothing goes through MLabs, and nothing goes without a click on Send.
  *
  * The passwords are in a file of this computer that only its user can read, as the address of the database for the
- * sync is. They don't go along with the sync, and aren't in a backup.
+ * sync is, and aren't in a backup. With the sync they go along, locked, unless somebody turned that off.
  */
 export class Mail {
   readonly #file: string;
   readonly #state: () => Saved;
   readonly #safe: Safe | null;
   #senders: Sender[] = [];
+  /** One was added, changed or taken away by the person here */
+  readonly #kept: (gone?: string) => void;
 
-  constructor(dir: string, state: () => Saved, safe: Safe | null = null) {
+  constructor(dir: string, state: () => Saved, safe: Safe | null = null, kept: (gone?: string) => void = () => {}) {
+    this.#kept = kept;
     this.#file = path.join(dir, 'mail.json');
     this.#state = state;
     this.#safe = safe;
@@ -61,8 +64,25 @@ export class Mail {
     this.#senders = this.#senders.some((x) => x.id === s.id) ? this.#senders.map((x) => (x.id === s.id ? s : x)) : [...this.#senders, s];
     if (this.#senders.length > 20) { this.#senders.pop(); throw new MailTrouble('There are 20 already.'); }
     this.#write();
+    this.#kept();
   }
-  forget(id: string): void { this.#senders = this.#senders.filter((s) => s.id !== id); this.#write(); }
+  forget(id: string): void { if (!this.#senders.some((s) => s.id === id)) return; this.#senders = this.#senders.filter((s) => s.id !== id); this.#write(); this.#kept(id); }
+  /** For the other computers */
+  carried(): Record<string, object> { return Object.fromEntries(this.#senders.map(({ id, ...s }) => [id, s])); }
+  /** One from another computer. Null is that it was taken away there */
+  take(id: string, raw: unknown): void {
+    if (raw === null) { this.#senders = this.#senders.filter((s) => s.id !== id); this.#write(); return; }
+    const [s] = readSenders([{ ...rec(raw), id }]);
+    if (!s || s.id !== id || lacks(s)) return;
+    // Both computers had set up the same one. Each keeps the same of the two
+    const twin = this.#senders.find((x) => x.id !== id && x.kind === s.kind && x.from.toLowerCase() === s.from.toLowerCase() && x.host === s.host && x.user === s.user && x.brand === s.brand);
+    if (twin && twin.id < id) return this.#kept(id);
+    if (!twin && this.#senders.length >= 20 && !this.#senders.some((x) => x.id === id)) return;
+    const rest = this.#senders.filter((x) => x !== twin);
+    this.#senders = rest.some((x) => x.id === id) ? rest.map((x) => (x.id === id ? s : x)) : [...rest, s];
+    this.#write();
+    if (twin) this.#kept(twin.id);
+  }
 
   /** Sends one, as it was shown. `from` is the id of the sender */
   async send(from: unknown, raw: unknown, files: Attached[]): Promise<string> {

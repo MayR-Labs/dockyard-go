@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { choose, openList, pack, partsOf } from '../src/main/dangerlist.ts';
-import { browserInEntry, browsersInRegistry, linksIn, MOST_RULES, readLinks, ruleOf, USUAL_LINKS, withRule } from '../src/shared/links.ts';
+import { browserInEntry, browsersInRegistry, leadsTo, linksIn, MOST_RULES, readLinks, ruleOf, USUAL_LINKS, withRule } from '../src/shared/links.ts';
 
 const rule = (profile: string) => ({ profile, workspace: '', login: '', other: '' });
 
@@ -59,4 +59,13 @@ test('large sites and those of the catalogue are never in it, but one page of th
     ['http://evil.zone/login', 'http://telegra.zone/Win-09-05', 'http://popular.zone/', 'http://popular.zone/login?next=/', 'http://small.zone/login?next=/', 'http://root.zone/?i=1', 'nonsense'],
     new Set(['popular.zone', 'telegra.zone']), ['www.genspark.ai', 'sites.google.com']);
   assert.deepEqual([...all].sort(), ['203.0.113.7', 'a.popular.zone', 'evil.zone', 'evil2.zone', 'root.zone', 'small.zone/login', 'telegra.zone/Win-09-05']);
+});
+test('a link is shown as it is read, and nothing can be hidden in it', () => {
+  assert.deepEqual(leadsTo('https://www.example.com/a%20b/caf%C3%A9?x=1#y'), { before: '', host: 'www.example.com', after: '/a%20b/caf%C3%A9?x=1#y' });
+  assert.deepEqual(leadsTo('https://example.com/caf%C3%A9'), { before: '', host: 'example.com', after: '/café' });
+  assert.deepEqual(leadsTo('http://example.com:8080/'), { before: 'http://', host: 'example.com:8080', after: '' });
+  assert.ok(leadsTo('https://example.com/%E2%80%AEmoc.live')!.after.includes('%E2%80%AE'), 'a letter that turns the line around');
+  assert.match(leadsTo('https://аpple.com/')!.host, /^xn--/, 'letters that look like others');
+  assert.deepEqual(leadsTo('mailto:ada@example.com'), { before: '', host: '', after: 'mailto:ada@example.com' });
+  assert.equal(leadsTo(''), null);
 });

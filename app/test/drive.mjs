@@ -23,11 +23,14 @@ for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => process.exit(1));
 /** A window that lies under another one isn't drawn, and several tests may run at once */
 const DRAWN = ['--force-prefers-no-reduced-motion', /* the computers of GitHub have no animations */ '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion'];
 export async function start(more = {}, first = []) {
-  child = spawn(program, [...first, ...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', DOCKYARD_TEST_DANGER: 'http://127.0.0.1:9/' /* nobody is there */, ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
+  child = spawn(program, [...first, ...rest, '--remote-debugging-port=0', ...DRAWN], { env: { ...process.env, DOCKYARD_HOME: home, DOCKYARD_TEST_MINUTE: '400', DOCKYARD_TEST_SAYS: '1', DOCKYARD_TEST_DANGER: 'http://127.0.0.1:9/' /* nobody is there */, ...more }, stdio: ['ignore', 'inherit', 'pipe'] });
   port = await new Promise((done, no) => {
     let all = '';
+    let heard = 0;
     child.stderr.on('data', (b) => {
       all += b;
+      // No test expects one, also if all else went well
+      for (const [x] of all.slice(heard).matchAll(/DOCKYARD ERROR .*\n/g)) { heard = all.indexOf(x, heard) + x.length; failed++; console.log(`FAIL  ${x.trim().slice(0, 1500)}`); }
       inside = /Debugger listening on (ws:\S+)/.exec(all)?.[1];
       const at = /DevTools listening on ws:\/\/[^:]+:(\d+)\//.exec(all);
       if (at) done(at[1]);
@@ -53,7 +56,7 @@ export const failures = () => failed;
 export async function stop() {
   const gone = new Promise((r) => child.once('exit', r));
   // Windows has no such signal: it would end the app in the middle of its work
-  if (process.platform === 'win32') { const main = await Line.to(isUi); await until(() => main.run(`typeof dockyard === 'object' && document.readyState === 'complete'`), 'a window that hears it, also right after the start'); void main.send('Runtime.evaluate', { expression: `dockyard.act('quit')` }); }
+  if (process.platform === 'win32') { const main = await Line.to(isUi); await until(() => main.run(`typeof dockyard === 'object' && document.readyState === 'complete'`), 'a window that hears it, also right after the start'); void main.send('Runtime.evaluate', { expression: `dockyard.act('quit', 'now')` }); }
   else child.kill('SIGTERM');
   // Its windows are gone in a moment, but on a busy computer the system took 13 seconds to end the program
   await Promise.race([gone, wait(30_000).then(() => { throw new Error('Dockyard did not quit'); })]);
@@ -111,23 +114,25 @@ export const at = (u) => (t) => t.url.startsWith(u);
 
 /** A small window over the apps is a page of its own: `jots`, `calc`, `convert`, `qr` or `games` */
 const isSmall = (id) => (t) => t.url.endsWith(`/float.html#${id}`);
-export const small = async (id) => { const l = await Line.to(isSmall(id)); await until(() => l.run(`Boolean(document.querySelector('.afloat_'))`), `the small window ${id}`); return l; };
+export const small = async (id) => { await until(async () => (await targets()).some(isSmall(id)), `the small window ${id}`, 30_000).catch(async (e) => { throw new Error(`${e.message}. There are ${(await targets()).map((t) => t.url.split('/').pop()).join(', ')}`); }); const l = await Line.to(isSmall(id)); await until(() => l.run(`Boolean(document.querySelector('.afloat_'))`), `the small window ${id}`); return l; };
 export const sunk = (id) => until(async () => !(await targets()).some(isSmall(id)), `an end of the small window ${id}`);
 
 /** The window that is worked. A test sets it with `use` */
 export let ui;
 export const use = (l) => { ui = l; };
 /** Presses a button as a hand does. A click that is made in code comes through even where a real one is swallowed */
-export const press = async (name) => {
+export const press = async (name, but = '') => {
   const [x, y] = await ui.run(`(async () => {
-    // What is in front comes first: a screen behind a panel may have a button of the same name
-    const all = [...document.querySelectorAll('button')].sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')));
+    // What is in front comes first: a screen behind a panel may have a button of the same name, and so may a side that is folded away
+    const all = [...document.querySelectorAll('button')].filter((x) => !${JSON.stringify(but)} || !x.closest(${JSON.stringify(but)})).sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')) || b.checkVisibility() - a.checkVisibility());
     // What is only drawn, such as the first letter in a round picture, isn't part of the name
     const said = (x) => { const y = x.cloneNode(true); for (const e of y.querySelectorAll('[aria-hidden=true]')) e.remove(); return y.textContent; };
     const b = all.find((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].some((y) => y.trim().startsWith(${JSON.stringify(name)})));
     if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | '));
     b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    // A hand waits until it has come to rest
+    // A hand waits until it has come to rest. Before its first moment an animation stands still too
+    const moves = []; for (let e = b; e; e = e.parentElement) moves.push(...e.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime < 5000));
+    await Promise.race([Promise.allSettled(moves.map((a) => a.finished)), new Promise((r) => setTimeout(r, 3000))]);
     const now = () => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
     let at = now();
     for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 34)); const next = now(); const same = Math.hypot(next[0] - at[0], next[1] - at[1]) < 0.5; at = next; if (same) break; }
@@ -140,14 +145,29 @@ export const press = async (name) => {
   await ui.mouse('mouseReleased', x, y);
 };
 /** What a click opens may be loaded first, so a button has a moment to appear */
-export const click = async (name) => {
+export const click = async (name, but) => {
   for (let left = 20; ; left--) {
-    try { return await press(name); } catch (e) { if (!left || !/No button/.test(e.message)) throw e; }
+    try { return await press(name, but); } catch (e) { if (!left || !/No button/.test(e.message)) throw e; }
     await wait(100);
   }
 };
-/** To a page of the settings, and to something on it */
-export const prefs = async (page, what) => { await click('More'); await click('Settings of Dockyard'); await until(() => ui.run(`Boolean(document.querySelector('.prefs_ nav'))`), 'the settings'); await ui.run(`[...document.querySelectorAll('.prefs_ nav button')].find((b) => b.textContent === ${JSON.stringify(page)}).click()`); if (what) await click(what); };
+/** To a page of the settings, which are a small window. `what` opens something over the main window, so that is worked again afterwards. Without it the settings are, until `leave` */
+let behind = null;
+export const prefs = async (page, what) => {
+  if (!behind) {
+    const main = ui;
+    if (!(await targets()).some(isSmall('prefs'))) { await click('More'); await click('Settings of Dockyard'); }
+    behind = main;
+    use(await small('prefs'));
+  }
+  await until(() => ui.run(`Boolean(document.querySelector('.prefs_ nav'))`), 'the settings');
+  await ui.run(`[...document.querySelectorAll('.prefs_ nav button')].find((b) => b.textContent === ${JSON.stringify(page)}).click()`);
+  // A page may be called like what is on it
+  if (what) { await click(what, '.prefs_ nav'); back(); }
+};
+/** Back to the main window, with the settings still there */
+export const back = () => { if (behind) use(behind); behind = null; };
+export const leave = async () => { if (behind) { void ui.key('Escape', 'Escape', 27); back(); } else await ui.run(`dockyard.act('sink', 'prefs')`); await sunk('prefs'); };
 export const text = () => ui.run('document.body.innerText');
 /** Chooses a file, as a person does in the window of the system */
 export const give = async (field, name, file) => {
@@ -155,7 +175,7 @@ export const give = async (field, name, file) => {
   await ui.run(`(() => { const all = new DataTransfer(); all.items.add(new File([Uint8Array.from(atob(${JSON.stringify(fs.readFileSync(file).toString('base64'))}), (c) => c.charCodeAt(0))], ${JSON.stringify(name)})); const x = document.querySelector(${JSON.stringify(field)}); x.files = all.files; x.dispatchEvent(new Event('change', { bubbles: true })); })()`);
 };
 /** With the businesses and the money of the person, which have files of their own */
-export const state = () => { const read = (f) => JSON.parse(fs.readFileSync(path.join(home, f), 'utf8')); const s = read('dockyard.json'); return { bills: [], brands: [], clients: [], goods: [], moves: [], pays: [], costs: [], purses: [], entries: [], plans: [], limits: [], goals: [], puts: [], contacts: [], ...(s.pair ? read('business.json') : {}), ...(s.purse ? read('money.json') : {}), ...(s.book ? read('contacts.json') : {}), ...s }; };
+export const state = () => { const read = (f) => JSON.parse(fs.readFileSync(path.join(home, f), 'utf8')); const s = read('dockyard.json'); return { bills: [], brands: [], clients: [], goods: [], moves: [], pays: [], costs: [], purses: [], entries: [], plans: [], limits: [], goals: [], puts: [], contacts: [], events: [], files: [], folders: [], shares: [], pages: [], ...(s.pair ? read('business.json') : {}), ...(s.purse ? read('money.json') : {}), ...(s.book ? read('contacts.json') : {}), ...(s.diary ? read('calendar.json') : {}), ...(s.drive ? read('files.json') : {}), ...s }; };
 export const saved = (f, what) => until(async () => f(state()), what);
 export const apps = (s) => s.profiles.flatMap((p) => p.workspaces.flatMap((w) => w.apps));
 export const add = async (url, label, login) => {
@@ -165,7 +185,9 @@ export const add = async (url, label, login) => {
   await ui.type(url);
   await until(async () => (await text()).includes('Any web address') || ui.run(`Boolean([...document.querySelectorAll('.found button')][0])`), 'the address');
   await ui.key('Enter', 'Enter', 13);
-  await until(() => ui.run(`document.activeElement?.id === 'acct'`), 'the question about the login');
+  await until(() => ui.run(`document.activeElement?.id === 'app-name'`), 'the question about the name');
+  if (!await ui.run(`Boolean(document.querySelector('#acct'))`)) await click('Add a line under the name');
+  await until(() => ui.run(`(document.querySelector('#acct')?.focus(), document.activeElement?.id === 'acct')`), 'the line under it');
   await ui.type(label);
   if (login) await click(login);
   await wait(50);
@@ -185,6 +207,7 @@ export async function step(name, f) {
     // On another computer this is all that one sees of it
     if (process.env.CI) console.log(`      The window says: ${String(await text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 1500)}`);
     await ui?.shot(`fail-${path.basename(process.argv[1], '.mjs')}-${failed}`);
+    if (process.env.FIRST) await finish(); // while one works on it, the first is enough
     return false;
   }
 }

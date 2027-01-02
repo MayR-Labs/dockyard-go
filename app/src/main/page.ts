@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { app as electron, BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
-import type { SavedApp } from '../shared/model.ts';
+import { BrowserWindow, clipboard, dialog, Menu, type MenuItemConstructorOptions, nativeTheme, net, type Session, session, systemPreferences, type WebContents, WebContentsView, desktopCapturer } from 'electron';
+import { cssOf, type SavedApp } from '../shared/model.ts';
 import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
-import { fileNameOf, formatOf, type Shows, showsOf, unboxed } from '../shared/data.ts';
+import { fileNameOf, type Shows, showsOf, unboxed } from '../shared/data.ts';
 import { MAY } from '../shared/allow.ts';
-import { ENGINES } from '../shared/tabs.ts';
+import { wayOf } from '../shared/engines.ts';
 import type { Dockyard } from './dockyard.ts';
 import { fillMenu, placeOf } from './fill.ts';
 
@@ -59,7 +59,7 @@ export class Page {
     let again = !given && address !== saved.url;
     const changed = () => to.changed();
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
-    wc.on('did-stop-loading', () => { this.loading = false; changed(); });
+    wc.on('did-stop-loading', () => { this.loading = false; to.windowOf(this.id)?.arrived(this.id); changed(); });
     wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && !this.offline) { this.failed = null; this.danger = null; } });
     wc.on('did-navigate', () => { this.viewing = false; this.shows = null; if (this.offline) { this.offline = false; this.failed = null; } });
     const moved = () => {
@@ -76,7 +76,8 @@ export class Page {
       if ((code === 404 || code === 410) && again && url === address) { to.forgetPlace(this.id); void wc.loadURL(saved.url).catch(() => {}); }
       again = false;
     });
-    wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
+    wc.on('did-navigate', () => { this.#plays = false; if (this.video !== 'none') this.#look(); this.#worn = ''; this.#key = null; this.wear(); });
+    wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); to.windowOf(this.id)?.arrived(this.id); moved(); });
     wc.on('did-navigate-in-page', moved);
     // A page may close itself, if another one opened it
     wc.once('destroyed', () => { if (!this.gone) to.vanished(this.id); });
@@ -97,12 +98,34 @@ export class Page {
     });
     wc.on('page-title-updated', (_, title) => { if (!this.#ownBadge) this.setBadge(countIn(title)); to.reads.titled(this.id, title); to.tabs.titled(this.id, title, wc.getURL()); });
     wc.on('page-favicon-updated', (_, icons) => void to.icons.keep(saved.id, wc.session, icons, !to.tabs.secret(saved.id)));
+    wc.on('media-started-playing', () => { this.#plays = true; this.#look(); });
+    wc.on('media-paused', () => { this.#plays = false; this.#look(); });
     wc.on('focus', () => to.focused(this.id));
+    // It also comes while the page is being closed or goes elsewhere, and then there is nobody to tell. An error here would stop all of Dockyard
+    wc.on('update-target-url', (_, url) => {
+      if (wc.isDestroyed() || (url && !to.state.browse.hover)) return;
+      try { wc.mainFrame.send('page:leads', url.slice(0, 3000), nativeTheme.shouldUseDarkColors); } catch { /* it is gone */ }
+    });
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
     wc.on('context-menu', (_, p) => void contextMenu(to, wc, p));
     guard(to, wc, () => this.#saved?.url ?? saved.url);
     to.ads.dress(saved.id, wc);
     if (!given) void wc.loadURL(address).catch(() => {}); // did-fail-load tells
+  }
+
+  /** What the page has on of the person's own CSS, and the way to take it off */
+  #worn = '';
+  #key: Promise<string> | null = null;
+  /** Puts their CSS on, or the next one in its place. It is for each page anew, and is there before the page is drawn */
+  wear(): void {
+    const css = this.gone || !this.#saved ? '' : cssOf(this.#saved);
+    if (this.gone || css === this.#worn) return;
+    const wc = this.contents;
+    const old = this.#key;
+    this.#worn = css;
+    this.#key = css ? wc.insertCSS(css) : null;
+    this.#key?.catch(() => {});
+    void old?.then((key) => wc.removeInsertedCSS(key)).catch(() => {}); // the page it was on may be gone
   }
 
   get #saved() { return this.#to.find(this.id)?.app; }
@@ -166,12 +189,40 @@ export class Page {
     this.#to.changed();
   }
 
+  /** Whether there is a video on it, and whether that is in the small window on top of everything */
+  video: 'none' | 'there' | 'small' = 'none';
+  #looks: NodeJS.Timeout | null = null;
+  /** The site has a button for the small window too. So it is looked at while something plays, or is in there */
+  #plays = false;
+  #turn = 0;
+  #look(): void {
+    if (this.#looks) clearTimeout(this.#looks);
+    this.#looks = null;
+    if (this.gone) return;
+    const turn = ++this.#turn;
+    void videosIn(this.contents).then((all) => {
+      if (this.gone || turn !== this.#turn) return;
+      const is = all.some((x) => x.small) ? 'small' : all.length ? 'there' : 'none';
+      if (is !== this.video) { this.video = is; this.#to.changed(); }
+      if (this.#plays || is === 'small') this.#looks = setTimeout(() => this.#look(), 2000);
+    });
+  }
+  /** Puts the video in a small window that stays on top, or back. False if there is none, or the site has one that can’t be taken out */
+  async pip(): Promise<boolean> {
+    const all = await videosIn(this.contents);
+    const one = all.find((x) => x.small) ?? all.sort((a, b) => b.size - a.size)[0];
+    if (!one) return false;
+    const ok = await one.frame.executeJavaScript(`(${one.small ? putBack : takeOut})()`, true).catch(() => false) as unknown;
+    this.#look();
+    return ok === true;
+  }
+
   /** How many pictures are being taken of it for the glass over it. Those interrupt nobody */
   glass = 0;
   /** Whether closing it now would interrupt somebody */
   get busy(): boolean {
     const wc = this.contents;
-    return wc.isCurrentlyAudible() || (wc.isBeingCaptured() && !this.glass) || this.#to.downloading(wc) || this.#to.inCall(wc);
+    return this.video === 'small' || wc.isCurrentlyAudible() || (wc.isBeingCaptured() && !this.glass) || this.#to.downloading(wc) || this.#to.inCall(wc);
   }
 
   close(): void {
@@ -193,7 +244,26 @@ const withoutName = (agent: string) => agent.replace(/ Dockyard\/\S+/i, '');
 export const isPrivate = (login: string) => login.startsWith('private:');
 export const partition = (login: string) => (isPrivate(login) ? login : `persist:${login}`);
 
-const inPage = { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false };
+// These three run in the page. A video may be inside of a part that a site made itself
+const VIDEOS = `(function all(at) { return [...at.querySelectorAll('*')].flatMap((e) => [...(e.tagName === 'VIDEO' ? [e] : []), ...(e.shadowRoot ? all(e.shadowRoot) : [])]); })(document).filter((v) => v.videoWidth > 0 && (v.offsetWidth >= 160 || v === document.pictureInPictureElement))`;
+const BEST = `${VIDEOS}.sort((a, b) => (a.paused - b.paused) || (b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight))[0]`;
+const takeOut = `async () => { const v = ${BEST}; if (!v || !document.pictureInPictureEnabled) return false; v.disablePictureInPicture = false; await v.requestPictureInPicture(); return true; }`;
+const putBack = 'async () => { await document.exitPictureInPicture(); return true; }';
+/** The videos of a page, also those from another site inside of it */
+async function videosIn(wc: WebContents): Promise<{ frame: Electron.WebFrameMain; size: number; small: boolean }[]> {
+  if (wc.isDestroyed()) return [];
+  // A page that just stopped working has no frames to ask
+  const frames = (() => { try { return wc.mainFrame.framesInSubtree.slice(0, 60); } catch { return []; } })();
+  const all = await Promise.all(frames.map(async (frame) => {
+    const x = await Promise.race([frame.executeJavaScript(`(() => { const v = ${BEST}; return v ? { size: (v.paused ? 1 : 1e7) + v.offsetWidth * v.offsetHeight, small: Boolean(document.pictureInPictureElement) } : null; })()`), new Promise<null>((r) => setTimeout(() => r(null), 1500))]).catch(() => null) as unknown;
+    const { size, small } = (x ?? {}) as { size?: unknown; small?: unknown };
+    return typeof size === 'number' ? [{ frame, size, small: small === true }] : [];
+  }));
+  return all.flat();
+}
+
+// One that loads in the background, such as an app that never sleeps, doesn’t take the keyboard from where somebody types
+const inPage = { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, focusOnNavigation: false };
 const preferences = (login: string) => ({ partition: partition(login), ...inPage });
 
 const openers = new WeakMap<WebContents, WebContents>();
@@ -252,9 +322,10 @@ async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMen
   if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: `Open link in ${browser}`, click: () => to.browsers.outside(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, ...(later && /^https?:/.test(p.linkURL) ? [{ label: 'Read this link later', click: () => to.reads.keep(wc, p.linkURL, p.linkText) }] : []), { type: 'separator' });
   if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Copy image', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Save image', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
-  else if (p.selectionText.trim()) items.push({ role: 'copy' }, ...(to.tabs.on ? [{ label: `Search ${ENGINES[to.state.browse.engine][0]} for “${short(p.selectionText)}”`, click: () => to.tabs.search(wc, p.selectionText) }] : []));
+  else if (p.selectionText.trim()) items.push({ role: 'copy' }, ...(to.tabs.on ? [{ label: `Search ${wayOf(to.state.browse.engine, to.state.me.engines).name} for “${short(p.selectionText)}”`, click: () => to.tabs.search(wc, p.selectionText) }] : []));
   else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: `Open this page in ${browser}`, click: () => to.browsers.outside(wc.getURL()) }, ...(later && /^https?:/.test(p.pageURL) ? [{ label: 'Read this page later', click: () => to.reads.keep(wc, wc.getURL(), wc.getTitle()) }] : []), ...(page && !to.state.off.includes('source') ? [{ label: 'View source', click: () => to.windowOf(page.id)?.tell('command', 'source') }] : []));
   if (at) items.push(...fillMenu(to, wc, p.frame, at));
+  items.push(...to.desk.menu(wc, p));
   if (p.isEditable && to.keeper.keeps && /^https?:/.test(p.pageURL)) { const mine = await to.keeper.menuOf(wc); if (wc.isDestroyed()) return; if (mine.length) items.push({ type: 'separator' }, ...mine); }
   if (to.state.dev) items.push({ type: 'separator' }, { label: 'Inspect', click: () => wc.inspectElement(p.x, p.y) });
   Menu.buildFromTemplate(items).popup();
@@ -272,7 +343,7 @@ const FINE = new Set(['notifications' /* asked by the page's own part of Dockyar
 const ASK: Record<string, string> = { geolocation: MAY.geolocation[1], 'clipboard-read': MAY['clipboard-read'][1], midi: MAY.midi[1], openExternal: 'open another app' };
 
 /** Sets a login up, once: permissions, downloads and screen sharing */
-function prepare(to: Dockyard, login: string): Session {
+export function prepare(to: Dockyard, login: string): Session {
   const s = session.fromPartition(partition(login));
   if (prepared.has(login)) return s;
   prepared.add(login);
@@ -329,13 +400,7 @@ function prepare(to: Dockyard, login: string): Session {
 
   s.on('will-download', (e, item, wc) => {
     if (wc && hushed.has(wc.id)) return e.preventDefault();
-    const file = freeName(electron.getPath('downloads'), item.getFilename());
-    item.setSavePath(file);
-    to.downloads.set(item, wc);
-    item.once('done', (__, how) => {
-      to.downloads.delete(item);
-      to.toast(wc, how === 'completed' ? { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file, ...(/\.pdf$/i.test(file) && !to.state.off.includes('pdf') ? { pdf: true } : {}), ...(formatOf(file) && !to.state.off.includes('json') ? { data: true } : {}) } : { text: `${path.basename(file)} was not downloaded` });
-    });
+    to.downloads.started(item, wc, login);
   });
   return s;
 }

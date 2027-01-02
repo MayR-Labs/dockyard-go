@@ -1,208 +1,157 @@
-// Menus at the pointer, and dragging: node test/e2e-move.mjs <the program>
+// Two Dockyards go from one database to the next: DOCKYARD_TEST_DB="postgresql://… mysql://… mongodb://…" node test/e2e-move.mjs <Electron itself> dist
+// It empties all of them
 import assert from 'node:assert/strict';
-import http from 'node:http';
-import { at, begin, click, finish, isUi, Line, saved, start, state, step, text, ui, until, use } from './drive.mjs';
+import { createRequire } from 'node:module';
+import path from 'node:path';
 
-let slow; // a file that never quite arrives
-const site = http.createServer((q, r) => (q.url === '/slow' ? (slow = r).writeHead(200, { 'content-type': 'application/octet-stream', 'content-disposition': 'attachment; filename=slow.bin', 'content-length': 9000 }).write(Buffer.alloc(1000)) : r.writeHead(200, { 'content-type': 'text/html' }).end('<h1>A page</h1>')));
-await new Promise((r) => site.listen(0, '127.0.0.1', r));
-const app = (n) => ({ id: `appapp0${n}`, name: `App ${n}`, label: '', url: `http://127.0.0.1:${site.address().port}/`, color: '#335577', login: `login00${n}`, sleep: 15 });
-begin({ version: 1, profiles: [{ id: 'profile01', name: 'Personal', open: 'spaceone1', workspaces: [{ id: 'spaceone1', name: 'Main', open: null, apps: [1, 2, 3, 4].map(app) }, { id: 'spacetwo2', name: 'Talk', apps: [] }] }] });
-await start();
-use(await Line.to(isUi));
-// On a small screen a long menu has to move up, and isn't where the pointer is
-await ui.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 860, deviceScaleFactor: 1, mobile: false });
-await until(() => ui.run(`document.querySelectorAll('.list [data-sort]').length === 4`), 'the apps');
-await step('a right-click on an app or a workspace opens its menu right there', async () => {
-  const right = (what) => ui.run(`(() => { const el = document.querySelector(${JSON.stringify(what)}); const r = el.getBoundingClientRect(); el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 24, clientY: r.y + 12 })); return [r.x, r.y, r.right, r.bottom]; })()`);
-  const item = (name) => until(() => ui.run(`(() => { const b = [...document.querySelectorAll('.here [role=menuitem]')].find((b) => b.textContent.startsWith(${JSON.stringify(name)})); b?.click(); return Boolean(b); })()`), name);
-  const menu = () => ui.run(`(() => { const r = document.querySelector('.panel.here')?.getBoundingClientRect(); return r && [r.x, r.y]; })()`);
-  const near = async (r) => { const m = await until(menu, 'the menu'); assert.ok(m[0] >= r[0] - 1 && m[0] <= r[2] + 12 && m[1] >= r[1] - 1 && m[1] <= r[3] + 12, `the menu at ${m} and the thing at ${r}`); };
-  await near(await right('.app[data-sort]'));
-  await ui.shot('menu-app');
-  await item('Settings');
-  await until(() => ui.run(`document.querySelector('.panel[aria-label="App settings"]')?.getBoundingClientRect().left < 420`), 'the settings beside it');
-  await ui.key('Escape', 'Escape', 27);
-  const { workspaces, open } = state().profiles[0];
-  const other = workspaces.find((w) => w.id !== open);
-  await near(await right(`[data-workspace="${other.id}"]`));
-  await ui.shot('menu-workspace');
-  await item('Rename');
-  await until(() => ui.run(`document.querySelector('#ws-name')?.value === ${JSON.stringify(other.name)}`), 'the name of the one that isn’t open');
-  await ui.key('Escape', 'Escape', 27);
-  assert.equal(state().profiles[0].open, open);
-});
-/** With a hand, and with either button */
-const press = async (what, button = 'left') => {
-  const [x, y] = await until(() => ui.run(`(() => { const r = document.querySelector(${JSON.stringify(what)})?.getBoundingClientRect(); return r && [r.x + r.width / 2, r.y + r.height / 2]; })()`), what);
-  const how = button === 'right' ? { button, buttons: 2 } : {};
-  await ui.mouse('mouseMoved', x, y);
-  await ui.mouse('mousePressed', x, y, how);
-  await ui.mouse('mouseReleased', x, y, { ...how, buttons: 0 });
+const urls = (process.env.DOCKYARD_TEST_DB ?? '').split(/\s+/).filter(Boolean);
+if (urls.length < 3) {
+  console.log('No three databases to try it with, so this was skipped\nAll good');
+  process.exit(0);
+}
+const desk = await import('./drive.mjs?desk');
+const lap = await import('./drive.mjs?lap');
+const { until, wait, site, usual } = desk;
+const step = async (name, f) => { if (!(await desk.step(name, f))) { await lap.ui?.shot('fail-e2e-move-lap'); await lap.stop().catch(() => {}); await desk.finish(); } };
+const { readAddress } = await import('../src/main/sync/address.ts');
+/** With the drivers that the app itself has */
+const need = createRequire(path.resolve(process.argv[3], 'main.mjs'));
+const shelf = async (url) => { const a = readAddress(url); return need(`./db/${a.kind}.cjs`).open(a, null); };
+const inside = async (url, f) => { const s = await shelf(url); try { return await f(s); } finally { await s.close(); } };
+for (const url of urls) await inside(url, (s) => s.destroy());
+
+const [one, two] = await Promise.all([site('One'), site('Two')]);
+desk.begin(usual(one, two));
+await Promise.all([desk.start({}, ['--inspect=0']), lap.start({}, ['--inspect=0'])]);
+for (const who of [desk, lap]) { await who.yes(); who.use(await who.Line.to(who.isUi)); await who.ui.ready(); }
+const act = (who, name, ...args) => who.ui.run(`dockyard.act(${[name, ...args].map((x) => JSON.stringify(x)).join(', ')})`);
+const good = async (x) => { const r = await x; assert.ok(!r?.error, r?.error); return r; };
+const says = (who, what) => until(async () => (await who.text()).includes(what), `“${what}”`, 30_000);
+const fill = async (who, id, what) => { await until(() => who.ui.run(`Boolean(document.querySelector('${id}'))`), id); await who.ui.run(`(document.querySelector('${id}').focus(), document.querySelector('${id}').select(), true)`); await who.ui.type(what); };
+const state = async (who) => act(who, 'syncState');
+const name = (who) => who.state().profiles[0].workspaces[0].name;
+/** What is done at one comes to the other */
+const along = async (from, to, text) => {
+  await act(from, 'renameWorkspace', from.state().profiles[0].workspaces[0].id, text);
+  await wait(200);
+  await until(async () => (await act(from, 'syncNow'), await act(to, 'syncNow'), name(to) === text), text, 20_000);
 };
-const panels = async (names) => until(async () => JSON.stringify(await ui.run(`[...document.querySelectorAll('.panel')].map((p) => p.getAttribute('aria-label'))`)) === JSON.stringify(names), `only ${names.join() || 'nothing'} to be open`);
-await step('a second click on a workspace closes what the first one opened', async () => {
-  const [one, two] = ['[data-workspace="spaceone1"]', '[data-workspace="spacetwo2"]'];
-  await ui.run(`dockyard.act('openApp', 'appapp01')`);
-  await until(() => ui.run(`document.querySelector('${one}').title === 'Change this workspace' && document.querySelector('[data-id="appapp01"], [data-page]') !== null`), 'the app');
-  for (const [first, second] of [['left', 'left'], ['right', 'right'], ['right', 'left'], ['left', 'right']]) {
-    await press(one, first);
-    await panels([first === 'left' ? 'Workspace' : 'Menu of Main']);
-    await press(one, second);
-    await panels([]);
-  }
-  // On one that isn't open, closing its menu doesn't open it. Another one has its own menu at once
-  await press(two, 'right');
-  await panels(['Menu of Talk']);
-  await press(two);
-  await panels([]);
-  assert.equal(await ui.run(`document.querySelector('${one}').getAttribute('aria-current')`), 'true');
-  await press(one, 'right');
-  await panels(['Menu of Main']);
-  await press(two, 'right');
-  await panels(['Menu of Talk']);
-  await press(two, 'right');
-  await panels([]);
+/** Opens Sync in its window */
+const sync = async (who) => { await who.ui.key('Escape', 'Escape', 27); await until(() => who.ui.run(`Boolean(document.querySelector('header .search'))`), 'the bar without a message', 20_000); await who.click('Go to, find or do anything'); await until(() => who.ui.run(`document.activeElement?.matches('.palette input')`), 'the field'); await who.ui.type('sync with my'); await until(() => who.ui.run(`document.querySelector('.hit.on')?.innerText.startsWith('Sync with my')`), 'the line'); await who.ui.key('Enter', 'Enter', 13); await until(() => who.ui.run(`Boolean(document.querySelector('.sync'))`), 'the panel'); };
+const [word, next] = ['correct horse battery', 'quite another good one'];
+
+await step('two computers have the same in the first one', async () => {
+  await good(act(desk, 'syncLook', urls[0]));
+  await good(act(desk, 'syncMake', word, 'Four words', 'Desk'));
+  await good(act(desk, 'passMake', word));
+  await good(act(desk, 'passAdd', { site: 'https://github.com/login', login: '', user: 'ada', password: 'desk-secret-1', note: '' }));
+  await until(async () => (await act(desk, 'syncNow'), (await state(desk)).waiting === 0 && (await act(desk, 'syncDevices')).length === 1), 'all of it is there');
+  await good(act(lap, 'syncLook', urls[0]));
+  await good(act(lap, 'syncEnter', word));
+  await act(lap, 'syncJoin', 'replace', 'Laptop', false).catch(() => {});
+  lap.use(await until(async () => { const l = await lap.Line.to(lap.isUi); return (await l.run(`document.querySelectorAll('.list [data-sort]').length === 3`)) && l; }, 'its apps in a new window'));
+  await until(async () => (await act(desk, 'syncNow'), (await act(desk, 'syncDevices')).length === 2), 'both on the list');
+  await along(lap, desk, 'Before');
 });
-await step('a workspace gets an icon in a colour, which is found by a word', async () => {
-  const tab = '[data-workspace="spacetwo2"]';
-  const emblem = () => state().profiles[0].workspaces.find((w) => w.id === 'spacetwo2').emblem;
-  const has = (e) => saved((s) => JSON.stringify(s.profiles[0].workspaces.find((w) => w.id === 'spacetwo2').emblem) === JSON.stringify(e), `the icon ${JSON.stringify(e)}`);
-  const cells = () => ui.run(`[...document.querySelectorAll('.cells button')].map((b) => b.getAttribute('aria-label'))`);
-  await press(tab, 'right');
-  await ui.shot('icon-menu');
-  await click('Icon and colour');
-  await panels(['Icon of the workspace']);
-  assert.ok((await cells()).length > 150);
-  await ui.shot('icon-all');
-  await ui.send('Input.insertText', { text: 'law' });
-  await until(async () => (await cells()).join() === 'Scales,Gavel', 'what has to do with the law');
-  await ui.key('Enter', 'Enter', 13);
-  await has({ name: 'scale', color: '#2563eb' });
-  await click('Yellow');
-  await has({ name: 'scale', color: '#f5b301' });
-  await ui.run(`{ const i = document.querySelector('.emblems .field'); i.focus(); i.select(); }`);
-  await ui.send('Input.insertText', { text: 'nothing like it' });
-  await until(async () => (await text()).includes('No icon for that'), 'that there is none');
-  await ui.run(`document.querySelector('.emblems .field').select()`);
-  await ui.send('Input.insertText', { text: 'talk' });
-  await until(async () => (await cells()).includes('Conversation'), 'those for talking');
-  await ui.shot('icon-search');
-  // Down from the field, and along the grid
-  await ui.key('ArrowDown', 'ArrowDown', 40);
-  await ui.key('ArrowRight', 'ArrowRight', 39);
-  const second = (await cells())[1];
-  assert.equal(await ui.run(`document.activeElement.getAttribute('aria-label')`), second);
-  await click(second);
-  await until(async () => emblem()?.name !== 'scale', 'the other icon');
-  assert.equal(emblem().color, '#f5b301', 'the colour stays');
-  await click('Done');
-  await panels([]);
-  assert.ok(await ui.run(`Boolean(document.querySelector('${tab} .emblem path'))`));
-  await ui.shot('icon-tab');
-
-  // From its settings, and away again
-  await press(tab, 'right');
-  await click('Rename');
-  await click('Change the icon');
-  await click('No icon');
-  await has(null);
-  await ui.key('Escape', 'Escape', 27);
-  await panels([]);
-
-  // A new one can have it from the start
-  await click('New workspace');
-  await click('Choose an icon');
-  await ui.shot('icon-new');
-  await click('Rocket');
-  await click('Rocket');
-  await until(() => ui.run(`!document.querySelector('.cells .on')`), 'a second click to take it off');
-  await click('Rocket');
-  await ui.run(`document.querySelector('#new-ws').focus()`);
-  await ui.send('Input.insertText', { text: 'Launch' });
-  await click('Create');
-  await saved((s) => s.profiles[0].workspaces.some((w) => w.name === 'Launch' && w.emblem?.name === 'rocket'), 'the new one with its icon');
-  await ui.shot('icon-two');
-  const made = state().profiles[0].workspaces.find((w) => w.name === 'Launch').id;
-  await ui.run(`dockyard.act('removeWorkspace', '${made}')`);
-  await ui.run(`dockyard.act('openWorkspace', 'spaceone1')`);
-  await saved((s) => s.profiles[0].open === 'spaceone1' && s.profiles[0].workspaces.length === 2, 'the first one again');
+let rows = 0;
+await step('one of them takes everything to another kind of database, and nothing is lost', async () => {
+  await sync(desk);
+  await desk.click('Move to a new database');
+  await fill(desk, '#s-url', urls[0]);
+  await desk.click('Look at it');
+  await says(desk, 'There is a Dockyard in that database already');
+  await fill(desk, '#s-url', urls[1]);
+  await desk.click('Look at it');
+  await says(desk, 'is empty, so it can go there');
+  await fill(desk, '#s-now', 'not this one at all');
+  await desk.click('Move everything');
+  await says(desk, 'That isn’t the password');
+  assert.equal(await inside(urls[1], (s) => s.look()), null, 'nothing was begun');
+  await fill(desk, '#s-now', word);
+  await desk.ui.shot('move-1');
+  const was = await inside(urls[0], async (s) => ({ v: await s.look(), rows: await s.since(0) }));
+  await desk.click('Move everything');
+  await says(desk, 'Laptop hasn’t moved yet');
+  await desk.ui.shot('move-2');
+  const now = await inside(urls[1], async (s) => ({ v: await s.look(), rows: await s.since(0) }));
+  assert.deepEqual([now.v.vault, now.v.epoch], [was.v.vault, was.v.epoch]);
+  for (const r of was.rows) assert.ok(now.rows.some((x) => x.id === r.id && x.rev >= r.rev), 'each record is there');
+  rows = now.rows.length;
+  const left = await inside(urls[0], async (s) => ({ v: await s.look(), rows: await s.since(0) }));
+  assert.equal(left.v.format, 2);
+  assert.ok(left.rows.length > was.rows.length - 1);
+  assert.ok(!Buffer.concat(left.rows.map((r) => r.body)).toString('latin1').includes(readAddress(urls[1]).host), 'where it went can’t be read without the key');
 });
-await step('all apps of a workspace go to sleep from its menu, but for one that is in the middle of something', async () => {
-  const rest = () => ui.run(`[...document.querySelectorAll('.here [role=menuitem]')].find((b) => b.textContent.startsWith('Sleep all apps'))?.disabled ?? null`);
-  const menu = async (id) => { await ui.run(`document.querySelector('[data-workspace="${id}"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 20 }))`); return until(async () => { const off = await rest(); return off === null ? null : { off }; }, 'the menu'); };
-  const sleep = async (id) => { assert.equal((await menu(id)).off, false); await ui.run(`[...document.querySelectorAll('.here [role=menuitem]')].find((b) => b.textContent.startsWith('Sleep all apps')).click()`); };
-  const awake = async (n) => until(async () => (await text()).includes(`${n} awake, ${4 - n} asleep`), `${n} awake`);
-  const wake = async (n) => { for (const id of ['appapp01', 'appapp02', 'appapp03'].slice(0, n)) await ui.run(`dockyard.act('wake', '${id}')`); await awake(n); };
-
-  // The one that is open, with an app in sight
-  await ui.run(`dockyard.act('openApp', 'appapp01')`);
-  await wake(3);
-  await sleep('spaceone1');
-  await awake(0);
-  await ui.shot('workspace-asleep');
-  assert.equal((await menu('spaceone1')).off, true, 'there is nothing left to do');
-  await ui.key('Escape', 'Escape', 27);
-
-  // One that isn't open, and a file on its way
-  await ui.run(`dockyard.act('openApp', 'appapp01')`);
-  await wake(1);
-  const p = await Line.to(at(`http://127.0.0.1:${site.address().port}/`));
-  await until(() => p.run(`document.readyState === 'complete' && Boolean(document.body)`), 'the page');
-  await p.run(`{ const a = document.createElement('a'); a.href = '/slow'; document.body.append(a); a.click(); }`);
-  await until(async () => Boolean(slow), 'the file to begin');
-  await wake(2);
-  await ui.run(`dockyard.act('openWorkspace', 'spacetwo2')`);
-  await until(async () => !(await text()).includes('App 1'), 'the other workspace');
-  await saved((s) => s.profiles[0].open === 'spacetwo2', 'the other workspace, kept');
-  await sleep('spaceone1');
-  await until(async () => (await text()).includes('One app stays awake'), 'why one stays');
-  await ui.shot('workspace-busy');
-  assert.equal(state().profiles[0].open, 'spacetwo2', 'it is not opened by that');
-  await ui.run(`dockyard.act('openWorkspace', 'spaceone1')`);
-  await awake(1);
-  slow.end(Buffer.alloc(8000));
-  await saved((s) => s.profiles[0].open === 'spaceone1', 'the first workspace, kept');
+await step('the other one is told, and follows with one click, also with what it did in the meantime', async () => {
+  await act(lap, 'renameWorkspace', lap.state().profiles[0].workspaces[0].id, 'Meanwhile');
+  await until(async () => (await act(lap, 'syncNow'), (await state(lap)).state === 'moved'), 'word that it moved');
+  assert.match((await act(lap, 'syncLook', urls[0])).is, /^moved$/, 'nobody connects to the old one');
+  await sync(lap);
+  await says(lap, 'Your Dockyard moved to another database');
+  await lap.ui.shot('move-3');
+  await lap.click('Go on there');
+  await says(lap, 'All your computers are up to date');
+  await until(async () => (await act(desk, 'syncNow'), name(desk) === 'Meanwhile'), 'what it did');
+  await along(desk, lap, 'After');
+  await until(async () => (await act(desk, 'syncNow'), (await state(desk)).old?.waits.length === 0), 'that all are there');
+  assert.equal((await act(desk, 'syncDevices')).length, 2);
 });
-const drags = async () => {
-  await until(() => ui.run(`!document.querySelector('.scrim') && document.elementFromPoint(60, 140)?.closest('.apps') !== null`), 'nothing over the list');
-  const p = () => state().profiles[0];
-  const here = () => p().workspaces.find((w) => w.id === p().open);
-  const middle = (what) => ui.run(`(() => { const r = document.querySelector(${JSON.stringify(what)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
-  const ids = here().apps.map((a) => a.id);
-  const last = await middle(`[data-sort="${ids[3]}"]`);
-  await ui.drag(`[data-sort="${ids[0]}"]`, [last[0], last[1] + 10], async () => {
-    await until(() => ui.run(`Boolean(document.querySelector('.lifted'))`), 'what follows the pointer');
-    await until(() => ui.run(`document.querySelector('[data-sort="${ids[1]}"]').style.transform.startsWith('translateY(-')`), 'the others move aside');
-    await ui.shot('dragging');
-  });
-  await saved(() => here().apps.map((a) => a.id).join() === [...ids.slice(1), ids[0]].join(), 'the other order');
-  await until(() => ui.run(`!document.querySelector('.lifted, .left-behind') && ![...document.querySelectorAll('[data-sort]')].some((x) => x.style.transform)`), 'nothing left of it');
-  await until(() => ui.run(`[...document.querySelectorAll('.list [data-sort]')].map((x) => x.dataset.sort).join() === ${JSON.stringify([...ids.slice(1), ids[0]].join())}`), 'the order on screen');
-  const first = await middle(`[data-sort="${ids[1]}"]`);
-  await ui.drag(`[data-sort="${ids[0]}"]`, [first[0], first[1] - 10]);
-  await saved(() => here().apps.map((a) => a.id).join() === ids.join(), 'the order from before');
-  assert.ok(await ui.run(`!document.querySelector('.panel')`), 'a drag is not a click');
-
-  const other = p().workspaces.find((w) => w.id !== p().open);
-  const order = p().workspaces.map((w) => w.id);
-  await ui.drag(`[data-sort="${ids[3]}"]`, await middle(`[data-workspace="${other.id}"]`), async () => { await until(() => ui.run(`Boolean(document.querySelector('[data-workspace="${other.id}"].takes-it'))`), 'the workspace that takes it'); });
-  await saved(() => p().workspaces.find((w) => w.id === other.id).apps.some((a) => a.id === ids[3]), 'the app over there');
-  await ui.run(`dockyard.act('moveApp', ${JSON.stringify(ids[3])}, ${JSON.stringify(here().id)})`);
-  await saved(() => here().apps.length === 4, 'back again');
-
-  const [x, y] = await middle(`[data-workspace="${order[1]}"]`);
-  await ui.drag(`[data-workspace="${order[0]}"]`, [x + 20, y]);
-  await saved(() => p().workspaces.map((w) => w.id).join() === [order[1], order[0]].join(), 'the workspaces the other way round');
-  const [x0] = await middle(`[data-workspace="${order[1]}"]`);
-  await ui.drag(`[data-workspace="${order[0]}"]`, [x0 - 20, y]);
-  await saved(() => p().workspaces.map((w) => w.id).join() === order.join(), 'and back');
-};
-await step('apps and workspaces are dragged to another place, and an app to another workspace', drags);
-await step('the same with only large icons, beside a split', async () => {
-  await ui.run(`dockyard.act('look', { names: false, icon: 60 }).then(() => dockyard.act('openApp', 'appapp03')).then(() => dockyard.act('split', 'appapp04'))`);
-  await until(() => ui.run(`document.querySelectorAll('[data-page]').length === 2 && Boolean(document.querySelector('nav.apps.bare'))`), 'the split');
-  await drags();
+await step('only then the old one is cleared, and the new one goes on', async () => {
+  await says(desk, 'All your computers have moved');
+  await desk.ui.shot('move-4');
+  await desk.click('Clear it…');
+  await until(async () => (await state(desk)).old === null, 'it is done');
+  assert.equal(await inside(urls[0], (s) => s.look()), null);
+  assert.ok((await inside(urls[1], (s) => s.since(0))).length >= rows);
+  await along(lap, desk, 'Still here');
 });
-site.close();
-await finish();
+await step('with a new password the old one doesn’t say where it went, and the address and the password are typed', async () => {
+  await sync(desk);
+  await desk.click('Move to a new database');
+  await fill(desk, '#s-url', urls[2]);
+  await desk.click('Look at it');
+  await fill(desk, '#s-now', word);
+  await desk.click('A new password too');
+  await fill(desk, '#s-one', next);
+  await fill(desk, '#s-two', next);
+  await desk.ui.shot('move-5');
+  await desk.click('Move everything');
+  await says(desk, 'Your recovery key for');
+  const key = await desk.ui.run(`[...document.querySelectorAll('.code_ span')].map((x) => x.textContent).join('-')`);
+  await desk.click('Copy');
+  await desk.click('I’ve kept it safe');
+  await says(desk, 'Laptop hasn’t moved yet');
+  await until(async () => (await act(lap, 'syncNow'), (await state(lap)).state === 'moved'), 'word that it moved');
+  assert.equal((await state(lap)).there, '');
+  await sync(lap);
+  await lap.click('Give the address');
+  await fill(lap, '#s-url', urls[2]);
+  await lap.click('Use this address');
+  await until(async () => (await state(lap)).state === 'password', 'it asks for the password');
+  assert.match((await act(lap, 'syncUnlock', word)).error, /isn’t the password/);
+  await good(act(lap, 'syncUnlock', next));
+  await along(lap, desk, 'With a new one');
+  await until(async () => (await act(desk, 'syncNow'), (await state(desk)).old?.waits.length === 0), 'that all are there');
+  const v = await inside(urls[2], (s) => s.look());
+  assert.equal(v.epoch, 2);
+  assert.match(key, /^(\w{4}-){7}\w{4}$/);
+  await until(async () => { await act(lap, 'syncNow'); await act(lap, 'passLock'); return (await act(lap, 'passUnlock', next)) === true; }, 'the passwords have it too', 20_000);
+  const list = await good(act(lap, 'passList'));
+  assert.equal((await good(act(lap, 'passOne', list[0].id))).password, 'desk-secret-1');
+});
+await step('after a start it still knows the old one, and it can be left as it is', async () => {
+  await desk.stop();
+  await desk.start({}, ['--inspect=0']);
+  desk.use(await desk.Line.to(desk.isUi));
+  await desk.ui.ready();
+  assert.deepEqual((await state(desk)).old?.waits, []);
+  await act(desk, 'syncKeepOld');
+  assert.equal((await state(desk)).old, null);
+  assert.equal((await inside(urls[1], (s) => s.look())).format, 2);
+  await along(desk, lap, 'The end');
+});
+for (const url of urls) await inside(url, (s) => s.destroy());
+one.close();
+two.close();
+await lap.stop();
+await desk.finish();

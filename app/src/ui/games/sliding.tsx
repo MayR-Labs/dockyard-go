@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { make, slide, solved, type Tiles } from '../../shared/games/sliding.ts';
 import { PHOTOS } from '../../shared/photos.ts';
 import { bool, num, oneOf, rec } from '../../shared/read.ts';
+import { slidingScore } from '../../shared/games/scores.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -61,7 +62,7 @@ function Board({ k, keep, done, help, setHelp, back }: { k: Kept; keep: (x: Part
         ))}
       </div>
       {photo && <button class={`calm ${help ? 'on' : ''}`} aria-pressed={help} onClick={() => setHelp(!help)}>Show the numbers</button>}
-      {done && <Says title="Solved" text={`${k.moves} moves in ${clockOf(k.seconds)}`} again={again} />}
+      {done && <Says score={slidingScore(k.size, k.moves, k.seconds, k.best[k.size])} title="Solved" text={`${k.moves} moves in ${clockOf(k.seconds)}`} again={again} />}
     </Frame>
   );
 }

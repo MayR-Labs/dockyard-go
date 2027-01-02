@@ -18,7 +18,8 @@ test('the other computer gets them, locked, and opens them with the same passwor
   both();
   assert.deepEqual(b.has(), ['b.example ada two']);
   const all = JSON.stringify([...s.rows.values()]);
-  for (const x of ['a.example', 'b.example', 'ada', 'three']) assert.ok(!all.includes(x), x);
+  // What is locked looks like any letters, and three or five of them may spell a word by chance. So the word has to stand alone
+  for (const x of ['a.example', 'b.example', 'ada', 'three']) assert.ok(!new RegExp(`(?<![A-Za-z0-9+/_-])${x.replace('.', '\\.')}(?![A-Za-z0-9+/=_-])`).test(all), x);
 });
 test('changed on two computers at once: both stay, and the same change is only one', async () => {
   const { a, b, both, id } = await pair();

@@ -2,32 +2,38 @@
 // What needs more room opens over the page, in the panel that it has elsewhere too
 
 import type { ComponentChildren } from 'preact';
+import { AiPage } from './aiset.tsx';
+import { GoesPage } from './goes.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Blend, BLENDS, COLOR_IDS, COLORS, type Look, type Mode, type Notify, type SavedApp, SLEEPS, USUAL } from '../shared/model.ts';
 import { findSettings, PREFS, type Prefs, type Setting } from '../shared/prefs.ts';
-import { type Browse, DAYS, type Engine, ENGINES } from '../shared/tabs.ts';
+import { type Browse, DAYS } from '../shared/tabs.ts';
+import { type Engine, wayOf, waysOf } from '../shared/engines.ts';
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Art, Drawing } from './art.tsx';
+import { Afloat } from './afloat.tsx';
 import { AppTile } from './identity.tsx';
 import { IconSize, OwnBlend, PLACES } from './panels.tsx';
 import { act, full, Icon, keysFor } from './parts.tsx';
 import { ProfilesScreen, YouScreen } from './people.tsx';
 import { Door, Flip, Group, OneOf, Page, Row, Tie } from './prefs.tsx';
+import { nameOfStore } from './storage.tsx';
+import { Engines } from './engines.tsx';
 import { needsYou, TITLES } from './sync.tsx';
 
 export type { Prefs };
-const ARTS: Record<Prefs, Art> = { you: 'contacts', profiles: 'layout', look: 'theme', apps: 'catalogue', browser: 'tabs', sync: 'convert', help: 'later' };
+const ARTS: Record<Prefs, Art> = { you: 'contacts', ai: 'ai', profiles: 'layout', look: 'theme', apps: 'catalogue', browser: 'tabs', sync: 'files', goes: 'convert', backup: 'mail', help: 'later' };
 /** The pages in groups: who, how it looks and works, and the rest */
-const NAV: readonly (readonly Prefs[])[] = [['you', 'profiles'], ['look', 'apps', 'browser'], ['sync', 'help']];
+const NAV: readonly (readonly Prefs[])[] = [['you', 'ai', 'profiles'], ['look', 'apps', 'browser'], ['sync', 'goes', 'backup', 'help']];
 const KINDS = { postgres: 'PostgreSQL', mysql: 'MySQL', mongo: 'MongoDB' } as const;
 
-interface Ways { v: View; run: (c: Command) => void; close: () => void }
+interface Ways { v: View; run: (c: Command) => void }
 
 /** A small window in those colours, to see what one chooses */
 const Window = ({ dark }: { dark: boolean }) => <span class={`p-window ${dark ? 'dark' : ''}`}><i /><i /><i /></span>;
 
-function LookPage({ v, run, close }: Ways) {
+function LookPage({ v, run }: Ways) {
   const l = v.profile.look;
   const look = (x: Partial<Look>) => void act('look', x);
   const is = (from: string, to: string) => l.blend?.from === from && l.blend.to === to;
@@ -38,7 +44,7 @@ function LookPage({ v, run, close }: Ways) {
   const swatch = (name: string, on: boolean, paint: string, ink: string, pick: () => void) => <button key={name} type="button" aria-label={name} title={name} aria-pressed={on} class={on ? 'on' : ''} style={{ background: paint, color: ink }} onClick={() => { setOwn(false); pick(); }}>{on && <Icon name="check" />}</button>;
   const where = (name: string, on: boolean, change: Partial<Look>, edge: string) => <button key={name} type="button" class={on ? 'on' : ''} aria-pressed={on} onClick={() => look(change)}><span aria-hidden="true" class={`mini ${edge}`}><i /></span>{name}</button>;
   return (
-    <Page of="look" text={`How ${v.profile.name} looks. Each profile has its own.`} close={close}>
+    <Page of="look" text={`How ${v.profile.name} looks. Each profile has its own.`}>
       <Group name="Theme">
         <Row id="mode" tall text="For Dockyard’s own window. Sites follow your computer.">
           <div class="p-modes" role="group" aria-labelledby="set-mode">{([['Light', 'light'], ['Dark', 'dark'], ['System', 'system']] as [string, Mode][]).map(([name, mode]) => <button key={mode} type="button" class={l.mode === mode ? 'on' : ''} aria-pressed={l.mode === mode} onClick={() => look({ mode })}><span aria-hidden="true" class={`p-view ${mode}`}>{mode !== 'dark' && <Window dark={false} />}{mode !== 'light' && <Window dark />}</span>{name}</button>)}</div>
@@ -69,15 +75,20 @@ function LookPage({ v, run, close }: Ways) {
 const SLEEP_NAMES: Record<number, string> = { 5: 'Sleeps after 5 min', 15: 'Sleeps after 15 min', 60: 'Sleeps after 1 hour', 0: 'Never sleeps' };
 const NOTIFY: [string, Notify][] = [['Notifies', 'on'], ['Only a badge', 'badge'], ['Silent', 'off']];
 
-function AppsPage({ v, app, close }: Ways & { app: (id: string) => void }) {
+function AppsPage({ v, app }: Ways & { app: (id: string) => void }) {
   const set = (a: AppView, x: Partial<SavedApp>) => void act('changeApp', a.id, x);
   const places = v.workspaces.filter((w) => w.apps.length);
   return (
-    <Page of="apps" text="How your apps behave. One that you don’t look at sleeps after a while, and gives its memory back." close={close}>
+    <Page of="apps" text="How your apps behave. One that you don’t look at sleeps after a while, and gives its memory back.">
       <Group name="In all your profiles">
         <Flip id="wakes" text={v.wakes ? 'An app that sleeps wakes as soon as you open it.' : 'An app that sleeps says so when you open it, with a button to wake it.'} on={v.wakes} set={(on) => void act('wakes', on)} />
         <Flip id="dnd" text="Nothing pops up. What apps send you is still under the bell." on={v.dnd} set={(on) => void act('dnd', on)} />
         <Flip id="dev" text="A bar above each page with screen sizes, the inspector, and more." on={v.dev} set={(on) => void act('dev', on)} />
+      </Group>
+      <Group name="Closing and starting">
+        <Flip id="behind" text={`Alarms, reminders and downloads go on, and so do your apps that never sleep. Dockyard is then in the ${v.platform === 'darwin' ? 'menu bar' : 'tray'}.`} on={v.behind} set={(on) => void act('goOn', on)} />
+        {v.startup.able && <Flip id="startup" text={v.behind ? 'It starts without a window.' : 'Its window opens as soon as you sign in to this computer.'} on={v.startup.on} set={(on) => void act('startup', on)} />}
+        <Flip id="askQuit" text={v.askQuit ? 'It says what would stop.' : 'It still asks when a download or a call would be cut off.'} on={v.askQuit} set={(on) => void act('askQuit', on)} />
       </Group>
       <section class="p-group" aria-label={`The apps of ${v.profile.name}`} data-set="each">
         <h2>The apps of {v.profile.name}</h2>
@@ -102,18 +113,24 @@ function AppsPage({ v, app, close }: Ways & { app: (id: string) => void }) {
   );
 }
 
-function BrowserPage({ v, run, close }: Ways) {
+function BrowserPage({ v, run }: Ways) {
   const b = v.browse;
   const set = (x: Partial<Browse>) => void act('browse', x);
   const has = (t: View['off'][number]) => !v.off.includes(t);
   return (
-    <Page of="browser" text="Pages, links, and what sites may do." close={close}>
+    <Page of="browser" text="Pages, links, and what sites may do.">
       {has('tabs') && <Group name="Tabs">
         <Row id="links" text="Links within the same site stay where they are."><OneOf id="links" value={b.links} options={[['Here, in a tab', 'here'], [v.links.is ? 'In another browser' : 'In your browser', 'browser']] as const} pick={(links) => set({ links })} /></Row>
         <Row id="days" text={`An app, or a page for later, stays. ${keysFor('reopen')} brings back what closed.`}><OneOf id="days" value={b.days} options={DAYS.map((d) => [d === 1 ? 'After a day' : d === 7 ? 'After a week' : 'Never', d] as const)} pick={(days) => set({ days })} /></Row>
-        <Row id="engine" label="set-engine" text="What you type goes there only when you press Enter."><select id="set-engine" class="field" value={b.engine} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{(Object.keys(ENGINES) as Engine[]).map((x) => <option key={x} value={x}>{ENGINES[x][0]}</option>)}</select></Row>
+        <Row id="engine" label="set-engine" text="What you type goes there only when you press Enter."><select id="set-engine" class="field" value={wayOf(b.engine, v.engines).id} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{waysOf(v.engines).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Row>
+        <Engines v={v} />
       </Group>}
+      <Group name="Downloads">
+        <Row id="folder" text={<span class="dl-path">{v.folder.at}</span>}>{v.folder.own && <button type="button" class="calm" onClick={() => void act('folder', null)}>The usual one</button>}<button type="button" class="calm soft_" aria-label="Choose another folder" onClick={() => void act('folder')}>Change…</button></Row>
+        <Flip id="askWhere" text="What your apps download. Files that Dockyard makes itself go to the folder above." on={v.folder.ask} set={(on) => void act('askWhere', on)} />
+      </Group>
       <Group name="Back and forward">
+        <Flip id="hover" text="Small, in the corner of the page, while the pointer is on the link." on={b.hover} set={(hover) => set({ hover })} />
         <Flip id="swipe" text="With two fingers on a trackpad. The page turns when you let go, unless it has something to scroll there." on={b.swipe} set={(swipe) => set({ swipe })} />
         {b.swipe && <Door id="swipe" name="How the swipe looks" text="Slime, droplet, wave, rubber band or ring, and its colour" go={() => run('swipe')} />}
       </Group>
@@ -132,13 +149,29 @@ function BrowserPage({ v, run, close }: Ways) {
   );
 }
 
-function SyncPage({ v, run, close }: Ways) {
-  const { sync } = v;
+function SyncPage({ v, run }: Ways) {
+  const { sync, cloud: c } = v;
   const synced = sync.state !== 'off';
   return (
-    <Page of="sync" text="The same Dockyard elsewhere, and a copy for a bad day." close={close}>
-      <Group name="Your Dockyard">
+    <Page of="sync" text="Your things on servers that are yours, locked before they leave this computer.">
+      <Group name="Your database">
         <Tie id="sync" art="convert" on={synced && !needsYou(sync)} word={needsYou(sync) ? 'Look at it' : synced ? 'Manage' : 'Connect'} text={synced ? `${sync.kind ? KINDS[sync.kind] : 'Database'}${sync.place ? ` at ${sync.place}` : ''}. ${TITLES[sync.state]}` : 'The same on all your computers, through a database that is yours. MLabs has no part in it, and never sees what goes through it.'} go={() => run('sync')} />
+      </Group>
+      <Group name="Your recovery key">
+        <Flip id="keyAsk" text={`${synced || v.pass.state !== 'none' ? 'About' : 'Once you have one: about'} twice a year, above your apps. Without the password and without the key nobody can open your things.`} on={!v.recovery.never} set={(on) => void act('keyAsks', on)} />
+      </Group>
+      {!v.off.includes('files') && <Group name="Your files">
+        <Tie id="storage" art="files" on={c.state === 'on'} word={c.state === 'on' ? 'Manage' : 'Connect'} text={c.state === 'on' ? `${nameOfStore(c.provider)}: ${c.place}` : synced ? 'In a storage of yours, such as Cloudflare R2 or Amazon S3. Attach them to tasks, notes and invoices, and send a link.' : 'In a storage of yours, once your database is connected.'} go={() => run('storage')} />
+        <Door id="site" art="docs" text={c.site || (c.state === 'on' ? 'So that a document can be a page that everybody can read' : 'A document as a page that everybody can read, once your storage is connected')} is={c.site ? 'On' : 'Off'} go={() => run('storage')} />
+      </Group>}
+    </Page>
+  );
+}
+
+function BackupPage({ v, run }: Ways) {
+  return (
+    <Page of="backup" text="A copy for a bad day, and workspaces for somebody else.">
+      <Group name="Your Dockyard">
         <Door id="backup" art="catalogue" text="One file with everything in it. Make one now, or bring one back" is={v.weekly.on ? 'Every week' : 'By hand'} go={() => run('backup')} />
       </Group>
       <Group name="Workspaces">
@@ -149,11 +182,13 @@ function SyncPage({ v, run, close }: Ways) {
   );
 }
 
-const HelpPage = ({ v, run, close, about }: Ways & { about: () => void }) => (
-  <Page of="help" text={`This is Dockyard ${v.version}.`} close={close}>
+const HelpPage = ({ v, run, about }: Ways & { about: () => void }) => (
+  <Page of="help" text={`This is Dockyard ${v.version}.`}>
     <Group name="Help">
+      <Door id="guide" art="convert" text={`Alarms, sums, reminders, searches and every command of ${keysFor('palette')}, with examples to try`} go={() => run('guide')} />
       <Door id="keys" art="typing" text="All of them, with a search" go={() => run('shortcuts')} />
       <Door id="about" art="home" text="What it can do, answers to questions, and who makes it" go={about} />
+      <Door id="tell" art="mail" text="Report a problem, suggest an app or a set, or leave a review. A page opens in your browser" go={() => void act('tellUs', 'problem')} />
     </Group>
     <Group name="Updates">
       <Door id="news" art="timer" text={v.news.version ? `Dockyard ${v.news.version} is ${v.news.step === 'ready' ? 'ready' : 'out'}` : 'Ask now whether there is a newer one'} is={v.news.version ? 'New' : undefined} go={() => { void act('askNews'); about(); }} />
@@ -162,7 +197,7 @@ const HelpPage = ({ v, run, close, about }: Ways & { about: () => void }) => (
   </Page>
 );
 
-export function SettingsScreen({ v, at, go, run, app, close, about }: Ways & { at: Prefs; go: (to: Prefs) => void; app: (id: string) => void; about: () => void }) {
+function SettingsScreen({ v, at, go, run, app, about }: Ways & { at: Prefs; go: (to: Prefs) => void; app: (id: string) => void; about: () => void }) {
   const [q, setQ] = useState('');
   const [aim, setAim] = useState<Setting | null>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -179,13 +214,14 @@ export function SettingsScreen({ v, at, go, run, app, close, about }: Ways & { a
     setTimeout(() => el.classList.remove('p-found'), 1800);
   }, [aim]);
   const open = (x: { id: Setting; page: Prefs }) => { setQ(''); go(x.page); setAim(x.id); };
-  const ways = { v, run, close };
+  const ways = { v, run };
   const pages: Record<Prefs, () => ComponentChildren> = {
-    you: () => <YouScreen {...ways} />, profiles: () => <ProfilesScreen {...ways} />, look: () => <LookPage {...ways} />, apps: () => <AppsPage {...ways} app={app} />,
-    browser: () => <BrowserPage {...ways} />, sync: () => <SyncPage {...ways} />, help: () => <HelpPage {...ways} about={about} />,
+    you: () => <YouScreen {...ways} />, ai: () => <AiPage v={v} />, profiles: () => <ProfilesScreen {...ways} />, look: () => <LookPage {...ways} />, apps: () => <AppsPage {...ways} app={app} />,
+    browser: () => <BrowserPage {...ways} />, sync: () => <SyncPage {...ways} />, goes: () => <GoesPage {...ways} />, backup: () => <BackupPage {...ways} />, help: () => <HelpPage {...ways} about={about} />,
   };
   return (
     <div class="prefs_" ref={box}>
+      <div class="top p-grip" />
       <div class="p-both">
         <nav aria-label="Settings">
           <div class="p-side">
@@ -204,4 +240,11 @@ export function SettingsScreen({ v, at, go, run, app, close, about }: Ways & { a
       </div>
     </div>
   );
+}
+
+/** They float over the apps, so that what they change can be seen. What a row opens comes up over the window, and they are still there when it closes */
+export function Settings({ v, page, close }: { v: View; page: Prefs; close: () => void }) {
+  const [at, go] = useState(page);
+  const run = (c: Command) => void act('floatRun', c, c === 'pass' || c === 'about');
+  return <Afloat name="Settings" width={980} height={720} grows close={close}><SettingsScreen v={v} at={at} go={go} run={run} app={(id) => run(`settings:${id}`)} about={() => run('about')} /></Afloat>;
 }

@@ -43,29 +43,29 @@ function Card({ v, p, run }: { v: View; p: ProfileLine; run: (c: Command) => voi
   );
 }
 
-export function ProfilesScreen({ v, run, close }: { v: View; run: (c: Command) => void; close: () => void }) {
+export function ProfilesScreen({ v, run }: { v: View; run: (c: Command) => void }) {
   return (
-    <Page of="profiles" text="Each has its own window, workspaces, logins and colour." close={close}>
+    <Page of="profiles" text="Each has its own window, workspaces, logins and colour.">
       <div class="profs_" data-set="profiles">{v.profiles.map((p) => <Card key={p.id} v={v} p={p} run={run} />)}</div>
       <button type="button" class="p-new" data-first onClick={() => void act('newProfile')}><Icon name="plus" />New profile</button>
     </Page>
   );
 }
 
-export function YouScreen({ v, run, close }: { v: View; run: (c: Command) => void; close: () => void }) {
+export function YouScreen({ v, run }: { v: View; run: (c: Command) => void }) {
   const me = useMe();
   const { pass } = v;
-  const [mail, keeps] = [!v.off.includes('bills'), !v.off.includes('pass')];
+  const keeps = !v.off.includes('pass');
   return (
-    <Page of="you" title={me?.name ? `Hello, ${me.name}` : 'You'} text="What belongs to you, and not to one profile. It is the same in all of them." close={close}>
+    <Page of="you" title={me?.name ? `Hello, ${me.name}` : 'You'} text="What belongs to you, and not to one profile. It is the same in all of them.">
       <Group name="About you">
         <Row id="name" label="my-name" text="In the greeting on Home, and on what you share."><NameField id="my-name" value={me?.name ?? ''} placeholder="Your first name" save={(name) => void changeMe({ name, asked: true })} /></Row>
         <Flip id="h24" text="15:30 in place of 3:30 PM, on Home." on={me?.h24 ?? false} set={(h24) => void changeMe({ h24 })} />
       </Group>
-      {(mail || keeps) && <Group name="Connections and passwords">
-        {mail && <Tie id="mail" art="mail" on={v.mail.senders.length > 0} word={v.mail.senders.length ? 'Manage' : 'Connect'} text={v.mail.senders.length ? v.mail.senders.map((x) => x.from).join(', ') : 'Send invoices, PDFs and pictures from your own address.'} go={() => run('mail')} />}
+      <Group name="Connections and passwords">
+        <Tie id="mail" art="mail" on={v.mail.senders.length > 0} word={v.mail.senders.length ? 'Manage' : 'Connect'} text={v.mail.senders.length ? v.mail.senders.map((x) => x.from).join(', ') : 'Send invoices, PDFs, pictures and your recovery keys from your own address.'} go={() => run('mail')} />
         {keeps && <Tie id="pass" art="pass" on={pass.state !== 'none'} word={pass.state === 'none' ? 'Set up' : 'Open'} text={pass.state === 'none' ? 'Kept and filled in, locked with a key that only you have.' : pass.state === 'open' ? many(pass.count, 'password') : 'Locked'} go={() => run('pass')} />}
-      </Group>}
+      </Group>
     </Page>
   );
 }

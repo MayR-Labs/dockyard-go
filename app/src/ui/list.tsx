@@ -156,12 +156,13 @@ export function AppList({ v, w, catalogue, covered, home, tab, tabs, goHome, nar
   const as = (a: AppView) => { const x = people.find((y) => !y.main && y.id === a.login); return x ? `, as ${x.name}` : ''; };
   /** A tab is smaller than an app, and has its own way to close */
   const small = Math.max(16, Math.round(tile * 0.7));
-  const page = (t: TabView) => {
+  const page = (t: TabView, i: number) => {
+    const key = i < 9 ? keysFor('tabN').replace('1…9', String(i + 1)) : '';
     const tip = `${t.name}${t.secret ? ', private' : ''}${as(t)}`;
     return (
       <span key={t.id} class={`app page ${t.id === tab ? 'on' : ''}`} onAuxClick={(e) => { if (e.button === 1) void act('closeTab', t.id); }} onContextMenu={(e) => tabs.menu(t.id, besideOf(e, look.list))}>
-        <button class="open_" aria-label={`Tab ${tip}`} aria-current={t.id === tab} title={tip} onClick={() => tabs.open(t.id)}><AppTile app={t} size={small} />{names && <span class="name cut">{t.name}</span>}{t.secret && <i class="mask" title="Private"><Icon name="lock" /></i>}</button>
-        {names && <button class="shut_" aria-label={`Close the tab ${t.name}`} title={`Close ${keysFor('closeTab')}`} onClick={() => void act('closeTab', t.id)}><Icon name="close" /></button>}
+        <button class="open_" aria-label={`Tab ${tip}`} aria-current={t.id === tab} title={key ? `${tip} ${key}` : tip} onClick={() => tabs.open(t.id)}><AppTile app={t} size={small} />{names && <span class="name cut">{t.name}</span>}{t.secret && <i class="mask" title="Private"><Icon name="lock" /></i>}</button>
+        {held === 'tabs' && i < 9 && <Nth n={i + 1} />}{names && <button class="shut_" aria-label={`Close the tab ${t.name}`} title={`Close ${keysFor('closeTab')}`} onClick={() => void act('closeTab', t.id)}><Icon name="close" /></button>}
       </span>
     );
   };

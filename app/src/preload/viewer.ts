@@ -41,7 +41,7 @@ async function view(): Promise<void> {
     told, name, where: location.href,
     copy: (text) => ipcRenderer.send('page:copy', text),
     keep: (kind, text) => ipcRenderer.send('page:keep', name.replace(/\.\w+$/, ''), kind, text),
-    ...(told.docs && format === 'md' ? { edit: () => ipcRenderer.send('page:write', name.replace(/\.\w+$/, ''), raw) } : {}),
+    ...(told.docs || format !== 'md' ? { edit: () => ipcRenderer.send('page:write', name, format, raw) } : {}),
     onFind: (run) => ipcRenderer.on('page:find', run),
     put: (host) => {
       const page = h('html', { lang: 'en' }, h('head', {}, h('title', {}, `${decoded(location.pathname.split('/').at(-1) || '')} ${location.hostname}`.trim())), h('body', { style: 'margin:0' }, host));

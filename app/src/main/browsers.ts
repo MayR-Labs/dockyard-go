@@ -6,10 +6,11 @@ import { app as electron, shell } from 'electron';
 import { browserInEntry, browsersInRegistry, type Other } from '../shared/links.ts';
 import { list, rec, str } from '../shared/read.ts';
 import type { Dockyard } from './dockyard.ts';
+import { COMMAND, NAME } from './which.ts';
 
 /** The tests never touch the settings of the computer. They say what is there */
 const TEST = process.env.DOCKYARD_HOME ? process.env.DOCKYARD_TEST_BROWSERS : undefined;
-const ENTRY = 'dockyard.desktop';
+const ENTRY = `${COMMAND}.desktop`;
 const MAC = ['Safari', 'Google Chrome', 'Firefox', 'Microsoft Edge', 'Brave Browser', 'Arc', 'Vivaldi', 'Opera', 'DuckDuckGo', 'Orion', 'Zen', 'Chromium', 'Dia', 'Comet', 'Firefox Developer Edition', 'Google Chrome Canary', 'LibreWolf', 'Waterfox', 'Tor Browser'];
 
 const run = (program: string, args: string[]) => new Promise<string>((done, no) => { execFile(program, args, { timeout: 15_000, windowsHide: true, maxBuffer: 4_000_000 }, (e, out) => (e ? no(e) : done(out))); });
@@ -44,7 +45,7 @@ export class Browsers {
     if (!this.able) return;
     if (TEST) { this.is = true; return this.#to.changed(); }
     if (process.platform === 'darwin') electron.setAsDefaultProtocolClient('http');
-    else if (process.platform === 'win32') await shell.openExternal(`ms-settings:defaultapps?registeredAppUser=${encodeURIComponent('Dockyard')}`);
+    else if (process.platform === 'win32') await shell.openExternal(`ms-settings:defaultapps?registeredAppUser=${encodeURIComponent(NAME)}`);
     else await run('xdg-settings', ['set', 'default-web-browser', ENTRY]);
     // Nobody tells when they have answered
     for (let i = 0; i < 40 && !this.is && !this.#to.quitting; i++) { await new Promise((r) => setTimeout(r, 2500)); this.#at = 0; await this.look(); }

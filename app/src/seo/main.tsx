@@ -5,6 +5,7 @@ import { type Finding, judge, judgeSite, type Level, PARTS, type Part, RANK, typ
 import { typesOf } from '../shared/seo/facts.ts';
 import { type Keyword, keywords, type Place, PLACES, siteKeywords } from '../shared/seo/keywords.ts';
 import { type Api, audit, crawl } from './audit.ts';
+import { Idea } from './ideas.tsx';
 import { useEscape } from '../pdf/room.tsx';
 import { asMarkdown, findingsCsv, keywordsCsv, pagesCsv } from './text.ts';
 
@@ -30,6 +31,8 @@ function Ring({ n, big }: { n: number; big?: boolean }) {
   const c = 2 * Math.PI * r;
   return <svg class={`s-ring s-${tint(n)} ${big ? 'big' : ''}`} viewBox="0 0 100 100" role="img" aria-label={`${n} of 100`}><circle cx="50" cy="50" r={r} /><circle cx="50" cy="50" r={r} stroke-dasharray={`${(c * Math.max(1, n)) / 100} ${c}`} transform="rotate(-90 50 50)" /><text x="50" y="52" text-anchor="middle" dominant-baseline="middle">{n}</text></svg>;
 }
+/** What the ideas need to know of the page. Those of a whole site have none */
+let about: Report | null = null;
 function One({ f, open: first = false, paper }: { f: Finding; open?: boolean; paper: boolean }) {
   const [open, setOpen] = useState(first);
   const [all, setAll] = useState(false);
@@ -43,6 +46,7 @@ function One({ f, open: first = false, paper }: { f: Finding; open?: boolean; pa
         {f.why && <p>{f.why}</p>}{f.fix && <p class="s-fix"><b>{f.level === 'good' ? 'Tip: ' : 'What to do: '}</b>{f.fix}</p>}
         {f.items.length > 0 && <ul>{shown.map((i, n) => <li key={n}><span>{i.url ? <Link url={i.url}>{i.text}</Link> : i.text}</span>{i.more && <em>{i.more}</em>}</li>)}</ul>}
         {f.items.length > shown.length && (paper ? <p>and {f.items.length - shown.length} more</p> : <button class="calm" onClick={() => setAll(true)}>Show all {f.items.length}</button>)}
+        {!paper && about && f.part !== 'found' && <Idea id={f.id} r={about} api={w.seo} pictures={f.id === 'alt' ? f.items.flatMap((i) => i.url ?? []) : []} />}
       </div>}
     </li>
   );
@@ -130,6 +134,7 @@ function App() {
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key === 'Escape' && document.querySelector('.s-menu')) { e.preventDefault(); setMenu(false); } if ((e.metaKey || e.ctrlKey) && e.key === 'l') { e.preventDefault(); field.current?.select(); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, []);
 
   if (!ready) return null;
+  about = view === 'site' ? null : r;
   const at = r ? new URL(r.raw.url || r.page.url) : null;
   const name = fileBase(`SEO ${at?.host ?? ''}`);
   const does = async (f: () => Promise<string | null>) => { setMenu(false); say({ text: 'One moment…' }); try { const file = await f(); say(file ? { text: `Saved in your Downloads as ${file}.`, file: true } : null); } catch (e) { console.error(e); say({ text: 'That didn’t work.' }); } };
