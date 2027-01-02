@@ -24,7 +24,7 @@ await step('with nothing typed it shows what one can type', async () => {
   await until(async () => (await text()).includes('Try typing'), 'the examples');
   await ui.shot('quick-empty');
   const n = await ui.run(`document.querySelectorAll('.palette .say_').length`);
-  assert.equal(n, 10);
+  assert.equal(n, 11);
   await ui.run(`[...document.querySelectorAll('.palette .say_')].find((x) => /240/.test(x.innerText)).click()`);
   await comes(/^15% of 240 = 36|^36/);
   assert.equal(await ui.run(`document.activeElement?.value`), '15% of 240');
@@ -36,7 +36,7 @@ await step('by keyboard, an example is reached and taken as any other line', asy
   await ui.key('ArrowUp', 'ArrowUp', 38); // the last one
   await until(() => ui.run(`document.querySelector('.palette .hit.on')?.classList.contains('say_')`), 'the last example');
   await enter();
-  await until(() => ui.run(`document.querySelector('.palette input').value.startsWith('note')`), 'it is written in the field');
+  await until(() => ui.run(`document.querySelector('.palette input').value === '@google red shoes'`), 'it is written in the field');
 });
 await step('units, money and the time elsewhere', async () => {
   await type('70 kg in lb');

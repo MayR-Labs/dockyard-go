@@ -24,10 +24,10 @@ test('each example of the help does what the help says', () => {
 });
 test('it leaves out what was put away, and has the engines of one’s own', () => {
   const says = (...a: Parameters<typeof guideFor>) => guideFor(...a).flatMap((p) => p.all.map((x) => x.say));
-  assert.ok(says([], [own]).includes('yt: '));
+  assert.ok(says([], [own]).includes('@yt '));
   assert.ok(!says(['calc', 'convert'], []).includes('15% of 240'));
   assert.ok(!guideFor(['calc', 'convert'], []).some((p) => p.name === 'Work something out'), 'nor a heading with nothing under it');
-  assert.ok(!says(['tabs'], [own]).some((x) => x.includes(': ')));
+  assert.ok(!says(['tabs'], [own]).some((x) => x.startsWith('@')));
 });
 test('help is a word of its own, in any case', () => {
   assert.deepEqual(['help', 'HELP', ' Help ', '?', 'help alarms', 'Help with money'].map(helpFrom), ['', '', '', '', 'alarms', 'money']);

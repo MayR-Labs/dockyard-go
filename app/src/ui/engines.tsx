@@ -31,12 +31,12 @@ export function Engines({ v }: { v: View }) {
   );
   const ideas = IDEAS.filter(([, word]) => !all.some((x) => x.word === word));
   return (
-    <Row id="engines" tall text={<>Type a word and a colon in {keysFor('address')} or {keysFor('palette')}, such as <code>bing: red shoes</code>. {KNOWN.map((x) => ENGINES[x][0]).join(', ').replace(/, ([^,]+)$/, ' and $1')} are there already.</>}>
+    <Row id="engines" tall text={<>Type @ and a word in {keysFor('address')} or {keysFor('palette')}, such as <code>@bing red shoes</code>. {KNOWN.map((x) => ENGINES[x][0]).join(', ').replace(/, ([^,]+)$/, ' and $1')} are there already.</>}>
       <div class="engines_">
-        {all.length > 0 && <ul>{all.map((x) => <li key={x.id}><code>{x.word}:</code><span class="grow cut"><b>{x.name}</b><small class="cut">{x.url}</small></span><button type="button" class="calm" aria-label={`Change ${x.name}`} onClick={() => open(x)}>Change</button><button type="button" class="calm" aria-label={`Remove ${x.name}`} title="Remove" onClick={() => { save(all.filter((y) => y.id !== x.id)); if (d?.id === x.id) edit(null); }}><Icon name="close" /></button></li>)}</ul>}
+        {all.length > 0 && <ul>{all.map((x) => <li key={x.id}><code>@{x.word}</code><span class="grow cut"><b>{x.name}</b><small class="cut">{x.url}</small></span><button type="button" class="calm" aria-label={`Change ${x.name}`} onClick={() => open(x)}>Change</button><button type="button" class="calm" aria-label={`Remove ${x.name}`} title="Remove" onClick={() => { save(all.filter((y) => y.id !== x.id)); if (d?.id === x.id) edit(null); }}><Icon name="close" /></button></li>)}</ul>}
         {d ? (
           <form onSubmit={(e) => { e.preventDefault(); keep(); }}>
-            <div class="two_">{field('e-name', 'Name', 'name', 'YouTube', 40, !d.name)}{field('e-word', 'Word', 'word', 'yt', 20, Boolean(d.name))}</div>
+            <div class="two_">{field('e-name', 'Name', 'name', 'YouTube', 40, !d.name)}{field('e-word', 'Word after @', 'word', 'yt', 20, Boolean(d.name))}</div>
             {field('e-url', 'Address, with %s where the words go', 'url', 'https://www.youtube.com/results?search_query=%s', 500)}
             <p class="hint">Search for something on that site, copy the address of the results, and put %s in place of what you searched for.</p>
             {bad && <p class="hint" role="alert" style={{ color: 'var(--danger)' }}>{bad}</p>}

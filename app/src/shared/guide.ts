@@ -14,8 +14,8 @@ const PARTS: readonly Part[] = [
   { name: 'Go somewhere', text: 'A few letters are enough, and they can be from the middle of a name.', all: [
     say('mail', 'Apps, workspaces, tabs and profiles with that in their name. What isn’t here yet can be added from the catalogue', 'words'),
     say('example.org', 'Opens that address in a tab, or keeps it for later', 'page', 'tabs'),
-    say('google: best jollof recipe', 'Searches Google, whichever engine you use otherwise', 'engine', 'tabs'),
-    say('bing: red shoes', 'The same with Bing. Also duckduckgo:, brave:, ecosia: and startpage:', 'engine', 'tabs'),
+    say('@google best jollof recipe', 'Searches Google, whichever engine you use otherwise', 'engine', 'tabs'),
+    say('@bing red shoes', 'The same with Bing. Type @ alone to see them all', 'engine', 'tabs'),
   ] },
   { name: 'Alarms, timers and the time', text: 'You see what it understood before you press Enter.', all: [
     say('alarm 7:30 on weekdays', 'Rings on those days. Without a day it rings once', 'alarm', 'clock'),
@@ -49,7 +49,7 @@ const PARTS: readonly Part[] = [
 ];
 /** Without what was put away, and with the engines that they added */
 export const guideFor = (off: readonly Tool[], engines: readonly OwnEngine[]): Part[] => PARTS.map((p, i) => ({
-  ...p, all: [...p.all, ...(i === 0 ? engines.map((x) => say(`${x.word}: `, `Searches ${x.name}`, 'engine', 'tabs')) : [])].filter((x) => !x.tool || !off.includes(x.tool)),
+  ...p, all: [...p.all, ...(i === 0 ? engines.map((x) => say(`@${x.word} `, `Searches ${x.name}`, 'engine', 'tabs')) : [])].filter((x) => !x.tool || !off.includes(x.tool)),
 })).filter((p) => p.all.length);
 
 /** “help”, “HELP alarms” or “?”. What comes after it is what they want to know about. Null if it is something else */

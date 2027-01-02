@@ -15,7 +15,7 @@
 | `70 kg in lb`, `100 usd in eur` | Changes units and money. The rates are those of the [converter](tools.md) |
 | `time in Tokyo` | The time there, and how far it is from yours |
 | `ask why is the sky blue` | Asks [your AI](ai.md), and the answer comes right there. Ask the next question under it |
-| `google: red shoes`, `bing: red shoes` | Searches there, whichever [search engine](tabs.md#search-engines) you use otherwise |
+| `@google red shoes`, `@bing red shoes` | Searches there, whichever [search engine](tabs.md#search-engines) you use otherwise |
 | `help`, `help alarms` | Shows [all that it can do](#help) |
 | Anything else | Becomes a task, or is searched for on the web |
 

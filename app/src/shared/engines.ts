@@ -1,4 +1,4 @@
-// Where a search goes: the engines that Dockyard knows, those that somebody added, and the word that picks one: "bing: red shoes"
+// Where a search goes: the engines that Dockyard knows, those that somebody added, and the word that picks one: "@bing red shoes"
 
 import { cleanName, isId, list, newId, rec, str } from './read.ts';
 
@@ -21,10 +21,8 @@ export interface OwnEngine { id: string; name: string; word: string; url: string
 export const MOST_ENGINES = 30;
 export const isOwn = (x: unknown): x is `own-${string}` => typeof x === 'string' && x.startsWith('own-') && isId(x.slice(4));
 
-// What is the beginning of an address already, or of a command of ⌘K
-const TAKEN = new Set(['http', 'https', 'file', 'ftp', 'mailto', 'tel', 'sms', 'data', 'blob', 'about', 'javascript', 'view-source', 'chrome', 'localhost', 'www', 'ask', 'ai', 'note', 'alarm', 'event', 'task', 'remind']);
-const tidyWord = (x: string): string => x.normalize('NFKC').toLowerCase().replace(/[:\s]+/g, '').slice(0, 20);
-const isWord = (x: string): boolean => /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(x) && !/^\d+$/.test(x) && !TAKEN.has(x);
+const tidyWord = (x: string): string => x.normalize('NFKC').toLowerCase().replace(/[@:\s]+/g, '').slice(0, 20);
+const isWord = (x: string): boolean => /^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(x) && !/^\d+$/.test(x);
 /** As somebody may have copied it: without "https://", or with the sign that another browser uses */
 export function addressOf(text: string): string | null {
   const t = text.trim().replace(/\{searchTerms\}/gi, '%s').replace(/%S/g, '%s');
@@ -39,9 +37,9 @@ export function addressOf(text: string): string | null {
 export function lacksEngine(x: Pick<OwnEngine, 'name' | 'word' | 'url'>, all: readonly OwnEngine[]): string {
   const word = tidyWord(x.word);
   if (!x.name.trim()) return 'Give it a name.';
-  if (!isWord(word)) return TAKEN.has(word) ? `“${word}” means something else already. Choose another word.` : 'The word can have letters and numbers, without spaces.';
+  if (!isWord(word)) return 'The word can have letters and numbers, without spaces.';
   const other = waysOf(all).find((w) => w.words.includes(word));
-  if (other) return `“${word}:” is ${other.name} already. Choose another word.`;
+  if (other) return `“@${word}” is ${other.name} already. Choose another word.`;
   if (!x.url.includes('%s') && !/\{searchTerms\}/i.test(x.url)) return 'The address needs %s in it, where the words go.';
   return addressOf(x.url) ? '' : 'That isn’t an address that Dockyard can search with.';
 }
@@ -66,12 +64,16 @@ export const waysOf = (own: readonly OwnEngine[]): Way[] => [
 /** Google, if the one that was chosen isn't there any more */
 export const wayOf = (id: Engine, own: readonly OwnEngine[]): Way => { const all = waysOf(own); return all.find((w) => w.id === id) ?? all.find((w) => w.id === 'google')!; };
 
-/** "bing: red shoes". The text may still be empty. Null if it doesn't begin with the word of an engine */
+/** "@bing red shoes". The text may still be empty. Null until there is a space after the word, and if no engine has it */
 export function askedOf(text: string, own: readonly OwnEngine[]): { way: Way; text: string } | null {
-  const m = /^\s*([^\s:]{1,20})\s*:(?!\/\/)\s*([\s\S]*)$/.exec(text);
+  const m = /^\s*@([^\s@]{1,20})\s+([\s\S]*)$/.exec(text);
   const word = m && tidyWord(m[1]!);
   const way = word && waysOf(own).find((w) => w.words.includes(word));
   return way ? { way, text: m![2]!.trim() } : null;
 }
-/** Those whose word begins like that, while somebody types it */
-export const waysFor = (text: string, own: readonly OwnEngine[]): Way[] => { const t = text.trim().toLowerCase(); return t && !/[\s:.]/.test(t) ? waysOf(own).filter((w) => w.words.some((x) => x.length > 1 && x.startsWith(t))) : []; };
+/** Those whose word or name begins like that, while somebody types it: all of them after "@" alone. Null if they aren't picking one */
+export function waysFor(text: string, own: readonly OwnEngine[]): Way[] | null {
+  const m = /^\s*@([^\s@]*)$/.exec(text);
+  const t = m && m[1]!.toLowerCase();
+  return t === null ? null : waysOf(own).filter((w) => [...w.words, w.name.toLowerCase()].some((x) => x.startsWith(t)));
+}

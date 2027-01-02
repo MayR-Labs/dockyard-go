@@ -39,27 +39,27 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
   const url = addressFrom(q);
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
   const usual = wayOf(v.browse.engine, v.engines);
-  const asked = askedOf(q, v.engines);
+  const asked = askedOf(text, v.engines);
+  const ways = same ? null : waysFor(text, v.engines);
+  const write = (word: string) => { setText(`@${word} `); setAt(0); field.current?.focus(); };
+  const more = () => { close(); void act('float', 'prefs', { page: 'browser' }); };
   const engine = usual.name;
   const low = q.toLowerCase();
   const has = (a: AppView) => `${a.name} ${a.label} ${a.address}`.toLowerCase().includes(low);
   const search: Line = { key: 'search', name: q, more: `Search ${engine}`, run: go(usual.to(q)) };
-  // While the word of an engine is typed, the rest of it is one click away
-  const words: Line[] = asked ? [] : waysFor(q, v.engines).filter((x) => x.id !== usual.id || q.length > 2).slice(0, 2).map((x): Line => ({ key: `way ${x.id}`, name: `${x.words[0]}:`, more: `Search ${x.name}`, way: true, run: () => { setText(`${x.words[0]}: `); setAt(0); field.current?.focus(); } }));
-  const lines: Line[] = !q ? [] : asked ? [{ key: 'search', name: asked.text || `What should ${asked.way.name} look for?`, more: `Search ${asked.way.name}`, run: asked.text ? go(asked.way.to(asked.text)) : () => {} }] : [
+  const lines: Line[] = !q ? [] : ways?.length ? [...ways.map((x): Line => ({ key: `way ${x.id}`, name: `@${x.words[0]}`, more: x.name, way: true, run: () => write(x.words[0]!) })), { key: 'way', name: 'Add a search engine', more: 'Settings', way: true, run: more }] : asked ? [{ key: 'search', name: asked.text || `What should ${asked.way.name} look for?`, more: `Search ${asked.way.name}`, run: asked.text ? go(asked.way.to(asked.text)) : () => {} }] : [
     ...(url ? [{ key: 'go', name: hostOf(url) + (URL.parse(url)!.pathname + URL.parse(url)!.search).replace(/^\/$/, ''), more: 'Go there', run: go(url) }] : [search]),
     ...(same ? [] : [
       ...w.tabs.filter((t) => t.id !== tab?.id && has(t)).slice(0, 3).map((t): Line => ({ key: t.id, name: t.name, more: 'Open in a tab', tile: t, run: () => { close(); open(t.id); } })),
       ...v.workspaces.flatMap((x) => x.apps).filter(has).slice(0, 3).map((a): Line => ({ key: a.id, name: full(a), more: 'App', tile: a, run: () => { close(); app(a.id); } })),
       ...past.all.filter((x) => x.url !== url && !w.tabs.some((t) => t.address === x.url)).map((x): Line => ({ key: x.url, name: x.title || hostOf(x.url), more: hostOf(x.url), run: go(x.url), forget: () => { void act('forgetVisit', x.url); setPast({ q: past.q, all: past.all.filter((y) => y !== x) }); } })),
       ...(url ? [search] : []),
-      ...words,
     ]),
   ].slice(0, 9);
   const pick = Math.min(at, Math.max(0, lines.length - 1));
   const key = (e: KeyboardEvent) => {
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-    if (by && lines.length) { e.preventDefault(); setAt((pick + by + lines.length) % lines.length); }
+    if (by && lines.length) { e.preventDefault(); const next = (pick + by + lines.length) % lines.length; setAt(next); document.getElementById(`place-${next}`)?.scrollIntoView({ block: 'nearest' }); }
     if (e.key === 'Enter' && !e.isComposing) lines[pick]?.run(e.metaKey || e.ctrlKey);
   };
   return (
@@ -69,13 +69,13 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
         {lines.map((h, i) => (
           <div key={h.key} class="place_">
             <button id={`place-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={(e) => i !== at && (e.movementX || e.movementY) && setAt(i)} onClick={(e) => h.run(e.metaKey || e.ctrlKey)}>
-              {h.tile ? <Tile app={h.tile} size={26} /> : <span class="spot"><Icon name={h.key === 'search' || h.way ? 'find' : h.key === 'go' ? 'forward' : 'past'} /></span>}
+              {h.tile ? <Tile app={h.tile} size={26} /> : <span class="spot"><Icon name={h.key === 'way' ? 'plus' : h.key === 'search' || h.way ? 'find' : h.key === 'go' ? 'forward' : 'past'} /></span>}
               <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}</span><span class="where cut">{h.more}</span>
             </button>
             {h.forget && <button class="take" tabIndex={-1} aria-label={`Forget ${h.name}`} title="Don’t suggest it again" onClick={h.forget}><Icon name="close" /></button>}
           </div>
         ))}
-        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><div><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps, and you are signed in there as in the rest of the profile.'}</p><p class="ways_">{['google', 'bing', ...v.engines.map((x) => x.word)].slice(0, 5).map((x) => <button key={x} type="button" onClick={() => { setText(`${x}: `); field.current?.focus(); }}>{x}:</button>)}<span>searches there</span></p></div></div>}
+        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><div><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps, and you are signed in there as in the rest of the profile.'}</p><p class="engs_"><span>Search with</span>{['google', 'bing', 'duckduckgo', ...v.engines.map((x) => x.word)].slice(0, 6).map((x) => <button key={x} type="button" onClick={() => write(x)}>@{x}</button>)}<button type="button" class="add_" onClick={more}>Add one</button></p></div></div>}
       </div>
       <div class="keys"><span>↵ {tab && !secret ? 'in this tab' : 'in a new tab'}</span>{tab && !secret && <span>{mod}↵ in a new tab</span>}<span class="grow" /><button aria-pressed={secret} onClick={() => { setSecret(!secret); field.current?.focus(); }}>{secret ? '✓ Private' : 'Private'}</button><button onClick={settings}>Settings</button></div>
     </Panel>

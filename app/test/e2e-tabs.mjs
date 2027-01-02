@@ -100,15 +100,18 @@ await step('⌘L goes to an address, in a tab of its own from an app, and in the
   await until(() => ui.run(`document.querySelector('.address .hit.on .where')?.textContent === 'Search Google'`), 'words are searched for');
   await ui.key('Escape', 'Escape', 27);
 });
-await step('the word of an engine before a colon searches there, also with one that somebody added', async () => {
+await step('the word of an engine after @ searches there, also with one that somebody added', async () => {
   const on = (what) => until(() => ui.run(`document.querySelector('.hit.on')?.textContent.includes(${JSON.stringify(what)})`), what);
   await menu('Go to an address, or search the web…');
-  await write('bing: red shoes');
+  await write('@bing red shoes');
   await on('Search Bing');
   assert.equal(await ui.run(`document.querySelectorAll('.address .hit').length`), 1);
-  await write('bin');
-  await click('bing:');
-  await until(() => ui.run(`document.activeElement.value === 'bing: '`), 'the word is written');
+  await write('@');
+  await until(async () => (await ui.run(`document.querySelectorAll('.address .hit').length`)) === 7 && (await text()).includes('Add a search engine'), 'all of them, and a way to add one');
+  await ui.shot('tabs-ways');
+  await write('@bin');
+  await click('@bing');
+  await until(() => ui.run(`document.activeElement.value === '@bing '`), 'the word is written');
   await ui.key('Escape', 'Escape', 27);
   await prefs('Browser');
   await click('Add one');
@@ -125,13 +128,13 @@ await step('the word of an engine before a colon searches there, also with one t
   await leave();
   await click('Open a page');
   await ui.shot('tabs-words');
-  await write('nr: big cranes');
+  await write('@nr big cranes');
   await on('Search Newsroom');
   await ui.shot('tabs-engine');
   await enter();
   await inFront(`${news}find?q=big%20cranes`);
   await menu('Go to, find or do anything…');
-  await write('NR: small cranes');
+  await write('@NR small cranes');
   await on('Newsroom');
   await enter();
   await inFront(`${news}find?q=small%20cranes`);

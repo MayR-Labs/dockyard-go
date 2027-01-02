@@ -15,16 +15,16 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 
 ## Search engines
 
-What isn't an address is searched for, with the engine that you choose under **⋯ → Settings → Browser → Search with**. To use another one this time, write its word and a colon in `⌘L` or [`⌘K`](palette.md):
+What isn't an address is searched for, with the engine that you choose under **⋯ → Settings → Browser → Search with**. To use another one this time, begin with `@` and its word in `⌘L` or [`⌘K`](palette.md). After `@` alone you see all of them, and can add one:
 
 | Type | Searches |
 | :-- | :-- |
-| `google: red shoes`, `g: red shoes` | Google |
-| `duckduckgo:`, `ddg:` | DuckDuckGo |
-| `bing:`, `b:` | Bing |
-| `brave:`, `ecosia:`, `startpage:` | Brave Search, Ecosia, Startpage |
+| `@google red shoes`, `@g red shoes` | Google |
+| `@duckduckgo`, `@ddg` | DuckDuckGo |
+| `@bing`, `@b` | Bing |
+| `@brave`, `@ecosia`, `@startpage` | Brave Search, Ecosia, Startpage |
 
-**Add your own** under **More search engines**, in the same place: a shop, a dictionary, or the documents of your company. Search for something on that site, copy the address of the results, and put `%s` in place of what you searched for. For YouTube that is `https://www.youtube.com/results?search_query=%s`. Give it a short word such as `yt`, and `yt: jazz` searches there. You can have 30, they are [synced](sync.md), and one of them can be the usual one.
+**Add your own** under **More search engines**, in the same place: a shop, a dictionary, or the documents of your company. Search for something on that site, copy the address of the results, and put `%s` in place of what you searched for. For YouTube that is `https://www.youtube.com/results?search_query=%s`. Give it a short word such as `yt`, and `@yt jazz` searches there. You can have 30, they are [synced](sync.md), and one of them can be the usual one.
 
 A search with an engine of your own has the logins of the workspace, because many such sites need one. The engines in the table have a [login of their own](#which-login-a-tab-has).
 
