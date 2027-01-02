@@ -124,7 +124,11 @@ export const press = async (name) => {
     const all = [...document.querySelectorAll('button')].sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')) || b.checkVisibility() - a.checkVisibility());
     // What is only drawn, such as the first letter in a round picture, isn't part of the name
     const said = (x) => { const y = x.cloneNode(true); for (const e of y.querySelectorAll('[aria-hidden=true]')) e.remove(); return y.textContent; };
-    const b = all.find((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].some((y) => y.trim().startsWith(${JSON.stringify(name)})));
+    const names = (x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].map((y) => y.trim());
+    const like = all.filter((x) => names(x).some((y) => y.startsWith(${JSON.stringify(name)})));
+    // Of those that are as much in front as the first, the one with just that name
+    const level = (x) => [Boolean(x.closest('[aria-modal=true]')), x.checkVisibility()].join();
+    const b = like.find((x) => level(x) === level(like[0]) && names(x).includes(${JSON.stringify(name)})) ?? like[0];
     if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | '));
     b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     // A hand waits until it has come to rest

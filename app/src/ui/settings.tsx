@@ -153,7 +153,7 @@ function SyncPage({ v, run }: Ways) {
       </Group>
       {!v.off.includes('files') && <Group name="Your files">
         <Tie id="storage" art="files" on={c.state === 'on'} word={c.state === 'on' ? 'Manage' : 'Connect'} text={c.state === 'on' ? `${nameOfStore(c.provider)}: ${c.place}` : synced ? 'In a storage of yours, such as Cloudflare R2 or Amazon S3. Attach them to tasks, notes and invoices, and send a link.' : 'In a storage of yours, once your database is connected.'} go={() => run('storage')} />
-        {c.state === 'on' && <Door id="site" art="docs" text={c.site || 'So that a document can be a page that everybody can read'} is={c.site ? 'On' : 'Off'} go={() => run('storage')} />}
+        <Door id="site" art="docs" text={c.site || (c.state === 'on' ? 'So that a document can be a page that everybody can read' : 'A document as a page that everybody can read, once your storage is connected')} is={c.site ? 'On' : 'Off'} go={() => run('storage')} />
       </Group>}
     </Page>
   );
