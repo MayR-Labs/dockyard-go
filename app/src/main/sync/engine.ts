@@ -6,6 +6,7 @@ import path from 'node:path';
 import { powerMonitor, safeStorage } from 'electron';
 import { alive, readRec, worthKeeping } from '../../shared/sync/records.ts';
 import { type Keys, readKeys } from '../../shared/cloud.ts';
+import { type Group, isGroup } from '../../shared/sync/groups.ts';
 import { Pace } from '../../shared/sync/pace.ts';
 import { type Kept, newKept, readKept, Replica } from '../../shared/sync/replica.ts';
 import { cleanName, num, rec, str } from '../../shared/read.ts';
@@ -15,6 +16,7 @@ import { SHORTEST } from '../backup.ts';
 import { allGone, fromRecords, toChanges } from '../passwords/carry.ts';
 import { VaultError } from '../passwords/vault.ts';
 import { writeSafely } from '../store.ts';
+import { type Carried, Carrier } from './carried.ts';
 import { type Address, certificateOf, explain, isCertificate, readAddress, type Trust, Trouble } from './address.ts';
 import { Box, derive, KDF, lock, newKey, newRecovery, open, padded, readHint, readRecovery, tells, unpadded, unwrap, unwrapRecovery, wrap, wrapRecovery, WrongKey } from './crypto.ts';
 import { FORMAT, KeyChanged, type Row, type Shelf, signAt, trailed, type Vault, within } from './db/shelf.ts';
@@ -33,6 +35,8 @@ interface Secret {
   /** It is on the list of computers. If it isn't any more, somebody took it off */
   listed: boolean;
   last: number;
+  /** Only for telling whether something with a password in it is still the same */
+  salt: string;
 }
 /** Somebody at the door: they gave an address, and what is behind it was looked at */
 /** Which password and which recovery key open that row. It says nothing about them */
@@ -91,7 +95,7 @@ export class Sync {
       const all = rec(JSON.parse(fs.readFileSync(this.#files.secret, 'utf8')));
       const s = rec(typeof all.locked === 'string' ? JSON.parse(safeStorage.decryptString(Buffer.from(all.locked, 'base64'))) : all);
       const t = rec(s.trust);
-      this.#secret = { url: str(s.url, ''), trust: typeof t.pem === 'string' ? { pem: t.pem, print: str(t.print, ''), exact: t.exact === true } : null, vault: str(s.vault, ''), epoch: num(s.epoch, 1), key: s.ask === true ? null : str(s.key, '') || null, ask: s.ask === true, hint: str(s.hint, ''), recovery: s.recovery === true, listed: s.listed === true, last: num(s.last, 0) };
+      this.#secret = { url: str(s.url, ''), trust: typeof t.pem === 'string' ? { pem: t.pem, print: str(t.print, ''), exact: t.exact === true } : null, vault: str(s.vault, ''), epoch: num(s.epoch, 1), key: s.ask === true ? null : str(s.key, '') || null, ask: s.ask === true, hint: str(s.hint, ''), recovery: s.recovery === true, listed: s.listed === true, last: num(s.last, 0), salt: str(s.salt, '') || randomBytes(18).toString('base64') };
       this.#replica = new Replica(readKept(JSON.parse(fs.readFileSync(this.#files.kept, 'utf8'))));
     } catch (e) {
       const none = (e as NodeJS.ErrnoException).code === 'ENOENT';
@@ -136,6 +140,7 @@ export class Sync {
   saved(dear = false): void {
     if (!this.#secret?.key || this.#work) return;
     if (dear) { const n = this.#to.keeper.vault.news(); if (n.lock || Object.keys(n.secrets).length) return this.#soon(SOON); }
+    if (dear && this.#carriedOut()) return this.#soon(SOON);
     this.#pace.saved(Date.now());
     this.#plan();
   }
@@ -191,7 +196,8 @@ export class Sync {
     try {
       const mine = r.collect(this.#to.state);
       if (this.#secretsOut() || mine) this.#keep();
-      if (!look && !r.waiting) { this.#pace.nothing(); return; }
+      const more = this.#carriedOut();
+      if (!look && !r.waiting && !more) { this.#pace.nothing(); return; }
       this.#forced = false;
       this.#rest('working', '');
       const news = await this.#through((shelf) => this.#exchange(shelf));
@@ -200,7 +206,7 @@ export class Sync {
       this.#secret!.last = Date.now();
       this.#writeSecret();
       this.#rest('idle', this.#message);
-      if (this.#secretsOut()) this.#soon(SOON);
+      if (this.#secretsOut() || this.#carriedOut()) this.#soon(SOON);
       else if (r.collect(this.#to.state) || r.waiting) this.#pace.saved(Date.now());
     } catch (e) {
       if (e instanceof Paused) { this.#rest(e.state, e.message); return; }
@@ -258,9 +264,12 @@ export class Sync {
     const rows = await shelf.since(r.kept.cursor);
     // Whatever was done here while the database answered comes first. Otherwise nobody would notice that both changed the same note
     const mine = r.collect(this.#to.state);
-    const own = this.#secretsOut();
+    const own = [this.#secretsOut(), this.#carriedOut()].some(Boolean);
     const news = this.#take(r, box, rows);
     if (all) r.missing();
+    // The accounts come before what is in them. Otherwise one that was taken away elsewhere would be told that its events are deleted
+    this.#carriedIn();
+    this.#carriedOut(true);
     if (news || this.#owed) this.#secretsIn();
     if (news) this.#to.arrived(r.apply(this.#to.state));
     if (mine || own || news || rows.length || r.kept.cursor !== v.seq || !r.kept.tag) {
@@ -275,6 +284,7 @@ export class Sync {
 
   /** What is new among the passwords here. It says whether there was anything */
   #secretsOut(): boolean {
+    if (this.#replica!.kept.skip.includes('pass')) return false;
     const { vault } = this.#to.keeper;
     const n = vault.news();
     if (!n.lock && !Object.keys(n.secrets).length) return false;
@@ -285,6 +295,7 @@ export class Sync {
   }
   #secretsIn(): void {
     this.#owed = true;
+    if (this.#replica!.kept.skip.includes('pass')) { this.#owed = false; return; }
     const { secrets, lock } = fromRecords(this.#replica!.kept.records);
     this.#to.keeper.vault.arrived(secrets, lock);
     this.#owed = false;
@@ -383,10 +394,10 @@ export class Sync {
 
   view(): SyncView {
     const s = this.#secret;
-    if (!s || !this.#replica) return { state: 'off', message: '', last: 0, waiting: 0, computer: usualName(), ownLayout: false, ask: false, recovery: false, hint: '', kind: null, place: '' };
+    if (!s || !this.#replica) return { state: 'off', message: '', last: 0, waiting: 0, computer: usualName(), ownLayout: false, skips: [], ask: false, recovery: false, hint: '', kind: null, place: '' };
     const a = readAddress(s.url);
     const k = this.#replica.kept;
-    return { state: this.#state, message: this.#message, last: s.last, waiting: this.#replica.waiting, computer: k.computer, ownLayout: k.ownLayout, ask: s.ask, recovery: s.recovery, hint: s.hint, kind: a.kind, place: a.host };
+    return { state: this.#state, message: this.#message, last: s.last, waiting: this.#replica.waiting, computer: k.computer, ownLayout: k.ownLayout, skips: k.skip, ask: s.ask, recovery: s.recovery, hint: s.hint, kind: a.kind, place: a.host };
   }
   devices(): SyncDevice[] { return this.#devices; }
   get url(): string { return this.#secret?.url ?? ''; }
@@ -546,7 +557,11 @@ export class Sync {
     r.kept.ownLayout = ownLayout;
     const next = known ? r.apply(this.#to.state) : how === 'join' ? r.joined(this.#to.state, before !== null) : r.replaced(this.#to.state);
     next.welcomed = true;
+    // What was here makes way. An account must not take that for something to delete where it came from
+    if (how === 'replace') { this.#to.people.anew(); this.#to.diary.anew(); }
     this.#to.arrived(next);
+    this.#carriedIn();
+    this.#carriedOut(true);
     this.#secretsIn();
     this.#keep();
     this.#writeSecret();
@@ -561,7 +576,7 @@ export class Sync {
   }
 
   #begin(d: Door, v: Vault, key: Buffer, r: Replica): void {
-    this.#secret = { url: d.url, trust: d.trust, vault: v.vault, epoch: v.epoch, key: key.toString('base64'), ask: false, hint: v.hint, recovery: Boolean(v.recovery), listed: false, last: 0 };
+    this.#secret = { url: d.url, trust: d.trust, vault: v.vault, epoch: v.epoch, key: key.toString('base64'), ask: false, hint: v.hint, recovery: Boolean(v.recovery), listed: false, last: 0, salt: randomBytes(18).toString('base64') };
     this.#replica = r;
     fs.rmSync(this.#was, { force: true });
     this.#door = null;
@@ -695,6 +710,7 @@ export class Sync {
     if (!s.key) throw new Trouble('other', 'Type the password of your sync first.');
     const [key, recovery] = [newKey(), newRecovery()];
     const keys = this.storage();
+    const carried = this.#carrier!.all();
     await this.#alone(() => this.#through(async (shelf) => {
       for (let left = 5; left; left--) {
         await this.#exchange(shelf);
@@ -719,6 +735,8 @@ export class Sync {
         this.#counts(done);
         // They were locked with something made of the key before
         if (keys) this.setStorage(keys);
+        this.#carrier!.again(carried);
+        this.#keep();
         return;
       }
       throw new Trouble('offline', 'Other computers are writing at the moment. Try it again in a minute.');
@@ -755,6 +773,34 @@ export class Sync {
     this.#soon(SOON);
     this.#to.files.cloud.looked();
   }
+  // ---------- what has a password in it, and a file of its own ----------
+
+  get #carrier(): Carrier | null {
+    const [r, s] = [this.#replica, this.#secret];
+    return r && s?.key ? new Carrier(r, this.#to.carried, derive(Buffer.from(s.key, 'base64'), 'carried'), s.vault, s.salt) : null;
+  }
+  #carriedOut(read = false): boolean { const is = this.#carrier?.out(read) ?? false; if (is) this.#keep(); return is; }
+  #carriedIn(): void { if (this.#carrier?.in()) this.#keep(); }
+  /** Somebody took one of them away here */
+  forgot(kind: Carried['kind'], id: string): void { const r = this.#replica; if (!r) return; r.kept.dropped = [...new Set([...r.kept.dropped, `${kind}:${id}`])]; this.#keep(); this.saved(true); }
+
+  /** Which groups this computer doesn't share */
+  get skips(): Group[] { return this.#replica?.kept.skip ?? []; }
+  async goes(group: unknown, on: boolean): Promise<void> {
+    if (!isGroup(group) || !this.#replica || !this.#secret?.key) return;
+    await this.#alone(async () => {
+      const r = this.#replica!;
+      const skip = on ? r.kept.skip.filter((g) => g !== group) : [...new Set([...r.kept.skip, group])];
+      if (!on) { this.#secretsOut(); this.#carriedOut(); } // what was done until now still goes
+      const next = r.choose(this.#to.state, skip);
+      if (on) { this.#carriedIn(); this.#secretsIn(); }
+      if (next !== this.#to.state) this.#to.arrived(next);
+      this.#keep();
+    });
+    this.#to.changed();
+    this.#soon(SOON, on);
+  }
+
   /** Whether what is known here is the newest there is. Nothing is deleted for good before that */
   async sure(): Promise<boolean> { await this.run(true); return this.#state === 'idle' && Date.now() - (this.#secret?.last ?? 0) < 120_000; }
 

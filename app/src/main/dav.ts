@@ -4,7 +4,7 @@ import { one } from './api.ts';
 
 /** What went wrong, in words for the person */
 export class DavTrouble extends Error { readonly status: number; constructor(text: string, status = 0) { super(text); this.status = status; } }
-export interface Book { url: string; name: string; /** Of a calendar */ color?: string; /** It can only be looked at */ still?: true }
+export interface Book { url: string; name: string; /** Of a calendar */ color?: string; /** It can only be looked at */ still?: true; /** It is connected already, with the name and colour that it has here */ known?: true }
 export interface Node { name: string; kids: Node[]; text: string; /** What is in its tag besides its name */ tag?: string }
 export type What = 'contacts' | 'events';
 /** Contacts and events speak the same language, in other words */

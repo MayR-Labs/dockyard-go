@@ -1,7 +1,7 @@
 import type { Tool } from './model.ts';
 
 /** The pages of the settings */
-export const PREFS = { you: 'You', profiles: 'Profiles', look: 'Look', apps: 'Apps', browser: 'Browser', sync: 'Your cloud', backup: 'Backup and sharing', help: 'Help and updates' } as const;
+export const PREFS = { you: 'You', profiles: 'Profiles', look: 'Look', apps: 'Apps', browser: 'Browser', sync: 'Your cloud', goes: 'What is synced', backup: 'Backup and sharing', help: 'Help and updates' } as const;
 export type Prefs = keyof typeof PREFS;
 export const isPrefs = (x: unknown): x is Prefs => typeof x === 'string' && Object.hasOwn(PREFS, x);
 
@@ -52,6 +52,7 @@ export const SETTINGS = {
   ads: one('browser', 'Block ads', 'ad blocking adblock blocker youtube', 'ads'),
   trackers: one('browser', 'Block trackers too', 'tracking privacy ads', 'ads'),
   sync: one('sync', 'Sync', 'database computers postgres mysql mongodb devices cloud backup'),
+  goes: one('goes', 'Choose what is synced', 'computers share tasks notes documents calendar contacts accounts business money finance passwords email ai keys signatures layout privacy'),
   storage: one('sync', 'Files in a storage', 'cloud r2 s3 cloudflare amazon bucket upload attach attachments share link', 'files'),
   site: one('sync', 'Pages on the web', 'publish website markdown public bucket domain', 'files'),
   backup: one('backup', 'Backup', 'export restore copy file weekly save move computer'),

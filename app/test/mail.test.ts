@@ -147,3 +147,15 @@ test('Resend gets the key and the file, and its answers are understood', async (
     await assert.rejects(mail.send('sendersender', { to: ['ada@example.com'], subject: 'x', text: 'y' }, []), /doesn’t know that key/);
   } finally { delete process.env.DOCKYARD_TEST_RESEND; delete process.env.DOCKYARD_HOME; }
 });
+test('an address goes to another computer, and the same one that both had is there once', () => {
+  const gone: string[][] = [[], []];
+  const [a, b] = gone.map((g) => new Mail(dir(), state, null, (x) => { if (x) g.push(x); })) as [Mail, Mail];
+  a.keep(sender(1, { id: 'aaaaaaaa' }));
+  b.keep(sender(1, { id: 'bbbbbbbb', name: 'The same' }));
+  b.take('aaaaaaaa', a.carried().aaaaaaaa);
+  a.take('bbbbbbbb', { ...b.carried().aaaaaaaa, name: 'The same' });
+  assert.deepEqual([a, b].map((m) => m.view().senders.map((s) => s.id)), [['aaaaaaaa'], ['aaaaaaaa']]);
+  assert.deepEqual(gone, [['bbbbbbbb'], ['bbbbbbbb']], 'and both take the same one away');
+  b.take('aaaaaaaa', null);
+  assert.equal(b.view().senders.length, 0);
+});

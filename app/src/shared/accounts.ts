@@ -39,5 +39,21 @@ export const accountId = (book: string, user: string): string => idFrom(`${book.
 export const readAccount = (raw: unknown): Account => { const a = rec(raw); return { id: id(a.id), kind: oneOf(a.kind, KINDS, 'other'), user: str(a.user, '').trim().slice(0, 300), secret: str(a.secret, '').slice(0, 1000), book: str(a.book, '').slice(0, 2000), way: oneOf(a.way, ['both', 'in'] as const, 'both'), at: num(a.at, 0), error: str(a.error, '').slice(0, 500), ...(typeof a.name === 'string' ? { name: a.name.slice(0, 100) } : {}), ...(typeof a.color === 'string' && /^#[\da-f]{6}$/i.test(a.color) ? { color: a.color } : {}) }; };
 export const readAccounts = (raw: unknown, most = 10): Account[] => list(raw).map(readAccount).filter((a) => a.user && a.secret && a.book).slice(0, most);
 export const nameOfAccount = (a: Pick<Account, 'kind' | 'user' | 'name'> & { book?: string }): string => a.name || (a.kind === 'other' ? (URL.parse(a.book ?? '')?.host ?? 'Account') : PROVIDERS[a.kind].name);
+/** Colours that are easy to tell apart, in light and in dark */
+export const CAL_COLORS = ['#3b82d6', '#d9534f', '#2f9e6e', '#c77b0a', '#8b5cd6', '#0f9aa8', '#d6498f', '#6b8e23', '#b5542b', '#5b6ee1', '#a3478f', '#4f7a8c'] as const;
+/** One by chance, and not one that another calendar has already */
+export const freshColor = (used: readonly (string | undefined)[], dice: () => number = Math.random): string => { const free = CAL_COLORS.filter((c) => !used.includes(c)); const from = free.length ? free : CAL_COLORS; return from[Math.floor(dice() * from.length)]!; };
+/** How a linked calendar is shown. Without words of theirs it is called as its site, and its colour is the same on every computer */
+export interface CalLook { name: string; color: string }
+const LINK_ID = (url: string) => idFrom(`link ${url}`);
+export const readLooks = (raw: unknown): Record<string, CalLook> => Object.fromEntries(Object.entries(rec(raw)).slice(0, 40).flatMap(([k, x]) => { const r = rec(x); return /^[a-z0-9]{4,40}$/.test(k) && typeof r.color === 'string' && /^#[\da-f]{6}$/i.test(r.color) ? [[k, { name: str(r.name, '').trim().slice(0, 60), color: r.color }]] : []; }));
+export function lookOfLink(looks: Record<string, CalLook>, url: string): CalLook {
+  const at = LINK_ID(url);
+  const x = looks[at];
+  const n = [...at].reduce((m, c) => (m * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return { name: x?.name || (URL.parse(url)?.hostname.replace(/^(www|calendar|outlook)\./, '') ?? 'A link'), color: x?.color ?? CAL_COLORS[n % CAL_COLORS.length]! };
+}
+/** With another name or colour for one of them. Of links that are gone nothing is kept */
+export const withLook = (looks: Record<string, CalLook>, urls: readonly string[], url: string, x: CalLook): Record<string, CalLook> => readLooks({ ...Object.fromEntries(urls.map(LINK_ID).flatMap((k) => (looks[k] ? [[k, looks[k]]] : []))), [LINK_ID(url)]: x });
 /** What somebody typed as an address */
 export const addressOf = (x: string): string => { const t = x.trim(); return !t || /^[a-z]+:\/\//i.test(t) ? t : `${/^(localhost|127\.|10\.|192\.168\.)/.test(t) ? 'http' : 'https'}://${t}`; };

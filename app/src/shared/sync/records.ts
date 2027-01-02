@@ -105,7 +105,7 @@ const otherTitle = (title: string, text: string, from: string) => `${(title.trim
 /** Of how the window is laid out. A computer may keep its own */
 const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'bar', 'count', 'pins', 'tidy'] as const satisfies readonly (keyof Look)[];
 const THEME = ['mode', 'color', 'blend', 'tint'] as const satisfies readonly (keyof Look)[];
-const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'clock', 'mantra', 'seasons'] as const satisfies readonly (keyof Me)[];
+const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'looks', 'clock', 'mantra', 'seasons'] as const satisfies readonly (keyof Me)[];
 const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound', 'away', 'art'] as const satisfies readonly (keyof SavedApp)[];
 const MINE = ['name', 'url', 'category', 'color', 'art'] as const satisfies readonly (keyof Mine)[];
 const DOC = ['title', 'text', 'at', 'style'] as const satisfies readonly (keyof Doc)[];
@@ -121,7 +121,7 @@ export const NEWER: Record<string, Fields> = {
   workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
   bill: { client: '', sale: false, mailed: null },
   brand: { currency: '' },
-  me: { clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
+  me: { looks: {}, clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
 };
 
 export interface How {
@@ -132,6 +132,8 @@ export interface How {
   /** The minutes that were spent at the other computers. They are in the state too */
   others: Days;
 }
+/** What is here, as if it had come from another computer */
+export const asRecords = (all: Flat): Records => Object.fromEntries(Object.entries(all).map(([key, f]) => [key, { f: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, [v, '0'] as [Value, Stamp]])) }]));
 
 export function flatten(s: Saved, before: Flat, how: How): Flat {
   const out: Flat = {};

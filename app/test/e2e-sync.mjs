@@ -310,6 +310,32 @@ await step('the keys of a storage are at both, also after a new key, and a file 
   await bucket.close();
 });
 // So that the next run finds it empty
+await step('the keys of the AI and the addresses for email go along, and each computer chooses what it shares', async () => {
+  const file = (who, f) => { try { return JSON.parse(fs.readFileSync(path.join(who.home, f), 'utf8')); } catch { return {}; } };
+  const model = { id: 'some-model', name: 'Some model' };
+  await good(act(desk, 'aiKeep', { maker: 'claude', key: 'not-a-real-key-1', model }));
+  await good(act(desk, 'mailKeep', { kind: 'smtp', name: 'Ada', from: 'ada@example.com', host: 'mail.example.com', port: 465, user: 'ada', secret: 'mail-secret-1', brand: '' }));
+  await until(async () => (await act(lap, 'syncNow'), file(lap, 'ai.json').lines?.[0]?.key === 'not-a-real-key-1' && file(lap, 'mail.json').senders?.[0]?.secret === 'mail-secret-1'), 'both at the other');
+  for (const who of [desk, lap]) assert.ok(!/not-a-real-key|mail-secret/.test(fs.readFileSync(path.join(who.home, 'sync.json'), 'utf8')), 'the file of the sync has them only locked');
+  // A new key for the sync locks them again
+  await good(act(desk, 'syncRenew', 'the fifth good one', ''));
+  await good(act(lap, 'syncUnlock', 'the fifth good one'));
+  await good(act(desk, 'aiKeep', { maker: 'claude', key: 'not-a-real-key-2', model }));
+  await until(async () => (await act(lap, 'syncNow'), file(lap, 'ai.json').lines?.[0]?.key === 'not-a-real-key-2'), 'the new one at the other');
+  await act(lap, 'aiForget', 'claude');
+  await until(async () => (await act(desk, 'syncNow'), file(desk, 'ai.json').lines?.length === 0), 'it is gone at both');
+  await good(act(lap, 'syncGoes', 'tasks', false));
+  const name = (who) => first(who).home.tasks.map((t) => t.text);
+  const was = name(lap);
+  await act(desk, 'saveHome', first(desk).id, { tasks: [...first(desk).home.tasks, { id: 'taskofdesk1', text: 'Only for the desk', done: false }] });
+  await wait(300);
+  await act(desk, 'syncNow');
+  await act(lap, 'syncNow');
+  await wait(300);
+  assert.deepEqual(name(lap), was);
+  await good(act(lap, 'syncGoes', 'tasks', true));
+  await until(async () => (await act(lap, 'syncNow'), name(lap).includes('Only for the desk')), 'the task at the other after all');
+});
 await step('it is taken out of the database again', async () => {
   const s = await shelf();
   const all = Buffer.concat((await s.since(0)).map((r) => r.body)).toString('latin1');

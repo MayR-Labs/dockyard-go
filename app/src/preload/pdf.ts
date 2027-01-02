@@ -8,7 +8,7 @@ contextBridge.exposeInMainWorld('image', { save: ask('image:save'), copy: ask('i
 contextBridge.exposeInMainWorld('words', Object.fromEntries(['how', 'langs', 'get', 'wanted', 'save', 'write'].map((x) => [x, ask(`words:${x}`)])));
 contextBridge.exposeInMainWorld('api', Object.fromEntries(['load', 'keep', 'send', 'stop', 'save', 'look'].map((x) => [x, ask(`api:${x}`)])));
 contextBridge.exposeInMainWorld('mail', Object.fromEntries(['ready', 'send', 'paper', 'who'].map((x) => [x, ask(`mail:${x}`)])));
-contextBridge.exposeInMainWorld('calendar', Object.fromEntries(['load', 'put', 'drop', 'bring', 'save', 'wanted', 'tick', 'links', 'link', 'look', 'add', 'forget', 'again'].map((x) => [x, ask(`calendar:${x}`)])));
+contextBridge.exposeInMainWorld('calendar', Object.fromEntries(['load', 'put', 'drop', 'bring', 'save', 'wanted', 'tick', 'links', 'link', 'look', 'add', 'call', 'forget', 'again'].map((x) => [x, ask(`calendar:${x}`)])));
 contextBridge.exposeInMainWorld('contacts', Object.fromEntries(['load', 'put', 'drop', 'bring', 'save', 'wanted', 'look', 'add', 'forget', 'again'].map((x) => [x, ask(`contacts:${x}`)])));
 /** Where a file is that somebody dropped on the page. Only here: no page can name one by itself */
 const placesOf = (files: unknown): string[] => (Array.isArray(files) ? files : []).filter((f): f is File => f instanceof File).map((f) => webUtils.getPathForFile(f)).filter(Boolean);

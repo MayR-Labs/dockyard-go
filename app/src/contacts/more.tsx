@@ -103,7 +103,7 @@ function Connect({ all, done, close, again }: Does & { done: () => void; close: 
         {way === 'both' && only > 0 && <label class="check_"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.currentTarget.checked)} />Also put the {people(only)} there that {only === 1 ? 'is' : 'are'} only in Dockyard</label>}
       </>}
       {bad && <Note bad>{bad}</Note>}
-      <p class="small__">The password stays on this computer, in a file that only you can read. Dockyard speaks with {p.name === 'Another one' ? 'that server' : p.name} itself, and MLabs isn’t in between.</p>
+      <p class="small__">{all.sync ? 'With your sync, the account goes along to your other computers, locked before it leaves this one.' : 'The password stays on this computer, in a file that only you can read.'} Dockyard speaks with {p.name === 'Another one' ? 'that server' : p.name} itself, and MLabs isn’t in between.</p>
       <div class="row"><button type="button" class="calm" disabled={busy} onClick={close}>Cancel</button><button class="main" disabled={busy}>{busy ? 'One moment…' : books ? 'Connect' : 'Go on'}</button></div>
     </form>
   );

@@ -5,7 +5,8 @@ import { type DocStyle, picturesIn } from '../docs.ts';
 import { newId, num, rec, str } from '../read.ts';
 import type { Saved } from '../model.ts';
 import { type Days, readDays } from '../timer.ts';
-import { alive, type Change, changes, Clock, compose, type Flat, flatten, type How, isWritten, joining, merge, NEWER, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
+import { type Group, groupOf, readGroups } from './groups.ts';
+import { alive, asRecords, type Change, changes, Clock, compose, type Flat, flatten, type How, isWritten, joining, merge, NEWER, othersDays, readRec, type Rec, record, type Records, same, sameRec, type Stamp, twin } from './records.ts';
 
 export interface Kept {
   device: string;
@@ -28,14 +29,21 @@ export interface Kept {
   last: Stamp;
   /** The state that this belongs to has the same number, or a higher one */
   mark: number;
+  /** What this computer doesn't share. It is as if it were offline for that */
+  skip: Group[];
+  /** What is in files of their own, such as the accounts of calendars: how each was when it was last the same, and the moment that it has there */
+  carried: Record<string, { is: string; at: Stamp }>;
+  /** Of those, what somebody took away here, and the others haven't heard of */
+  dropped: string[];
 }
 
-export const newKept = (computer: string): Kept => ({ device: newId(), computer, ownLayout: false, records: {}, revs: {}, texts: {}, dirty: [], base: {}, others: {}, cursor: 0, tag: '', last: '', mark: 0 });
+export const newKept = (computer: string): Kept => ({ device: newId(), computer, ownLayout: false, records: {}, revs: {}, texts: {}, dirty: [], base: {}, others: {}, cursor: 0, tag: '', last: '', mark: 0, skip: [], carried: {}, dropped: [] });
 export function readKept(raw: unknown): Kept {
   const k = rec(raw);
   const usual = newKept(str(k.computer, 'This computer'));
   const records = Object.fromEntries(Object.entries(rec(k.records)).flatMap(([key, r]) => { const x = readRec(r); return x ? [[key, x]] : []; }));
-  return { ...usual, device: str(k.device, usual.device), ownLayout: k.ownLayout === true, records, revs: rec(k.revs) as Kept['revs'], texts: rec(k.texts) as Kept['texts'], dirty: Array.isArray(k.dirty) ? k.dirty.filter((x) => typeof x === 'string' && x in records) : [], base: rec(k.base) as Flat, others: readDays(k.others), cursor: num(k.cursor, 0), tag: str(k.tag, ''), last: str(k.last, ''), mark: num(k.mark, 0) };
+  return { ...usual, device: str(k.device, usual.device), ownLayout: k.ownLayout === true, records, revs: rec(k.revs) as Kept['revs'], texts: rec(k.texts) as Kept['texts'], dirty: Array.isArray(k.dirty) ? k.dirty.filter((x) => typeof x === 'string' && x in records) : [], base: rec(k.base) as Flat, others: readDays(k.others), cursor: num(k.cursor, 0), tag: str(k.tag, ''), last: str(k.last, ''), mark: num(k.mark, 0), skip: readGroups(k.skip),
+    carried: Object.fromEntries(Object.entries(rec(k.carried)).map(([key, x]) => [key, { is: str(rec(x).is, ''), at: str(rec(x).at, '') }])), dropped: Array.isArray(k.dropped) ? k.dropped.filter((x) => typeof x === 'string') : [] };
 }
 
 /** The field that must not get lost: what somebody wrote, or a password. Its moment, by which two computers see that both changed it */
@@ -52,13 +60,20 @@ export class Replica {
   }
 
   get #how(): How { return { device: this.kept.device, ownLayout: this.kept.ownLayout, others: this.kept.others }; }
+  #off(key: string): boolean { const g = groupOf(key); return g !== null && this.kept.skip.includes(g); }
+  /** What is here. Of what isn't shared it is how it was when it was shared last, so that it is no news */
+  #flat(state: Saved, before: Flat = this.kept.base): Flat {
+    const now = flatten(state, before, this.#how);
+    if (!this.kept.skip.length) return now;
+    return Object.fromEntries([...Object.entries(now).filter(([key]) => !this.#off(key)), ...Object.entries(this.kept.base).filter(([key]) => this.#off(key))]);
+  }
   get waiting(): number { return this.#dirty.size; }
   #mark(key: string): void { this.#dirty.add(key); }
   #written(): void { this.kept.dirty = [...this.#dirty]; this.kept.last = this.#clock.last; }
 
   /** Takes up what was changed here. It says whether there was anything */
   collect(state: Saved): boolean {
-    const now = flatten(state, this.kept.base, this.#how);
+    const now = this.#flat(state);
     const found = record(this.kept.records, changes(this.kept.base, now), this.#clock);
     for (const key of found) this.#mark(key);
     this.kept.base = now;
@@ -122,22 +137,51 @@ export class Replica {
   }
 
   /** Something came that an older Dockyard here didn't know, and kept for this one */
-  get unknown(): boolean { return Object.entries(this.kept.records).some(([key, r]) => alive(r) && ((/^(doc|pic|identity|client|good|move|pay|cost|purse|entry|plan|limit|goal|put|contact|event|file|folder|share|page):/.test(key) && !this.kept.base[key]) || (key.startsWith('profile:') && r.f.art?.[0] && this.kept.base[key] && !this.kept.base[key]!.art) || Object.keys(NEWER[key.split(':')[0]!] ?? {}).some((f) => r.f[f] && this.kept.base[key] && !(f in this.kept.base[key]!)))); }
+  get unknown(): boolean { return Object.entries(this.kept.records).some(([key, r]) => alive(r) && !this.#off(key) && ((/^(doc|pic|identity|client|good|move|pay|cost|purse|entry|plan|limit|goal|put|contact|event|file|folder|share|page):/.test(key) && !this.kept.base[key]) || (key.startsWith('profile:') && r.f.art?.[0] && this.kept.base[key] && !this.kept.base[key]!.art) || Object.keys(NEWER[key.split(':')[0]!] ?? {}).some((f) => r.f[f] && this.kept.base[key] && !(f in this.kept.base[key]!)))); }
 
   /** The state as it is with everything that was received. Call `collect` right before, so that nothing done here is lost */
   apply(state: Saved): Saved {
     const k = this.kept;
     this.#pictures(state);
-    const next = compose(k.records, state, this.#how);
+    const own = k.skip.length ? asRecords(Object.fromEntries(Object.entries(flatten(state, this.#words(), this.#how)).filter(([key]) => this.#off(key)))) : null;
+    const next = compose(own ? { ...Object.fromEntries(Object.entries(k.records).filter(([key]) => !this.#off(key))), ...own } : k.records, state, this.#how);
     k.others = othersDays(k.records, k.device);
-    k.base = flatten(next, this.#words(), this.#how);
+    k.base = this.#flat(next, this.#words());
     // What had to be made up here, such as a workspace for a profile without any, is news for the others
-    for (const key of Object.keys(k.base)) if (!alive(k.records[key]) && !key.startsWith('days:')) delete k.base[key];
+    for (const key of Object.keys(k.base)) if (!alive(k.records[key]) && !key.startsWith('days:') && !this.#off(key)) delete k.base[key];
     return next;
+  }
+  /**
+   * What this computer shares from now on. What is on again is put together as after a time without the internet:
+   * only what was changed here since goes there, and a text that both changed stays twice
+   */
+  choose(state: Saved, skip: Group[]): Saved {
+    const k = this.kept;
+    this.collect(state);
+    const back = k.skip.filter((g) => !skip.includes(g));
+    k.skip = [...skip];
+    if (!back.length) { this.#written(); return state; }
+    const now = this.#flat(state);
+    for (const [key, f] of Object.entries(now)) {
+      const [g, r, was] = [groupOf(key), k.records[key], k.base[key]];
+      if (!g || !back.includes(g) || !was || same(f, was)) continue;
+      if (!alive(r)) { delete k.base[key]; continue; } // deleted elsewhere, but it was worked on here: all of it goes there again
+      const there = r.f.text?.[0];
+      if (!isWritten(key) || same(f.text, was.text) || same(there, was.text) || same(f.text, there)) continue;
+      const [name, other] = twin(key, r, f.text, k.computer, this.#clock);
+      k.records[name] = other;
+      this.#mark(name);
+      f.text = was.text;
+    }
+    for (const key of record(k.records, changes(k.base, now), this.#clock)) this.#mark(key);
+    k.base = now;
+    this.#written();
+    return this.apply(state);
   }
   /** A document may have come back, or two of it stayed, while its picture was deleted elsewhere. If it is still here, it comes back too */
   #pictures(state: Saved): void {
     const { records } = this.kept;
+    if (this.kept.skip.includes('docs')) return;
     const here = new Map(state.pics.map((p) => [p.id, p]));
     for (const [key, r] of Object.entries(records)) {
       if (!key.startsWith('doc:') || !alive(r)) continue;
@@ -207,7 +251,7 @@ export class Replica {
   rejoined(state: Saved, there: Kept): void {
     const k = this.kept;
     this.whole();
-    const now = flatten(state, k.base, this.#how);
+    const now = this.#flat(state);
     for (const key of record(k.records, changes(k.base, now).filter((x) => x.set), this.#clock)) this.#mark(key);
     k.base = now;
     for (const [key, r] of Object.entries(there.records)) this.receive(key, r, there.revs[key] ?? 1);
@@ -221,8 +265,8 @@ export class Replica {
   }
   /** The file with the state is older than this one, such as after a crash or when somebody put an old one back. Nothing is deleted because of that */
   recovered(state: Saved): Saved {
-    const all = flatten(state, this.kept.base, this.#how);
-    for (const key of Object.keys(all)) if (this.kept.records[key]) delete all[key]; // also what was deleted since
+    const all = this.#flat(state);
+    for (const key of Object.keys(all)) if (this.kept.records[key] || this.#off(key)) delete all[key]; // also what was deleted since
     for (const key of record(this.kept.records, changes({}, all), this.#clock)) this.#mark(key);
     this.#written();
     return this.apply(state);

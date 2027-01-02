@@ -62,6 +62,7 @@ export function ArtField({ app, set, none }: { app: { name: string; color: strin
 }
 
 const PATHS = {
+  cloud: 'M5.500 14a3.300 3.300 0 0 1-.4-6.600 4.300 4.300 0 0 1 8.200.9A2.900 2.900 0 0 1 13 14z',
   star: 'M9 2.600 10.900 6.700 15.400 7.200 12.100 10.300 13 14.800 9 12.500 5 14.800 5.900 10.300 2.600 7.200 7.100 6.700Z',
   grid: 'M3 3h4.800v4.800H3zM10.200 3H15v4.800h-4.800zM3 10.200h4.800V15H3zM10.200 10.200H15V15h-4.800z',
   tune: 'M2.500 5.500h6.500M13 5.500h2.500M11 3.500v4M2.500 12.500H5M9 12.500h6.500M7 10.500v4',
@@ -83,7 +84,8 @@ const PATHS = {
   out: 'M7.5 4H4v10h10v-3.5M10 3.5h4.500V8M14.500 3.5l-6 6',
   info: 'M9 8.2v4.6M9 5.2v.9M2.4 9a6.6 6.6 0 1 0 13.2 0a6.6 6.6 0 1 0-13.2 0',
 };
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export type IconId = keyof typeof PATHS;
+export function Icon({ name }: { name: IconId }) {
   return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8"><path d={PATHS[name]} /></svg>;
 }
 /** The number that goes with ⌘ or ⌥⌘, over what it opens */

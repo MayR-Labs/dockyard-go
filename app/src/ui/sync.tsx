@@ -276,6 +276,7 @@ function Connected({ s, safe, both, close, say }: { s: SyncView; both: boolean; 
           <input id="s-name" class="field" maxLength={40} autocomplete="off" value={name} onInput={(e) => setName(e.currentTarget.value)} onChange={() => void act('syncChange', { computer: name })} />
           <Switch title="Its own layout" text="Where the list is and what is in the bar. Colours are the same everywhere." on={s.ownLayout} set={(on) => void act('syncChange', { ownLayout: on })} />
           <Switch title="Ask for my password at every start" text="The key isn’t kept on this computer then. Good for one that others use too." on={s.ask} set={(on) => void act('syncChange', { ask: on })} />
+          <p class="hint">What goes along is on the page “What is synced” of the settings.</p>
           <h3>Password and database</h3>
           <div class="items">
             {row('Change the password', 'You don’t need the old one here', 'password')}

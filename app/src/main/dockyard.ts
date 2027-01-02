@@ -34,6 +34,7 @@ import { clearLogin, isPrivate, Page, partition, popupsOf } from './page.ts';
 import { Locks } from './locks.ts';
 import { Reads } from './reads.ts';
 import type { Store } from './store.ts';
+import type { Carried } from './sync/carried.ts';
 import { Sync } from './sync/engine.ts';
 import { Tabs } from './tabs.ts';
 import { Clock } from './clocktool.ts';
@@ -98,6 +99,7 @@ export class Dockyard {
   readonly desk: Desk;
   readonly people: People;
   readonly diary: Diary;
+  readonly carried: readonly Carried[];
   readonly nearing: Nearing;
   notes: Note[] = [];
   readonly #shown = new Map<string, Notification>();
@@ -141,12 +143,18 @@ export class Dockyard {
     this.clock.load();
     this.reminders.load();
     this.weekly = new Weekly(this, dir);
-    this.mail = new Mail(dir, () => this.state, safeStorage);
-    this.ai = new Ai(dir, safeStorage, (url, how) => net.fetch(url, how), () => this.changed());
+    /** What has a password in it goes along with the sync too, but not through the state */
+    const carry = (kind: Carried['kind']) => (gone?: string) => { if (gone === undefined) this.sync.saved(true); else this.sync.forgot(kind, gone); };
+    this.mail = new Mail(dir, () => this.state, safeStorage, carry('sender'));
+    this.ai = new Ai(dir, safeStorage, (url, how) => net.fetch(url, how), () => this.changed(), carry('mind'));
     this.desk = new Desk(this);
     this.files = new Files(this, dir);
-    this.people = new People(dir, { all: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
-    this.diary = new Diary(dir, { all: () => this.state.events, set: (all) => { this.state.events = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived() }, safeStorage);
+    this.people = new People(dir, { all: () => this.state.contacts, set: (all) => { this.state.contacts = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived(), kept: carry('book') }, safeStorage);
+    this.diary = new Diary(dir, { all: () => this.state.events, set: (all) => { this.state.events = all; this.changed(true); this.rooms.arrived(); }, told: () => this.rooms.arrived(), kept: carry('diary') }, safeStorage);
+    this.carried = [
+      { kind: 'book', group: 'accounts', all: () => this.people.carried(), take: (id, x) => this.people.take(id, x) }, { kind: 'diary', group: 'accounts', all: () => this.diary.carried(), take: (id, x) => this.diary.take(id, x) },
+      { kind: 'sender', group: 'mail', all: () => this.mail.carried(), take: (id, x) => { this.mail.take(id, x); this.changed(); } }, { kind: 'mind', group: 'ai', all: () => this.ai.carried(), take: (id, x) => this.ai.take(id, x) },
+    ];
     setTimeout(() => { void this.people.all(); void this.diary.all(); }, 15_000).unref(); // not while everything else starts
     setInterval(() => void this.people.all(), 30 * 60_000).unref();
     setInterval(() => void this.diary.all(), 10 * 60_000).unref(); // others put something in a calendar more often

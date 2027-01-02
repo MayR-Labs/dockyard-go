@@ -197,3 +197,15 @@ test('an answer that breaks off says so, and one that is stopped is counted', as
   assert.match(last.trouble!, /stopped in the middle/);
   assert.ok(last.used!.out > 0);
 });
+test('a key goes to another computer, a model at home doesn’t, and each asks once before it sends', () => {
+  const gone: string[] = [];
+  const model = { id: 'm', name: 'M' };
+  const [a, b] = [new Ai(dir(), null, (() => {}) as never, () => {}), new Ai(dir(), null, (() => {}) as never, () => {}, (x) => { if (x) gone.push(x); })];
+  a.keep({ maker: 'ollama', at: 'http://127.0.0.1:11434', model });
+  a.keep({ maker: 'claude', key: 'not-a-real-key-at-all', model });
+  assert.deepEqual(Object.keys(a.carried()), ['claude']);
+  b.take('claude', a.carried().claude);
+  assert.deepEqual([b.view().on, b.view().told, b.carried()], ['claude', false, a.carried()]);
+  b.forget('claude');
+  assert.deepEqual([gone, b.view().on], [['claude'], null]);
+});

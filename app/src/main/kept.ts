@@ -35,7 +35,7 @@ export interface Talk<T extends Item, C> {
 /** One of an account: which it is here, and how it was on both sides when they were last the same */
 interface Tie<C> { /** Empty is something else, such as a group */ id: string; etag: string; there: C | null; /** If it isn't the same as there, because the account doesn't keep everything */ here?: C; /** It was just written, and what the account made of it isn't known yet */ sent?: true }
 type Ties<C> = Record<string, Tie<C>>;
-export interface To<T> { all(): readonly T[]; /** New ones, which are kept and shown */ set(all: T[]): void; /** Something about the accounts is different */ told(): void }
+export interface To<T> { all(): readonly T[]; /** New ones, which are kept and shown */ set(all: T[]): void; /** Something about the accounts is different */ told(): void; /** An account was added, changed or taken away by the person here */ kept?(gone?: string): void }
 
 /** What a calendar is called there, and its colour */
 const called = (raw: unknown) => { const r = rec(raw); return { ...(typeof r.name === 'string' && r.name.trim() ? { name: r.name.trim().slice(0, 100) } : {}), ...(typeof r.color === 'string' && /^#[\da-f]{6}$/i.test(r.color) ? { color: r.color } : {}) }; };
@@ -45,8 +45,8 @@ const many = (n: number, of: number) => (n > 1 && n === of) || (n >= 5 && n > of
 /**
  * Keeps contacts, or events, the same as in accounts of the person, such as Google or iCloud.
  *
- * The passwords are in a file of this computer that only its user can read. They don't go along with the sync, and
- * aren't in a backup. What is in them does go along, so two computers may both speak with the same account:
+ * The passwords are in a file of this computer that only its user can read, and aren't in a backup. With the sync the
+ * accounts go along, locked, unless somebody turned that off. What is in them goes along too, so two computers may both speak with the same account:
  * what it calls something decides what it is called here, so that none is there twice.
  */
 export class Kept<T extends Item, C> {
@@ -99,7 +99,10 @@ export class Kept<T extends Item, C> {
     return { dav: new Dav(this.#talk.what, url, user, secret), kind, user, secret };
   }
   /** Which lists there are. Nothing is kept yet */
-  async look(raw: unknown): Promise<Book[]> { return this.#dav(raw).dav.books(); }
+  async look(raw: unknown): Promise<Book[]> {
+    const { dav, user } = this.#dav(raw);
+    return (await dav.books()).map((b) => { const a = this.#accounts.find((x) => x.id === accountId(clean(b.url), user)); return a ? { ...b, ...(a.name ? { name: a.name } : {}), ...(a.color ? { color: a.color } : {}), known: true as const } : b; });
+  }
   /** Keeps one, and brings what is in it. The same one again gets its new password */
   add(raw: unknown): string {
     const { kind, user, secret } = this.#dav(raw);
@@ -113,11 +116,41 @@ export class Kept<T extends Item, C> {
     // Those that are only here go there too, if somebody wants that
     if (rec(raw).all === true && a.way === 'both') this.#to.set(this.#to.all().map((c) => (c.home ? c : { ...c, home: a.id })));
     this.#write();
+    this.#to.kept?.();
     void (this.#busy.get(a.id) ?? Promise.resolve()).then(() => this.sync(a.id)); // one may be on its way with the password from before
     return a.id;
   }
+  /** Another name or colour for it, here. What it is called there stays */
+  call(id: string, raw: unknown): void {
+    const a = this.#accounts.find((x) => x.id === id);
+    if (!a) return;
+    Object.assign(a, called(raw));
+    this.#write();
+    this.#to.kept?.();
+    this.#to.told();
+  }
+  /** For the other computers: who and where, and not how it went here */
+  carried(): Record<string, object> { return Object.fromEntries(this.#accounts.map(({ id, at: _, error: __, ...a }) => [id, a])); }
+  /** One that was connected, changed or taken away at another computer */
+  take(id: string, raw: unknown): void {
+    if (raw === null) return this.#drop(id);
+    const [a] = readAccounts([{ ...rec(raw), id }], 1);
+    if (!a || a.id !== id || accountId(a.book, a.user) !== id) return;
+    const was = this.#accounts.find((x) => x.id === id);
+    if (!was && this.#accounts.length >= this.#talk.accounts) return;
+    const next = { ...a, at: was?.at ?? 0, error: was && was.secret === a.secret ? was.error : '' };
+    this.#accounts = was ? this.#accounts.map((x) => (x === was ? next : x)) : [...this.#accounts, next];
+    this.#ties[id] ??= {};
+    this.#write();
+    this.#to.told();
+    // What is in it may still be on its way through the sync
+    if (!was || was.secret !== a.secret) setTimeout(() => void this.sync(id), 3000).unref();
+  }
+  /** What was the same here and there is forgotten, such as when everything here was replaced. Then nothing is deleted there */
+  anew(): void { for (const id of Object.keys(this.#ties)) this.#ties[id] = {}; this.#doubts.clear(); this.#write(); }
   /** What came from it stays here */
-  forget(id: string): void {
+  forget(id: string): void { if (!this.#accounts.some((a) => a.id === id)) return; this.#drop(id); this.#to.kept?.(id); }
+  #drop(id: string): void {
     this.#accounts = this.#accounts.filter((a) => a.id !== id);
     delete this.#ties[id];
     this.#doubts.delete(id);

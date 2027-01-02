@@ -158,3 +158,26 @@ test('trouble loses nothing', async () => {
   await x.c.people.sync(x.id);
   assert.deepEqual([x.c.names(), x.s.cards.size], [['Ada', 'Ben'], 3], 'a group isn’t a person');
 });
+test('an account goes to another computer with its name, and is taken away there without touching the server', async () => {
+  const x = await pair();
+  const kept: (string | undefined)[] = [];
+  const other = computer();
+  const people = new People(other.dir, { all: () => other.all, set: (all) => { other.all = all; }, told: () => {}, kept: (gone) => kept.push(gone) });
+  const all = x.c.people.carried();
+  assert.deepEqual(Object.keys(all), [x.id]);
+  assert.ok(!('at' in all[x.id]!) && !('error' in all[x.id]!));
+  people.take('someothername1', all[x.id]); // its name doesn't fit who and where
+  assert.equal(people.view().length, 0);
+  people.take(x.id, all[x.id]);
+  await people.sync(x.id);
+  assert.deepEqual([other.names(), people.view()[0]!.error, x.s.cards.size], [['Ada', 'Ben'], '', 2]);
+  people.call(x.id, { name: 'Work', color: '#3b82d6' });
+  assert.deepEqual([people.view()[0]!.name, (people.carried()[x.id] as { color: string }).color, kept], ['Work', '#3b82d6', [undefined]]);
+  // Everything here makes way for what is elsewhere. That deletes nothing at the server
+  people.anew();
+  other.all = [];
+  await people.sync(x.id);
+  assert.deepEqual([other.names(), x.s.cards.size], [['Ada', 'Ben'], 2]);
+  people.take(x.id, null);
+  assert.deepEqual([people.view().length, kept.length, x.s.cards.size], [0, 1, 2], 'what comes from elsewhere isn’t told again');
+});

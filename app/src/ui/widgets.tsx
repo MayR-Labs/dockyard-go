@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { freshColor, lookOfLink, withLook } from '../shared/accounts.ts';
 import { calendarFrom, type Happening } from '../shared/calendar.ts';
 import { dayOf, LIMIT, type Me } from '../shared/home.ts';
 import { degrees, type Place, type Sky, skyOf, type Weather } from '../shared/weather.ts';
@@ -142,23 +143,24 @@ export function CalendarChip({ me, now, stamp }: { me: Me; now: Date; /** Of the
   );
 }
 
-const nameOf = (link: string) => { try { return new URL(link).hostname.replace(/^(www|calendar|outlook)\./, ''); } catch { return link; } };
-
 /** The links of calendars, which nobody else should have */
 export function CalendarLinks({ me, bad = [] }: { me: Me; bad?: string[] }) {
   const [text, setText] = useState('');
+  const [name, setName] = useState('');
   const [says, say] = useState('');
   const add = () => {
     const link = calendarFrom(text);
     if (!link) return say(text.trim() ? 'That isn’t the link of a calendar. It begins with https:// or webcal://, and often ends in .ics' : '');
     say('');
     setText('');
-    void changeMe({ calendars: [...new Set([...me.calendars, link])].slice(0, LIMIT.calendars) });
+    setName('');
+    const calendars = [...new Set([...me.calendars, link])].slice(0, LIMIT.calendars);
+    void changeMe({ calendars, looks: withLook(me.looks, calendars, link, { name: name.trim(), color: freshColor(me.calendars.map((c) => lookOfLink(me.looks, c).color)) }) });
   };
   return (
     <div class="links_">
-      {me.calendars.map((c) => <div key={c} class="linked"><span class="cut">{nameOf(c)}{bad.includes(c) && <small>It didn’t answer</small>}</span><button class="take" aria-label={`Remove the calendar of ${nameOf(c)}`} title="Remove" onClick={() => void changeMe({ calendars: me.calendars.filter((x) => x !== c) })}><Icon name="close" /></button></div>)}
-      {me.calendars.length < LIMIT.calendars && <form onSubmit={(e) => { e.preventDefault(); add(); }}><input class="field" aria-label="Private link of a calendar" placeholder="Paste a calendar’s private link" value={text} autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); say(''); }} /><button class="calm" disabled={!text.trim()}>Add</button></form>}
+      {me.calendars.map((c) => <div key={c} class="linked"><i class="dot_" style={{ background: lookOfLink(me.looks, c).color }} /><span class="cut">{lookOfLink(me.looks, c).name}{bad.includes(c) && <small>It didn’t answer</small>}</span><button class="take" aria-label={`Remove the calendar of ${lookOfLink(me.looks, c).name}`} title="Remove" onClick={() => void changeMe({ calendars: me.calendars.filter((x) => x !== c) })}><Icon name="close" /></button></div>)}
+      {me.calendars.length < LIMIT.calendars && <form onSubmit={(e) => { e.preventDefault(); add(); }}><input class="field" aria-label="Private link of a calendar" placeholder="Paste a calendar’s private link" value={text} autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); say(''); }} />{text.trim() && <input class="field" aria-label="What to call it" placeholder="Call it, such as Work" maxLength={60} value={name} onInput={(e) => setName(e.currentTarget.value)} />}<button class="calm" disabled={!text.trim()}>Add</button></form>}
       {says && <p class="hint" role="alert">{says}</p>}
       <details><summary>Where is that link?</summary>
         <p><b>Google</b>Calendar settings, choose your calendar, Integrate calendar, then “Secret address in iCal format”.</p>

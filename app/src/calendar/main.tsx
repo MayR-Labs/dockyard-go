@@ -39,7 +39,7 @@ function Calendar() {
   const some = wide < 700 ? 3 : 7;
   const [from, until] = view === 'month' ? [monday(monthOf(day)), plus(monday(monthOf(day)), 42)] : view === 'week' ? (some === 7 ? [monday(day), plus(monday(day), 7)] : [day, plus(day, 3)]) : view === 'day' ? [day, plus(day, 1)] : [day, plus(day, ahead)];
   // The links are asked for what is in sight
-  const ring = `${from} ${until} ${at.links.map((l) => l.name).join()} ${at.links.length}`;
+  const ring = `${from} ${until} ${at.links.map((l) => l.n).join()} ${at.links.length}`;
   const last = useRef('');
   const askLinks = (again = false) => { last.current = ring; if (!at.links.length) return setLinked(null); void w.calendar.links(from, until, again).then((x) => { if (last.current === ring) setLinked(x); }, () => {}); };
   useEffect(() => { if (loaded) askLinks(); }, [ring, loaded]);
@@ -157,7 +157,7 @@ function Calendar() {
             {line('own', 'Dockyard', '', 'You can change it')}
             {at.accounts.map((a) => line(a.id, a.name, a.color ?? '', a.way === 'both' ? 'You can change it' : 'Only to look at'))}
             {at.tasks.length > 0 && line('tasks', 'Tasks', '', 'Those with a time')}
-            {at.links.map((l) => line(`link${l.n}`, l.name, '#6b7a86', linked?.bad.includes(l.n) ? 'It didn’t answer' : 'Only to look at'))}
+            {at.links.map((l) => line(`link${l.n}`, l.name, l.color, linked?.bad.includes(l.n) ? 'It didn’t answer' : 'Only to look at'))}
             <button class="calm wide-c" onClick={() => go({ place: 'calendars' })}>Connect a calendar</button>
           </div>
         </nav>

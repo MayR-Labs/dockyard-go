@@ -57,21 +57,21 @@ const laterText = (minutes: number): string => {
 export function World({ copy }: { copy: (text: string) => void }) {
   const [k, setK] = useState<ConvertKept | null>(null);
   const [table, setTable] = useState(false);
+  const [adding, setAdding] = useState(false);
   const times = useState<number | null>(null);
   useEffect(() => { void act('kit', 'convert').then((x) => setK(readConvert(x, HERE))); }, []);
   if (!k) return null;
   const set = (x: Partial<ConvertKept>) => { const next = { ...k, ...x }; setK(next); void act('saveKit', 'convert', next); };
   return (
     <div class="wd">
-      <div class="wd-bar"><div class="choice" role="group" aria-label="How to see them">{([['Clocks', false], ['Compare hours', true]] as const).map(([name, on]) => <button key={name} type="button" class={table === on ? 'on' : ''} aria-pressed={table === on} onClick={() => setTable(on)}>{name}</button>)}</div></div>
-      {table ? <Zones k={k} set={set} copy={copy} times={times} /> : <Clocks k={k} set={set} copy={copy} times={times} />}
+      <div class="wd-bar"><div class="choice" role="group" aria-label="How to see them">{([['Clocks', false], ['Compare hours', true]] as const).map(([name, on]) => <button key={name} type="button" class={table === on ? 'on' : ''} aria-pressed={table === on} onClick={() => setTable(on)}>{name}</button>)}</div>{!table && k.zones.length < 12 && !adding && <button type="button" class="calm wd-plus" onClick={() => setAdding(true)}><Icon name="plus" />Add a place</button>}</div>
+      {table ? <Zones k={k} set={set} copy={copy} times={times} /> : <Clocks k={k} set={set} copy={copy} times={times} adding={adding} setAdding={setAdding} />}
     </div>
   );
 }
 
-function Clocks({ k, set, copy, times: [picked, pick] }: { k: ConvertKept; set: (x: Partial<ConvertKept>) => void; copy: (text: string) => void; times: Times }) {
+function Clocks({ k, set, copy, times: [picked, pick], adding, setAdding }: { adding: boolean; setAdding: (x: boolean) => void; k: ConvertKept; set: (x: Partial<ConvertKept>) => void; copy: (text: string) => void; times: Times }) {
   const [now, setNow] = useState(Date.now());
-  const [adding, setAdding] = useState(false);
   const [text, setText] = useState('');
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
   const at = picked ?? now;
@@ -101,6 +101,12 @@ function Clocks({ k, set, copy, times: [picked, pick] }: { k: ConvertKept; set: 
         <button type="button" class="calm" disabled={picked === null} onClick={() => pick(null)}>Back to now</button>
       </div>
       <ul class="wd-all">
+        {adding && <li class="wd-new">
+          <div>
+            <input class="field" type="search" aria-label="Add a place" placeholder="City or country" value={text} ref={focusOnce} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { e.preventDefault(); add(found[0]); } if (e.key === 'Escape') { e.preventDefault(); setAdding(false); setText(''); } }} />
+            {text.trim() ? <div class="wd-found">{found.slice(0, 4).map((z) => <button key={z} type="button" onClick={() => add(z)}><span class="cut">{placeOf(z)}</span><small>{offsetText(offsetAt(z, at))}</small></button>)}{!found.length && <small>No place is called that. Try a large city near it.</small>}</div> : null}
+          </div>
+        </li>}
         {k.zones.slice(1).map((z) => {
           const c = clockAt(z, at);
           const off = daysApart(home, c);
@@ -115,12 +121,6 @@ function Clocks({ k, set, copy, times: [picked, pick] }: { k: ConvertKept; set: 
             </li>
           );
         })}
-        {k.zones.length < 12 && <li class="wd-new">{adding ? (
-          <div>
-            <input class="field" type="search" aria-label="Add a place" placeholder="City or country" value={text} ref={focusOnce} onInput={(e) => setText(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter' && found[0]) { e.preventDefault(); add(found[0]); } if (e.key === 'Escape') { e.preventDefault(); setAdding(false); setText(''); } }} />
-            {text.trim() ? <div class="wd-found">{found.slice(0, 4).map((z) => <button key={z} type="button" onClick={() => add(z)}><span class="cut">{placeOf(z)}</span><small>{offsetText(offsetAt(z, at))}</small></button>)}{!found.length && <small>No place is called that. Try a large city near it.</small>}</div> : null}
-          </div>
-        ) : <button type="button" onClick={() => setAdding(true)}><Icon name="plus" />Add a place</button>}</li>}
       </ul>
       <div class="wd-foot">
         <button type="button" class="calm" aria-pressed={k.h24} onClick={() => set({ h24: !k.h24 })}>{k.h24 ? '24 hours' : 'am and pm'}</button>

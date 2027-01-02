@@ -16,8 +16,8 @@ const MOST_SAID = 400_000;
  * Asks the AI that the person has set up, and nobody else. Each question goes from this computer to the provider.
  *
  * It can't do anything by itself: no tool is ever offered to it, so all that comes back is text.
- * The keys are in a file of this computer that only its user can read, as the passwords for email are. They
- * don't go along with the sync, and aren't in a backup. No question and no answer is written down.
+ * The keys are in a file of this computer that only its user can read, as the passwords for email are, and aren't in
+ * a backup. With the sync they go along, locked, unless somebody turned that off. No question and no answer is written down.
  */
 export class Ai {
   readonly #file: string;
@@ -32,7 +32,11 @@ export class Ai {
   #told: string[] = [];
   readonly #runs = new Map<string, AbortController>();
 
-  constructor(dir: string, safe: Safe | null, get: Get, changed: () => void) {
+  /** A provider was set up or taken away by the person here */
+  readonly #kept: (gone?: string) => void;
+
+  constructor(dir: string, safe: Safe | null, get: Get, changed: () => void, kept: (gone?: string) => void = () => {}) {
+    this.#kept = kept;
     this.#file = path.join(dir, 'ai.json');
     this.#safe = safe;
     this.#get = get;
@@ -95,9 +99,22 @@ export class Ai {
     this.#lines = [...this.#lines.filter((x) => x.maker !== l.maker), l];
     this.#on = l.maker;
     this.#write();
+    this.#kept();
   }
   pick(maker: unknown): void { const m = oneOf(maker, MAKER_IDS, 'claude'); if (this.#lines.some((l) => l.maker === m && l.model)) { this.#on = m; this.#write(); } }
-  forget(maker: unknown): void {
+  forget(maker: unknown): void { if (this.#lines.some((l) => l.maker === maker)) { this.#drop(maker); this.#kept(String(maker)); } }
+  /** For the other computers. A model that runs on this one is of no use there */
+  carried(): Record<string, object> { return Object.fromEntries(this.#lines.filter((l) => !isOwnMaker(l.maker) && l.model).map(({ maker, ...l }) => [maker, l])); }
+  /** One from another computer. Null is that it was taken away there. Each computer asks once before the first question goes out */
+  take(maker: string, raw: unknown): void {
+    if (raw === null) { if (this.#lines.some((l) => l.maker === maker)) this.#drop(maker); return; }
+    const l = readLine({ ...rec(raw), maker });
+    if (l.maker !== maker || isOwnMaker(l.maker) || lineLacks(l) || !l.model) return;
+    this.#lines = this.#lines.some((x) => x.maker === maker) ? this.#lines.map((x) => (x.maker === maker ? l : x)) : [...this.#lines, l];
+    this.#on ??= l.maker;
+    this.#write();
+  }
+  #drop(maker: unknown): void {
     this.#lines = this.#lines.filter((l) => l.maker !== maker);
     this.#told = this.#told.filter((x) => !x.startsWith(`${String(maker)} `));
     if (this.#on === maker) { this.stopAll(); this.#on = this.#lines.find((l) => l.model)?.maker ?? null; }

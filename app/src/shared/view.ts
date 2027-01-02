@@ -1,5 +1,6 @@
 // What the window is told, and what it can ask for
 
+import type { Group } from './sync/groups.ts';
 import type { CloudView } from './cloud.ts';
 import type { Load } from './loads.ts';
 import type { Alarm, Part as ClockPart, Watch } from './clocktool.ts';
@@ -196,6 +197,8 @@ export interface SyncView {
   waiting: number;
   computer: string;
   ownLayout: boolean;
+  /** What this computer doesn't share */
+  skips: Group[];
   ask: boolean;
   recovery: boolean;
   hint: string;

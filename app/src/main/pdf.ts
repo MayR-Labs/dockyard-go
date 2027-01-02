@@ -4,6 +4,7 @@ import { app as electron, BaseWindow, safeStorage, clipboard, ClipboardItem, dia
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
 import { type Attached, MailTrouble } from './mail.ts';
 import { keepContact, mailsFor, MOST_CONTACTS, readContacts } from '../shared/contacts.ts';
+import { freshColor, lookOfLink, withLook } from '../shared/accounts.ts';
 import { calendarFrom } from '../shared/calendar.ts';
 import { LIMIT } from '../shared/home.ts';
 import { keepEv, MOST_EVENTS, readEvents } from '../shared/events.ts';
@@ -301,7 +302,7 @@ export class Rooms {
     ipcMain.handle('contacts:forget', (e, id: unknown) => { of(e, 'contacts'); this.#to.people.forget(String(id)); return people(); });
     ipcMain.handle('contacts:again', async (e, id: unknown, answer: unknown) => { of(e, 'contacts'); if (typeof id === 'string') await this.#to.people.sync(id, answer === 'yes' || answer === 'no' ? answer : undefined); else await this.#to.people.all(); return people(); });
     // ---------- the calendar ----------
-    const diary = (o: Open) => ({ events: state().events, accounts: this.#to.diary.view(), sync: this.#to.sync.on, tasks: this.#to.reminders.timed(o.profile), links: state().me.calendars.map((url, n) => ({ n, name: URL.parse(url)?.hostname.replace(/^(www|calendar|outlook)\./, '') ?? 'A link' })), h24: state().me.h24, behind: state().behind });
+    const diary = (o: Open) => ({ events: state().events, accounts: this.#to.diary.view(), sync: this.#to.sync.on, tasks: this.#to.reminders.timed(o.profile), links: state().me.calendars.map((url, n) => ({ n, ...lookOfLink(state().me.looks, url) })), h24: state().me.h24, behind: state().behind });
     const keepDiary = (all: m.Saved['events']) => { state().events = all; this.#to.diary.changed(); this.#to.changed(true); this.#to.nearing.look(); };
     ipcMain.handle('calendar:load', (e) => diary(of(e, 'calendar')));
     ipcMain.handle('calendar:put', (e, _: unknown, raw: unknown) => { of(e, 'calendar'); keepDiary(keepEv(state().events, raw)); });
@@ -318,19 +319,29 @@ export class Rooms {
       const each = await Promise.all(calendars.map(async (url, n) => { const x = await this.#to.online.events([url], Number(from), Number(to), again === true); return { n, bad: x.bad.length > 0, all: x.all }; }));
       return { all: each.flatMap((x) => x.all.map((h) => ({ ...h, link: x.n }))), bad: each.filter((x) => x.bad).map((x) => x.n) };
     });
-    ipcMain.handle('calendar:link', (e, text: unknown, drop: unknown) => {
+    ipcMain.handle('calendar:link', (e, text: unknown, drop: unknown, look: unknown) => {
       const o = of(e, 'calendar');
       const { me } = state();
       const url = typeof text === 'string' ? calendarFrom(text) : null;
-      if (typeof drop === 'number') me.calendars = me.calendars.filter((_, n) => n !== drop);
+      const named = (to: string) => { const was = lookOfLink(me.looks, to); const x = rec(look); me.looks = withLook(me.looks, me.calendars, to, { name: typeof x.name === 'string' ? x.name : was.name, color: typeof x.color === 'string' ? x.color : was.color }); };
+      const at = typeof drop === 'number' ? me.calendars[drop] : undefined;
+      if (at && look) named(at);
+      else if (typeof drop === 'number') me.calendars = me.calendars.filter((_, n) => n !== drop);
       else if (!url) return { error: 'That isn’t the link of a calendar. It begins with https:// or webcal://, and often ends in .ics' };
       else if (me.calendars.length >= LIMIT.calendars) return { error: `There are ${LIMIT.calendars} already.` };
-      else me.calendars = [...new Set([...me.calendars, url])];
+      else {
+        const had = me.calendars.includes(url);
+        const used = [...me.calendars.map((c) => lookOfLink(me.looks, c).color), ...this.#to.diary.view().map((a) => a.color)];
+        me.calendars = [...new Set([...me.calendars, url])];
+        look = { ...(had ? {} : { color: freshColor(used) }), ...rec(look) };
+        named(url);
+      }
       this.#to.changed(true);
       return diary(o);
     });
     ipcMain.handle('calendar:look', (e, raw: unknown) => { of(e, 'calendar'); return tried(() => this.#to.diary.look(raw)); });
     ipcMain.handle('calendar:add', (e, raw: unknown, books: unknown) => { of(e, 'calendar'); return tried(() => { for (const b of list(books)) this.#to.diary.add({ ...rec(raw), ...rec(b) }); return 'ok'; }); });
+    ipcMain.handle('calendar:call', (e, id: unknown, raw: unknown) => { const o = of(e, 'calendar'); this.#to.diary.call(String(id), raw); return diary(o); });
     ipcMain.handle('calendar:forget', (e, id: unknown, drop: unknown) => { const o = of(e, 'calendar'); this.#to.diary.forget(String(id)); keepDiary(drop === true ? state().events.filter((x) => x.home !== id) : state().events.map((x) => (x.home === id ? { ...x, home: '' } : x))); return diary(o); });
     ipcMain.handle('calendar:again', async (e, id: unknown, answer: unknown) => { const o = of(e, 'calendar'); if (typeof id === 'string') await this.#to.diary.sync(id, answer === 'yes' || answer === 'no' ? answer : undefined); else await this.#to.diary.all(); return diary(o); });
     // ---------- pictures ----------

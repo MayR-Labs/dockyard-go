@@ -7,13 +7,13 @@ import type { Happening } from '../shared/calendar.ts';
 import { type Ev, happens } from '../shared/events.ts';
 import { momentOfWall, wallOf } from '../shared/remind.ts';
 
-export interface All { events: Ev[]; accounts: AccountView[]; sync: boolean; tasks: TimedTask[]; links: { n: number; name: string }[]; h24: boolean; behind: boolean }
+export interface All { events: Ev[]; accounts: AccountView[]; sync: boolean; tasks: TimedTask[]; links: { n: number; name: string; color: string }[]; h24: boolean; behind: boolean }
 export interface Linked { all: (Happening & { link: number })[]; bad: number[] }
 type Answer<T> = Promise<T | { error: string }>;
 export const w = window as unknown as {
   calendar: {
     load(): Promise<All>; put(kind: 'events', e: unknown): Promise<void>; drop(kind: 'events', id: string | string[]): Promise<All>; bring(e: Ev[]): Answer<All>; save(name: string, text: string): Promise<string>; wanted(): Promise<{ at: number; id: string | null } | null>;
-    tick(id: string): Promise<All>; links(from: number, to: number, again?: boolean): Promise<Linked>; link(text: string | null, drop?: number): Answer<All>; look(x: unknown): Answer<Book[]>; add(x: unknown, books: unknown[]): Answer<string>; forget(id: string, drop?: boolean): Promise<All>; again(id?: string, answer?: 'yes' | 'no'): Promise<All>;
+    tick(id: string): Promise<All>; links(from: number, to: number, again?: boolean): Promise<Linked>; link(text: string | null, drop?: number, look?: { name?: string; color?: string }): Answer<All>; call(id: string, look: { name?: string; color?: string }): Promise<All>; look(x: unknown): Answer<Book[]>; add(x: unknown, books: unknown[]): Answer<string>; forget(id: string, drop?: boolean): Promise<All>; again(id?: string, answer?: 'yes' | 'no'): Promise<All>;
   };
   docs: { link(url: string): Promise<void>; on(f: (x: string) => void): void };
 };
@@ -59,7 +59,7 @@ export function thingsOf(all: All, linked: Linked | null, a: number, b: number, 
     for (const h of happens(ev, a, b)) out.push({ key: `${ev.id} ${h.of}`, kind: 'event', title: h.title, where: h.where, from: h.from, to: h.to, all: h.all, color: ev.color || home?.color || '', ev, of: h.of, ...(home?.way === 'in' ? { still: true } : {}) });
   }
   if (!hidden.has('tasks')) for (const t of all.tasks) { const at = momentOfWall(t.at); if (at >= a && at < b) out.push({ key: `task ${t.id}`, kind: 'task', title: t.text, where: t.where, from: at, to: at, all: false, color: '', done: t.done, task: t.id }); }
-  if (linked) linked.all.forEach((h, i) => { if (!hidden.has(`link${h.link}`) && h.from < b && Math.max(h.to, h.from + 1) > a) out.push({ key: `link ${h.link} ${i}`, kind: 'link', title: h.title, where: h.where, from: h.from, to: h.to, all: h.all, color: '#6b7a86', still: true }); });
+  if (linked) linked.all.forEach((h, i) => { if (!hidden.has(`link${h.link}`) && h.from < b && Math.max(h.to, h.from + 1) > a) out.push({ key: `link ${h.link} ${i}`, kind: 'link', title: h.title, where: h.where, from: h.from, to: h.to, all: h.all, color: all.links.find((l) => l.n === h.link)?.color ?? '#6b7a86', still: true }); });
   return out.sort((x, y) => Number(y.all) - Number(x.all) || x.from - y.from || y.to - x.to || x.title.localeCompare(y.title));
 }
 export const isOn = (x: Pick<Thing, 'from' | 'to'>, day: number): boolean => x.from < plus(day, 1) && Math.max(x.to, x.from + 1) > day;

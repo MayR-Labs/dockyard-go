@@ -125,13 +125,37 @@ await step('an account is connected, and changes go both ways', async () => {
   await has('The name or the password isn’t right.');
   await field('App password', 'pass');
   await click('Go on');
-  await has('Choose which ones to show.');
+  await has('Choose which ones to show,');
+  // Each has a colour of its own, and a name that can be another one
+  const tints = await ui.run(`[...document.querySelectorAll('.books-c li > u')].map((u) => u.style.background)`);
+  assert.equal(new Set(tints).size, tints.length);
+  await ui.run(`(document.querySelector('.books-c .name-c').focus(), document.querySelector('.books-c .name-c').select())`);
+  await ui.type('My work');
   await ui.shot('calendar-choose');
   await ui.run(`(document.querySelector('.connect-c .row .main').click(), true)`);
   await saved((x) => x.events.some((e) => e.title === 'Team meeting' && e.home), 'the meeting');
   assert.ok(!fs.readFileSync(path.join(home, 'calendar.json'), 'utf8').includes('"pass"'));
   await until(async () => /Synced just now/.test(await text()), 'synced');
+  await has('My work');
   await ui.shot('calendar-synced');
+  await click('More for My work');
+  await click('Name and colour');
+  await until(() => ui.run(`document.activeElement?.value === 'My work'`), 'its name, to change it');
+  await ui.type('The office');
+  await ui.run(`(document.querySelector('.called-c [role=radio]').click(), true)`);
+  await ui.shot('calendar-called');
+  await click('Save');
+  await has('The office');
+  assert.deepEqual(await ui.run(`calendar.load().then((x) => x.accounts.filter((a) => a.name === 'The office').map((a) => a.color))`), ['#3b82d6']);
+  // And a linked one
+  await field('Private link of a calendar', 'https://calendar.example.com/private/basic.ics');
+  await field('What to call it', 'Football');
+  await click('Add');
+  await has('Football');
+  await click('Name and colour of Football');
+  await ui.shot('calendar-linked');
+  await click('Cancel');
+  await click('Remove the link of Football');
   await shut();
   await click('Calendar');
   await press('Team meeting');

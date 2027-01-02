@@ -6,6 +6,7 @@ import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
 import { LINKS } from '../shared/about.ts';
+import type { Group } from '../shared/sync/groups.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
 import { isArt, isColor, newId } from '../shared/read.ts';
@@ -871,6 +872,18 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     syncState: () => to.sync.view(),
+    /** How many there are here of each group that can go along */
+    syncCounts: () => {
+      const x = s();
+      const spaces = x.profiles.flatMap((p) => p.workspaces);
+      const of = (...all: readonly unknown[][]) => all.reduce((n, a) => n + a.length, 0);
+      const own = (group: Group) => to.carried.filter((c) => c.group === group).reduce((n, c) => n + Object.keys(c.all()).length, 0);
+      return {
+        tasks: spaces.reduce((n, w) => n + w.home.tasks.length, 0), notes: spaces.reduce((n, w) => n + w.jots.length, 0), docs: x.docs.length, calendar: x.events.length, contacts: x.contacts.length, accounts: own('accounts'),
+        business: of(x.bills, x.brands, x.clients, x.goods, x.moves, x.pays, x.costs), money: of(x.purses, x.entries, x.plans, x.limits, x.goals, x.puts), pass: to.keeper.vault.count, mail: own('mail'), ai: own('ai'), signs: x.signs.length,
+      } satisfies Record<Group, number>;
+    },
+    syncGoes: (group: unknown, on: unknown) => to.sync.answer(async () => { await to.sync.goes(group, on === true); return true; }),
     syncNow: () => to.sync.run(),
     syncDevices: () => to.sync.devices(),
     syncRemoveDevice: (id: string) => to.sync.answer(async () => {

@@ -1,19 +1,31 @@
 import { useMemo, useState } from 'preact/hooks';
 import { CROSS, Head, Menu, PLUS } from '../bills/parts.tsx';
 import type { Book } from '../main/dav.ts';
-import { type AccountView, CALENDARS, type ProviderKind } from '../shared/accounts.ts';
+import { type AccountView, CAL_COLORS, CALENDARS, freshColor, type ProviderKind } from '../shared/accounts.ts';
 import { idFrom } from '../shared/contacts.ts';
 import type { Ev } from '../shared/events.ts';
 import { agoText } from '../shared/devkit.ts';
 import { fromIcs } from '../shared/ical.ts';
 import { Field, Glyph } from '../pdf/room.tsx';
-import { type All, fullDay, ICONS, many, startOf, w } from './parts.tsx';
+import { type All, fullDay, many, startOf, w } from './parts.tsx';
 
 export interface Help { all: All; fresh: () => Promise<void>; say: (text: string) => void; back: () => void; ask: (q: { title: string; text: string; yes: string; no?: string }) => Promise<boolean> }
 const Out = ({ to, children }: { to: string; children: string }) => <button type="button" class="link-c" onClick={() => void w.docs.link(to)}>{children}</button>;
 
+/** The colour of a calendar, chosen from a few that are easy to tell apart */
+function Tints({ label, value, set }: { label: string; value: string; set: (c: string) => void }) {
+  const all = CAL_COLORS.includes(value as never) ? CAL_COLORS : [value, ...CAL_COLORS];
+  const go = (e: KeyboardEvent, i: number) => { const by = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!by) return; e.preventDefault(); const n = (i + by + all.length) % all.length; set(all[n]!); ((e.currentTarget as HTMLElement).parentElement!.children[n] as HTMLElement).focus(); };
+  return <div class="tints-c" role="radiogroup" aria-label={label}>{all.map((c, i) => <button key={c} type="button" role="radio" aria-checked={c === value} tabIndex={c === value ? 0 : -1} aria-label={`Colour ${i + 1}`} style={{ '--c': c }} onClick={() => set(c)} onKeyDown={(e) => go(e, i)} />)}</div>;
+}
+/** What a calendar is called here, and its colour */
+function Called({ name, color, save, close }: { name: string; color: string; save: (x: { name: string; color: string }) => void; close: () => void }) {
+  const [x, setX] = useState({ name, color });
+  return <form class="called-c" onSubmit={(e) => { e.preventDefault(); save(x); }}><Field label="Call it"><input class="in_" maxLength={60} value={x.name} ref={(el) => { if (el && !el.dataset.was) { el.dataset.was = '1'; el.focus(); el.select(); } }} onInput={(e) => setX({ ...x, name: e.currentTarget.value })} /></Field><Tints label="Its colour" value={x.color} set={(c) => setX({ ...x, color: c })} /><div class="row"><button type="button" class="calm" onClick={close}>Cancel</button><button class="main">Save</button></div></form>;
+}
+
 /** Connects an account: who, the password, and which of its calendars */
-function Connect({ done, close, again }: { done: () => void; close: () => void; /** Only its password is new */ again?: AccountView | undefined }) {
+function Connect({ done, close, again, sync, used }: { sync: boolean; /** The colours that are taken */ used: string[]; done: () => void; close: () => void; /** Only its password is new */ again?: AccountView | undefined }) {
   const [kind, setKind] = useState<ProviderKind | null>(again?.kind ?? null);
   const [google, setGoogle] = useState(false);
   const [x, setX] = useState({ user: again?.user ?? '', secret: '', url: '' });
@@ -31,7 +43,8 @@ function Connect({ done, close, again }: { done: () => void; close: () => void; 
     const got = await w.calendar.look({ kind, ...x });
     setBusy(false);
     if ('error' in got) return setBad(got.error);
-    setBooks(got.map((b) => ({ ...b, on: true, way: b.still ? 'in' : 'both' })));
+    const taken = [...used];
+    setBooks(got.map((b) => { const color = (b.known && b.color) || freshColor(taken); taken.push(color); return { ...b, color, on: !again || b.known === true, way: b.still ? 'in' : 'both' }; }));
   };
   const add = async () => { setBusy(true); const r = await w.calendar.add({ kind, ...x }, books!.filter((b) => b.on).map((b) => ({ book: b.url, name: b.name, color: b.color, way: b.way }))); setBusy(false); if (typeof r !== 'string') return setBad(r.error); done(); };
   const turn = (i: number, y: object) => setBooks(books!.map((b, n) => (n === i ? { ...b, ...y } : b)));
@@ -43,11 +56,11 @@ function Connect({ done, close, again }: { done: () => void; close: () => void; 
         {free && <Field label={kind === 'nextcloud' ? 'Address of your Nextcloud' : 'Address of CalDAV'}><input class="in_" spellcheck={false} placeholder="https://cloud.example.com" value={x.url} onInput={(e) => setX({ ...x, url: e.currentTarget.value })} /></Field>}
         <div class="two_"><Field label={p.user}><input class="in_" spellcheck={false} autocomplete="off" value={x.user} onInput={(e) => setX({ ...x, user: e.currentTarget.value })} /></Field><Field label="App password"><input class="in_" type="password" autocomplete="off" value={x.secret} onInput={(e) => setX({ ...x, secret: e.currentTarget.value })} /></Field></div>
       </> : <>
-        <p>Choose which ones to show. What you change here in a calendar that goes both ways changes there too.</p>
-        <ul class="books-c">{books.map((b, i) => <li key={b.url}><label class="check_"><input type="checkbox" checked={b.on} onChange={(e) => turn(i, { on: e.currentTarget.checked })} /><u style={{ background: b.color ?? 'var(--fill)' }} />{b.name}</label>{b.still ? <small>Only to look at</small> : <select class="in_" aria-label={`How ${b.name} is kept the same`} value={b.way} onChange={(e) => turn(i, { way: e.currentTarget.value })}><option value="both">Both ways</option><option value="in">Only to look at</option></select>}</li>)}</ul>
+        <p>Choose which ones to show, and what to call them. What you change here in a calendar that goes both ways changes there too.</p>
+        <ul class="books-c">{books.map((b, i) => <li key={b.url}><label class="check_"><input type="checkbox" checked={b.on} onChange={(e) => turn(i, { on: e.currentTarget.checked })} /><span class="gone_">{b.name}</span></label><u style={{ background: b.color }} /><input class="in_ name-c" aria-label={`What to call ${i + 1}`} maxLength={60} value={b.name} disabled={!b.on} onInput={(e) => turn(i, { name: e.currentTarget.value })} />{b.still ? <small>Only to look at</small> : <select class="in_" aria-label={`How ${b.name} is kept the same`} value={b.way} onChange={(e) => turn(i, { way: e.currentTarget.value })}><option value="both">Both ways</option><option value="in">Only to look at</option></select>}{b.on && <Tints label={`The colour of ${b.name}`} value={b.color!} set={(color) => turn(i, { color })} />}</li>)}</ul>
       </>}
       {bad && <p class="bad-c" role="alert">{bad}</p>}
-      <p class="hint-c">The password stays on this computer, in a file that only you can read. Dockyard speaks with {p.name === 'Another one' ? 'that server' : p.name} itself, and MLabs isn’t in between.</p>
+      <p class="hint-c">{sync ? 'With your sync, the account goes along to your other computers, locked before it leaves this one.' : 'The password stays on this computer, in a file that only you can read.'} Dockyard speaks with {p.name === 'Another one' ? 'that server' : p.name} itself, and MLabs isn’t in between.</p>
       <div class="row"><button type="button" class="calm" disabled={busy} onClick={close}>Cancel</button><button class="main" disabled={busy || (books !== null && !books.some((b) => b.on))}>{busy ? 'One moment…' : books ? 'Connect' : 'Go on'}</button></div>
     </form>
   );
@@ -58,14 +71,18 @@ const LinkHelp = () => <dl class="help-c"><dt>Google</dt><dd>On a computer, open
 export function Calendars({ all, fresh, say, back, ask }: Help) {
   const [form, setForm] = useState<{ again?: AccountView } | null>(null);
   const [text, setText] = useState('');
+  const [name, setName] = useState('');
   const [bad, setBad] = useState('');
+  /** Which one gets another name: an account, or a link by its number */
+  const [call, setCall] = useState<string | number | null>(null);
   const again = (id: string, answer?: 'yes' | 'no') => { const x = w.calendar.again(id, answer).then(fresh); void fresh(); return x; };
-  const link = async () => { const r = await w.calendar.link(text); if ('error' in r) return setBad(r.error); setText(''); setBad(''); void fresh(); };
+  const link = async () => { const r = await w.calendar.link(text, undefined, name.trim() ? { name: name.trim() } : {}); if ('error' in r) return setBad(r.error); setText(''); setName(''); setBad(''); void fresh(); };
   const one = (a: AccountView) => (
         <div key={a.id} class="card_ cal-c">
           <div><u style={{ background: a.color ?? 'var(--fill)' }} /><span><b>{a.name}</b><small>{a.user}. {many(a.count)}, {a.way === 'both' ? 'both ways' : 'only to look at'}. {a.busy ? 'They are on their way.' : a.at ? (Date.now() - a.at < 90_000 ? 'Synced just now.' : `Synced ${agoText(a.at)}.`) : ''}</small></span>
             <button class="calm soft_" disabled={a.busy} onClick={() => void again(a.id)}>{a.busy ? 'One moment…' : 'Sync now'}</button>
-            <Menu label={`More for ${a.name}`} cls="calm" items={[{ text: 'New password', go: () => setForm({ again: a }) }, { text: 'Disconnect, and keep its events', sub: 'They are in Dockyard’s own calendar then', line: true, go: () => void w.calendar.forget(a.id).then(fresh) }, { text: 'Disconnect, and take its events away here', sub: 'They stay where they came from', go: () => void ask({ title: `Take ${a.name} away?`, text: `Its ${many(a.count)} go from here, and from your other computers. They stay in your account.`, yes: 'Take away' }).then((yes) => { if (yes) void w.calendar.forget(a.id, true).then(fresh); }) }]}>More</Menu></div>
+            <Menu label={`More for ${a.name}`} cls="calm" items={[{ text: 'Name and colour', go: () => setCall(a.id) }, { text: 'New password', go: () => setForm({ again: a }) }, { text: 'Disconnect, and keep its events', sub: 'They are in Dockyard’s own calendar then', line: true, go: () => void w.calendar.forget(a.id).then(fresh) }, { text: 'Disconnect, and take its events away here', sub: 'They stay where they came from', go: () => void ask({ title: `Take ${a.name} away?`, text: `Its ${many(a.count)} go from here, and from your other computers. They stay in your account.`, yes: 'Take away' }).then((yes) => { if (yes) void w.calendar.forget(a.id, true).then(fresh); }) }]}>More</Menu></div>
+          {call === a.id && <Called name={a.name} color={a.color ?? CAL_COLORS[0]} close={() => setCall(null)} save={(x) => { setCall(null); void w.calendar.call(a.id, x).then(fresh); }} />}
           {a.error && <p class="bad-c">{a.error}</p>}
           {a.doubt && <div class="doubt-c"><b>{a.doubt.where === 'here' ? `${many(a.doubt.n)} ${a.doubt.n === 1 ? 'is' : 'are'} gone in ${a.name}.` : `${many(a.doubt.n)} of ${a.name} ${a.doubt.n === 1 ? 'is' : 'are'} gone here.`}</b><p>That is a lot at once, so nothing was deleted yet.</p><div class="row"><button class="calm" onClick={() => void again(a.id, 'yes')}>{a.doubt.where === 'here' ? 'Delete them here too' : `Delete them in ${a.name} too`}</button><button class="main" onClick={() => void again(a.id, 'no')}>{a.doubt.where === 'here' ? `Put them back in ${a.name}` : 'Bring them back here'}</button></div></div>}
         </div>
@@ -73,15 +90,15 @@ export function Calendars({ all, fresh, say, back, ask }: Help) {
   return (
     <div class="page_ slim_">
       <Head title="Your calendars" sub="Which ones you can change, and which you only look at" back={{ to: 'Calendar', go: back }}>{!form && <button class="main" onClick={() => setForm({})}><Glyph d={PLUS} />Connect one</button>}</Head>
-      {form && <Connect key={form.again?.id} again={form.again} close={() => setForm(null)} done={() => { setForm(null); void fresh(); say('It is connected. Its events are on their way'); }} />}
+      {form && <Connect key={form.again?.id} sync={all.sync} used={[...all.accounts.flatMap((a) => a.color ?? []), ...all.links.map((l) => l.color)]} again={form.again} close={() => setForm(null)} done={() => { setForm(null); void fresh(); say('It is connected. Its events are on their way'); }} />}
       <h2>You can change these</h2>
       <div class="card_ cal-c"><div><u style={{ background: 'var(--fill)' }} /><span><b>Dockyard</b><small>{many(all.events.filter((e) => !all.accounts.some((a) => a.id === e.home)).length)}. {all.sync ? 'It goes along to your other computers.' : 'It is on this computer. With sync it goes along to your others.'}</small></span></div></div>
       {all.accounts.filter((a) => a.way === 'both').map(one)}
       <h2>You only look at these</h2>
       {all.accounts.filter((a) => a.way === 'in').map(one)}
       <div class="card_ links-c">
-        {all.links.map((l) => <div key={l.n}><Glyph d={ICONS.link} /><b class="cut_">{l.name}</b><button class="icon" aria-label={`Remove the link of ${l.name}`} title="Remove" onClick={() => void w.calendar.link(null, l.n).then(fresh)}><Glyph d={CROSS} size={16} /></button></div>)}
-        <form onSubmit={(e) => { e.preventDefault(); void link(); }}><input class="in_" aria-label="Private link of a calendar" placeholder="Paste a calendar’s private link" value={text} spellcheck={false} autocomplete="off" onInput={(e) => { setText(e.currentTarget.value); setBad(''); }} /><button class="calm soft_" disabled={!text.trim()}>Add</button></form>
+        {all.links.map((l) => <div key={l.n} class={call === l.n ? 'open-l' : ''}><u style={{ background: l.color }} /><b class="cut_">{l.name}</b><button class="calm" aria-label={`Name and colour of ${l.name}`} aria-expanded={call === l.n} onClick={() => setCall(call === l.n ? null : l.n)}>Name and colour</button><button class="icon" aria-label={`Remove the link of ${l.name}`} title="Remove" onClick={() => void w.calendar.link(null, l.n).then(fresh)}><Glyph d={CROSS} size={16} /></button>{call === l.n && <Called name={l.name} color={l.color} close={() => setCall(null)} save={(x) => { setCall(null); void w.calendar.link(null, l.n, x).then(fresh); }} />}</div>)}
+        <form onSubmit={(e) => { e.preventDefault(); void link(); }}><input class="in_" aria-label="Private link of a calendar" placeholder="Paste a calendar’s private link" value={text} spellcheck={false} autocomplete="off" onInput={(e) => { setText(e.currentTarget.value); setBad(''); }} /><input class="in_ name-c" aria-label="What to call it" placeholder="Call it, such as Work" maxLength={60} value={name} onInput={(e) => setName(e.currentTarget.value)} /><button class="calm soft_" disabled={!text.trim()}>Add</button></form>
         {bad && <p class="bad-c" role="alert">{bad}</p>}
         <p class="hint-c">Whoever has such a link can read that calendar, so don’t give it to others. Events from links don’t remind you.</p>
         <LinkHelp />
