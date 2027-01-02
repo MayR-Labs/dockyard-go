@@ -27,8 +27,17 @@ const words = (n) => (n.nodeType === 3 ? n.nodeValue : (n.children ?? []).map(wo
 const attr = (n, name) => { const i = (n.attributes ?? []).indexOf(name); return i < 0 || i % 2 ? null : n.attributes[i + 1]; };
 const tag = (n) => n.nodeName.toLowerCase();
 const push = async (what, test, clicks = 1) => {
-  // It may be drawn again just then, and is another one afterwards
-  const result = await until(async () => { const n = (await nodes()).find(test); return n && (await ui.send('DOM.getBoxModel', { nodeId: n.nodeId })).result; }, what);
+  // It may be drawn again just then, such as after the window got another size, and is another one afterwards. So a hand
+  // waits until it is the same one, at the same place, twice
+  let was = '';
+  const result = await until(async () => {
+    const n = (await nodes()).find(test);
+    const r = n && (await ui.send('DOM.getBoxModel', { nodeId: n.nodeId })).result;
+    const is = r ? `${n.backendNodeId} ${r.model.content}` : '';
+    const rests = is !== '' && is === was;
+    was = is;
+    return rests && r;
+  }, what);
   const q = result.model.content;
   const [x, y] = [(q[0] + q[4]) / 2, (q[1] + q[5]) / 2];
   for (let i = 1; i <= clicks; i++) { await ui.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', clickCount: i }); await ui.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: i }); }

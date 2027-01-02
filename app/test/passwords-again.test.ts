@@ -4,6 +4,7 @@ import { allGone, fromRecords } from '../src/main/passwords/carry.ts';
 import type { Lock } from '../src/main/passwords/vault.ts';
 import { newRecovery } from '../src/main/sync/crypto.ts';
 import { CODE, Computer, OTHER, pair, Shelf, WORD } from './passwords-kit.ts';
+import { worked } from './worked.ts';
 
 // Deleted and begun anew, brought back, or moved from one sync to another: which passwords count then.
 
@@ -129,7 +130,7 @@ test('from one sync to another and back: everything goes along, and all come to 
 test('a false lock that takes for ever isn’t tried', async () => {
   const { s, a } = await pair();
   const real = lockOf(a);
-  const time = async () => { const t = performance.now(); assert.equal(await a.opens(WORD), true); return performance.now() - t; };
+  const time = async () => { const t = worked(); assert.equal(await a.opens(WORD), true); return worked() - t; };
   const usual = await time();
   a.v.lock();
   for (let i = 0; i < 4; i++) { put(a, { ...real, kid: String(i).padStart(16, '0'), kdf: { name: 'scrypt', N: 2 ** 20, r: 8, p: 4 }, at: real.at + 1 + i }); a.sync(s); }

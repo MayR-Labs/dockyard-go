@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Bad, each, fileNameOf, formatOf, formatOfPage, found, fromBare, fromCsv, moment, namesFirst, type Node, onlyText, openNear, pathOf, readCsv, readJson, readXml, rows, showsOf, table, write } from '../src/shared/data.ts';
 import { read } from '../src/view/read.ts';
+import { worked } from './worked.ts';
 
 const all = (n: Node) => { const out: Node[] = []; each([n], (x) => out.push(x)); return out; };
 
@@ -69,9 +70,9 @@ test('CSV, as programs and people write it', () => {
 });
 test('a long table is read at once', () => {
   const text = Array.from({ length: 200_000 }, (_, i) => `${i},"Person ${i}",x${i},${i / 7}`).join('\n');
-  const t = performance.now();
+  const t = worked();
   assert.equal(fromCsv(readCsv(text).rows, false).kids!.length, 200_000);
-  assert.ok(performance.now() - t < 5000, `${performance.now() - t} ms`);
+  assert.ok(worked() - t < 5000, `${worked() - t} ms`);
 });
 test('YAML and TOML', () => {
   const y = (t: string) => { const r = read('yaml', t); return 'tree' in r ? write(fromBare(r.tree), false) : r; };
@@ -82,8 +83,8 @@ test('YAML and TOML', () => {
   const bad = read('yaml', 'a: 1\nb: [1, 2\nc: 3\n');
   assert.ok('wrong' in bad && bad.wrong.line >= 2 && bad.wrong.message, JSON.stringify(bad));
   const laughs = `a0: &a0 [x,x,x,x,x,x,x,x,x,x]\n${Array.from({ length: 9 }, (_, i) => `a${i + 1}: &a${i + 1} [${Array(10).fill(`*a${i}`).join(',')}]`).join('\n')}`;
-  const t = performance.now();
-  assert.ok('wrong' in read('yaml', laughs) && performance.now() - t < 4000, 'a small file that means a billion things');
+  const t = worked();
+  assert.ok('wrong' in read('yaml', laughs) && worked() - t < 4000, 'a small file that means a billion things');
   const toml = read('toml', 'title = "x"\nday = 2026-12-30\nbig = 9007199254740993\n[[item]]\nname = "Lamp"\n[[item]]\nname = "Chair"\n');
   assert.ok('tree' in toml);
   assert.equal(write(fromBare(toml.tree), false), '{"title":"x","day":"2026-12-30","big":9007199254740993,"item":[{"name":"Lamp"},{"name":"Chair"}]}');

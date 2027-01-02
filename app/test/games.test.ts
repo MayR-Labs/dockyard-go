@@ -10,6 +10,7 @@ import * as sudoku from '../src/shared/games/sudoku.ts';
 import * as ttt from '../src/shared/games/tictactoe.ts';
 import * as twenty from '../src/shared/games/twenty.ts';
 import * as word from '../src/shared/games/word.ts';
+import { worked } from './worked.ts';
 
 /** The same numbers every time */
 function luck(seed = 7): () => number {
@@ -50,19 +51,18 @@ test('Four in a Row: it wins when it can, and blocks when it must', () => {
   assert.equal(four.choose(c, 2, 4), 4);
   assert.deepEqual(four.four([...c.slice(0, 39), 1, 0, 0]), [36, 37, 38, 39]);
   assert.equal(four.lands(c, 1), 29);
-  // the time of the processor, so that a busy computer doesn't count
-  const t = process.cpuUsage();
+  const t = worked();
   four.choose(four.empty(), 1, 7);
-  const ms = process.cpuUsage(t).user / 1000;
+  const ms = worked() - t;
   assert.ok(ms < 1500, `${ms} ms`);
 });
 
 test('Sudoku: one answer, on every level, and quickly', () => {
   for (const level of Object.keys(sudoku.LEVELS) as sudoku.Level[]) {
     for (let i = 1; i <= 4; i++) {
-      const t = Date.now();
+      const t = worked();
       const { puzzle, answer } = sudoku.make(level, luck(i));
-      assert.ok(Date.now() - t < 1500, `${level}: ${Date.now() - t} ms`);
+      assert.ok(worked() - t < 1500, `${level}: ${worked() - t} ms`);
       assert.equal(sudoku.ways(puzzle), 1);
       assert.deepEqual(sudoku.solve(puzzle), answer);
       assert.equal(sudoku.clashes(answer).size, 0);
