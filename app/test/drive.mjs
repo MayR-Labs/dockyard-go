@@ -130,7 +130,9 @@ export const press = async (name, but = '') => {
     const b = all.find((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].some((y) => y.trim().startsWith(${JSON.stringify(name)})));
     if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | '));
     b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    // A hand waits until it has come to rest
+    // A hand waits until it has come to rest. Before its first moment an animation stands still too
+    const moves = []; for (let e = b; e; e = e.parentElement) moves.push(...e.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime < 5000));
+    await Promise.race([Promise.allSettled(moves.map((a) => a.finished)), new Promise((r) => setTimeout(r, 3000))]);
     const now = () => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
     let at = now();
     for (let i = 0; i < 40; i++) { await new Promise((r) => setTimeout(r, 34)); const next = now(); const same = Math.hypot(next[0] - at[0], next[1] - at[1]) < 0.5; at = next; if (same) break; }

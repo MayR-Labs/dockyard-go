@@ -156,12 +156,15 @@ await step('another computer writes on it too, also while somebody types', async
   await ui.type('From the desk. ');
   await doc((all) => all.length === 2 && all.some((x) => x.title === 'From the laptop' && x.text.includes('From the desk.')));
   await until(() => ui.run(`document.querySelector('input[aria-label="Name of the document"], .title_ input, input.title_')?.value === 'From the laptop' || document.body.textContent.includes('From the laptop')`), 'the other name');
+  // Somebody is in the middle of it, however slow the computer is: the last words come after the other document
+  let more = true, n = 0;
+  const typed = (async () => { while (more) { await ui.type(`w${n++} `); await wait(60); } })();
+  const word = (x) => until(() => ui.run(`document.querySelector('.ProseMirror')?.textContent.includes('${x} ')`), `the word ${x}`);
+  await word('w0');
   await comes({ title: 'From the laptop', text: 'All of it is new' });
-  let typing = true;
-  const typed = (async () => { for (let i = 0; i < 12; i++) { await ui.type(`w${i} `); await wait(60); } typing = false; })();
-  await wait(350);
-  assert.ok(typing);
+  await word('w3');
   await other.run(`seo.keep('Note', 'A note').then(() => true)`);
+  more = false;
   await typed;
   const all = await doc((x) => x.some((y) => y.text === 'All of it is new') && x.some((y) => y.text.includes('w3 ')));
   assert.ok(all.length >= 4, `${all.length}`);

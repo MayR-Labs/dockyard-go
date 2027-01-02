@@ -41,8 +41,8 @@ export class Dev {
     wc.on('dom-ready', () => { if (k.look.boxes) void this.#boxes(wc, k).catch(() => {}); });
     // Something else took the line, and all that was said over it is forgotten
     wc.debugger.on('detach', () => { if (!k.ours) return; k.ours = false; k.look = { ...k.look, scheme: '', seen: '', line: '' }; this.changed(); });
-    // The inspector sets all of it to what it has itself, a moment after it opens, and back when it closes
-    const again = () => { for (const ms of [300, 1200]) setTimeout(() => { if (k.ours && !wc.isDestroyed()) k.turn = k.turn.then(() => (k.ours && !wc.isDestroyed() ? this.#tell(wc, k, k.look, true) : undefined)).catch(() => {}); }, ms); };
+    // The inspector sets all of it to what it has itself, a moment after it opens, and back when it closes. On a slow computer that moment is long
+    const again = () => { for (const ms of [300, 1200, 4000]) setTimeout(() => { if (k.ours && !wc.isDestroyed()) k.turn = k.turn.then(() => (k.ours && !wc.isDestroyed() ? this.#tell(wc, k, k.look, true) : undefined)).catch(() => {}); }, ms); };
     wc.on('devtools-opened', again);
     wc.on('devtools-closed', again);
     return k;

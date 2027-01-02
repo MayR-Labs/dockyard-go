@@ -59,7 +59,7 @@ export class Page {
     let again = !given && address !== saved.url;
     const changed = () => to.changed();
     wc.on('did-start-loading', () => { this.loading = true; changed(); });
-    wc.on('did-stop-loading', () => { this.loading = false; changed(); });
+    wc.on('did-stop-loading', () => { this.loading = false; to.windowOf(this.id)?.arrived(this.id); changed(); });
     wc.on('did-start-navigation', (d) => { if (d.isMainFrame && !d.isSameDocument && !this.offline) { this.failed = null; this.danger = null; } });
     wc.on('did-navigate', () => { this.viewing = false; this.shows = null; if (this.offline) { this.offline = false; this.failed = null; } });
     const moved = () => {
@@ -77,7 +77,7 @@ export class Page {
       again = false;
     });
     wc.on('did-navigate', () => { this.#plays = false; if (this.video !== 'none') this.#look(); this.#worn = ''; this.#key = null; this.wear(); });
-    wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); moved(); });
+    wc.on('did-navigate', () => { wc.setZoomLevel(this.#saved?.zoom ?? 0); this.#size = ''; to.windowOf(this.id)?.place(); to.windowOf(this.id)?.arrived(this.id); moved(); });
     wc.on('did-navigate-in-page', moved);
     // A page may close itself, if another one opened it
     wc.once('destroyed', () => { if (!this.gone) to.vanished(this.id); });
@@ -262,7 +262,8 @@ async function videosIn(wc: WebContents): Promise<{ frame: Electron.WebFrameMain
   return all.flat();
 }
 
-const inPage = { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false };
+// One that loads in the background, such as an app that never sleeps, doesn’t take the keyboard from where somebody types
+const inPage = { preload: path.join(import.meta.dirname, 'page.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, focusOnNavigation: false };
 const preferences = (login: string) => ({ partition: partition(login), ...inPage });
 
 const openers = new WeakMap<WebContents, WebContents>();

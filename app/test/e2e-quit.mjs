@@ -81,9 +81,11 @@ await step('a tool with something unsaved asks no second question', async () => 
   await open();
   await ui.run(`dockyard.act('pdf')`);
   const pdf = await Line.to((t) => t.url.endsWith('/pdf.html'));
-  await until(() => pdf.run(`document.readyState === 'complete' && typeof window.pdf === 'object'`), 'the tool');
+  // Once it is drawn it has said that nothing is unsaved yet, which would otherwise come after what is said here
+  await until(() => pdf.run(`typeof window.pdf === 'object' && document.body.innerText.trim() !== ''`), 'the tool');
   await ui.run(`dockyard.act('askQuit', false)`); // what would be lost is asked about all the same
   await pdf.run(`window.pdf.dirty(true)`);
+  await until(() => ui.run(`Boolean(document.querySelector('.dirty_'))`), 'its mark in the bar');
   await deep(`(electron.dialog.showMessageBoxSync = () => { asked.push({ second: true }); return 0; }, true)`);
   await answer(0);
   // It waits with the answer until the question was read

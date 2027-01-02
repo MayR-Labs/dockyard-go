@@ -186,10 +186,10 @@ await step('the bar for developers changes what a page sees, and it ends with it
   await click('Inspect');
   await wait(2500);
   const other = async () => (await again.run(`matchMedia('(prefers-color-scheme: dark)').matches`)) !== was;
-  assert.ok(await other(), 'also beside the inspector');
+  await until(other, 'the same also beside the inspector');
   await click('Inspect');
   await wait(2000);
-  assert.ok(await other(), 'and after it');
+  await until(other, 'the same after it');
   await ui.run(`dockyard.act('dev', false)`);
   await until(async () => (await again.run(`matchMedia('(prefers-color-scheme: dark)').matches`)) === was && (await again.run(`getComputedStyle(document.body).outlineStyle`)) === 'none', 'all as it was');
 });

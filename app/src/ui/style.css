@@ -723,11 +723,11 @@ textarea.field { display: block; padding: 11px 14px; line-height: 1.5; resize: v
 .field.pick { width: auto; height: 40px; padding: 0 34px 0 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .game .table { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 4px 24px; }
 .game .how { padding: 10px 24px 18px; text-align: center; color: var(--ink2); }
-.says_ { position: absolute; z-index: 4; left: 50%; bottom: 58px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px 14px; padding: 12px 12px 12px 22px; border-radius: 16px; background: var(--ink); color: var(--surface); box-shadow: 0 12px 40px rgba(0, 0, 0, .3); white-space: nowrap; animation: rise .25s ease-out; }
+.says_ { position: absolute; z-index: 4; left: 50%; bottom: 58px; transform: translateX(-50%); display: flex; align-items: center; gap: 6px 14px; padding: 12px 12px 12px 22px; border-radius: 16px; background: var(--ink); color: var(--surface); box-shadow: 0 12px 40px rgba(0, 0, 0, .3); white-space: nowrap; animation: rise-says .25s ease-out; }
 .says_ b { font-size: 18px; }
 .says_ .row { margin-left: 8px; }
 .says_ .calm:hover { background: transparent; text-decoration: underline; }
-@keyframes rise { from { opacity: 0; transform: translate(-50%, 14px); } }
+@keyframes rise-says { from { opacity: 0; transform: translate(-50%, 14px); } }
 
 .ttt { --s: min(420px, 66cqh, 86cqw); width: var(--s); aspect-ratio: 1; display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ttt button { min-height: 0; border-radius: 16px; background: var(--soft); opacity: 1; color: var(--accentInk); }

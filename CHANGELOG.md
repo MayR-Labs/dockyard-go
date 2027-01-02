@@ -59,6 +59,8 @@ All notable changes to this project are documented here. The format follows
 
 - **Enter in `⌘K` and `⌘L` always does what you typed.** If the pointer happened to rest over the list, it could take another line.
 - **On Linux, Dockyard no longer freezes when two of its windows open together**, such as after a backup was brought back. They took the keyboard from each other for ever.
+- **The keyboard stays where you type.** An app that loaded in the background, such as one that never sleeps, could take it from you in the first seconds.
+- **An app that you go to has the keyboard at once**, also when it was loaded before. You sometimes had to click into it first.
 - **Very large tables open.** A CSV file with more than about 100,000 rows stayed empty.
 
 ## [0.19.0] - 2027-01-01

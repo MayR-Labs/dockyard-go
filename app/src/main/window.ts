@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app as electron, BaseWindow, type Rectangle, screen, type WebContents, WebContentsView } from 'electron';
+import { app as electron, BaseWindow, type Rectangle, screen, type WebContents, WebContentsView, webContents } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
@@ -168,6 +168,7 @@ export class ProfileWindow {
     if (l.over !== was && !l.over) this.win.contentView.addChildView(this.ui, 0);
     this.place();
     if ((l.over !== was || l.lift !== lift || this.tool !== tool) && this.focused) this.#focusRight();
+    else this.#nobody(); // the page that had it is out of sight, or the one that was given it wasn’t in sight yet
   }
 
   /**
@@ -287,6 +288,9 @@ export class ProfileWindow {
   }
 
   focusPage(): void { if (this.focused) this.#focusRight(); }
+  /** A page that was given the keyboard before its site came has lost it on the way. Nobody else who has it loses it */
+  arrived(id: string): void { if (this.shows(id)) this.#nobody(); }
+  #nobody(): void { if (this.focused && !webContents.getAllWebContents().some((x) => x.isFocused())) this.#focusRight(); }
 
   draw(): void {
     if (this.win.isDestroyed()) return;

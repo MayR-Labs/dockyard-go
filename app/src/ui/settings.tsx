@@ -157,9 +157,9 @@ function SyncPage({ v, run }: Ways) {
       <Group name="Your database">
         <Tie id="sync" art="convert" on={synced && !needsYou(sync)} word={needsYou(sync) ? 'Look at it' : synced ? 'Manage' : 'Connect'} text={synced ? `${sync.kind ? KINDS[sync.kind] : 'Database'}${sync.place ? ` at ${sync.place}` : ''}. ${TITLES[sync.state]}` : 'The same on all your computers, through a database that is yours. MLabs has no part in it, and never sees what goes through it.'} go={() => run('sync')} />
       </Group>
-      {(synced || v.pass.state !== 'none') && <Group name="Your recovery key">
-        <Flip id="keyAsk" text="About twice a year, above your apps. Without the password and without the key nobody can open your things." on={!v.recovery.never} set={(on) => void act('keyAsks', on)} />
-      </Group>}
+      <Group name="Your recovery key">
+        <Flip id="keyAsk" text={`${synced || v.pass.state !== 'none' ? 'About' : 'Once you have one: about'} twice a year, above your apps. Without the password and without the key nobody can open your things.`} on={!v.recovery.never} set={(on) => void act('keyAsks', on)} />
+      </Group>
       {!v.off.includes('files') && <Group name="Your files">
         <Tie id="storage" art="files" on={c.state === 'on'} word={c.state === 'on' ? 'Manage' : 'Connect'} text={c.state === 'on' ? `${nameOfStore(c.provider)}: ${c.place}` : synced ? 'In a storage of yours, such as Cloudflare R2 or Amazon S3. Attach them to tasks, notes and invoices, and send a link.' : 'In a storage of yours, once your database is connected.'} go={() => run('storage')} />
         <Door id="site" art="docs" text={c.site || (c.state === 'on' ? 'So that a document can be a page that everybody can read' : 'A document as a page that everybody can read, once your storage is connected')} is={c.site ? 'On' : 'Off'} go={() => run('storage')} />
