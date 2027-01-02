@@ -6,7 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.20.0] - 2027-01-02
+## [1.0.0] - 2027-01-02
+
+Dockyard is 1.0. It is the largest release so far, and it opens everything that you have from before.
 
 ### Added
 

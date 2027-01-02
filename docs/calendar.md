@@ -60,4 +60,4 @@ The list at the side says which is which, and hides those that you don't want to
 - `calendars.json` has the app passwords, and only your account on this computer can read it. On Windows it is encrypted for your account too. It is never in a [backup](backup.md). With [sync](sync.md) the account goes to your other computers, locked before it leaves this one, unless you turn that off under **What is synced**.
 - With sync, your events go to your other computers, locked before they leave this one.
 
-There is room for 10,000 events. Once you have one, a Dockyard from before 0.20 on the same computer doesn't open your data, so that it can't lose any of it.
+There is room for 10,000 events. Once you have one, a Dockyard from before 1.0 on the same computer doesn't open your data, so that it can't lose any of it.

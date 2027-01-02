@@ -100,7 +100,7 @@ Whoever runs the database can't read your things. They can see: your hint, how m
 
 You can choose **a new password too**. Then everything is locked with a new key, and you get a new recovery key. The note doesn't say where it went in that case, because whoever knows the old password could read it. So you type the new address and the new password on each of your other computers.
 
-Files in your [storage](cloud.md) stay where they are. A computer with a Dockyard before 0.20 stops, and asks to be updated first.
+Files in your [storage](cloud.md) stay where they are. A computer with a Dockyard before 1.0 stops, and asks to be updated first.
 
 ## Passwords
 
