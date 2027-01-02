@@ -101,7 +101,11 @@ export class Page {
     wc.on('media-started-playing', () => { this.#plays = true; this.#look(); });
     wc.on('media-paused', () => { this.#plays = false; this.#look(); });
     wc.on('focus', () => to.focused(this.id));
-    wc.on('update-target-url', (_, url) => { if (to.state.browse.hover || !url) wc.mainFrame.send('page:leads', url.slice(0, 3000), nativeTheme.shouldUseDarkColors); });
+    // It also comes while the page is being closed or goes elsewhere, and then there is nobody to tell. An error here would stop all of Dockyard
+    wc.on('update-target-url', (_, url) => {
+      if (wc.isDestroyed() || (url && !to.state.browse.hover)) return;
+      try { wc.mainFrame.send('page:leads', url.slice(0, 3000), nativeTheme.shouldUseDarkColors); } catch { /* it is gone */ }
+    });
     wc.on('found-in-page', (_, r) => to.windowOf(this.id)?.tell('find', { app: this.id, at: r.activeMatchOrdinal, of: r.matches }));
     wc.on('context-menu', (_, p) => void contextMenu(to, wc, p));
     guard(to, wc, () => this.#saved?.url ?? saved.url);

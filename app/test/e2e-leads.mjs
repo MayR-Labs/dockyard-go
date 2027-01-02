@@ -1,7 +1,7 @@
 // Where a link leads, in the corner of the page: node test/e2e-leads.mjs <the program>
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { at, begin, finish, isUi, leave, Line, prefs, saved, start, step, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, deep, finish, isUi, leave, Line, prefs, saved, start, step, ui, until, use, usual, wait } from './drive.mjs';
 
 const web = http.createServer((q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><title>Links</title><body style="font:20px system-ui;margin:0;height:100vh"><p style="padding:30px"><a id="a" href="https://example.com/caf%C3%A9?one=1">One</a> <a id="b" href="http://example.org/">Two</a></p><a id="c" href="https://example.net/under" style="position:fixed;left:12px;bottom:8px">Under it</a><style>div{display:none!important}</style>`));
 await new Promise((d) => web.listen(0, '127.0.0.1', d));
@@ -9,7 +9,7 @@ const site = { url: `http://127.0.0.1:${web.address().port}/` };
 const s = usual(site, site);
 s.profiles[0].workspaces[0].apps[0].url = `${site.url}first`;
 begin(s);
-await start();
+await start({}, process.argv[3] ? ['--inspect=0'] : []);
 use(await Line.to(isUi));
 await ui.ready();
 const page = await Line.to(at(`${site.url}first`));
@@ -55,6 +55,18 @@ await step('it can be turned off', async () => {
   await over('a');
   await wait(400);
   assert.equal(await says(), null);
+});
+// The finished app lets nobody look inside
+if (process.argv[3]) await step('a page that closes meanwhile does no harm', async () => {
+  const said = await deep(`(() => {
+    const wc = electron.webContents.getAllWebContents().find((w) => w.getURL().endsWith('/first'));
+    const tell = wc.listeners('update-target-url');
+    return new Promise((done) => {
+      wc.on('destroyed', () => { try { for (const f of tell) { f.call(wc, {}, ''); f.call(wc, {}, 'https://example.com/'); } done(tell.length + ' fine'); } catch (e) { done(e.message); } });
+      wc.close();
+    });
+  })()`);
+  assert.equal(said, '1 fine');
 });
 web.close();
 await finish();
