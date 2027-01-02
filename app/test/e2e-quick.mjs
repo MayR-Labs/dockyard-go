@@ -85,11 +85,14 @@ await step('one that the bar opens under chooses nothing either', async () => {
   await comes(/New event: Lunch with Ada/);
   // The first that is heard of it is far from where it was before
   const [x, y] = await ui.run(`(() => { const r = [...document.querySelectorAll('.palette .hit')].at(-1).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  await ui.run(`(window.moves = 0, document.querySelector('.palette').addEventListener('mousemove', () => { window.moves++; }), true)`);
   await ui.mouse('mouseMoved', x, y);
-  await ui.run('new Promise((r) => setTimeout(r, 60))');
+  await until(() => ui.run('window.moves > 0'), 'word of the pointer');
+  await ui.run('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
   assert.equal(await on(), 0);
-  await ui.mouse('mouseMoved', x + 4, y);
-  await until(async () => await on() > 0, 'the line that a hand goes to');
+  // A hand doesn't stop after one step
+  let n = 0;
+  await until(async () => (await ui.mouse('mouseMoved', x + 4 * (++n % 5), y), await on() > 0), 'the line that a hand goes to');
 });
 await step('a tool that was put away is found, turned on and opened', async () => {
   await type('drawing');

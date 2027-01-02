@@ -141,7 +141,8 @@ jobs:
           program="$("$RUNNER_TEMP/dockyard.exe" where)"
           export program bad="$RUNNER_TEMP/bad"
           : > "$bad"
-          # Each has a Dockyard of its own, so some may run at the same time. What they say comes when they are done
+          # Each has a Dockyard of its own, so on a Mac some run at the same time. On Windows they cover each other, and take the
+          # keyboard and the pointer from each other. What they say comes when they are done
           one() {
             local out="$RUNNER_TEMP/$(basename "$1").log" with=()
             echo "-- $1 begins"
@@ -150,7 +151,7 @@ jobs:
             echo "== $1"; cat "$out"
           }
           export -f one
-          printf '%s\n' app/test/e2e*.mjs | xargs -n 1 -P "$([ "$RUNNER_OS" = Linux ] && echo 1 || echo 3)" bash -c 'one "$0"'
+          printf '%s\n' app/test/e2e*.mjs | xargs -n 1 -P "$([ "$RUNNER_OS" = macOS ] && echo 3 || echo 1)" bash -c 'one "$0"'
           if [ -s "$bad" ]; then echo "::error::Failed: $(tr '\n' ' ' < "$bad")"; exit 1; fi
 
       # Two versions of its own, and the way from one to the other as a person goes it. Ubuntu knows only the app from before
