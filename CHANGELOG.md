@@ -43,6 +43,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **The workspaces and the tools share the top bar fairly**, with the search in the middle and room on both sides of it to move the window. What doesn't fit is one click away, under **+3** and **⋯**. [The bar](docs/tools.md).
 - **The world clock is new.** Each place has the sky of its own hour.
 - **Adding an app is new too**, with the name already filled in.
 - **The first start offers tools in groups**, and only the few that everybody needs are ticked.

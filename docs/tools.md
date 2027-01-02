@@ -52,6 +52,8 @@ A dot above an icon, to the right, is something else: there is news.
 
 ## A bar that puts itself in order
 
+The workspaces and the tools share the bar, with the search in the middle. If there are more of both than fit, each side gets half. If only one side is too long, it takes what the other leaves. Workspaces without room are under **+3**, or however many there are, and tools without room come first under **⋯**. The workspace that you are in is always in sight, and so are the tools that are open.
+
 A tool in the bar that you haven't used for 5 days fades. After 10 days it leaves the bar, and Dockyard tells you so, with a button to put it back. It is still under the three dots.
 
 Only days on which you use Dockyard count, so nothing is gone after a holiday. With [sync](sync.md), what you use on another computer counts too, unless this one has a layout of its own. Notifications always stay.

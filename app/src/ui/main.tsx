@@ -38,10 +38,11 @@ import { PassPanel, PassScreen } from './pass.tsx';
 import { isKeeping, once } from './safe.tsx';
 import type { KeyOf } from '../shared/recovery.ts';
 import { Fresh } from './fresh.tsx';
-import { act, beside, Dots, full, Icon, keysFor, lazy, Nth, Panel, type Point, Tile } from './parts.tsx';
+import { act, beside, Dots, full, Icon, keysFor, lazy, Menu, Nth, Panel, type Point, Tile } from './parts.tsx';
 import { AppTile, Face, Identities } from './identity.tsx';
 import { EmblemIcon, EmblemPanel } from './emblem.tsx';
 import { put, useSort } from './sort.ts';
+import { useBar } from './topbar.ts';
 
 const Home = lazy(() => import('./home.tsx').then((x) => x.Home));
 const HomePanel = lazy(() => import('./homepanel.tsx').then((x) => x.HomePanel));
@@ -64,7 +65,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'pass' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string } | { tool: string };
 
-type Over = null | 'palette' | { say: string } | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'newkey' | 'storage' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
+type Over = null | 'palette' | { say: string } | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'newkey' | 'storage' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point } | { spaces: Point };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -213,7 +214,9 @@ function Dockyard({ v }: { v: View }) {
     else setOver('split');
   };
   // A round or notifications show in the bar by themselves. What doesn't fit is under the three dots.
-  const room = Math.max(2, Math.floor((width - (wide ? 760 : 470) - (v.reads.length ? 190 : 0)) / 42));
+  const pins = inUse(look.pins, v.off);
+  const { bar: top, room, right, shown: spaces, rest, plus } = useBar({ spaces: v.workspaces, here: w.id, pins: new Set([...pins, ...live]).size, open: live.length, wide });
+  const others = over && typeof over === 'object' && 'spaces' in over ? over : null;
 
   // Home comes first in some workspaces, but not when something else opened one, such as a notification
   const entering = useRef(0);
@@ -361,7 +364,10 @@ function Dockyard({ v }: { v: View }) {
   const other = (x: WorkspaceView) => v.identities.find((y) => y.id === x.identity);
   const goTo = (id: string) => { enter(); void act('openWorkspace', id); };
   const order = v.workspaces.map((x) => x.id);
-  const tabs = useSort<HTMLElement>({ flat: true, items: order, dragging: setDrag, drop: (id, before) => act('placeWorkspace', id, put(order, id, before).indexOf(id)) });
+  const inBar = spaces.map((x) => x.id);
+  // At the end of those in the bar isn't at the end of all
+  const after = (id: string) => { const last = inBar.filter((x) => x !== id).at(-1); return order.slice(order.indexOf(last!) + 1).find((x) => x !== id) ?? null; };
+  const tabs = useSort<HTMLElement>({ flat: true, items: inBar, dragging: setDrag, drop: (id, before) => act('placeWorkspace', id, put(order, id, before ?? after(id)).indexOf(id)) });
   const slide = (e: KeyboardEvent, id: string) => {
     const by = e.altKey ? ({ ArrowLeft: -1, ArrowRight: 1 }[e.key] ?? 0) : 0;
     if (!by) return;
@@ -372,25 +378,27 @@ function Dockyard({ v }: { v: View }) {
   return (
     <Stored.Provider value={v}>
     <div class={`window ${v.platform === 'darwin' ? 'mac' : 'other'} ${v.fullScreen ? 'full' : ''} ${v.dark ? 'dark' : ''}`} style={vars(c)}>
-      <header onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('button')) setOver({ layout: { x: e.clientX, y: e.clientY } }); }}>
+      <header ref={top} onContextMenu={(e) => { if (!(e.target as HTMLElement).closest('button')) setOver({ layout: { x: e.clientX, y: e.clientY } }); }}>
         <button class="who" aria-label={`Profile ${v.profile.name}. Switch profile`} aria-expanded={over === 'profiles'} onClick={() => setOver(over === 'profiles' ? null : 'profiles')}>
           <Face of={{ name: v.profile.name, color: c.on, art: v.profile.art }} on={c.frame} size={26} />
           {wide && <span class="cut">{v.profile.name}</span>}
           <Icon name="chevron" />
         </button>
         <nav ref={tabs.box} class="tabs" aria-label="Workspaces">
-          {v.workspaces.map((x, i) => {
+          {spaces.map((x) => {
+            const i = order.indexOf(x.id);
             const on = x.id === w.id && !reading && !tool;
             const here = x.id === w.id;
             return (
               <button key={x.id} class={`tab ${on ? 'on' : ''} ${x.emblem ? 'has_' : ''}`} aria-current={on} title={i < 9 ? keyText('workspaceN', v.platform === 'darwin').replace('1…9', String(i + 1)) : ''} data-workspace={x.id} {...tabs.grab(x.id)} onKeyDown={(e) => slide(e, x.id)}
                 aria-expanded={x.id === opened} onContextMenu={(e) => setOver(x.id === opened ? null : { tab: x.id, at: beside(e, 'under') })}
                 onClick={() => { close(); if (x.id === opened) return; if (here) setScreen(null); else enter(); void act('openWorkspace', x.id); }}>
-                <EmblemIcon of={x.emblem} />{other(x) && <Face of={other(x)!} size={18} />}<span>{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}{held === 'workspaces' && i < 9 && <Nth n={i + 1} />}
+                <EmblemIcon of={x.emblem} />{other(x) && <Face of={other(x)!} size={18} />}<span class="cut">{x.name}</span>{x.badge > 0 && <span class="badge">{x.badge > 999 ? '999+' : x.badge}</span>}{held === 'workspaces' && i < 9 && <Nth n={i + 1} />}
               </button>
             );
           })}
-          <button class="icon" aria-label="New workspace" title="New workspace" style={{ fontSize: '20px' }} onClick={() => setOver('new-workspace')}>+</button>
+          {rest.length > 0 && <button class="tab rest-w" aria-label={`${rest.length} more ${rest.length === 1 ? 'workspace' : 'workspaces'}`} title="More workspaces" aria-haspopup="menu" aria-expanded={others !== null} onClick={(e) => setOver(others ? null : { spaces: beside(e, 'under') })}>+{rest.length}{rest.some((x) => x.badge > 0) && <span class="dot" />}</button>}
+          {plus && <button class="icon" aria-label="New workspace" title="New workspace" style={{ fontSize: '20px' }} onClick={() => setOver('new-workspace')}>+</button>}
           {v.reads.length > 0 && <span class="between" aria-hidden="true" />}
           {v.reads.map((r) => (
             <span key={r.id} ref={(e) => { if (reading?.id === r.id) e?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }} class={`tab read ${reading?.id === r.id ? 'on' : ''}`} onAuxClick={(e) => { if (e.button === 1) endRead(r.id); }}>
@@ -407,9 +415,9 @@ function Dockyard({ v }: { v: View }) {
             {wide && <><span class="grow cut">Go to, find or do anything</span><b style={{ fontWeight: 600 }}>{mod}K</b></>}
           </button>
         )}
-        <div style={{ display: 'flex' }}>
+        <div class="tools_" style={{ minWidth: `${right}px` }}>
           <Pins v={v} room={room} on={pinned} aloft={aloft} open={live} run={pin} change={(at) => setOver({ bar: at })} menu={(p, at) => setOver(liveMenu?.live === p ? null : { live: p, at })} shut={(p) => { if (p === 'pass') shutPass(); if (aloft.includes(p)) void act('sink', idOf(p)); for (const t of v.tools) if (pinOf(t.room) === p) shutTool(t); }} />
-          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{needsYou(v.sync) || v.news.version ? <span class="dot" /> : v.notes.length + v.due.length > 0 && !v.dnd && !inUse(look.pins, v.off).slice(0, room).includes('notifications') && <span class="dot" />}</button>
+          <button class="icon" aria-label="More" title="More" onClick={() => setOver(over === 'more' ? null : 'more')}><Dots />{needsYou(v.sync) || v.news.version ? <span class="dot" /> : v.notes.length + v.due.length > 0 && !v.dnd && !pins.slice(0, room).includes('notifications') && <span class="dot" />}</button>
         </div>
       </header>
 
@@ -431,6 +439,7 @@ function Dockyard({ v }: { v: View }) {
       {float && <ToolFloat key={float.room} t={float} tools={v.tools} show={showTool} shut={shutTool} away={() => { setHung(null); void act('focusPage'); }} moved={() => place((n) => n + 1)} />}
       {(over === 'palette' || saying !== null) && <Palette key={saying ?? ''} v={v} first={saying ?? ''} current={catalogue ? undefined : target} close={close} doors={doors} />}
       {liveMenu && <ToolMenu key={liveMenu.live} pin={liveMenu.live} tools={v.tools} at={liveMenu.at} close={close} show={showTool} shut={shutTool} bar={() => setOver({ bar: liveMenu.at })} own={liveMenu.live === 'pass' ? { show: () => run.current('pass'), shut: shutPass, lock: v.pass.state === 'open' ? () => void act('passLock') : null } : aloft.includes(liveMenu.live) ? { show: null, shut: () => void act('sink', idOf(liveMenu.live)), lock: null } : null} />}
+      {others && <Menu name="More workspaces" at={others.spaces} close={close} items={[...rest.map((x) => ({ name: x.name, note: x.badge ? String(x.badge) : '', run: () => goTo(x.id) })), null, { name: 'New workspace', note: '…', run: () => setOver('new-workspace') }]} />}
       {over === 'split' && <SplitWith apps={w.apps.filter((a) => !onScreen.includes(a.id))} close={close} add={() => { close(); setScreen('catalogue'); }} />}
       {asking && <Address key={asking} v={v} w={w} tab={asking === 'here' ? page : undefined} secret={asking === 'private'} close={close} open={showTab} app={openApp} settings={() => setOver('browse')} />}
       {pageMenu && <TabMenu key={pageMenu.id} v={v} w={w} t={pageMenu} at={(over as { at: Point }).at} close={close} open={() => showTab(pageMenu.id)} keep={() => keepTab(pageMenu)} allowed={() => more.allowed(pageMenu.id)} />}
@@ -458,7 +467,7 @@ function Dockyard({ v }: { v: View }) {
       {over === 'mail' && <MailPanel v={v} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
       {over === 'shortcuts' && <Shortcuts close={close} />}
-      {over === 'more' && <More locks={v.lock.on} news={v.news} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} close={close} go={(x) => { close(); setScreen(x); }} />}
+      {over === 'more' && <More rest={pins.filter((p) => !live.includes(p)).slice(Math.max(0, room - live.length))} pick={(p) => { close(); pin(p); }} locks={v.lock.on} news={v.news} stuck={needsYou(v.sync)} off={v.off} run={(c) => { close(); run.current(c); }} close={close} go={(x) => { close(); setScreen(x); }} />}
       {over === 'theme' && <Theme v={v} close={close} />}
       {layout && <LayoutPanel v={v} at={layout.layout} close={close} />}
       {over === 'new-workspace' && <NewWorkspace v={v} close={close} made={() => setScreen(null)} />}
@@ -524,7 +533,7 @@ const KITS: [string, [Art, string, string, KeyId?][]][] = [
 ];
 
 /** The tools, and the way to everything else */
-function More({ locks, news, stuck, off, run, close, go }: { locks: boolean; news: View['news']; stuck: boolean; off: Tool[]; run: (c: Command) => void; close: () => void; go: (s: Screen) => void }) {
+function More({ rest, pick, locks, news, stuck, off, run, close, go }: { /** What has no room in the bar */ rest: Pin[]; pick: (p: Pin) => void; locks: boolean; news: View['news']; stuck: boolean; off: Tool[]; run: (c: Command) => void; close: () => void; go: (s: Screen) => void }) {
   // What waits for somebody is above the tools, and the ways to elsewhere stay below them however small the window is
   const line = (name: string, run: () => void) => <button key={name} class="hit" onClick={run}><span class="grow">{name}<i class="dot" /></span></button>;
   const way = (icon: Parameters<typeof Icon>[0]['name'], name: string, run: () => void, key?: KeyId, whole = name) => <button aria-label={whole} title={`${whole}${key ? ` ${keysFor(key)}` : ''}`} onClick={run}><Icon name={icon} />{name}</button>;
@@ -533,6 +542,12 @@ function More({ locks, news, stuck, off, run, close, go }: { locks: boolean; new
     <Panel name="More" place="right menu" close={close}>
       {news.version && line(news.step === 'ready' ? `Dockyard ${news.version} is ready` : `Dockyard ${news.version} is out`, () => go('about'))}
       {stuck && line('Sync needs you', () => run('sync'))}
+      {rest.length > 0 && (
+        <section class="kit_" aria-label="No room in the bar">
+          <h3>No room in the bar</h3>
+          <div class="kits">{rest.map((p) => <button key={p} aria-label={`${PINS[p]}, from the bar`} title={PINS[p]} onClick={() => pick(p)}><Drawing of={p} size={34} /><span>{PINS[p]}</span></button>)}</div>
+        </section>
+      )}
       {kits.map(([name, all]) => (
         <section key={name} class="kit_" aria-label={name}>
           <h3>{name}</h3>
