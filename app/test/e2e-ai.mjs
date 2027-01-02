@@ -14,6 +14,7 @@ const KEY = 'made-up-key';
 const today = new Date().toLocaleDateString('sv-SE');
 const answers = [
   [/You translate/, 'Bonjour **le monde**'],
+  [/answer a question that somebody typed/, (q) => (/second/.test(q) ? 'And this is the second.' : 'Light is **scattered** by the air.')],
   [/answer questions about a page/, 'The needle is *two*.'],
   [/help somebody to read/, '**It is about boats.**\n\n- They float\n- They need a dock\n\n![x](https://evil.invalid/a.png)'],
   [/You write for somebody/, 'Dear Ada, thank you for the quote.'],
@@ -77,7 +78,11 @@ const mark = async () => {
 };
 /** A click of a person, which is the only kind that counts there */
 const press = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
-const into = async (id) => { const [x, y] = await page.run(`(() => { const e = document.getElementById('${id}'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + 20, r.y + 12]; })()`); await press(x, y); await until(() => page.run(`document.activeElement?.id === '${id}'`), id); };
+const into = (id) => until(async () => { // the page may still be changing its size
+  const [x, y] = await page.run(`(() => { const e = document.getElementById('${id}'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + 20, r.y + 12]; })()`);
+  await press(x, y);
+  return page.run(`document.activeElement?.id === '${id}'`);
+}, id);
 
 await step('without one, the button leads to where it is set up', async () => {
   await until(() => page.run(`document.title === 'Boats'`), 'the page');
@@ -272,6 +277,20 @@ await step('⌘K understands plain words, shows what it will do, and waits', asy
   await say('delete all my notes');
   await says('It found no command that fits');
   await click('Back');
+  await ui.key('Escape', 'Escape', 27);
+});
+await step('a question in ⌘K is answered right there, and the next one knows of it', async () => {
+  await click('Go to, find or do anything');
+  await ui.type('ask why is the sky blue');
+  await until(() => ui.run(`/^Ask AI: “why is the sky blue”/.test(document.querySelector('.palette .hit')?.innerText ?? '')`), 'the way to ask');
+  await ui.key('Enter', 'Enter', 13);
+  await says('scattered');
+  await until(() => ui.run(`document.activeElement?.getAttribute('aria-label') === 'Ask something else'`), 'room for the next one');
+  await ui.type('a second one');
+  await ui.key('Enter', 'Enter', 13, 0, '\r');
+  await says('And this is the second.');
+  assert.match(went(), /why is the sky blue[^]*scattered[^]*a second one/);
+  await ui.shot('ai-ask');
   await ui.key('Escape', 'Escape', 27);
 });
 await step('the tasks in a note are a list to choose from', async () => {

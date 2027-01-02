@@ -263,7 +263,7 @@ select.field { appearance: none; background-image: linear-gradient(45deg, transp
 .middle { top: 100px; left: 50%; transform: translateX(-50%); width: min(480px, calc(100% - 32px)); max-height: calc(100% - 120px); --pad: 26px; }
 .palette { top: 96px; left: 50%; transform: translateX(-50%); width: min(620px, calc(100% - 32px)); --pad: 0; }
 .palette input { width: 100%; height: 62px; padding: 0 22px; border: 0; border-bottom: 1px solid var(--line); background: transparent; font-size: 19px; outline: none; }
-.palette .hits { padding: 8px; max-height: min(420px, calc(100vh - 280px)); overflow-y: auto; }
+.palette .hits { padding: 8px; max-height: min(500px, calc(100vh - 230px)); overflow-y: auto; }
 .hit { display: flex; align-items: center; gap: 13px; width: 100%; min-height: 50px; padding: 6px 14px; border-radius: 10px; text-align: left; }
 .hit.on { background: var(--fill); color: #fff; }
 .hit .where { font-size: 13px; }
@@ -1576,3 +1576,7 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 .ai-models button .free_ { flex: none; } .ai-models .on .free_ { background: color-mix(in srgb, #fff 22%, transparent); color: inherit; }
 .ai-steps { margin: 20px 0 22px; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; } .ai-steps li { position: relative; padding-left: 38px; min-height: 26px; line-height: 1.5; counter-increment: step; } .ai-steps li::before { content: counter(step); position: absolute; left: 0; top: -1px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); font-size: 13.5px; font-weight: 700; }
 .ai-only { width: fit-content; margin: 10px 0; } .ai-ready { display: flex; align-items: center; gap: 16px; margin: 18px 0 22px; padding: 16px 18px; border-radius: 18px; background: color-mix(in srgb, var(--fill) 14%, transparent); } .ai-line { flex-wrap: nowrap; } .ai-line > input { flex: none; width: 18px; height: 18px; accent-color: var(--fill); }
+.hits { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 6px; } .hits > * { grid-column: 1 / -1; } .hits .try_ { margin: 12px 14px 4px; font-size: 13px; font-weight: 600; color: var(--ink2); }
+.hits .say_ { grid-column: span 1; min-height: 54px; } .hit.answer_ .grow { display: flex; flex-direction: column-reverse; font: 800 25px/1.25 'Nunito', system-ui, sans-serif !important; font-variant-numeric: tabular-nums; } .hit.answer_ small { font: 500 13.5px/1.4 'Hanken Grotesk', system-ui, sans-serif; } .hit.answer_ { min-height: 68px; }
+@media (max-width: 560px) { .hits .say_ { grid-column: 1 / -1; } }
+.ai-say .ai-said { max-height: min(460px, calc(100vh - 260px)); overflow: auto; } .ai-say .q_ { font-weight: 700; margin-top: 12px; } .ai-say .ai-ask { display: flex; gap: 8px; align-items: center; margin-top: 14px; } .ai-say .ai-ask .field { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 11px; font-size: 15px; }

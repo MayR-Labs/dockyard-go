@@ -1,11 +1,12 @@
 import { useEffect, useRef } from 'preact/hooks';
+import type { Turn } from '../shared/ai.ts';
 import { type Order, ORDER_TOOLS, orderFrom, ORDERS } from '../shared/aijobs.ts';
 import { dayText } from '../shared/bills.ts';
 import { inWords } from '../shared/count.ts';
 import { wallOf, whenSays } from '../shared/remind.ts';
 import { hostOf } from '../shared/web.ts';
 import type { AppView, View } from '../shared/view.ts';
-import { Box, useRun } from './aibox.tsx';
+import { Answer, Box, useRun } from './aibox.tsx';
 import { useState } from 'preact/hooks';
 
 /** The app that is meant. The names of the apps never go to the AI: it gives back what was typed, and it is looked up here */
@@ -31,6 +32,29 @@ function says(o: Order, v: View): { name: string; text: string; can: boolean } {
     case 'dark': return fine(o.on ? 'Dark' : 'Light');
     case 'dnd': case 'focus': return fine(o.on ? 'On' : 'Off');
   }
+}
+/** An answer right where the question was typed, and room for the next one */
+export function AskCard({ v, text, back }: { v: View; text: string; back: () => void }) {
+  const [next, setNext] = useState('');
+  const [past, setPast] = useState<{ q: string; a: string }[]>([]);
+  const before = useRef<Turn[]>([]);
+  const field = useRef<HTMLInputElement>(null);
+  const r = useRun(v.ai, (said, j) => { if (j.do === 'say') before.current = [...before.current, { who: 'person' as const, text: j.question }, { who: 'ai' as const, text: said }].slice(-8); });
+  const ask = (question: string) => { if (r.job?.do === 'say' && r.text && !r.trouble) setPast([...past, { q: r.job.question, a: r.text }]); r.start({ do: 'say', question: question.slice(0, 4000), before: before.current }); };
+  useEffect(() => ask(text), []);
+  useEffect(() => { if (r.job && !r.first) field.current?.focus(); }, [r.busy, r.first]);
+  const asked = useRef(false);
+  useEffect(() => { if (r.job) asked.current = true; else if (asked.current) back(); }, [r.job]);
+  return (
+    <div class="ai-order ai-say">
+      <div class="ai-said">
+        {past.map((x, i) => <div key={i}><p class="q_">{x.q}</p><Answer text={x.a} /></div>)}
+        {r.job?.do === 'say' && <p class="q_">{r.job.question}</p>}
+        <Box r={r} v={v.ai}><div class="ai-foot"><button type="button" class="ai-link" onClick={() => void navigator.clipboard.writeText(r.text)}>Copy the answer</button></div></Box>
+      </div>
+      {r.job && !r.first && <form class="ai-ask" onSubmit={(e) => { e.preventDefault(); const q = next.trim(); if (!q || r.busy) return; setNext(''); ask(q); }}><input ref={field} class="field" aria-label="Ask something else" placeholder="Ask something else" maxLength={4000} value={next} onInput={(e) => setNext(e.currentTarget.value)} /><button type="button" class="calm" onClick={back}>Back</button></form>}
+    </div>
+  );
 }
 /** What ⌘K understood, to look at. It is done with Enter and not before */
 export function OrderCard({ v, text, run, back }: { v: View; text: string; run: (o: Order) => void; back: () => void }) {

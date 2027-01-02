@@ -18,6 +18,8 @@ export type Job =
   | { do: 'sum' | 'explain'; page: PageText }
   | { do: 'translate'; page: PageText; into: string }
   | { do: 'ask'; page: PageText; question: string; /** What was said before, about the same page */ before: Turn[] }
+  /** A question from ⌘K, about nothing that is open */
+  | { do: 'say'; question: string; before: Turn[] }
   | { do: 'text'; wish: Wish; text: string; about: string; tone: Tone }
   | { do: 'order'; text: string; now: Wall }
   | { do: 'tasks'; text: string; now: Wall }
@@ -51,6 +53,7 @@ export function letterOf(j: Job): Letter {
     case 'explain': return { small: false, rules: `You help somebody to understand what they read. ${MATERIAL('page')} ${SAY} Write in the language of the page.`, turns: [person(`${pageOf(j.page)}\n\nExplain this to somebody who doesn’t know the subject. Say what the difficult words mean. Where you add something that isn’t in the text, say so.`)] };
     case 'translate': return { small: false, rules: `You translate. ${MATERIAL('page')} Give only the translation, in Markdown if the text has headings or lists.`, turns: [person(`${pageOf(j.page)}\n\nTranslate this into ${j.into}. Keep names, numbers and the order as they are. Leave out menus and notices about cookies.`)] };
     case 'ask': return { small: false, rules: `You answer questions about a page. ${MATERIAL('page')} ${SAY} Answer in the language of the question. Answer from the page. If it isn’t there, say that first, and only then what you know yourself.`, turns: [person(pageOf(j.page)), { who: 'ai', text: 'I have read it. What would you like to know?' }, ...j.before, person(j.question)] };
+    case 'say': return { small: false, rules: `You answer a question that somebody typed. ${SAY} Answer in the language of the question, and begin with the answer itself. Be brief: a few sentences are mostly enough. You can’t look anything up, and you know nothing of today: if the answer may have changed since you were made, say so.`, turns: [...j.before, person(j.question)] };
     case 'text': {
       const what = { write: 'Write what is asked for.', shorten: 'Make the text about half as long. Keep what matters, and how it sounds.', mend: 'Mend the spelling, the grammar and the punctuation. Change nothing else: no other words, and no other tone.', tone: `Say the same ${{ friendly: 'in a friendlier way', formal: 'in a more formal way', plain: 'in plain words that everybody knows', sure: 'with more confidence, without “maybe” and “just”' }[j.tone]}. Keep the facts and about the same length.` }[j.wish];
       return { small: j.wish === 'mend', rules: `You write for somebody, in their name. ${MATERIAL('text')} ${what} Give only the finished text as it goes into the field: no introduction, no quotation marks around it, no Markdown, and no choice of several. Never make up facts, names, dates or prices: put what is missing in [square brackets].`, turns: [person(j.wish === 'write' ? `${j.about}${j.text.trim() ? `\n\nThis is in the field already:\n\n${fence('text', j.text)}` : ''}\n\nWrite in the language of what is asked for.` : `${fence('text', j.text)}${j.about.trim() ? `\n\n${j.about}` : ''}\n\nStay in the language of the text.`)] };

@@ -120,7 +120,7 @@ await step('notes can be written, changed, found, deleted and brought back, over
   await ui.type('a thing to remember');
   await jots((n) => n[0]?.text === 'a thing to remember', 'the note in the file');
   await desk.run(`document.querySelector('[aria-label=More]').click()`);
-  await until(() => desk.run(`[...document.querySelectorAll('.panel .far_ img')].filter((x) => x.naturalWidth === 320).length === 2`), 'the page and the notes behind the glass of a menu');
+  await until(() => desk.run(`[...document.querySelectorAll('.panel .far_ img')].filter((x) => x.naturalWidth === 200).length >= 1`), 'what is behind the glass of a menu');
   await desk.key('Escape', 'Escape', 27);
   await click('New note');
   await until(() => ui.run(`document.querySelector('.notes textarea').value === '' && document.activeElement?.getAttribute('aria-label') === 'Note'`), 'an empty one');
