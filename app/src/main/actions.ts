@@ -5,7 +5,7 @@ import { happens, keepEv, readEv } from '../shared/events.ts';
 import * as m from '../shared/model.ts';
 import { GAMES, small } from '../shared/games/index.ts';
 import { readHome, readJots, readMe } from '../shared/home.ts';
-import { feedback, LINKS } from '../shared/about.ts';
+import { FEEDBACK, feedback, LINKS } from '../shared/about.ts';
 import type { Group } from '../shared/sync/groups.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { iconOf } from '../shared/icons.ts';
@@ -322,7 +322,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     },
     /** The page of ours where people tell us something, in their browser */
     tellUs(at: string) {
-      if (at === 'problem' || at === 'app' || at === 'review') to.browsers.outside(feedback(at, electron.getVersion(), process.platform));
+      const what = FEEDBACK.find((x) => x === at);
+      if (what) to.browsers.outside(feedback(what, electron.getVersion(), process.platform));
     },
     /** Opens a form on GitHub that is filled in already. The person reads it, and sends it or not. */
     suggest(what: { name: string; url: string; category: string }) {

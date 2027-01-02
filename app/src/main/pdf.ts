@@ -26,6 +26,7 @@ import type { Dockyard } from './dockyard.ts';
 import { freeName } from './page.ts';
 import { get, stopAll, visit } from './seo.ts';
 import { lockSign, openSign, relockSign, room as roomFor } from './signs.ts';
+import { replace } from './store.ts';
 
 export const SCHEME = 'dockyard-pdf';
 const BIGGEST = 400_000_000;
@@ -116,7 +117,7 @@ export class Rooms {
     const keep = async (o: Open, name: string, data: Uint8Array) => {
       o.saved ??= freeName(electron.getPath('downloads'), name);
       await fs.promises.writeFile(`${o.saved}.part`, data);
-      await fs.promises.rename(`${o.saved}.part`, o.saved);
+      await replace(`${o.saved}.part`, o.saved);
       return path.basename(o.saved);
     };
     const stem = (name: unknown) => path.parse(path.basename(String(name).replace(/[/\\:]/g, '-'))).name.replace(/ \(edited\)$/, '').slice(0, 120) || 'Document';
@@ -193,7 +194,7 @@ export class Rooms {
       const text = JSON.stringify(scene);
       if (!scene || typeof scene !== 'object' || text.length > 60_000_000) throw new Error('Not a drawing');
       await fs.promises.writeFile(`${drawing}.part`, text, { mode: 0o600 });
-      await fs.promises.rename(`${drawing}.part`, drawing);
+      await replace(`${drawing}.part`, drawing);
     });
     ipcMain.handle('board:save', (e, kind: unknown, data: unknown) => {
       const o = of(e, 'draw');

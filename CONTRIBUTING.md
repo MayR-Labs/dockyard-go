@@ -51,7 +51,7 @@ Everything has to work with the keyboard, in light and dark, and without a netwo
 
 ## Report a problem
 
-The easiest way is [dockyard.mlabs.ng/feedback](https://dockyard.mlabs.ng/feedback), with a form or on GitHub. You can suggest an app and leave a review there too.
+The easiest way is [dockyard.mlabs.ng/feedback](https://dockyard.mlabs.ng/feedback), with a form or on GitHub. You can suggest an app or a set of apps, and leave a review there too.
 
 [Open an issue](https://github.com/MayR-Labs/dockyard-go/issues/new/choose). `dockyard doctor` tells much of what we would ask. If it is about security, write to hello@mlabs.ng instead.
 

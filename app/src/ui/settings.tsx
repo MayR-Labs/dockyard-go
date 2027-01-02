@@ -188,7 +188,7 @@ const HelpPage = ({ v, run, about }: Ways & { about: () => void }) => (
       <Door id="guide" art="convert" text={`Alarms, sums, reminders, searches and every command of ${keysFor('palette')}, with examples to try`} go={() => run('guide')} />
       <Door id="keys" art="typing" text="All of them, with a search" go={() => run('shortcuts')} />
       <Door id="about" art="home" text="What it can do, answers to questions, and who makes it" go={about} />
-      <Door id="tell" art="mail" text="Report a problem, suggest an app or leave a review. A page opens in your browser" go={() => void act('tellUs', 'problem')} />
+      <Door id="tell" art="mail" text="Report a problem, suggest an app or a set, or leave a review. A page opens in your browser" go={() => void act('tellUs', 'problem')} />
     </Group>
     <Group name="Updates">
       <Door id="news" art="timer" text={v.news.version ? `Dockyard ${v.news.version} is ${v.news.step === 'ready' ? 'ready' : 'out'}` : 'Ask now whether there is a newer one'} is={v.news.version ? 'New' : undefined} go={() => { void act('askNews'); about(); }} />

@@ -74,6 +74,7 @@ export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView
                   </button>
                 ))}
               </div>
+              <p class="say_" style={{ marginTop: '10px' }}>Do you know apps that go well together? <button class="link" onClick={() => void act('tellUs', 'set')}>Suggest a set</button></p>
             </>
           )}
           <h2>{searching ? (shown.length ? 'Found' : 'Nothing by that name') : cat === 'All' ? 'All apps' : cat}</h2>

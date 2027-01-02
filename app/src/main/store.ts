@@ -162,6 +162,16 @@ export class Store {
   }
 }
 
+// On Windows a file can't be replaced while a virus scanner or a backup reads it
+const isHeld = (e: unknown): boolean => ['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '');
+/** Puts a file that is whole in the place of another one. If something reads that one, this waits up to three seconds for it */
+export async function replace(from: string, to: string): Promise<void> {
+  for (let left = 30; ; left--) {
+    try { return await fs.promises.rename(from, to); } catch (e) { if (!left || !isHeld(e)) throw e; }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
 /** There is never half a file. Only this user of the computer can read it. `sure`: it is on the disk itself before this ends, also if the power fails */
 export function writeSafely(file: string, text: string, sure = false): void {
   const next = `${file}.next`;
@@ -170,8 +180,7 @@ export function writeSafely(file: string, text: string, sure = false): void {
     try {
       return fs.renameSync(next, file);
     } catch (e) {
-      // On Windows a file can't be replaced while a virus scanner or a backup reads it
-      if (!left || !['EPERM', 'EACCES', 'EBUSY'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+      if (!left || !isHeld(e)) throw e;
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }

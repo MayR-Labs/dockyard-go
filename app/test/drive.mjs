@@ -114,7 +114,7 @@ export const at = (u) => (t) => t.url.startsWith(u);
 
 /** A small window over the apps is a page of its own: `jots`, `calc`, `convert`, `qr` or `games` */
 const isSmall = (id) => (t) => t.url.endsWith(`/float.html#${id}`);
-export const small = async (id) => { const l = await Line.to(isSmall(id)); await until(() => l.run(`Boolean(document.querySelector('.afloat_'))`), `the small window ${id}`); return l; };
+export const small = async (id) => { await until(async () => (await targets()).some(isSmall(id)), `the small window ${id}`, 30_000).catch(async (e) => { throw new Error(`${e.message}. There are ${(await targets()).map((t) => t.url.split('/').pop()).join(', ')}`); }); const l = await Line.to(isSmall(id)); await until(() => l.run(`Boolean(document.querySelector('.afloat_'))`), `the small window ${id}`); return l; };
 export const sunk = (id) => until(async () => !(await targets()).some(isSmall(id)), `an end of the small window ${id}`);
 
 /** The window that is worked. A test sets it with `use` */

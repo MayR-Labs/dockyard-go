@@ -11,8 +11,10 @@ export const MLABS = {
 export const YEAR = 2026;
 export const COPYRIGHT = `Copyright © ${YEAR} ${MLABS.name}`;
 
+export const FEEDBACK = ['problem', 'app', 'set', 'review'] as const;
+export type Feedback = (typeof FEEDBACK)[number];
 /** The page where people tell us something, with a form or on GitHub. It fills in the version and the system, and nothing else goes along. */
-export const feedback = (at: 'problem' | 'app' | 'review', version: string, platform: string) =>
+export const feedback = (at: Feedback, version: string, platform: string) =>
   `${LINKS.site}/feedback?${new URLSearchParams({ v: version, on: platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : 'Linux' })}#${at}`;
 
 export const LINKS = {

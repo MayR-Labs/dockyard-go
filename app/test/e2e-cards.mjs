@@ -45,7 +45,8 @@ const plays = {
     for (const [a, b] of Object.values(seen)) { await shut(); if (await ui.run(`document.querySelectorAll('.memory button')[${a}].classList.contains('found_')`)) continue; await turn(a); await turn(b); }
   },
   'Sliding Puzzle': () => press('.sliding button[aria-label="Tile 15"]'),
-  Snake: () => click('Start'),
+  // It stops when its window loses the keyboard, and goes on with a click
+  Snake: () => until(async () => (await ui.run(`document.querySelector('.game .go_')?.click()`), over()), 'its end', 20_000),
 };
 const keep = async (name) => { if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, `card-${name}.png`), Buffer.from((await ui.run(`document.querySelector('.share_ img').src`)).split(',')[1], 'base64')); };
 for (const [name, play] of Object.entries(plays)) {
