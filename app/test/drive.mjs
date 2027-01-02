@@ -118,17 +118,13 @@ export const sunk = (id) => until(async () => !(await targets()).some(isSmall(id
 export let ui;
 export const use = (l) => { ui = l; };
 /** Presses a button as a hand does. A click that is made in code comes through even where a real one is swallowed */
-export const press = async (name) => {
+export const press = async (name, but = '') => {
   const [x, y] = await ui.run(`(async () => {
     // What is in front comes first: a screen behind a panel may have a button of the same name, and so may a side that is folded away
-    const all = [...document.querySelectorAll('button')].sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')) || b.checkVisibility() - a.checkVisibility());
+    const all = [...document.querySelectorAll('button')].filter((x) => !${JSON.stringify(but)} || !x.closest(${JSON.stringify(but)})).sort((a, b) => Boolean(b.closest('[aria-modal=true]')) - Boolean(a.closest('[aria-modal=true]')) || b.checkVisibility() - a.checkVisibility());
     // What is only drawn, such as the first letter in a round picture, isn't part of the name
     const said = (x) => { const y = x.cloneNode(true); for (const e of y.querySelectorAll('[aria-hidden=true]')) e.remove(); return y.textContent; };
-    const names = (x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].map((y) => y.trim());
-    const like = all.filter((x) => names(x).some((y) => y.startsWith(${JSON.stringify(name)})));
-    // Of those that are as much in front as the first, the one with just that name
-    const level = (x) => [Boolean(x.closest('[aria-modal=true]')), x.checkVisibility()].join();
-    const b = like.find((x) => level(x) === level(like[0]) && names(x).includes(${JSON.stringify(name)})) ?? like[0];
+    const b = all.find((x) => [x.getAttribute('aria-label') ?? x.textContent, x.getAttribute('aria-label') ?? said(x)].some((y) => y.trim().startsWith(${JSON.stringify(name)})));
     if (!b) throw new Error('No button ' + ${JSON.stringify(name)} + ' in ' + all.map((x) => x.getAttribute('aria-label') ?? x.textContent).join(' | '));
     b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     // A hand waits until it has come to rest
@@ -144,9 +140,9 @@ export const press = async (name) => {
   await ui.mouse('mouseReleased', x, y);
 };
 /** What a click opens may be loaded first, so a button has a moment to appear */
-export const click = async (name) => {
+export const click = async (name, but) => {
   for (let left = 20; ; left--) {
-    try { return await press(name); } catch (e) { if (!left || !/No button/.test(e.message)) throw e; }
+    try { return await press(name, but); } catch (e) { if (!left || !/No button/.test(e.message)) throw e; }
     await wait(100);
   }
 };
@@ -161,7 +157,8 @@ export const prefs = async (page, what) => {
   }
   await until(() => ui.run(`Boolean(document.querySelector('.prefs_ nav'))`), 'the settings');
   await ui.run(`[...document.querySelectorAll('.prefs_ nav button')].find((b) => b.textContent === ${JSON.stringify(page)}).click()`);
-  if (what) { await click(what); back(); }
+  // A page may be called like what is on it
+  if (what) { await click(what, '.prefs_ nav'); back(); }
 };
 /** Back to the main window, with the settings still there */
 export const back = () => { if (behind) use(behind); behind = null; };

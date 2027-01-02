@@ -41,9 +41,12 @@ const lines = async () => (await nodes()).filter((n) => /^line /.test(attr(n, 'c
 const shows = (w) => until(async () => (await nodes()).some((n) => n.nodeType === 3 && n.nodeValue.includes(w)), w);
 const push = async (test) => {
   const n = await until(async () => (await nodes()).find(test), 'something to press');
-  const { result } = await page.send('DOM.getBoxModel', { nodeId: n.nodeId });
-  const q = result.model.content;
-  const [x, y] = [(q[0] + q[4]) / 2, (q[1] + q[5]) / 2];
+  const where = async () => { const q = (await page.send('DOM.getBoxModel', { nodeId: n.nodeId })).result.model.content; return [(q[0] + q[4]) / 2, (q[1] + q[5]) / 2]; };
+  // A new page throws a click away until it was drawn once, and a hand waits until nothing moves
+  const drawn = () => page.run('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))');
+  await drawn();
+  let [x, y] = await where();
+  await until(async () => { await drawn(); const [a, b] = await where(); const same = a === x && b === y; [x, y] = [a, b]; return same; }, 'it to come to rest');
   await page.mouse('mousePressed', x, y);
   await page.mouse('mouseReleased', x, y);
 };
