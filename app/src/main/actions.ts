@@ -911,6 +911,20 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     syncUnlock: (text: string) => to.sync.answer(async () => { await to.sync.unlock(String(text)); return true; }),
     syncAgain: () => to.sync.answer(async () => { await to.sync.again(); return true; }),
     syncMove: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.move(String(url), trusted && String(trusted))),
+    syncMigrate: (password: string, next: { password?: unknown; hint?: unknown } | null = null) => to.sync.answer(async () => {
+      const x = await to.sync.migrate(String(password), next && { password: String(next.password ?? ''), hint: String(next.hint ?? '') });
+      if (x.recovery) to.drawer.made();
+      return x;
+    }),
+    syncFollow: () => to.sync.answer(async () => { await to.sync.follow(); return true; }),
+    syncClearOld: () => to.sync.answer(async () => {
+      const left = to.sync.waits;
+      const who = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left.at(-1)} haven’t` : `${left[0]} hasn’t`;
+      if (!(await sure('Clear the old database?', `${left.length ? `${who} moved yet. What isn’t sent yet stays on that computer, but somebody has to type the new address there. ` : ''}Only what Dockyard keeps there is deleted. The new database has all of it.`, 'Clear it'))) return false;
+      await to.sync.clearOld();
+      return true;
+    }),
+    syncKeepOld: () => to.sync.keepOld(),
     syncChange: (x: { computer?: string; ownLayout?: boolean; ask?: boolean }) => to.sync.change(x ?? {}),
     mailTest: (raw: unknown, address: unknown) => to.mail.answer(() => to.mail.test(raw, address)),
     mailKeep: (raw: unknown) => to.mail.answer(() => { to.mail.keep(raw); to.changed(); return true; }),

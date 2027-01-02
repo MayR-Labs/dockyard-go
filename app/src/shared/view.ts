@@ -195,7 +195,7 @@ export interface AdsView { on: boolean; trackers: boolean; except: string[]; sta
 
 // ---------- sync ----------
 /** Off, all well, busy, no connection, or something that only a person can put right */
-export type SyncState = 'off' | 'idle' | 'working' | 'offline' | 'problem' | 'password' | 'removed' | 'older' | 'newer' | 'gone';
+export type SyncState = 'off' | 'idle' | 'working' | 'offline' | 'problem' | 'password' | 'removed' | 'older' | 'newer' | 'gone' | 'moved';
 export interface SyncView {
   state: SyncState;
   /** What is the matter, in words */
@@ -213,10 +213,14 @@ export interface SyncView {
   kind: 'postgres' | 'mysql' | 'mongo' | null;
   /** The server */
   place: string;
+  /** The server that it moved to, if that is known */
+  there: string;
+  /** The database from before the move, and the computers that haven’t followed yet */
+  old: { place: string; waits: string[] } | null;
 }
 export interface SyncDevice { id: string; name: string; system: string; seen: number; here: boolean }
 /** What is behind an address */
-export type SyncLook = { is: 'empty'; place: string } | { is: 'dockyard'; hint: string; recovery: boolean; place: string } | { is: 'untrusted'; print: string; place: string } | { is: 'newer' };
+export type SyncLook = { is: 'empty'; place: string } | { is: 'dockyard'; hint: string; recovery: boolean; place: string } | { is: 'untrusted'; print: string; place: string } | { is: 'newer' } | { is: 'moved' };
 export interface SyncThere { passwords: number; profiles: string[]; apps: number; notes: number; /** There is something on this computer too */ here: boolean; computer: string }
 
 export interface Rect { x: number; y: number; width: number; height: number }

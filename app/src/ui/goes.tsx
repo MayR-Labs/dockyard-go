@@ -15,7 +15,7 @@ const Fixed = ({ name, text, icon, is }: { name: string; text: string; icon: Ico
 export function GoesPage({ v, run }: { v: View; run: (c: Command) => void }) {
   const s = v.sync;
   const on = s.state !== 'off';
-  const shut = on && ['password', 'removed', 'older', 'newer', 'gone'].includes(s.state);
+  const shut = on && ['password', 'removed', 'older', 'newer', 'gone', 'moved'].includes(s.state);
   const [n, setN] = useState<Partial<Record<Part, number>>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const [bad, setBad] = useState('');

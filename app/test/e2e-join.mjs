@@ -97,7 +97,7 @@ if (url) {
     await desk.click('Sync now');
     await says(desk, 'Laptop');
     await seen(desk, 'sync-8');
-    for (const [what, text] of [['Add a computer', 'Copy the address'], ['Change the password', 'The same password again'], ['New recovery key', 'stops working'], ['Another address', 'Use this address'], ['I lost a computer', 'Lock everything again'], ['Stop syncing', 'Delete it from the database']]) {
+    for (const [what, text] of [['Add a computer', 'Copy the address'], ['Change the password', 'The same password again'], ['New recovery key', 'stops working'], ['Move to a new database', 'Look at it'], ['Another address', 'Use this address'], ['I lost a computer', 'Lock everything again'], ['Stop syncing', 'Delete it from the database']]) {
       await desk.click(what);
       await says(desk, text);
       await seen(desk, `sync-${what.toLowerCase().replaceAll(' ', '-')}`);

@@ -82,10 +82,25 @@ Whoever runs the database can't read your things. They can see: your hint, how m
 | You forgot the password | Type the recovery key in its place. Then choose a new password under **⋯ → Settings → Your cloud → Sync** |
 | You have neither | A computer that is still connected can choose a new password. If there is none, it can't be opened, by anyone |
 | You lost a computer | **I lost a computer** shows two steps: a new password for the database, and a new key for everything. What is on that computer is still there, so sign out of your sites elsewhere too, and change the passwords that you kept |
-| The database moved | **Another address** |
+| You want another database | **Move to a new database**. See [below](#moving-to-a-new-database) |
+| The database has a new password or address | **Another address** |
 | Somebody put the database back to an older time | Dockyard stops and says so. Click **Put it together** on each computer |
 | You want to leave | **Stop syncing**. Everything stays on this computer. If you connect it again later and keep both, what you changed in the meantime goes along. You can also delete it from the database, for all computers |
 | You bring back a backup | Sync is turned off on this computer, so that old things don't replace new ones elsewhere. Connect it again afterwards |
+
+## Moving to a new database
+
+**⋯ → Settings → Your cloud → Sync → Move to a new database** takes everything to an empty database, also one of another kind, such as from PostgreSQL to MongoDB.
+
+1. Give the address of the new one, and your current password.
+2. Dockyard copies everything, reads it back and compares it. Until that is done, the old database stays in use, and if something goes wrong nothing has changed.
+3. The old one is closed, with a locked note that says where it went. Nothing is deleted there.
+4. Your other computers find the note. Click **Go on there** on each, and it follows. What you did on it in the meantime goes along.
+5. Once all of them have moved, **Clear it** takes Dockyard out of the old database. Nothing else in that database is touched. If a computer hasn't moved yet, Dockyard says which one, because it couldn't find the way any more.
+
+You can choose **a new password too**. Then everything is locked with a new key, and you get a new recovery key. The note doesn't say where it went in that case, because whoever knows the old password could read it. So you type the new address and the new password on each of your other computers.
+
+Files in your [storage](cloud.md) stay where they are. A computer with a Dockyard before 0.20 stops, and asks to be updated first.
 
 ## Passwords
 

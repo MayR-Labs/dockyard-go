@@ -5,7 +5,7 @@ import { randomBytes, X509Certificate } from 'node:crypto';
 import net from 'node:net';
 import { describe, test } from 'node:test';
 import { certificateOf, explain, near, readAddress, secure, Trouble } from '../src/main/sync/address.ts';
-import { KeyChanged, NAMES, parts, type Shelf, signAt, trailed, type Vault } from '../src/main/sync/db/shelf.ts';
+import { KeyChanged, MOVED, NAMES, parts, type Shelf, signAt, trailed, type Vault } from '../src/main/sync/db/shelf.ts';
 
 const load = { postgres: () => import('../src/main/sync/db/postgres.ts'), mysql: () => import('../src/main/sync/db/mysql.ts'), mongo: () => import('../src/main/sync/db/mongo.ts') };
 const open = async (url: string, trust: Parameters<typeof secure>[1] = null, patience?: number): Promise<Shelf> => { const a = readAddress(url); return (await load[a.kind]()).open(a, trust, patience); };
@@ -82,6 +82,17 @@ describe('real ones', { concurrency: true }, () => {
       assert.deepEqual((await b.since(seq)).map((r) => [r.id, r.rev]), [['shared', 25]]);
       assert.equal((await b.since(0)).length, 1);
       await assert.rejects(b.put(1, [{ id: 'z', rev: 1, body: Buffer.from('z') }]), KeyChanged, 'with the old key nobody writes');
+
+      // And closed for good, with a note
+      const end = (await a.look())!;
+      assert.equal(await a.moved({ epoch: 2, seq: end.seq - 1 }, { id: 'note', rev: 1, body: Buffer.from('there') }), false, 'somebody wrote in the meantime');
+      await assert.rejects(a.moved({ epoch: 1, seq: end.seq }, { id: 'note', rev: 1, body: Buffer.from('there') }), KeyChanged);
+      assert.deepEqual(await b.look(), end, 'and nothing of it is there');
+      assert.equal(await a.moved(end, { id: 'note', rev: 1, body: Buffer.from('there') }), true);
+      const left = (await b.look())!;
+      assert.deepEqual([left.format, left.epoch, left.seq, left.trail.length], [MOVED, 3, end.seq + 1, end.trail.length + 4]);
+      assert.deepEqual((await b.since(left.seq - 1)).map((r) => [r.id, r.body.toString()]), [['note', 'there']]);
+      await assert.rejects(b.put(2, [{ id: 'z', rev: 1, body: Buffer.from('z') }]), KeyChanged, 'nobody writes there any more');
 
       await b.destroy();
       assert.equal(await a.look(), null);
