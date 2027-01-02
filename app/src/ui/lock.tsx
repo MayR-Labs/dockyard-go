@@ -56,7 +56,7 @@ export function LockPanel({ v, at, close, locked }: { v: View; at?: Point | unde
   const end = async () => { if (old && !busy && (await ask('endLock', old))) to(null); };
   return (
     <Panel name="Lock of the profile" place="middle tall" at={at} close={shut} dim>
-      {code ? <Recovery code={code} what="lock" done={() => { setCode(null); close(); }} /> : <>
+      {code ? <Recovery code={code} of="lock" done={() => { setCode(null); close(); }} /> : <>
         <h2>{lock.on && !does ? `${profile.name} has a lock` : does === 'off' ? 'Take the lock off?' : does === 'change' ? 'Another PIN or password' : `Lock ${profile.name}`}</h2>
         {lock.on && !does ? <>
           <p class="lead">{keysFor('lock')} locks it at once. It also locks when this computer sleeps, when its screen locks, and when the window closes.</p>

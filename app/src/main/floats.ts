@@ -50,7 +50,7 @@ export class Floats {
     let o = this.#all.get(id);
     if (o) { o.wish = wish; o.n++; }
     else {
-      const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'window.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, autoplayPolicy: 'no-user-gesture-required', partition: 'dockyard' } });
+      const view = new WebContentsView({ webPreferences: { preload: path.join(import.meta.dirname, 'window.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required', partition: 'dockyard' } });
       view.setBackgroundColor('#00000000');
       view.setBorderRadius(18);
       view.setVisible(false);
@@ -170,7 +170,7 @@ export class Floats {
       const first = !o.size;
       o.size = this.#sizes.get(o.id) ?? { w: a!, h: b! };
       this.#place(o);
-      if (first) { o.view.setVisible(true); if (this.#front === o.id) this.#w.focusPage(); }
+      if (first) { o.view.setVisible(true); o.view.webContents.setBackgroundThrottling(true); if (this.#front === o.id) this.#w.focusPage(); }
     } else if (name === 'floatHold') { const { x, y } = o.view.getBounds(); o.held = { x, y }; }
     else if (name === 'floatMove' && Number.isFinite(a) && Number.isFinite(b)) { this.#spots.set(o.id, { x: o.held.x + a!, y: o.held.y + b! }); this.#place(o); }
     else if (name === 'floatGrow' && Number.isFinite(a) && Number.isFinite(b)) {

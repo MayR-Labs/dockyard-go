@@ -61,11 +61,11 @@ if (url) {
     await fill(desk, '#s-computer', 'Desk');
     await seen(desk, 'sync-5');
     await desk.click('Lock it and connect');
-    await says(desk, 'Keep your recovery key');
+    await says(desk, 'Your recovery key for');
     key = await desk.ui.run(`[...document.querySelectorAll('.code_ span')].map((x) => x.textContent).join('-')`);
     assert.match(key, /^(\w{4}-){7}\w{4}$/);
     await desk.ui.key('Escape', 'Escape', 27);
-    await says(desk, 'Keep your recovery key');
+    await says(desk, 'Your recovery key for');
     await seen(desk, 'sync-6');
     await desk.click('Copy');
     await desk.click('I’ve kept it safe');

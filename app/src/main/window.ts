@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { app as electron, BaseWindow, screen, type WebContents, WebContentsView } from 'electron';
+import { app as electron, BaseWindow, type Rectangle, screen, type WebContents, WebContentsView } from 'electron';
 import * as m from '../shared/model.ts';
 import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
@@ -238,18 +238,31 @@ export class ProfileWindow {
    * What is in sight behind the window's own things. A page is a view of its own, so CSS can't
    * blur it: glass that lies over it is given a small picture of it, which is all that blur needs.
    */
-  async behind(): Promise<Behind[]> {
-    const all = await Promise.all(this.#layout.panes.map(async ({ id, rect }): Promise<Behind | null> => {
+  async behind(raw?: unknown): Promise<Behind[]> {
+    const near = (raw ?? {}) as Partial<Rectangle>;
+    /** The part of a view that is asked for, in the window and in the view itself */
+    const part = (r: Rectangle): { rect: Rectangle; of: Rectangle } | null => {
+      const ok = [near.x, near.y, near.width, near.height].every((n) => Number.isFinite(n));
+      const [x, y] = ok ? [Math.max(r.x, Math.floor(near.x!)), Math.max(r.y, Math.floor(near.y!))] : [r.x, r.y];
+      const [width, height] = ok ? [Math.min(r.x + r.width, Math.ceil(near.x! + near.width!)) - x, Math.min(r.y + r.height, Math.ceil(near.y! + near.height!)) - y] : [r.width, r.height];
+      return width > 0 && height > 0 ? { rect: { x, y, width, height }, of: { x: x - r.x, y: y - r.y, width, height } } : null;
+    };
+    const small = (image: Electron.NativeImage) => `data:image/jpeg;base64,${image.resize({ width: 200, quality: 'good' }).toJPEG(72).toString('base64')}`;
+    const all = await Promise.all(this.#layout.panes.map(async ({ id }): Promise<Behind | null> => {
       const page = this.#to.pages.get(id);
       const wc = this.#to.rooms.pages(this.profile).find((t) => t.id === id)?.view.webContents ?? (page && !page.gone && !page.failed ? page.contents : null);
       if (!wc) return null;
+      const view = this.#to.rooms.pages(this.profile).find((t) => t.id === id)?.view ?? page!.view;
+      const it = part(view.getBounds());
+      if (!it) return null;
       if (page) page.glass++;
-      const image = await wc.capturePage().catch(() => null).finally(() => { if (page) page.glass--; });
-      return !image || image.isEmpty() ? null : { rect, src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` };
+      const image = await wc.capturePage(it.of).catch(() => null).finally(() => { if (page) page.glass--; });
+      return !image || image.isEmpty() ? null : { rect: it.rect, src: small(image) };
     }));
     for (const view of this.floats.views) {
-      const image = await view.webContents.capturePage().catch(() => null);
-      if (image && !image.isEmpty() && !view.webContents.isDestroyed()) all.push({ rect: view.getBounds(), src: `data:image/jpeg;base64,${image.resize({ width: 320, quality: 'good' }).toJPEG(72).toString('base64')}` });
+      const it = part(view.getBounds());
+      const image = it && await view.webContents.capturePage(it.of).catch(() => null);
+      if (it && image && !image.isEmpty() && !view.webContents.isDestroyed()) all.push({ rect: it.rect, src: small(image) });
     }
     return all.filter((x) => x !== null);
   }

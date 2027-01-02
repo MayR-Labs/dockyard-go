@@ -89,7 +89,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     ready: () => w.ready(),
     layout: (l: Layout) => w.layout(l),
     focusPage: () => w.focusPage(),
-    behind: () => w.behind(),
+    behind: (near: unknown) => w.behind(near),
 
     // ---------- going somewhere ----------
     openApp(id: string) {
@@ -917,9 +917,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     syncCopyAddress: () => to.sync.url && copyBriefly(to.sync.url),
     copySecret: (text: string) => copyBriefly(String(text)),
     saveRecovery(text: string, what?: string) {
-      const lock = what === 'lock';
-      const file = freeName(electron.getPath('downloads'), lock ? `Recovery key of the profile ${p().name}.txt` : 'Dockyard recovery key.txt');
-      fs.writeFileSync(file, lock ? `Recovery key of the profile ${p().name} in Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens the profile if I forget its PIN or password. Keep it where only I can get at it.\n` : `Recovery key of my Dockyard\n\n${String(text).slice(0, 60)}\n\nIt opens my Dockyard, with its sync and its passwords, if I forget the password. Print it or keep it where only I can get at it,\nand not in the same place as the address of the database.\n`, { mode: 0o600 });
+      const [name, opens] = { sync: ['sync', 'the sync of my Dockyard, if I forget its password'], pass: ['passwords', 'the passwords in my Dockyard, if I forget the password that locks them'], both: ['sync and passwords', 'both the sync and the passwords of my Dockyard, if I forget their password'], lock: [`profile ${p().name}`, `the profile ${p().name}, if I forget its PIN or password`] }[what === 'lock' || what === 'pass' || what === 'both' ? what : 'sync'] as [string, string];
+      const file = freeName(electron.getPath('downloads'), `Dockyard recovery key, ${name}.txt`);
+      const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+      fs.writeFileSync(file, `Dockyard recovery key for ${what === 'lock' ? 'the ' : ''}${name}\n\n${String(text).slice(0, 60)}\n\nIt opens ${opens}.\nMade on ${day}. A newer key for the same thing takes its place, and this one stops working then.\n${what === 'lock' ? 'Keep it where only I can get at it.' : 'Keep it where only I can get at it, and not beside the address of the database.'}\n`, { mode: 0o600 });
       w.tell('toast', { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file });
     },
 
@@ -982,6 +983,9 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     }),
 
     // ---------- the rest ----------
+    /** Several at once, such as a group of them */
+    tools(ids: unknown, on: boolean) { if (Array.isArray(ids)) for (const id of ids.slice(0, 60)) if (m.isTool(id)) this.tool(id, on === true); },
+    toolsFirst() { if (!s().welcomed && s().off.length === 0) this.tools(Object.keys(m.TOOLS).filter((t) => !m.FIRST_TOOLS.includes(t as m.Tool)), false); },
     tool(id: string, on: boolean) {
       if (!m.isTool(id)) return;
       const had = m.offOf(s().off);

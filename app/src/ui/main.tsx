@@ -508,6 +508,7 @@ function More({ locks, news, stuck, off, run, close, go }: { locks: boolean; new
           <div class="kits">{all.map(([t, short, whole, key]) => <button key={t} aria-label={whole} title={`${whole}${key ? ` ${keysFor(key)}` : ''}`} onClick={() => run(t as Command)}><Drawing of={t} size={34} /><span>{short}</span></button>)}</div>
         </section>
       ))}
+      {off.length > 0 && <button class="hit rest_" onClick={() => run('bar')}><Icon name="tune" /><span class="grow">More tools<small>{off.filter((t) => t !== 'timer' && t !== 'count').length} are turned off</small></span></button>}
       <div class="ways_">
         {way('home', 'Home', () => go('home'), 'home')}
         {way('down', 'Downloads', () => run('downloads'))}

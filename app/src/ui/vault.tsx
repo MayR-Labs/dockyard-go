@@ -66,7 +66,7 @@ export function Vault({ v, a, close, say, sync }: { v: View; a: AppView | undefi
   const at = sub && typeof sub === 'object' ? ('one' in sub ? sub.one : 'change' in sub ? sub.change.id : null) : null;
 
   const part = (): ComponentChildren => {
-    if (sub && typeof sub === 'object' && 'code' in sub) return <Recovery code={sub.code} of="your passwords" must done={() => to(null)} />;
+    if (sub && typeof sub === 'object' && 'code' in sub) return <Recovery code={sub.code} of={v.pass.synced ? 'both' : 'pass'} must done={() => to(null)} />;
     if (sub && typeof sub === 'object' && 'one' in sub) return <One key={sub.one} v={v} id={sub.one} is={all?.find((x) => x.id === sub.one)} here={here} a={a} nameOf={nameOf} back={() => to(null)} change={(x) => to({ change: x })} gone={() => { to(null); load(); say({ text: 'The password is deleted' }); }} close={close} say={say} />;
     if (sub === 'add' || (sub && typeof sub === 'object')) {
       const old = sub === 'add' ? null : sub.change;

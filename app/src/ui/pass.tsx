@@ -23,7 +23,7 @@ function Within({ v, a, close, say, sync, then }: Within) {
   useLayoutEffect(atTop, [state, code]);
   return (
     <>
-      {code ? <Recovery code={code} of="your passwords" must done={() => { setCode(null); then?.(); }} />
+      {code ? <Recovery code={code} of={v.pass.synced ? 'both' : 'pass'} must done={() => { setCode(null); then?.(); }} />
         : state === 'none' ? <Begin v={v} close={close} done={setCode} />
         : state === 'locked' ? <Unlock v={v} close={close} done={() => then?.()} />
         : state === 'open' ? (then ? null : <Vault v={v} a={a} close={close} say={say} sync={sync} />)
@@ -44,7 +44,7 @@ const Stuck = ({ newer, close }: { newer: boolean; close: () => void }) => (
 export function FirstPasswords({ v, close, done }: { v: View; close: () => void; done: () => void }) {
   const [code, setCode] = useState<string | null>(null);
   useLayoutEffect(atTop, [code]);
-  return code ? <Recovery code={code} of="your passwords" must done={done} /> : <Begin v={v} close={close} done={setCode} />;
+  return code ? <Recovery code={code} of={v.pass.synced ? 'both' : 'pass'} must done={done} /> : <Begin v={v} close={close} done={setCode} />;
 }
 
 function Begin({ v, close, done }: { v: View; close: () => void; done: (code: string) => void }) {

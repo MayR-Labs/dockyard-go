@@ -116,7 +116,7 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
           <div class="row"><button class="calm" disabled={busy} onClick={() => go({ at: 'old' })}>Another address</button></div>
         </>
       )}
-      {s.at === 'keep' && <Recovery code={s.code} must={v.pass.state !== 'none'} done={() => done(false)} />}
+      {s.at === 'keep' && <Recovery code={s.code} of={oneKey(v) ? 'both' : 'sync'} must={v.pass.state !== 'none'} done={() => done(false)} />}
       {s.at === 'enter' && (
         <form onSubmit={async (e) => { e.preventDefault(); if (!word || busy) return; const there = await ask<SyncThere>('syncEnter', word); if (there) { setComputer(there.computer); go({ at: 'join', there }); } }}>
           <h2 tabIndex={-1}>{s.found ? 'There is a Dockyard in it already' : 'Found it'}</h2>
@@ -164,13 +164,16 @@ export function SyncPanel({ v, close, say }: { v: View; close: () => void; say: 
   const shut = () => { if (!isKeeping()) close(); };
   return (
     <Panel name="Sync" place="middle tall sync" close={shut} dim>
-      {setup ? <Connect v={v} from="new" away={close} done={() => setSetup(false)} /> : v.sync.state === 'off' ? <Off again={() => setSetup(true)} /> : <Connected s={v.sync} safe={v.pass.state !== 'none'} close={close} say={say} />}
+      {setup ? <Connect v={v} from="new" away={close} done={() => setSetup(false)} /> : v.sync.state === 'off' ? <Off again={() => setSetup(true)} /> : <Connected s={v.sync} safe={v.pass.state !== 'none'} both={oneKey(v)} close={close} say={say} />}
     </Panel>
   );
 }
 const Off = ({ again }: { again: () => void }) => <><h2 tabIndex={-1} data-first>Sync is off</h2><p class="lead">Everything is still on this computer.</p><div class="row end"><button class="main" onClick={again}>Set it up</button></div></>;
 
-function Connected({ s, safe, close, say }: { s: SyncView; /** There are passwords, which nobody could open again without that key */ safe: boolean; close: () => void; say: (t: Toast) => void }) {
+/** The passwords are locked like the sync, and so its key opens them too */
+const oneKey = (v: View): boolean => v.pass.state !== 'none' && !v.pass.apart;
+
+function Connected({ s, safe, both, close, say }: { s: SyncView; both: boolean; /** There are passwords, which nobody could open again without that key */ safe: boolean; close: () => void; say: (t: Toast) => void }) {
   const [sub, setSub] = useState<Sub>(null);
   const [devices, setDevices] = useState<SyncDevice[]>([]);
   const [word, setWord] = useState('');
@@ -182,7 +185,7 @@ function Connected({ s, safe, close, say }: { s: SyncView; /** There are passwor
   const locked = s.state === 'password' || s.state === 'removed';
   const over = s.state === 'older' || s.state === 'gone';
 
-  if (sub && typeof sub === 'object') return <Recovery code={sub.code} must={safe} done={() => to(null)} />;
+  if (sub && typeof sub === 'object') return <Recovery code={sub.code} of={both ? 'both' : 'sync'} must={safe} done={() => to(null)} />;
   if (sub === 'add') return (
     <>
       {head('Add a computer', 'Everything you have here will be there too.')}

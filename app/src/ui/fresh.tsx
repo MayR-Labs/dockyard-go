@@ -133,7 +133,7 @@ export function Fresh() {
     <div class={`first ${mac ? 'mac' : 'other'} ${isDark ? 'dark' : ''}`} style={{ ...Object.fromEntries(Object.entries(c).map(([k, x]) => [`--${k}`, x])), '--off': off, '--paint1': c.frame }}>
       <div class="drag" />
       <div class="sun" /><div class="sun" />
-      <main key={code ? 'code' : step}>{code ? <div class="panel paper_"><div class="in"><Recovery code={code} what="lock" done={() => void act('freshDone')} /></div></div> : shown[step]()}</main>
+      <main key={code ? 'code' : step}>{code ? <div class="panel paper_"><div class="in"><Recovery code={code} of="lock" done={() => void act('freshDone')} /></div></div> : shown[step]()}</main>
       {!code && <footer>
         {at > 0 ? <button class="quiet_" onClick={() => go(-1)}>Back</button> : <span />}
         <div class="dots_" role="img" aria-label={`Step ${at + 1} of ${ALL.length}`}>{ALL.map((s, i) => <i key={s} class={i === at ? 'on' : ''} />)}</div>

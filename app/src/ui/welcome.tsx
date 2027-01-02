@@ -13,37 +13,48 @@ import { Connect } from './sync.tsx';
 const ALL = ['hello', 'name', 'look', 'places', 'tools', 'ads', 'swipe', 'everywhere', 'pass', 'ready'] as const;
 type Step = (typeof ALL)[number];
 
-const KIT: [Tool, string, string][] = [
-  ['tasks', 'Tasks', 'A short list for each workspace'],
-  ['jots', 'Notes', 'Write something down, over any app'],
-  ['later', 'Read later', 'Keep a page, and tick it off once it is read'],
-  ['clock', 'Clock', 'Timer, Pomodoro, stopwatch, alarms, and the time elsewhere'],
-  ['shot', 'Screenshots', 'Of a page, whole or in part'],
-  ['record', 'Recorder', 'The page, the screen or your voice, as a film or a sound'],
-  ['pdf', 'PDF', 'Write on one, sign it, arrange its pages'],
-  ['qr', 'QR codes', 'Of any page, with its logo'],
-  ['draw', 'Drawing board', 'Sketch it, and save it as a picture'],
-  ['calc', 'Calculator', 'Sums, bits, loans, units and currencies'],
-  ['convert', 'Converter', 'Units, currencies and time zones'],
-  ['image', 'Image tools', 'Smaller, cropped, or another kind of file'],
-  ['words', 'Text from pictures', 'Copy the words out of a photo or a scan'],
-  ['calendar', 'Calendar', 'Your days, the same as in iCloud and others'],
-  ['files', 'Files', 'In a storage of your own, locked'],
-  ['contacts', 'Contacts', 'People, kept the same as in Google or iCloud'],
-  ['bills', 'Business', 'Invoices, customers, stock, and who owes you'],
-  ['money', 'Personal finance', 'What you have, spend and save'],
-  ['docs', 'Markdown', 'Documents with maths and diagrams, as PDF'],
-  ['seo', 'SEO audit', 'How well a page is found, and what to mend'],
-  ['preview', 'Link preview', 'How a page looks when somebody shares it'],
-  ['ads', 'Ad blocking', 'Fewer ads and trackers, once you turn it on'],
-  ['pass', 'Passwords', 'Kept and filled in, locked with your key'],
-  ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
-  ['json', 'Data editor', 'CSV, JSON, YAML and more, to read, change and turn into each other'],
-  ['devkit', 'Developer kit', 'Tokens, hashes, patterns, times and more'],
-  ['api', 'API client', 'Ask any API, and see what it answers'],
-  ['source', 'View source', 'What a page is made of, tidied up'],
-  ['typing', 'Typing Test', 'See how fast your fingers are'],
-  ['games', 'Games', 'Ten small ones, for a short break'],
+/** What they are for, so that nobody has to read all of them */
+const KIT: [string, [Tool, string, string][]][] = [
+  ['Every day', [
+    ['tasks', 'Tasks', 'A short list for each workspace'],
+    ['jots', 'Notes', 'Write something down, over any app'],
+    ['clock', 'Clock', 'Timer, Pomodoro, stopwatch, alarms, and the time elsewhere'],
+    ['calendar', 'Calendar', 'Your days, the same as in iCloud and others'],
+    ['calc', 'Calculator', 'Sums, bits, loans, units and currencies'],
+    ['pass', 'Passwords', 'Kept and filled in, locked with your key'],
+    ['ads', 'Ad blocking', 'Fewer ads and trackers, once you turn it on'],
+    ['later', 'Read later', 'Keep a page, and tick it off once it is read'],
+    ['contacts', 'Contacts', 'People, kept the same as in Google or iCloud'],
+    ['convert', 'Converter', 'Units, currencies and time zones'],
+  ]],
+  ['Documents and money', [
+    ['pdf', 'PDF', 'Write on one, sign it, arrange its pages'],
+    ['docs', 'Markdown', 'Documents with maths and diagrams, as PDF'],
+    ['files', 'Files', 'In a storage of your own, locked'],
+    ['draw', 'Drawing board', 'Sketch it, and save it as a picture'],
+    ['words', 'Text from pictures', 'Copy the words out of a photo or a scan'],
+    ['bills', 'Business', 'Invoices, customers, stock, and who owes you'],
+    ['money', 'Personal finance', 'What you have, spend and save'],
+  ]],
+  ['Pictures and sharing', [
+    ['shot', 'Screenshots', 'Of a page, whole or in part'],
+    ['record', 'Recorder', 'The page, the screen or your voice, as a film or a sound'],
+    ['image', 'Image tools', 'Smaller, cropped, or another kind of file'],
+    ['qr', 'QR codes', 'Of any page, with its logo'],
+  ]],
+  ['For people who build websites', [
+    ['json', 'Data editor', 'CSV, JSON, YAML and more, to read, change and turn into each other'],
+    ['devkit', 'Developer kit', 'Tokens, hashes, patterns, times and more'],
+    ['api', 'API client', 'Ask any API, and see what it answers'],
+    ['source', 'View source', 'What a page is made of, tidied up'],
+    ['seo', 'SEO audit', 'How well a page is found, and what to mend'],
+    ['preview', 'Link preview', 'How a page looks when somebody shares it'],
+    ['fill', 'Fake data', 'Fill a form with people who don’t exist'],
+  ]],
+  ['For a break', [
+    ['games', 'Games', 'Ten small ones, for a short break'],
+    ['typing', 'Typing Test', 'See how fast your fingers are'],
+  ]],
 ];
 
 /** Each thing in it appears a little after the one before */
@@ -74,6 +85,8 @@ export function Welcome({ v }: { v: View }) {
   const c = palette(l, v.dark);
   const at = STEPS.indexOf(step);
   const called = (name ?? me?.name ?? '').trim();
+  // The first time that it asks for them, only what everybody has a use for is ticked
+  useLayoutEffect(() => { if (step === 'tools' && v.off.length === 0) void act('toolsFirst'); }, [step]);
   const go = (by: number) => setStep(STEPS[Math.max(0, Math.min(STEPS.length - 1, at + by))]!);
   const next = () => {
     if (step === 'name') void changeMe({ name: called, asked: true });
@@ -150,9 +163,17 @@ export function Welcome({ v }: { v: View }) {
     tools: () => (
       <Reveal name="What you want at hand">
         <h1 tabIndex={-1}>What would you like at hand?</h1>
-        <p class="lead_">Tap to put away what you don’t need. You can bring it back whenever you like.</p>
+        <p class="lead_">A few that everybody uses are ticked. Tap the others that you want. You can change this whenever you like.</p>
         <div class="kit">
-          {KIT.map(([id, title, text]) => { const on = !v.off.includes(id); return <button key={id} class={on ? 'on' : ''} role="switch" aria-checked={on} aria-label={title} onClick={() => void act('tool', id, !on)}><Drawing of={id} size={54} /><b>{title}</b><small>{text}</small><span class="tick" aria-hidden="true">{on && <Icon name="check" />}</span></button>; })}
+          {KIT.map(([name, all]) => {
+            const every = all.every(([id]) => !v.off.includes(id));
+            return (
+              <section key={name} role="group" aria-label={name}>
+                <h2>{name}<button class="quiet_" aria-label={`${every ? 'None' : 'All'} of: ${name}`} onClick={() => void act('tools', all.map(([id]) => id), !every)}>{every ? 'None' : 'All'}</button></h2>
+                <div>{all.map(([id, title, text]) => { const on = !v.off.includes(id); return <button key={id} class={on ? 'on' : ''} role="switch" aria-checked={on} aria-label={title} onClick={() => void act('tool', id, !on)}><Drawing of={id} size={44} /><span><b>{title}</b><small>{text}</small></span><span class="tick" aria-hidden="true">{on && <Icon name="check" />}</span></button>; })}</div>
+              </section>
+            );
+          })}
         </div>
         {go_('That’s my kit')}
       </Reveal>

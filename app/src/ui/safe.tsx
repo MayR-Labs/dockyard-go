@@ -79,21 +79,30 @@ export const Hint = ({ of }: { of: string }) => (of ? <p class="hint">Your hint:
 /** The key that opens it when the password is forgotten. It is shown now, and never again */
 let keeping = false;
 export const isKeeping = (): boolean => keeping;
-export function Recovery({ code, of = 'your Dockyard', what, must, done }: { code: string; of?: string; /** It is only for the lock of a profile */ what?: 'lock'; /** It can't be done without */ must?: boolean | undefined; done: () => void }) {
+/** What a recovery key opens. Several may lie in somebody's drawer, so each says which one it is */
+export type KeyOf = 'sync' | 'pass' | 'both' | 'lock';
+const KEYS: Record<KeyOf, [string, string]> = {
+  sync: ['Your recovery key for sync', 'If you ever forget the password of your sync, this key opens it.'],
+  pass: ['Your recovery key for your passwords', 'If you ever forget the password that locks them, this key opens your passwords.'],
+  both: ['Your recovery key for sync and passwords', 'If you ever forget your password, this one key opens both your sync and your passwords.'],
+  lock: ['Your recovery key for this profile', 'The lock is on. If you ever forget your PIN or password, type this key in its place.'],
+};
+export function Recovery({ code, of, must, done }: { code: string; of: KeyOf; /** It can't be done without */ must?: boolean | undefined; done: () => void }) {
   const [kept, setKept] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => { keeping = true; return () => { keeping = false; }; }, []);
   const [copied, setCopied] = useState(false);
   return (
     <>
-      <h2 tabIndex={-1} data-first>Keep your recovery key</h2>
-      <p class="lead">{what ? 'The lock is on. If you ever forget your PIN or password, type this key in its place. It is shown only now, and nobody else has it, not even we.' : `If you ever forget your password, this key opens ${of}. It is shown only now. Without the password and without this key nobody can open it, and that includes us.`}</p>
+      <h2 tabIndex={-1} data-first>{KEYS[of][0]}</h2>
+      <p class="lead">{KEYS[of][1]} {of === 'lock' ? 'It is shown only now, and nobody else has it, not even we.' : 'It is shown only now. Without the password and without this key nobody can open it, and that includes us.'}</p>
+      {of === 'both' && <p class="key-note_"><b>It takes the place of any key from before.</b> A key that you saved for sync or for your passwords until now has stopped working, so you can throw that file away.</p>}
       <div class="code_" role="group" aria-label="Your recovery key">{code.split('-').map((x, i) => <span key={i}>{x}</span>)}</div>
       <div class="row">
-        <button class="calm soft_" onClick={() => void act('saveRecovery', code, what).then(() => { setSaved(true); setKept(true); }, () => {})}>{saved ? 'It is in your Downloads' : 'Save as a file'}</button>
+        <button class="calm soft_" onClick={() => void act('saveRecovery', code, of).then(() => { setSaved(true); setKept(true); }, () => {})}>{saved ? 'It is in your Downloads' : 'Save as a file'}</button>
         <button class="calm soft_" onClick={() => { void act('copySecret', code); setCopied(true); setKept(true); }}>{copied ? 'Copied for a minute' : 'Copy'}</button>
       </div>
-      <p class="hint">Print it, or keep it with your important papers.{what ? '' : ' Not beside the address of your database, if you have one.'}</p>
+      <p class="hint">Print it, or keep it with your important papers.{of === 'lock' ? '' : ' Not beside the address of your database, if you have one.'}</p>
       <div class="row end">{!kept && !must && <button class="calm" onClick={done}>Go on without it</button>}<button class="main" disabled={!kept} onClick={done}>I’ve kept it safe</button></div>
     </>
   );

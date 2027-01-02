@@ -103,6 +103,8 @@ export const USUAL_PINS: readonly Pin[] = ['timer', 'count', 'tasks', 'jots', 'l
 /** What Dockyard has besides apps. Each of them can be put away, and then it is nowhere in the window */
 export const TOOLS = { tasks: 'Tasks', jots: 'Notes', later: 'Read later', tabs: 'Browser tabs', clock: 'Clock', timer: 'Pomodoro and focus mode', count: 'Timer', typing: 'Typing Test', games: 'Games', shot: 'Screenshots', record: 'Recorder', pdf: 'PDF', qr: 'QR codes', calc: 'Calculator', draw: 'Drawing board', docs: 'Markdown editor', fill: 'Fake data for forms', seo: 'SEO audit', preview: 'Link preview', convert: 'Converter', image: 'Image tools', words: 'Text from pictures', bills: 'Business', money: 'Personal finance', contacts: 'Contacts', calendar: 'Calendar', files: 'Files', devkit: 'Developer kit', api: 'API client', ads: 'Ad blocking', json: 'Data editor', pass: 'Passwords', source: 'View source' } as const;
 export type Tool = keyof typeof TOOLS;
+/** What is ticked at the first start: what anybody has a use for. The rest is there to be picked */
+export const FIRST_TOOLS: readonly Tool[] = ['tasks', 'jots', 'clock', 'timer', 'count', 'calendar', 'calc', 'pass', 'ads', 'tabs', 'shot', 'pdf'];
 /** The Pomodoro and the timer were tools of their own before there was a clock. They are still written down as two, so that an older Dockyard on the same database keeps its buttons */
 const IN_CLOCK: readonly string[] = ['timer', 'count'] satisfies Tool[];
 /** What is put away. Without the clock its parts are gone, and those who had put both away don't get a clock */

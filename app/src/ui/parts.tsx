@@ -112,7 +112,8 @@ export function lazy<P extends object>(load: () => Promise<FunctionComponent<P>>
   let Part: FunctionComponent<P> | null = null;
   return function Lazy(p: P) {
     const [, again] = useState(0);
-    useEffect(() => {
+    // Not `useEffect`: that waits for a frame, and a window that is still out of sight has none for up to a second
+    useLayoutEffect(() => {
       if (!Part) void load().then((x) => { Part = x; again((n) => n + 1); });
     }, []);
     return Part ? <Part {...p} /> : null;
@@ -125,39 +126,46 @@ export interface Point { x: number; y: number }
  * What makes a panel look like glass. Over Dockyard's own things, CSS does it. A page of an app is
  * a view that CSS can't reach, so there it is a small picture of the page, blurred, in the same place.
  */
+const NEAR = 80;
 export function Glass() {
   const box = useRef<HTMLDivElement>(null);
   const [over] = useState(() => Boolean(document.querySelector('[data-page]')));
   const [all, set] = useState<Behind[]>([]);
+  /** It is asked for anew when the panel is larger, or was moved */
+  const [size, setSize] = useState('');
   useEffect(() => {
     if (!over) return;
     let gone = false;
     // A page that has only just come has no picture yet
-    const ask = (left: number) => void act('behind').then((x) => {
+    // Only what is near it: a whole page on a large screen is a lot to copy, and that would hold up the panel itself
+    const near = () => { const r = box.current!.getBoundingClientRect(); return { x: r.x - NEAR, y: r.y - NEAR, width: r.width + 2 * NEAR, height: r.height + 2 * NEAR }; };
+    const ask = (left: number) => box.current && void act('behind', near()).then((x) => {
       if (gone) return;
       if ((x as Behind[]).length || !left) set(x as Behind[]);
       else setTimeout(() => ask(left - 1), 200);
     }, () => {});
-    ask(5);
-    return () => { gone = true; };
-  }, []);
+    // The panel comes first, and what is behind it a moment later
+    const t = setTimeout(() => ask(5), 60);
+    return () => { gone = true; clearTimeout(t); };
+  }, [size]);
   const place = () => {
     const el = box.current;
-    const far = el?.firstElementChild as HTMLElement | null;
+    const far = el?.firstElementChild?.firstElementChild as HTMLElement | null | undefined;
     if (!el || !far) return;
     const r = el.getBoundingClientRect();
-    far.style.translate = `${-r.left}px ${-r.top}px`;
+    far.style.translate = `${NEAR - r.left}px ${NEAR - r.top}px`;
   };
   useLayoutEffect(place);
   useEffect(() => {
     if (!over) return;
-    const o = new ResizeObserver(place);
+    const first = box.current!.getBoundingClientRect();
+    const o = new ResizeObserver(() => { place(); const r = box.current!.getBoundingClientRect(); if (r.width > first.width + 40 || r.height > first.height + 40) setSize(`${Math.ceil(r.width / 200)} ${Math.ceil(r.height / 200)}`); });
     o.observe(box.current!);
     return () => o.disconnect();
   }, []);
   return (
     <div ref={box} class={`glass ${over ? 'far_' : ''}`} aria-hidden="true">
-      {over && <div style={{ width: `${window.innerWidth}px`, height: `${window.innerHeight}px` }}>{all.map((b, i) => <img key={i} src={b.src} alt="" style={{ left: `${b.rect.x}px`, top: `${b.rect.y}px`, width: `${b.rect.width}px`, height: `${b.rect.height}px` }} />)}</div>}
+      {over && <div><div style={{ width: `${window.innerWidth}px`, height: `${window.innerHeight}px` }}>{all.map((b, i) => <img key={i} src={b.src} alt="" style={{ left: `${b.rect.x}px`, top: `${b.rect.y}px`, width: `${b.rect.width}px`, height: `${b.rect.height}px` }} />)}</div></div>}
     </div>
   );
 }

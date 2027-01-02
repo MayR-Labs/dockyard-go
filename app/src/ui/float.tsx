@@ -1,7 +1,7 @@
 // The page of a small window over the apps: notes, the calculator, the converter, a QR code, or a game
 
 import { render } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 import type { FloatView } from '../shared/float.ts';
 import type { GameId } from '../shared/games/index.ts';
 import { palette } from '../shared/theme.ts';
@@ -35,7 +35,8 @@ function Play({ v }: { v: FloatView }) {
 
 function App() {
   const [v, set] = useState<FloatView | null>(null);
-  useEffect(() => {
+  // Before the first frame: there is none while it is out of sight
+  useLayoutEffect(() => {
     window.dockyard.onView((x: View) => set(x as unknown as FloatView));
     window.dockyard.onCommand((c) => { if (c === 'close') leave(); else if (c === 'fresh') refresh(); });
     void act('ready');
