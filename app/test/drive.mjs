@@ -65,7 +65,8 @@ export const targets = async () => (await (await fetch(`http://127.0.0.1:${port}
 export class Line {
   constructor(ws) { this.ws = ws; this.n = 0; this.open = new Map(); ws.onmessage = (e) => { const m = JSON.parse(e.data); this.open.get(m.id)?.(m); }; ws.onclose = () => { for (const f of this.open.values()) f({ error: { message: 'The page is gone' } }); }; }
   static async to(find) {
-    const t = await until(async () => (await targets()).find(find), 'a page');
+    // A busy computer may need a while for the first one
+    const t = await until(async () => (await targets()).find(find), 'a page', 30_000).catch(async (e) => { throw new Error(`${e.message}. There are ${(await targets()).map((x) => x.url.slice(0, 80)).join(', ') || 'none'}`); });
     const ws = new WebSocket(t.webSocketDebuggerUrl);
     await new Promise((r, no) => { ws.onopen = r; ws.onerror = no; });
     return new Line(ws);
