@@ -17,7 +17,7 @@ Dockyard can have your profiles, workspaces, apps, tasks, notes and Markdown doc
 | [MongoDB Atlas](https://dockyard.mlabs.ng/guides/atlas) | MongoDB | Pauses after 30 days without use |
 | A server of your own | PostgreSQL, MySQL, MariaDB, or MongoDB as a replica set | |
 
-Then you choose a password. Dockyard shows a **recovery key** once. Keep it: without the password and without that key nobody can open what is in the database, and that includes us.
+Then you choose a password. Dockyard shows a **recovery key** once. Keep it: without the password and without that key nobody can open what is in the database, and that includes us. You can save it, or [email it to yourself](passwords.md#your-recovery-key).
 
 **On the next computer**, click **I already use Dockyard** on the first screen. Give the same address and the password, and a name for that computer.
 

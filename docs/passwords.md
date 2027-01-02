@@ -54,6 +54,18 @@ If you change one entry on two computers at the same time, both stay, and you de
 
 Passkeys, codes for the second step, cards and sharing with others aren't in it.
 
+
+## Your recovery key
+
+A recovery key is the only way in without the password. Dockyard shows it once, when it is made, and keeps only what it has locked. Nobody can send it to you later, so put it somewhere at that moment:
+
+- **Save it as a file**, or **copy it**, for a drawer, a USB stick or another password manager.
+- **Email it to me** sends it to your own address. It needs an [email address](email.md) that you set up in Dockyard, and goes out through that one. Whoever can read your email then has the key too. With it they could open your passwords, if they also have your computer, your database or a backup.
+
+**About twice a year Dockyard asks whether you still have it.** If you don't, you get a new one, and the key from before stops working. For that Dockyard has to be open with your password. You can also make one yourself: type `recovery` in `⌘K`. You can turn the question off where it is asked, or under **⋯ → Settings → Your cloud**.
+
+If you **forgot the password**, choose **I forgot it** where it is asked for, and type the key.
+
 ## If something happens
 
 | | |

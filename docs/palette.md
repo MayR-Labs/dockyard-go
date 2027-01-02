@@ -15,9 +15,19 @@
 | `70 kg in lb`, `100 usd in eur` | Changes units and money. The rates are those of the [converter](tools.md) |
 | `time in Tokyo` | The time there, and how far it is from yours |
 | `ask why is the sky blue` | Asks [your AI](ai.md), and the answer comes right there. Ask the next question under it |
+| `google: red shoes`, `bing: red shoes` | Searches there, whichever [search engine](tabs.md#search-engines) you use otherwise |
+| `help`, `help alarms` | Shows [all that it can do](#help) |
 | Anything else | Becomes a task, or is searched for on the web |
 
 - All of this happens on your computer, apart from a question to the AI and a search on the web. The rates come from the same place as those of the converter.
 - **A tool that you turned off** is found too. It is turned on, and opens.
 - **Without an AI**, a question leads to where you set one up. Some are free.
 - **Write with AI in the field you were in** and **Mend what is in the field you were in** work on the text field of the page that you just left.
+
+## Help
+
+Type `help`, or click **Help** at the bottom of the bar. A small window lists what you can type, with an example of each, the keys, and every command that there is. It is also under **⋯ → Settings → Help and updates**.
+
+- Click a line, and it is written into the bar. Nothing happens before you press Enter.
+- Search in it, or type what you want to know at once, such as `help money`.
+- It stays over your apps while you try things. It shows only what you have: a tool that you put away isn't in it, and your own search engines are.

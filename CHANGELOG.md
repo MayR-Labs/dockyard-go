@@ -27,6 +27,11 @@ All notable changes to this project are documented here. The format follows
 - **Send a file as a link** that works for an hour, a day or a week. After a screenshot, a recording, a download or a PDF, **Copy a link** does it in one click.
 - **Publish a document** of the Markdown editor as a web page, in a bucket of your own, and take it down again.
 - **`⌘K` does things by itself.** It sets alarms, works out sums, changes units and money, tells the time elsewhere, writes notes and events, and asks your AI, with the answer right there. Examples show what you can type. [The ⌘K bar](docs/palette.md).
+- **Help for `⌘K`.** Type `help` there, or click **Help** at its bottom, and a small window shows all that it can do, with examples. Click one to try it. [The ⌘K bar](docs/palette.md#help).
+- **Search where you like.** Type `google: red shoes` or `bing: red shoes` in `⌘L` or `⌘K`, and add search engines of your own, each with its word. [Search engines](docs/tabs.md#search-engines).
+- **Keys for the tabs**: `⌃1` to `⌃9` on a Mac, `Ctrl+Shift+1` to `Ctrl+Shift+9` on Windows and Linux. Hold them to see the numbers.
+- **Every game ends with a card to share**, as the typing test does: your result, the board and your name, wide or tall, in four colours. The card of Five Letters doesn't give the word away.
+- **Your recovery key can be emailed to you**, from an address that you set up in Dockyard, when the key is made. About twice a year Dockyard asks whether you still have it, and makes a new one if you don't. [Recovery keys](docs/passwords.md#your-recovery-key).
 - **What is synced** is a page of the settings: what goes to your other computers, what never leaves this one, and a switch for each thing that you can choose. [Sync](docs/sync.md#what-goes-along).
 - **Accounts sync too**: the calendars and contacts that you connected, the address for your email and the keys of your AI, all locked with your password. Connect them once.
 - **Which AI models are free** is marked, those that cost nothing are at the top, and each provider has its steps. A small mark in the text fields of pages writes, mends and shortens. It can be for large fields only, or off. [AI](docs/ai.md#what-is-free).
@@ -47,6 +52,7 @@ All notable changes to this project are documented here. The format follows
 - **Sync and backup are two pages of the settings**: **Your cloud** and **Backup and sharing**.
 - **`⌘,` (`Ctrl+,`) opens the settings.** The theme, which had that key, is now on `⌥⌘,` (`Alt+,`).
 - **Only a right-click opens the menu of a workspace** in the top bar. A click on a workspace goes to it, and does nothing if you are in it. From the keyboard, type **Change this workspace** in `⌘K`.
+- **The AI opens in a small window over the page**, which you can move and make larger. A button puts it at the side of the page, and what was said goes along. [AI](docs/ai.md#what-it-does).
 - **The Pomodoro and the timer share one button in the top bar**, the clock. Their keys are the same as before.
 
 ### Fixed

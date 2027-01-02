@@ -35,7 +35,7 @@ This is how it was in January 2027. Providers change what they give away, so loo
 
 ## What it does
 
-- **About a page.** Click the sparkle above the page, or right-click the page. A panel beside it summarises, explains or translates, and answers your questions. If you selected some text, only that is sent. Of a very long page only the beginning goes, and the panel says how much was left out.
+- **About a page.** Click the sparkle above the page, or right-click the page. A small window over it summarises, explains or translates, and answers your questions. If you selected some text, only that is sent. Of a very long page only the beginning goes, and it says how much was left out. Move the window by its top, or make it larger by its corner. The button at its top puts it **at the side**, where the page makes room for it, and it opens there from then on. The same button brings it back, or choose under **⋯ → Settings → AI → Where it opens**.
 - **Writing.** Right-click a text field on any page and choose **Write with AI**: write, shorten, mend, or change the tone. You see the text and can change it. It goes into the field only when you click, and nothing is ever sent from there.
 - **A small mark in the field** does the same with one click. It is there while you write in a field of a page. Under **⋯ → Settings → AI → Mark in the fields of pages** you choose all fields, only large ones, or off, and its menu turns it off for one site. Nothing is read or sent until you choose something in it.
 - **A question in `⌘K`.** Type `ask` and your question, and the answer comes [right there](palette.md).

@@ -55,8 +55,8 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🔔 Notifications and badges** on the app, its workspace and the Dock or taskbar, with a do not disturb. A sleeping app can't notify you, so chat, email and calendar apps from the catalogue stay awake unless you change that.
 - **🪟 Split view** shows up to four apps beside each other, and each workspace remembers its own.
 - **👀 Peek.** Hold Shift and click a link to look at it over the page that you are on. `Esc` closes it, or keep it as a tab. [docs/tabs.md](docs/tabs.md#peek).
-- **⌨️ ⌘K** goes to any app or workspace, finds what you wrote, and does things itself: type `alarm 7:30 on weekdays`, `15% of 240`, `100 usd in eur`, `time in Tokyo`, or a question for your AI. It shows you what to try. [docs/palette.md](docs/palette.md).
-- **🌐 Browser tabs** for all that isn't an app. A link opens under your apps, with the login of the app that it belongs to, and closes by itself when nobody looks at it for a day. `⌘L` goes to an address or searches. [docs/tabs.md](docs/tabs.md).
+- **⌨️ ⌘K** goes to any app or workspace, finds what you wrote, and does things itself: type `alarm 7:30 on weekdays`, `15% of 240`, `100 usd in eur`, `time in Tokyo`, `google: red shoes`, or a question for your AI. Type `help` to see all that it can do. [docs/palette.md](docs/palette.md).
+- **🌐 Browser tabs** for all that isn't an app. A link opens under your apps, with the login of the app that it belongs to, and closes by itself when nobody looks at it for a day. `⌘L` goes to an address or searches, also with search engines of your own. [docs/tabs.md](docs/tabs.md).
 - **🔗 Your default browser**, if you like. A link from your mail or a chat opens in the profile and with the login that you choose, and Dockyard remembers it for each site. [docs/browser.md](docs/browser.md).
 - **⬇️ Downloads** in one list: pause, go on, try again, search, and a folder of your choice. [docs/downloads.md](docs/downloads.md).
 - **🌙 It can go on without a window**, in the menu bar or the tray, and start with the computer, so that alarms ring and chats reach you. [docs/background.md](docs/background.md).
@@ -110,7 +110,7 @@ dockyard          # makes the app on your computer the first time, then opens it
 - **🧾 A data editor** for JSON, YAML, TOML, XML, CSV and TSV: change it as a tree, a table or text, check it against a schema, and save it as another kind. It says what would be lost first. Data on a page, and Markdown, are shown so that they are easy to read. [docs/data.md](docs/data.md).
 - **🔑 Passwords**, if you want: kept when you sign in, filled in with one click, and only on the exact site. They are locked with a key that only you have, and offered to the right login of a site. [How it works](docs/passwords.md).
 - **🔐 Encrypted backup** of everything, with a password, to move to another computer. [How it works](docs/backup.md).
-- **🎮 Games** for a break: a Typing Test with the sound of real keyboards and a card to share, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. They float over your work, and it stays where it was. Without the internet they take the place of an app that can't be loaded.
+- **🎮 Games** for a break: a Typing Test with the sound of real keyboards, Five Letters, Sudoku, Solitaire, 2048, Minesweeper, Four in a Row, Tic Tac Toe, Memory, Sliding Puzzle and Snake. Each ends with a card of your result to share. They float over your work, and it stays where it was. Without the internet they take the place of an app that can't be loaded.
 - **🔒 No account, no tracking, and no server of ours.** What you do stays on your computer, and goes to a database and a storage of your own only if you connect them.
 
 ---
@@ -190,6 +190,7 @@ An update of Dockyard also brings a newer Electron, and with it the security fix
 | `⌘1` to `⌘9` | Go to an app of this workspace. Hold `⌘` to see the numbers |
 | `⌥⌘1` to `⌥⌘9` | Go to a workspace. `Alt+1` to `Alt+9` on Windows and Linux. Hold them to see the numbers |
 | `⌥⌘0` | Home. `Alt+0` |
+| `⌃1` to `⌃9` | Go to a browser tab of this workspace. `Ctrl+Shift+1` to `Ctrl+Shift+9` on Windows and Linux. Hold them to see the numbers |
 | `⌘L`, `⌘W`, `⌘⇧T` | Go to an address or search, close the tab, bring back the last closed one |
 | `⌥⌘X` | Lock this profile. `Alt+X` |
 | `⌘J` | The app you were in before |
