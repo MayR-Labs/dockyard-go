@@ -4,7 +4,7 @@ import { Fragment } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Found, FoundKind } from '../shared/search.ts';
-import { ENGINES } from '../shared/tabs.ts';
+import { askedOf, wayOf } from '../shared/engines.ts';
 import { type Edge, type Emblem, type Look, MOST_PANES, shown, type Tool, TOOLS } from '../shared/model.ts';
 import type { AppView, Command, Toast, View } from '../shared/view.ts';
 import type { Rates } from '../shared/calc/units.ts';
@@ -124,7 +124,11 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const page = addressFrom(text);
   const later = page ? has('later', { key: 'later', name: `Read ${hostOf(page)} later`, where: 'Read later', pic: { art: 'later' as const }, run: go(() => doors.later(page)) }) : [];
   const open: Hit[] = page && !v.off.includes('tabs') ? [{ key: 'open', name: `Open ${hostOf(page)}`, where: 'In a tab', pic: { art: 'tabs' }, run: go(() => doors.go(text)) }] : [];
-  const web: Hit[] = q.length > 1 && !v.off.includes('tabs') ? [{ key: 'web', name: `Search for “${text.trim()}”`, where: ENGINES[v.browse.engine][0], pic: { art: 'tabs' }, run: go(() => doors.go(page ? ENGINES[v.browse.engine][1] + encodeURIComponent(text.trim()) : text)) }] : [];
+  const usual = wayOf(v.browse.engine, v.engines);
+  // "bing: red shoes" says where to look, so that comes first and nothing else is made of it
+  const asked = v.off.includes('tabs') ? null : askedOf(text, v.engines);
+  const there: Hit[] = asked ? [{ key: 'there', name: asked.text ? `Search for “${asked.text}”` : `Search ${asked.way.name}`, ...(asked.text ? {} : { text: 'Type what it should look for' }), where: asked.way.name, pic: { art: 'tabs' }, run: asked.text ? go(() => doors.go(asked.way.to(asked.text))) : () => field.current?.focus() }] : [];
+  const web: Hit[] = q.length > 1 && !v.off.includes('tabs') ? [{ key: 'web', name: `Search for “${text.trim()}”`, where: usual.name, pic: { art: 'tabs' }, run: go(() => doors.go(usual.to(text))) }] : [];
   const apps_ = new Map(v.workspaces.flatMap((w) => w.apps).map((a) => [a.id, a]));
   const written = (q.length > 1 ? found : []).map((f): Hit => ({ key: `${f.kind} ${f.id}`, name: f.name, text: f.text, where: f.where, ...(f.kind === 'note' ? { tile: apps_.get(f.id) ?? { name: f.name, color: '#26323a' } } : f.kind === 'visit' ? {} : { pic: { art: ART[f.kind] } }), run: go(() => doors.found(f)) }));
   const time = timerFrom(text);
@@ -158,8 +162,8 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   ] as [string, string, string, Art, Tool | null][]).filter(([, , , , t]) => !t || !v.off.includes(t)).map(([key, name, say, art]): Hit => ({ key: `say ${key}`, name, say, where: '', pic: { art }, run: () => { setText(say); setAt(0); field.current?.focus(); } }));
   // Two words at least, or it would stand under every name of an app
   const plain: Hit[] = v.ai.on && words.length > 1 && !page && !quicks.length ? [{ key: 'order', name: `Ask AI what to do: “${text.trim()}”`, where: 'AI', pic: { art: 'ai' }, run: () => setOrder(text.trim()) }] : [];
-  const hits = [...quicks, ...count, ...open, ...known, ...asleep, ...written, ...more].concat(task, later, plain, web, samples);
-  const sampled = hits.length - samples.length;
+  const hits = asked ? there : [...quicks, ...count, ...open, ...known, ...asleep, ...written, ...more].concat(task, later, plain, web, samples);
+  const sampled = hits.length - (asked ? 0 : samples.length);
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
   // A pointer that only rests there gets a move too when other lines come under it. That isn't a choice, and Enter would do something else

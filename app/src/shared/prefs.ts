@@ -44,6 +44,7 @@ export const SETTINGS = {
   links: one('browser', 'Links in your apps open', 'tab browser external outside', 'tabs'),
   days: one('browser', 'Close tabs that nobody looks at', 'days week never old', 'tabs'),
   engine: one('browser', 'Search with', 'google duckduckgo bing engine', 'tabs'),
+  engines: one('browser', 'More search engines', 'own add custom shortcut keyword word google bing youtube wikipedia site search', 'tabs'),
   history: one('browser', 'Remember the pages of tabs', 'history suggestions private privacy', 'tabs'),
   searches: one('browser', 'Forget pages and searches', 'clear history cookies google delete privacy', 'tabs'),
   hover: one('browser', 'Show where a link leads', 'address url href status bar corner hover mouse bottom left'),

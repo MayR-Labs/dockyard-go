@@ -2,19 +2,9 @@
 
 import { type Pull, readPull, USUAL_PULL } from './pull.ts';
 import { cleanName, isId, list, newId, num, oneOf, rec, str, bool } from './read.ts';
+import { askedOf, type Engine, ENGINES, isOwn, KNOWN, type OwnEngine, wayOf } from './engines.ts';
 import { addressFrom, hostOf } from './web.ts';
 import { type Place, readPlace } from './weather.ts';
-
-/** Where a search goes. The words are put at the end */
-export const ENGINES = {
-  google: ['Google', 'https://www.google.com/search?q='],
-  duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='],
-  bing: ['Bing', 'https://www.bing.com/search?q='],
-  brave: ['Brave Search', 'https://search.brave.com/search?q='],
-  ecosia: ['Ecosia', 'https://www.ecosia.org/search?q='],
-  startpage: ['Startpage', 'https://www.startpage.com/sp/search?query='],
-} as const satisfies Record<string, readonly [string, string]>;
-export type Engine = keyof typeof ENGINES;
 
 /** What is kept of a tab. `login` is the one it was opened with */
 export interface SavedTab { id: string; url: string; name: string; login: string; /** When it was last looked at */ at: number }
@@ -47,7 +37,7 @@ const LONGEST = 4000;
 
 export function readBrowse(raw: unknown, was: Browse): Browse {
   const b = rec(raw);
-  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: oneOf(b.engine, Object.keys(ENGINES) as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history), swipe: bool(b.swipe, was.swipe), hover: bool(b.hover, was.hover), pull: readPull(b.pull, was.pull), where: oneOf(b.where, ['here', 'town'], was.where), town: 'town' in b ? readPlace(b.town) : was.town };
+  return { links: oneOf(b.links, ['here', 'browser'], was.links), engine: isOwn(b.engine) ? b.engine : oneOf(b.engine, KNOWN as Engine[], was.engine), days: oneOf(b.days, DAYS, was.days), history: bool(b.history, was.history), swipe: bool(b.swipe, was.swipe), hover: bool(b.hover, was.hover), pull: readPull(b.pull, was.pull), where: oneOf(b.where, ['here', 'town'], was.where), town: 'town' in b ? readPlace(b.town) : was.town };
 }
 
 export const isPage = (url: unknown): url is string => typeof url === 'string' && url.length <= LONGEST && /^https?:\/\/[^/]/i.test(url);
@@ -56,14 +46,18 @@ export function readTabs(raw: unknown): Record<string, SavedTab[]> {
   return Object.fromEntries(Object.entries(rec(raw)).filter(([id]) => isId(id)).map(([id, all]) => [id, list(all).map(rec).filter((t) => isPage(t.url)).slice(-MOST_TABS).map((t): SavedTab => ({ id: isId(t.id) ? t.id : `t${newId()}`, url: t.url as string, name: cleanName(str(t.name, ''), hostOf(t.url as string), 200), login: isId(t.login) ? t.login : '', at: num(t.at, 0) }))] as const).filter(([, all]) => all.length));
 }
 
-export const searchFor = (text: string, engine: Engine): string => ENGINES[engine][1] + encodeURIComponent(text.trim());
-/** Whether an address is a page of results. What is found there belongs to other sites */
+export const searchFor = (text: string, engine: Engine, own: readonly OwnEngine[] = []): string => wayOf(engine, own).to(text);
+/** Whether an address is a page of results of an engine for the whole web. What is found there belongs to other sites. One that somebody added may need their account, so it is a page as any other */
 export function isSearch(url: string): boolean {
   const u = URL.parse(url);
   return Boolean(u) && Object.values(ENGINES).some(([, start]) => { const s = new URL(start); return u!.origin === s.origin && u!.pathname === s.pathname && u!.searchParams.has([...s.searchParams.keys()][0]!); });
 }
-/** What somebody typed, as somewhere to go: an address, or else a search. Null if it is nothing */
-export const goalOf = (text: string, engine: Engine): string | null => (text.trim() ? (addressFrom(text) ?? searchFor(text, engine)) : null);
+/** What somebody typed, as somewhere to go: an address, a search with the engine that they name, or else a search. Null if it is nothing */
+export function goalOf(text: string, engine: Engine, own: readonly OwnEngine[] = []): string | null {
+  const asked = askedOf(text, own);
+  if (asked) return asked.text ? asked.way.to(asked.text) : null;
+  return text.trim() ? (addressFrom(text) ?? searchFor(text, engine, own)) : null;
+}
 
 // ---------- where one was ----------
 

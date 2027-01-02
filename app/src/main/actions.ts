@@ -409,7 +409,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     // ---------- browser tabs ----------
     /** An address, or words to search for. With `at` it goes there in that tab, and else in a new one */
     go(text: string, how: { at?: string; secret?: boolean } = {}) {
-      const url = goalOf(String(text).slice(0, 4000), s().browse.engine);
+      const url = goalOf(String(text).slice(0, 4000), s().browse.engine, s().me.engines);
       if (!url || !to.tabs.on) return null;
       if (how.at && !how.secret) { const id = tab(how.at); to.tabs.go(id, url); to.tabs.show(id); return id; }
       return to.tabs.open(w.profile, m.workspaceOf(p()).id, url, { secret: how.secret === true });

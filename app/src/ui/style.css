@@ -1540,6 +1540,8 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 /* What a new key does to the one before */
 .mail-key_ { margin: 4px 0 14px; padding: 4px 16px 14px; border-radius: 12px; background: var(--soft); } .mail-key_ .field { background: var(--surface); }
 .forgot_ { margin: 10px 0; font-size: 14px; line-height: 1.5; } .forgot_ summary { width: fit-content; cursor: pointer; font-weight: 600; } .forgot_ ol { margin: 8px 0; padding-left: 20px; } .forgot_ li { margin: 4px 0; }
+.engines_ { width: 100%; } .engines_ ul { margin: 0 0 10px; padding: 0; list-style: none; } .engines_ li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); } .engines_ li small { display: block; color: var(--ink2); font-size: 12.5px; } .engines_ li button { flex: none; } .engines_ code { padding: 2px 7px; border-radius: 6px; background: var(--surface); font-size: 13px; } .engines_ .two_ { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; } .engines_ .field { background: var(--surface); }
+.ways_ { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; } .ways_ button { min-height: 28px; padding: 2px 9px; border-radius: 8px; background: var(--soft); font: 600 13px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; } .ways_ button:hover { background: var(--line); }
 .key-note_ { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 14px; line-height: 1.5; }
 .rest_ { margin-top: 4px; } .rest_ small { display: block; color: var(--ink2); font-size: 13px; font-weight: 500; }
 

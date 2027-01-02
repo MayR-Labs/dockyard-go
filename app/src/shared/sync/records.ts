@@ -105,7 +105,7 @@ const otherTitle = (title: string, text: string, from: string) => `${(title.trim
 /** Of how the window is laid out. A computer may keep its own */
 const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'bar', 'count', 'pins', 'tidy'] as const satisfies readonly (keyof Look)[];
 const THEME = ['mode', 'color', 'blend', 'tint'] as const satisfies readonly (keyof Look)[];
-const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'looks', 'clock', 'mantra', 'seasons'] as const satisfies readonly (keyof Me)[];
+const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'looks', 'clock', 'mantra', 'seasons', 'engines'] as const satisfies readonly (keyof Me)[];
 const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound', 'away', 'art'] as const satisfies readonly (keyof SavedApp)[];
 const MINE = ['name', 'url', 'category', 'color', 'art'] as const satisfies readonly (keyof Mine)[];
 const DOC = ['title', 'text', 'at', 'style'] as const satisfies readonly (keyof Doc)[];
@@ -121,7 +121,7 @@ export const NEWER: Record<string, Fields> = {
   workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
   bill: { client: '', sale: false, mailed: null },
   brand: { currency: '' },
-  me: { looks: {}, clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value },
+  me: { looks: {}, clock: newMe().clock as unknown as Value, mantra: '', seasons: newMe().seasons as unknown as Value, engines: [] },
 };
 
 export interface How {

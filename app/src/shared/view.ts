@@ -9,6 +9,7 @@ import type { DevLook } from './devlook.ts';
 import type { AiView } from './ai.ts';
 import type { MailView } from './mail.ts';
 import type { KeyOf } from './recovery.ts';
+import type { OwnEngine } from './engines.ts';
 import type { Emblem, Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
 import type { Used } from './bar.ts';
 import type { Count } from './count.ts';
@@ -155,6 +156,8 @@ export interface View {
   lock: LockView;
   weekly: WeeklyView;
   recovery: RecoveryView;
+  /** The search engines that they added */
+  engines: OwnEngine[];
 }
 /** Whether to ask if the recovery key is still there, and what it opens */
 export interface RecoveryView { ask: KeyOf | null; /** They don't want to be asked */ never: boolean }

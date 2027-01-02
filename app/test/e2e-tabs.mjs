@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { at, begin, click, deep, finish, home, isUi, Line, saved, small, start, state, step, stop, sunk, targets, text, ui, until, use, usual, wait } from './drive.mjs';
+import { Line, at, begin, click, deep, finish, home, isUi, leave, prefs, saved, small, start, state, step, stop, sunk, targets, text, ui, until, use, usual, wait } from './drive.mjs';
 
 if (!process.argv[3]) {
   console.log('This is the finished app, so this was skipped\nAll good');
@@ -35,6 +35,7 @@ const begin_ = async () => {
   await until(() => ui.run(`document.querySelectorAll('.list [data-sort]').length >= 3`), 'the apps');
 };
 await begin_();
+const mac = process.platform === 'darwin';
 const panes = () => ui.run(`[...document.querySelectorAll('[data-page]')].map((x) => x.dataset.page).join()`);
 const names = () => ui.run(`[...document.querySelectorAll('.list .app.page .name')].map((x) => x.textContent)`);
 const tabs = (n) => until(async () => (await names()).length === n, `${n} tabs`);
@@ -98,6 +99,60 @@ await step('⌘L goes to an address, in a tab of its own from an app, and in the
   await write('how tall is a crane');
   await until(() => ui.run(`document.querySelector('.address .hit.on .where')?.textContent === 'Search Google'`), 'words are searched for');
   await ui.key('Escape', 'Escape', 27);
+});
+await step('the word of an engine before a colon searches there, also with one that somebody added', async () => {
+  const on = (what) => until(() => ui.run(`document.querySelector('.hit.on')?.textContent.includes(${JSON.stringify(what)})`), what);
+  await menu('Go to an address, or search the web…');
+  await write('bing: red shoes');
+  await on('Search Bing');
+  assert.equal(await ui.run(`document.querySelectorAll('.address .hit').length`), 1);
+  await write('bin');
+  await click('bing:');
+  await until(() => ui.run(`document.activeElement.value === 'bing: '`), 'the word is written');
+  await ui.key('Escape', 'Escape', 27);
+  await prefs('Browser');
+  await click('Add one');
+  await until(() => ui.run(`document.activeElement?.id === 'e-name'`), 'the name');
+  await ui.type('Newsroom');
+  for (const [id, what] of [['e-word', 'bing'], ['e-url', `${news}find?q=%s`]]) { await ui.run(`document.getElementById('${id}').focus()`); await ui.type(what); }
+  await click('Add it');
+  await until(async () => (await text()).includes('is Bing already'), 'the word is taken');
+  await ui.run(`document.getElementById('e-word').focus(), document.getElementById('e-word').select()`);
+  await ui.type('nr');
+  await ui.shot('engines');
+  await click('Add it');
+  await saved((x) => x.me.engines?.[0]?.word === 'nr', 'it is kept');
+  await leave();
+  await click('Open a page');
+  await ui.shot('tabs-words');
+  await write('nr: big cranes');
+  await on('Search Newsroom');
+  await ui.shot('tabs-engine');
+  await enter();
+  await inFront(`${news}find?q=big%20cranes`);
+  await menu('Go to, find or do anything…');
+  await write('NR: small cranes');
+  await on('Newsroom');
+  await enter();
+  await inFront(`${news}find?q=small%20cranes`);
+  for (let n = (await names()).length; n > 2; n--) { await ui.run(`[...document.querySelectorAll('.list .app.page .shut_')].at(-1).click()`); await tabs(n - 1); }
+});
+await step('a number with its keys goes to a tab, and the numbers show while the keys are held', async () => {
+  const before = (await names()).length;
+  const go = (n) => deep(`(() => { const all = (m) => m.items.flatMap((i) => [i, ...(i.submenu ? all(i.submenu) : [])]); const i = all(electron.Menu.getApplicationMenu()).filter((i) => i.accelerator === '${mac ? 'Ctrl' : 'Ctrl+Shift'}+${n}'); i[0].click(); return i.length; })()`);
+  const on = (n) => until(() => ui.run(`[...document.querySelectorAll('.list .app.page')].findIndex((x) => x.classList.contains('on')) === ${n - 1}`), `tab ${n}`);
+  assert.ok(before >= 2);
+  for (const n of [1, 2, 1]) { assert.equal(await go(n), 1); await on(n); }
+  await go(9);
+  await on(1);
+  const held = (type, keyCode, ...modifiers) => deep(`(electron.webContents.getAllWebContents().find((w) => w.getURL().endsWith('/index.html')).sendInputEvent(${JSON.stringify({ type, keyCode, modifiers })}), true)`);
+  await held('rawKeyDown', mac ? 'Control' : 'Shift', 'control', ...(mac ? [] : ['shift']));
+  await until(async () => (await ui.run(`[...document.querySelectorAll('.list .app.page .nth')].map((x) => x.textContent).join()`)) === Array.from({ length: before }, (_, i) => i + 1).join(), 'the numbers of the tabs');
+  assert.equal(await ui.run(`document.querySelectorAll('.nth').length`), before, 'and of nothing else');
+  await ui.shot('tabs-held');
+  await held('keyUp', mac ? 'Control' : 'Shift', ...(mac ? [] : ['control']));
+  await until(async () => (await ui.run(`document.querySelectorAll('.nth').length`)) !== before, 'they go');
+  if (!mac) await held('keyUp', 'Control');
 });
 await step('a private tab has no login, and leaves nothing', async () => {
   await menu('New private tab…');

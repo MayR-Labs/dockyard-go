@@ -123,7 +123,7 @@ export class Tabs {
   }
   search(wc: WebContents, text: string): void {
     const at = this.placeOf(wc);
-    if (at) this.follow(at, searchFor(text.slice(0, 1000), this.#to.state.browse.engine));
+    if (at) this.follow(at, searchFor(text.slice(0, 1000), this.#to.state.browse.engine, this.#to.state.me.engines));
   }
 
   open(profile: string, workspace: string, url: string, how: How = {}): string | null {

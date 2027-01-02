@@ -6,7 +6,7 @@ import type { Size } from '../shared/view.ts';
 import { atHome, countIn, hostOf, opensOutside, sameSite, signInHint } from '../shared/web.ts';
 import { fileNameOf, type Shows, showsOf, unboxed } from '../shared/data.ts';
 import { MAY } from '../shared/allow.ts';
-import { ENGINES } from '../shared/tabs.ts';
+import { wayOf } from '../shared/engines.ts';
 import type { Dockyard } from './dockyard.ts';
 import { fillMenu, placeOf } from './fill.ts';
 
@@ -321,7 +321,7 @@ async function contextMenu(to: Dockyard, wc: WebContents, p: Electron.ContextMen
   if (p.linkURL && opensOutside(p.linkURL)) items.push({ label: `Open link in ${browser}`, click: () => to.browsers.outside(p.linkURL) }, { label: 'Copy link', click: () => clipboard.writeText(p.linkURL) }, ...(later && /^https?:/.test(p.linkURL) ? [{ label: 'Read this link later', click: () => to.reads.keep(wc, p.linkURL, p.linkText) }] : []), { type: 'separator' });
   if (p.mediaType === 'image' && p.srcURL) items.push({ label: 'Copy image', click: () => wc.copyImageAt(p.x, p.y) }, { label: 'Save image', click: () => wc.downloadURL(p.srcURL) }, { type: 'separator' });
   if (p.isEditable) items.push({ role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'pasteAndMatchStyle' }, { role: 'selectAll' });
-  else if (p.selectionText.trim()) items.push({ role: 'copy' }, ...(to.tabs.on ? [{ label: `Search ${ENGINES[to.state.browse.engine][0]} for “${short(p.selectionText)}”`, click: () => to.tabs.search(wc, p.selectionText) }] : []));
+  else if (p.selectionText.trim()) items.push({ role: 'copy' }, ...(to.tabs.on ? [{ label: `Search ${wayOf(to.state.browse.engine, to.state.me.engines).name} for “${short(p.selectionText)}”`, click: () => to.tabs.search(wc, p.selectionText) }] : []));
   else items.push({ label: 'Back', enabled: wc.navigationHistory.canGoBack(), click: () => wc.navigationHistory.goBack() }, { label: 'Reload', click: () => wc.reload() }, { label: `Open this page in ${browser}`, click: () => to.browsers.outside(wc.getURL()) }, ...(later && /^https?:/.test(p.pageURL) ? [{ label: 'Read this page later', click: () => to.reads.keep(wc, wc.getURL(), wc.getTitle()) }] : []), ...(page && !to.state.off.includes('source') ? [{ label: 'View source', click: () => to.windowOf(page.id)?.tell('command', 'source') }] : []));
   if (at) items.push(...fillMenu(to, wc, p.frame, at));
   items.push(...to.desk.menu(wc, p));

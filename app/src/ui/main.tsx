@@ -313,7 +313,7 @@ function Dockyard({ v }: { v: View }) {
       case 'event': return void act('newEvent', o).then((id) => setToast(id ? { text: 'It is in the calendar', detail: o.text } : { text: 'That event couldn’t be made' }));
       case 'app': { const a = appCalled(v, o.text); return void (a && openApp(a.id)); }
       case 'page': return void act('go', o.address);
-      case 'search': return void act('go', searchFor(o.text, v.browse.engine));
+      case 'search': return void act('go', searchFor(o.text, v.browse.engine, v.engines));
       case 'tool': return run.current(o.tool);
       case 'dark': return void act('look', { mode: o.on ? 'dark' : 'light' });
       case 'dnd': return void act('dnd', o.on);

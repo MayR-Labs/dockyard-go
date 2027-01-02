@@ -10,6 +10,8 @@ export const KEYS = {
   // shared/held.ts shows their numbers while the keys are held down
   appN: ['Go', 'App 1 to 9 of this workspace', 'CmdOrCtrl+1…9'],
   workspaceN: ['Go', 'Workspace 1 to 9', alt('1…9', 'Alt+1…9')],
+  // On a Mac ⇧⌘3, 4 and 5 are the screenshots of the system, which takes them before any app
+  tabN: ['Go', 'Browser tab 1 to 9 of this workspace', { mac: 'Ctrl+1…9', other: 'Ctrl+Shift+1…9' }],
   home: ['Go', 'Home', alt('0', 'Alt+0')],
   games: ['Go', 'Games', alt('G', 'Ctrl+Shift+G')],
   calc: ['Go', 'Calculator', alt('C', 'Ctrl+Shift+U')],

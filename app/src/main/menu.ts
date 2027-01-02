@@ -31,7 +31,7 @@ export function setMenu(to: Dockyard): void {
     };
   };
   const onApp = (id: KeyId, f: (a: Actions, app: string) => unknown, more: MenuItemConstructorOptions = {}): MenuItemConstructorOptions => ({ ...k(id), click: run((a, app) => app && f(a, app)), ...more });
-  const nine = (id: 'workspaceN' | 'appN', name: string, click: (i: number) => () => void) => Array.from({ length: 9 }, (_, i): MenuItemConstructorOptions => ({ label: `${name} ${i + 1}`, accelerator: keyOf(id, mac).replace('1…9', String(i + 1)), click: click(i) }));
+  const nine = (id: 'workspaceN' | 'appN' | 'tabN', name: string, click: (i: number) => () => void) => Array.from({ length: 9 }, (_, i): MenuItemConstructorOptions => ({ label: `${name} ${i + 1}`, accelerator: keyOf(id, mac).replace('1…9', String(i + 1)), click: click(i) }));
   const profile = () => {
     const w = here();
     return w && m.profileOf(to.state, w.profile);
@@ -163,6 +163,7 @@ export function setMenu(to: Dockyard): void {
       { ...k('previousApp'), click: () => step(-1) },
       { ...k('lastApp'), click: go((a) => a.lastApp()) },
       { label: 'Apps', submenu: nine('appN', 'App', (i) => go((a, _, w) => { const x = w.apps.filter((y) => !to.hides(y))[i]; if (x) a.openApp(x.id); })) },
+      { label: 'Tabs', submenu: nine('tabN', 'Tab', (i) => () => { const w = here(); const p = profile(); const id = w && p && to.tabs.of(p.id, m.workspaceOf(p).id)[i]; if (id) { w.tell('command', 'close'); to.tabs.show(id); } }) },
       line,
       { ...k('nextWorkspace'), click: () => beside(1) },
       { ...k('previousWorkspace'), click: () => beside(-1) },

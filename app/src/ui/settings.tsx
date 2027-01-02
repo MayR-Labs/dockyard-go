@@ -7,7 +7,8 @@ import { GoesPage } from './goes.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Blend, BLENDS, COLOR_IDS, COLORS, type Look, type Mode, type Notify, type SavedApp, SLEEPS, USUAL } from '../shared/model.ts';
 import { findSettings, PREFS, type Prefs, type Setting } from '../shared/prefs.ts';
-import { type Browse, DAYS, type Engine, ENGINES } from '../shared/tabs.ts';
+import { type Browse, DAYS } from '../shared/tabs.ts';
+import { type Engine, wayOf, waysOf } from '../shared/engines.ts';
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Command, View } from '../shared/view.ts';
 import { type Art, Drawing } from './art.tsx';
@@ -18,6 +19,7 @@ import { act, full, Icon, keysFor } from './parts.tsx';
 import { ProfilesScreen, YouScreen } from './people.tsx';
 import { Door, Flip, Group, OneOf, Page, Row, Tie } from './prefs.tsx';
 import { nameOfStore } from './storage.tsx';
+import { Engines } from './engines.tsx';
 import { needsYou, TITLES } from './sync.tsx';
 
 export type { Prefs };
@@ -120,7 +122,8 @@ function BrowserPage({ v, run }: Ways) {
       {has('tabs') && <Group name="Tabs">
         <Row id="links" text="Links within the same site stay where they are."><OneOf id="links" value={b.links} options={[['Here, in a tab', 'here'], [v.links.is ? 'In another browser' : 'In your browser', 'browser']] as const} pick={(links) => set({ links })} /></Row>
         <Row id="days" text={`An app, or a page for later, stays. ${keysFor('reopen')} brings back what closed.`}><OneOf id="days" value={b.days} options={DAYS.map((d) => [d === 1 ? 'After a day' : d === 7 ? 'After a week' : 'Never', d] as const)} pick={(days) => set({ days })} /></Row>
-        <Row id="engine" label="set-engine" text="What you type goes there only when you press Enter."><select id="set-engine" class="field" value={b.engine} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{(Object.keys(ENGINES) as Engine[]).map((x) => <option key={x} value={x}>{ENGINES[x][0]}</option>)}</select></Row>
+        <Row id="engine" label="set-engine" text="What you type goes there only when you press Enter."><select id="set-engine" class="field" value={wayOf(b.engine, v.engines).id} onChange={(e) => set({ engine: e.currentTarget.value as Engine })}>{waysOf(v.engines).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Row>
+        <Engines v={v} />
       </Group>}
       <Group name="Downloads">
         <Row id="folder" text={<span class="dl-path">{v.folder.at}</span>}>{v.folder.own && <button type="button" class="calm" onClick={() => void act('folder', null)}>The usual one</button>}<button type="button" class="calm soft_" aria-label="Choose another folder" onClick={() => void act('folder')}>Change…</button></Row>
