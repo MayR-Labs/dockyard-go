@@ -1539,3 +1539,31 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 /* What a new key does to the one before */
 .key-note_ { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 14px; line-height: 1.5; }
 .rest_ { margin-top: 4px; } .rest_ small { display: block; color: var(--ink2); font-size: 13px; font-weight: 500; }
+
+/* The world clock. Each place has the sky of its hour */
+.wd { flex: 1; min-height: 0; display: flex; flex-direction: column; } .wd-bar { display: flex; padding: 0 22px 12px; } .wd-bar .choice { flex: none; } .wd-bar .choice button { min-height: 34px; padding: 0 16px; font-size: 14px; }
+.wd-in { flex: 1; min-height: 0; overflow-y: auto; padding: 0 22px 18px; scrollbar-width: thin; }
+:is(.wd-home, .wd-all li):is(.night, .dawn, .day, .dusk) { color: #fff; }
+:is(.wd-home, .wd-all li).night { background: radial-gradient(1.5px 1.5px at 22% 30%, #fff, transparent), radial-gradient(1px 1px at 58% 18%, #fff, transparent), radial-gradient(1.5px 1.5px at 78% 46%, #cfd8ff, transparent), radial-gradient(1px 1px at 40% 62%, #fff, transparent), radial-gradient(1px 1px at 90% 20%, #fff, transparent), linear-gradient(165deg, #0a1030, #1b2757 60%, #2f3c7c); }
+:is(.wd-home, .wd-all li).dawn { background: linear-gradient(165deg, #33326e, #8d4a72 58%, #c9694f); }
+:is(.wd-home, .wd-all li).day { background: linear-gradient(165deg, #1560a8, #2478bd 55%, #3d8ec4); }
+:is(.wd-home, .wd-all li).dusk { background: linear-gradient(165deg, #2a2760, #7a3a6b 55%, #c25a3f); }
+.wd-home { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 26px; border-radius: 22px; }
+.wd-home p { margin: 0; } .wd-at { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 650; }
+.wd-big { font: 800 76px/1.08 'Nunito', system-ui, sans-serif; letter-spacing: -.03em; font-variant-numeric: tabular-nums; } .wd-big small { margin-left: 8px; font-size: 24px; letter-spacing: 0; }
+.wd-day { display: flex; gap: 12px; font-size: 15px; } .wd-day span { opacity: .8; }
+.wd-sky { flex: 0 1 226px; min-width: 0; overflow: visible; }
+.wd-when { display: flex; align-items: center; gap: 16px; margin: 10px 2px 12px; }
+.wd-when label { flex: none; font-size: 14px; font-weight: 600; } .wd-when output { flex: none; min-width: 142px; font-size: 14px; color: var(--ink2); }
+.wd-when input { flex: 1; min-width: 80px; accent-color: var(--accentInk); } .wd-when .calm { flex: none; } .wd-when .calm:disabled { visibility: hidden; }
+.wd-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.wd-all li { min-height: 132px; padding: 14px 16px; border-radius: 18px; } .wd-all p { margin: 0; }
+.wd-top { display: flex; align-items: center; gap: 8px; min-height: 28px; } .wd-top b { flex: 1; font-size: 15.5px; }
+.wd-does { display: flex; opacity: 0; transition: opacity .15s; } .wd-all li:hover .wd-does, .wd-does:focus-within { opacity: 1; } @media (hover: none) { .wd-does { opacity: 1; } }
+.wd-does button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: inherit; } .wd-does button:hover { background: rgba(255, 255, 255, .2); }
+.wd-time { font: 800 38px/1.2 'Nunito', system-ui, sans-serif; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .wd-time small { margin-left: 5px; font-size: 16px; letter-spacing: 0; }
+.wd-says { display: flex; justify-content: space-between; gap: 10px; margin-top: 4px !important; font-size: 13px; } .wd-says b { margin-left: 6px; padding: 1px 7px; border-radius: 7px; background: rgba(255, 255, 255, .2); font-weight: 650; } .wd-says span:last-child { text-align: right; opacity: .88; }
+.wd-all .wd-new { display: grid; padding: 0; } .wd-new > button { display: flex; align-items: center; justify-content: center; gap: 9px; border: 1.5px dashed var(--line2); border-radius: 18px; color: var(--ink2); font-size: 15px; font-weight: 600; } .wd-new > button:hover { background: var(--soft); color: var(--ink); }
+.wd-new > div { padding: 12px; border-radius: 18px; background: var(--soft); } .wd-new .field { width: 100%; } .wd-found { display: grid; margin-top: 6px; } .wd-found button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: 8px; text-align: left; } .wd-found button:hover { background: var(--surface); } .wd-found small { color: var(--ink2); font-size: 13px; }
+.wd-foot { display: flex; justify-content: space-between; margin-top: 14px; }
+@container (max-width: 560px) { .wd-sky, .wd-when label { display: none; } .wd-big { font-size: 60px; } }

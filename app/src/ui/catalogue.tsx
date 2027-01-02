@@ -11,6 +11,7 @@ export interface Entry { name: string; url: string; category: string; color: str
 export const APPS: Entry[] = data.apps;
 const byName = new Map(APPS.map((a) => [a.name, a]));
 const STACKS = data.stacks.map((s) => ({ name: s.name, apps: s.apps.flatMap((n) => byName.get(n) ?? []) }));
+const TINTS = ['#4a6fe0', '#0f9f8f', '#9a5be8', '#e0862f', '#3b8f4a', '#2f8fd6', '#d2528a'];
 // The ones most people look for come first
 const FIRST = ['Gmail', 'Slack', 'WhatsApp', 'Google Calendar', 'Notion', 'GitHub', 'Figma', 'ChatGPT', 'Claude', 'Trello', 'Google Drive', 'Outlook', 'Telegram', 'Linear', 'Canva', 'Discord', 'LinkedIn', 'YouTube', 'X', 'Google Meet', 'Vercel', 'Todoist', 'Stripe', 'Paystack'];
 export const TOP = FIRST.flatMap((n) => byName.get(n) ?? []);
@@ -66,8 +67,8 @@ export function Catalogue({ v, w, add, make, done }: { v: View; w: WorkspaceView
             <>
               <h2>Start with a set</h2>
               <div class="stacks">
-                {STACKS.map((s) => (
-                  <button key={s.name} aria-label={`Add the set ${s.name}: ${s.apps.map((a) => a.name).join(', ')}`} style={{ '--tint': s.apps.find((a) => !/^#(0|1|2|f[0-9a-f]f)/i.test(a.color))?.color ?? '#4a7f8c' }} onClick={() => { done(); void act('addStack', s.apps); }}>
+                {STACKS.map((s, i) => (
+                  <button key={s.name} aria-label={`Add the set ${s.name}: ${s.apps.map((a) => a.name).join(', ')}`} style={{ '--tint': TINTS[i % TINTS.length]! }} onClick={() => { done(); void act('addStack', s.apps); }}>
                     <span class="tiles">{s.apps.map((a) => <Tile key={a.name} app={a} size={36} />)}</span>
                     <b>{s.name}</b><small>{s.apps.map((a) => a.name).join(', ')}</small>
                   </button>

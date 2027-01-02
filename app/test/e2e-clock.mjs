@@ -73,8 +73,24 @@ await step('the stopwatch has laps, and goes on after Dockyard was closed', asyn
 await step('the world clock and the Pomodoro are in it too, and it opens where it was', async () => {
   const c = ui;
   await click('World clock');
-  await until(() => c.run(`Boolean(document.querySelector('.zones_ li'))`), 'the places');
+  await until(() => c.run(`Boolean(document.querySelector('.wd-home'))`), 'the places');
   await c.shot('clock-world');
+  const big = () => c.run(`document.querySelector('.wd-big').textContent`);
+  const was = await big();
+  await c.run(`(() => { const r = document.querySelector('#wd-shift'); r.value = 180; r.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await until(async () => (await big()) !== was && (await c.run(`document.querySelector('.wd-when output').textContent`)) === '3 hours from now', 'the time in three hours');
+  await click('Back to now');
+  await until(() => c.run(`document.querySelector('.wd-when output').textContent === 'Now'`), 'the time now');
+  await click('Add a place');
+  await until(() => c.run(`document.activeElement?.type === 'search'`), 'its field');
+  await c.type('tokyo');
+  await until(() => c.run(`document.querySelector('.wd-found button')?.textContent.includes('Tokyo') ?? false`), 'Tokyo');
+  await c.key('Enter', 'Enter', 13);
+  await saved((s) => s.kit.convert?.zones.includes('Asia/Tokyo'), 'the place');
+  await click('Compare hours');
+  await until(() => c.run(`document.querySelectorAll('.zones_ li').length > 3`), 'the hours');
+  await c.shot('clock-hours');
+  await click('Clocks');
   await click('Pomodoro');
   await until(async () => (await text(c)).includes('Focus mode'), 'the rounds');
   await c.shot('clock-pomodoro');
@@ -85,7 +101,7 @@ await step('the world clock and the Pomodoro are in it too, and it opens where i
   use(window_);
   await click('Clock');
   await clock();
-  await until(() => ui.run(`Boolean(document.querySelector('.zones_ li'))`), 'the same part');
+  await until(() => ui.run(`Boolean(document.querySelector('.wd-home'))`), 'the same part');
   use(window_);
   await click('Clock');
   await sunk('clock');
