@@ -2,7 +2,8 @@ import { useState } from 'preact/hooks';
 import { ANSWERS, check, type Hint, isWord, ofDay } from '../../shared/games/word.ts';
 import { dayOf } from '../../shared/home.ts';
 import { list, num, str } from '../../shared/read.ts';
-import { Fact, Frame, type GameProps, useKeys, useKept } from './kit.tsx';
+import { wordScore } from '../../shared/games/scores.ts';
+import { Card, Fact, Frame, type GameProps, useKeys, useKept } from './kit.tsx';
 import { play } from '../sounds.ts';
 
 interface Kept { day: string; tries: string[]; free: string; freeTries: string[]; won: number[]; lost: number; row: number; best: number; last: string }
@@ -82,7 +83,8 @@ function Board({ k, keep, daily, setDaily, now, setNow, no, setNo, back }: { k: 
           <div class="after">
             <b>{won ? ['At once!', 'Two tries!', 'Three tries, well done', 'Four tries', 'Five tries', 'Just in time'][all.length - 1] : `It was ${answer.toUpperCase()}`}</b>
             <div class="spread">{k.won.map((n, i) => <div key={i} title={`${n} found in ${i + 1}`}><span>{i + 1}</span><i style={{ width: `${(n / most) * 100}%` }} /><small>{n}</small></div>)}</div>
-            <button class="main" onClick={again}>{daily ? 'Another word' : 'Play again'}</button>
+            <div class="row"><button class="main" onClick={again}>{daily ? 'Another word' : 'Play again'}</button>
+            <Card score={wordScore(all, answer, daily, k)} /></div>
           </div>
         ) : (
           <div class="board">

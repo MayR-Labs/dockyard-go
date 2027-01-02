@@ -132,7 +132,7 @@ export class Floats {
       const tools = o.id === 'games' ? (['typing', 'games'] as const) : ([o.id] as const);
       const place = v.workspaces.find((x) => x.id === o.wish.workspace);
       // Its tool was turned off, or the workspace of the notes is gone
-      if ((o.id !== 'css' && o.id !== 'prefs' && tools.every((t) => v.off.includes(t as m.Tool))) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
+      if ((o.id !== 'css' && o.id !== 'prefs' && o.id !== 'guide' && tools.every((t) => v.off.includes(t as m.Tool))) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
       // The CSS of an app goes with that app
       if (o.id === 'css' && !v.workspaces.some((w) => w.apps.some((a) => a.id === o.wish.app))) { this.end(o.id); continue; }
       if (!o.ready) continue;
@@ -144,6 +144,7 @@ export class Floats {
         // As it was when it was asked for, and not each time that page does something
         app: was?.n === o.n ? was.app : (all.find((a) => a.id === o.wish.app) ?? null),
         prefs: o.id === 'prefs' ? { page: o.wish.page ?? 'you', all: v } : null,
+        guide: o.id === 'guide' ? v : null,
         stored: o.id === 'jots' ? { attached: v.attached, cloud: v.cloud, off: v.off } : null,
       };
       const said = JSON.stringify(x);
@@ -181,7 +182,7 @@ export class Floats {
       this.#place(o);
     } else if (name === 'floatRaise') this.raise(o.id);
     // What a button in the settings opens is over the window, and so over them too
-    else if (name === 'floatRun' && o.id === 'prefs' && typeof args[0] === 'string') {
+    else if (name === 'floatRun' && (o.id === 'prefs' || o.id === 'guide') && typeof args[0] === 'string') {
       if (args[1] === true) this.end(o.id); // a screen of its own, which would be behind them
       this.#w.tell('command', args[0].slice(0, 80) as Command);
     }

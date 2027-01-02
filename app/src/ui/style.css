@@ -926,6 +926,7 @@ textarea.field { display: block; padding: 11px 14px; line-height: 1.5; resize: v
 .share_ .row { margin: 0; flex-wrap: wrap; }
 .share_ .hint { min-height: 40px; margin: 0; }
 .share_ .link { margin-left: 6px; font-weight: 600; text-decoration: underline; color: var(--accentInk); }
+.sharing_ { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; padding: 60px 28px 24px; overflow: auto; background: var(--surface); outline: none; } .float .sharing_ { background: var(--float, var(--surface)); }
 .paints_ { display: flex; gap: 12px; }
 .paints_ button { width: 36px; height: 36px; border-radius: 50%; }
 .paints_ .on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--accentInk); }
@@ -1541,7 +1542,15 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 .mail-key_ { margin: 4px 0 14px; padding: 4px 16px 14px; border-radius: 12px; background: var(--soft); } .mail-key_ .field { background: var(--surface); }
 .forgot_ { margin: 10px 0; font-size: 14px; line-height: 1.5; } .forgot_ summary { width: fit-content; cursor: pointer; font-weight: 600; } .forgot_ ol { margin: 8px 0; padding-left: 20px; } .forgot_ li { margin: 4px 0; }
 .engines_ { width: 100%; } .engines_ ul { margin: 0 0 10px; padding: 0; list-style: none; } .engines_ li { display: flex; align-items: center; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); } .engines_ li small { display: block; color: var(--ink2); font-size: 12.5px; } .engines_ li button { flex: none; } .engines_ code { padding: 2px 7px; border-radius: 6px; background: var(--surface); font-size: 13px; } .engines_ .two_ { display: grid; grid-template-columns: 2fr 1fr; gap: 12px; } .engines_ .field { background: var(--surface); }
-.ways_ { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; } .ways_ button { min-height: 28px; padding: 2px 9px; border-radius: 8px; background: var(--soft); font: 600 13px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; } .ways_ button:hover { background: var(--line); }
+.ways_ { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; } .ways_ button { min-height: 28px; padding: 2px 9px; border-radius: 8px; background: var(--soft); font: 600 13px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; } .ways_ button:hover { background: var(--line); }
+.guide_ { display: flex; flex-direction: column; height: 100%; } .guide_ .top { display: block; flex: none; height: auto; background: none; color: inherit; padding: 24px 28px 16px; border-bottom: 1px solid var(--line); cursor: default; } .guide_ .top h2 { margin: 0 84px 0 0; font-size: 25px; } .guide_ .lead { margin: 8px 0 14px; max-width: 66ch; } .guide_ .field { width: 100%; }
+.guide-list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 28px 28px; }
+.guide_ section { margin-top: 26px; } .guide_ h3 { margin: 0; font-size: 17px; } .guide_ section > p { margin: 2px 0 10px; color: var(--ink2); font-size: 14px; }
+.guide-keys { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 14px 2px 0; color: var(--ink2); font-size: 13.5px; } .guide-keys span { display: inline-flex; align-items: center; gap: 5px; } .guide-keys kbd { width: auto; margin: 0; padding: 2px 7px; border-radius: 6px; background: var(--soft); color: var(--ink); font: 600 13px/1.5 'Hanken Grotesk', system-ui, sans-serif; }
+.guide-says { border-radius: 14px; background: var(--soft); overflow: hidden; } .guide-says button { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: baseline; width: 100%; padding: 10px 16px; text-align: left; font-size: 14.5px; line-height: 1.45; } .guide-says button + button { border-top: 1px solid var(--line); } .guide-says code { font: 600 13.5px/1.45 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; white-space: pre-wrap; } .guide-says span { color: var(--ink2); } .guide-says button:hover, .guide-all button:hover { background: var(--line); }
+.guide-all { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 8px; margin-top: 8px; } .guide-all button { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 8px; border-radius: 9px; text-align: left; font-size: 14px; line-height: 1.35; } .guide-all button > :first-child { flex: none; }
+.palette .keys button { padding: 2px 8px; border-radius: 7px; font-weight: 600; color: var(--ink); } .palette .keys button:hover { background: var(--soft); }
+.engines_ .field { width: 100%; }
 .key-note_ { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 14px; line-height: 1.5; }
 .rest_ { margin-top: 4px; } .rest_ small { display: block; color: var(--ink2); font-size: 13px; font-weight: 500; }
 

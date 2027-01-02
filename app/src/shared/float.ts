@@ -6,7 +6,7 @@ import type { Look } from './model.ts';
 import type { Prefs } from './prefs.ts';
 import type { AppView, View } from './view.ts';
 
-export const FLOATING = ['jots', 'clock', 'calc', 'convert', 'qr', 'games', 'css', 'prefs'] as const;
+export const FLOATING = ['jots', 'clock', 'calc', 'convert', 'qr', 'games', 'css', 'prefs', 'guide'] as const;
 export type FloatId = (typeof FLOATING)[number];
 export const isFloat = (x: unknown): x is FloatId => FLOATING.includes(x as FloatId);
 
@@ -29,6 +29,8 @@ export interface FloatView {
   n: number;
   /** The settings are about everything, so they get what the window gets */
   prefs: { page: Prefs; all: View } | null;
+  /** The help of ⌘K tells of what is there now, and of the app in front */
+  guide: View | null;
   /** The files of the notes */
   stored: Pick<View, 'attached' | 'cloud' | 'off'> | null;
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { shuffled } from '../../shared/games/index.ts';
 import { num, oneOf, rec } from '../../shared/read.ts';
+import { memoryScore } from '../../shared/games/scores.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKept, useSeconds } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -50,7 +51,7 @@ export function Memory({ back }: GameProps) {
           return <button key={i} class={`${up ? 'up' : ''} ${found.includes(i) ? 'found_' : ''}`} aria-label={`Card ${i + 1}, ${up ? THINGS[c]![1] : 'face down'}`} onClick={() => turn(i)}><span class="turner"><span class="under" /><span class="over_">{THINGS[c]![0]}</span></span></button>;
         })}
       </div>
-      {done && <Says title="All found" text={`${turns} turns in ${clockOf(seconds)}`} again={() => start(k.size)} />}
+      {done && <Says score={memoryScore(cards.map((c) => THINGS[c]![0]), turns, seconds, k.best[k.size])} title="All found" text={`${turns} turns in ${clockOf(seconds)}`} again={() => start(k.size)} />}
     </Frame>
   );
 }

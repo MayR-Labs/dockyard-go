@@ -1,9 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import type { GameId } from '../../shared/games/index.ts';
+import { createPortal } from 'preact/compat';
+import { GAME_NAMES, type GameId } from '../../shared/games/index.ts';
+import { type Score, scoreWords } from '../../shared/games/scores.ts';
 import { act, Icon } from '../parts.tsx';
 import { changeMe, useMe } from '../saved.ts';
 import { play, setPlaying } from '../sounds.ts';
+import { scoreCard } from './card.ts';
+import { Share } from './share.tsx';
 
 export interface GameProps { back: () => void }
 
@@ -102,8 +106,28 @@ export function Pick<T extends string | number | boolean>({ name, value, options
   return <select class="field pick" aria-label={name} value={String(value)} onChange={(e) => { const o = options.find((x) => String(x[1]) === e.currentTarget.value); e.currentTarget.blur(); if (o) pick(o[1]); }}>{options.map(([label, v]) => <option key={label} value={String(v)}>{label}</option>)}</select>;
 }
 
+/** A button for the card of a game that is over. The card lies over the game, whose keys rest meanwhile */
+export function Card({ score }: { score: Score }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    box.current!.focus();
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); setOpen(false); } };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [open]);
+  const shut = () => setOpen(false);
+  return (
+    <>
+      <button class="calm" onClick={() => setOpen(true)}>Share</button>
+      {open && createPortal(<div ref={box} class="sharing_" role="dialog" aria-label="Share your result" tabIndex={-1}><Share draw={(l) => scoreCard(score, l)} words={(name) => scoreWords(score, name)} file={`${GAME_NAMES[score.game]} ${score.big.replace(/[:/\\]/g, '.')}`} close={shut} /></div>, document.querySelector('.screen.game')!)}
+    </>
+  );
+}
+
 /** Says how it ended, over the board */
-export function Says({ title, text, again, more, tone = 'win' }: { title: string; text?: string | undefined; again: () => void; more?: ComponentChildren; tone?: 'win' | 'lose' | 'bad' }) {
+export function Says({ title, text, again, more, score, tone = 'win' }: { title: string; text?: string | undefined; again: () => void; more?: ComponentChildren; /** For the card to share */ score: Score; tone?: 'win' | 'lose' | 'bad' }) {
   useEffect(() => { if (performance.now() - opened > 600) play(tone); }, []); // not for one that was over already
-  return <div class="says_" role="status"><b>{title}</b>{text && <span>{text}</span>}<div class="row"><button class="main" onClick={again}>Play again</button>{more}</div></div>;
+  return <div class="says_" role="status"><b>{title}</b>{text && <span>{text}</span>}<div class="row"><button class="main" onClick={again}>Play again</button><Card score={score} />{more}</div></div>;
 }

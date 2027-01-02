@@ -1,6 +1,7 @@
 import { useRef, useState } from 'preact/hooks';
 import { drop, highest, make, push, stuck, type Table, type Tile, type Way } from '../../shared/games/twenty.ts';
 import { bool, list, num, rec } from '../../shared/read.ts';
+import { twentyScore } from '../../shared/games/scores.ts';
 import { Fact, Frame, type GameProps, Says, useKeys, useKept } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -48,8 +49,8 @@ export function Twenty({ back }: GameProps) {
         {[...k.table.tiles].sort((a, b) => a.id - b.id).map((t) => <div key={t.id} class={`tile_ ${t.met ? 'met' : ''} ${t.gone ? 'gone_' : ''}`} style={{ transform: `translate(${(t.at % 4) * 100}%, ${Math.floor(t.at / 4) * 100}%)` }}><b class={`n${Math.min(t.n, 4096)}`}>{t.n}</b></div>)}
       </div>
       <span class="gone" aria-live="polite">{k.table.score} points</span>
-      {won && <Says title="2048!" text="You made it. There is more to come." again={again} more={<button class="calm" onClick={() => keep({ on: true })}>Go on</button>} />}
-      {over && !won && <Says title="Nothing moves any more" text={`${k.table.score} points`} again={again} tone="lose" />}
+      {won && <Says score={twentyScore(k.table, k.best)} title="2048!" text="You made it. There is more to come." again={again} more={<button class="calm" onClick={() => keep({ on: true })}>Go on</button>} />}
+      {over && !won && <Says score={twentyScore(k.table, k.best)} title="Nothing moves any more" text={`${k.table.score} points`} again={again} tone="lose" />}
     </Frame>
   );
 }

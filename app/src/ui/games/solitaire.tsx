@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Card, type Deal, face, finish, type From, held, make, ready, red, send, spoken, suit, SUITS, toHome, toPile, turn, won } from '../../shared/games/solitaire.ts';
 import { list, num, rec } from '../../shared/read.ts';
+import { solitaireScore } from '../../shared/games/scores.ts';
 import { clockOf, Fact, Frame, type GameProps, Pick, Says, useKeys, useKept, useSeconds } from './kit.tsx';
 import { play } from '../sounds.ts';
 
@@ -104,7 +105,7 @@ export function Solitaire({ back }: GameProps) {
         ))}
       </div>
       {drag && <div class="dragged" style={{ width: `${drag.width}px`, transform: `translate(${drag.x - drag.dx}px, ${drag.y - drag.dy}px)`, '--card': `${drag.width}px` }}>{drag.cards.map((c, n) => <span key={c} class={`card_ ${red(c) ? 'red' : ''}`} style={{ top: `calc(var(--card) * ${n * 0.34})` }}><Face c={c} /></span>)}</div>}
-      {over && <Says title="You won" text={`${d.moves} moves in ${clockOf(k.seconds)}`} again={() => again()} />}
+      {over && <Says score={solitaireScore(k, d.moves, d.draw)} title="You won" text={`${d.moves} moves in ${clockOf(k.seconds)}`} again={() => again()} />}
     </Frame>
   );
 }

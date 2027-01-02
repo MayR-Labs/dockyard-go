@@ -64,7 +64,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'pass' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string } | { tool: string };
 
-type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'newkey' | 'storage' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
+type Over = null | 'palette' | { say: string } | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'newkey' | 'storage' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -138,6 +138,7 @@ function Dockyard({ v }: { v: View }) {
 
   const asking = over && typeof over === 'object' && 'address' in over ? over.address : null;
   const bar = over && typeof over === 'object' && 'bar' in over ? over : null;
+  const saying = over && typeof over === 'object' && 'say' in over ? over.say : null;
   const safe = over && typeof over === 'object' && 'pass' in over ? over : null;
   /** The passwords have a screen here, and no page of their own. They too stay in the bar until somebody closes them */
   const [passOn, setPassOn] = useState(false);
@@ -147,7 +148,7 @@ function Dockyard({ v }: { v: View }) {
   useEffect(() => { if (v.off.includes('pass') && passOn) { setPassOn(false); if (screen === 'pass') setScreen(null); } }, [v.off]);
   const liveMenu = over && typeof over === 'object' && 'live' in over ? over : null;
   /** The small windows over the apps, as the buttons that open them */
-  const aloft = v.floats.filter((f) => f.id !== 'css' && f.id !== 'prefs').map((f): Pin => (f.id === 'games' ? (f.game === 'typing' ? 'typing' : 'games') : (f.id as Pin)));
+  const aloft = v.floats.filter((f) => f.id !== 'css' && f.id !== 'prefs' && f.id !== 'guide').map((f): Pin => (f.id === 'games' ? (f.game === 'typing' ? 'typing' : 'games') : (f.id as Pin)));
   /** The tools that are open, in the order in which they were */
   const live = [...new Set<Pin>([...v.tools.map((t) => pinOf(t.room)), ...(passOn ? ['pass' as const] : []), ...aloft])];
   const showTool = (id: string) => { close(); void act('showTool', id); };
@@ -163,6 +164,7 @@ function Dockyard({ v }: { v: View }) {
   /** The small windows over the apps. A second click on the same button closes one */
   const afloat = (id: FloatId) => v.floats.find((f) => f.id === id);
   const float_ = (id: FloatId, wish: Wish = {}) => { close(); void (afloat(id) ? act('sink', id) : act('float', id, wish)); };
+  const guide = (about: string) => { close(); void act('float', 'guide', { first: about, app: target && !inFront ? target.id : null }); };
   const jot = (workspace: string, first: string | null) => { close(); void act('float', 'jots', { workspace, first }); };
   const idOf = (p: Pin): FloatId | null => (p === 'typing' ? 'games' : isFloat(p) ? p : null);
   useEffect(() => setWaiting(null), [w.id, onScreen.join()]);
@@ -244,6 +246,9 @@ function Dockyard({ v }: { v: View }) {
       if (what === 'ai' && side_) setSide_(null); else setSide_((s) => ({ start, n: (s?.n ?? 0) + 1 }));
     }
     else if (what === 'aiset') { close(); void act('float', 'prefs', { page: 'ai' }); }
+    else if (what === 'guide') guide('');
+    // An example of the help, to be tried
+    else if (what.startsWith('say:')) setOver({ say: what.slice(4) });
     else if (what === 'prefs') float_('prefs');
     else if (what === 'manage' || what === 'you') { close(); void act('float', 'prefs', { page: what === 'you' ? 'you' : 'profiles' }); }
     else if (what.startsWith('settings:')) setOver({ settings: what.slice(9) });
@@ -320,7 +325,7 @@ function Dockyard({ v }: { v: View }) {
       case 'focus': return void (o.on !== v.focusing && act('focus', o.on));
     }
   };
-  const doors: Doors = { toast: setToast, order: obey, split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => jot(w.id, null), timer: () => run.current('timer'), task: (text, when) => void addTask(w.id, text, when).then(() => setToast((t) => (t?.stay ? t : { text: 'Task added', detail: when ? `${text}: ${whenSays(when, wallOf(new Date()))}` : text }))), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: playing, later: (address) => void act('addLater', w.id, address), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'this-workspace' ? { workspace: w.id } : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target && !apart ? { settings: target.id } : null) : p),
+  const doors: Doors = { help: guide, toast: setToast, order: obey, split, catalogue: () => setScreen('catalogue'), home: () => setScreen('home'), jots: () => jot(w.id, null), timer: () => run.current('timer'), task: (text, when) => void addTask(w.id, text, when).then(() => setToast((t) => (t?.stay ? t : { text: 'Task added', detail: when ? `${text}: ${whenSays(when, wallOf(new Date()))}` : text }))), about: () => setScreen('about'), run: (c) => run.current(c), shot: shoot, game: playing, later: (address) => void act('addLater', w.id, address), add: (e) => setOver({ adding: e }), show: (p) => setOver(p === 'workspace' ? 'new-workspace' : p === 'this-workspace' ? { workspace: w.id } : p === 'layout' ? { layout: undefined } : p === 'settings' ? (target && !apart ? { settings: target.id } : null) : p),
     go: (text) => void act('go', text), tab: showTab, found: (f) => {
       if (f.kind === 'later') return reader.open(f.workspace, f.id);
       if (f.kind === 'doc') return void act('docs', f.id);
@@ -415,7 +420,7 @@ function Dockyard({ v }: { v: View }) {
       </div>
 
       {float && <ToolFloat key={float.room} t={float} tools={v.tools} show={showTool} shut={shutTool} away={() => { setHung(null); void act('focusPage'); }} moved={() => place((n) => n + 1)} />}
-      {over === 'palette' && <Palette v={v} current={catalogue ? undefined : target} close={close} doors={doors} />}
+      {(over === 'palette' || saying !== null) && <Palette key={saying ?? ''} v={v} first={saying ?? ''} current={catalogue ? undefined : target} close={close} doors={doors} />}
       {liveMenu && <ToolMenu key={liveMenu.live} pin={liveMenu.live} tools={v.tools} at={liveMenu.at} close={close} show={showTool} shut={shutTool} bar={() => setOver({ bar: liveMenu.at })} own={liveMenu.live === 'pass' ? { show: () => run.current('pass'), shut: shutPass, lock: v.pass.state === 'open' ? () => void act('passLock') : null } : aloft.includes(liveMenu.live) ? { show: null, shut: () => void act('sink', idOf(liveMenu.live)), lock: null } : null} />}
       {over === 'split' && <SplitWith apps={w.apps.filter((a) => !onScreen.includes(a.id))} close={close} add={() => { close(); setScreen('catalogue'); }} />}
       {asking && <Address key={asking} v={v} w={w} tab={asking === 'here' ? page : undefined} secret={asking === 'private'} close={close} open={showTab} app={openApp} settings={() => setOver('browse')} />}

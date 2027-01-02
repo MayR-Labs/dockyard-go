@@ -31,7 +31,7 @@ export function Engines({ v }: { v: View }) {
   );
   const ideas = IDEAS.filter(([, word]) => !all.some((x) => x.word === word));
   return (
-    <Row id="engines" tall text={<>Type a word and a colon in {keysFor('address')} or {keysFor('palette')}, such as <code>bing: red shoes</code>. {KNOWN.map((x) => ENGINES[x][0]).join(', ')} are there already.</>}>
+    <Row id="engines" tall text={<>Type a word and a colon in {keysFor('address')} or {keysFor('palette')}, such as <code>bing: red shoes</code>. {KNOWN.map((x) => ENGINES[x][0]).join(', ').replace(/, ([^,]+)$/, ' and $1')} are there already.</>}>
       <div class="engines_">
         {all.length > 0 && <ul>{all.map((x) => <li key={x.id}><code>{x.word}:</code><span class="grow cut"><b>{x.name}</b><small class="cut">{x.url}</small></span><button type="button" class="calm" aria-label={`Change ${x.name}`} onClick={() => open(x)}>Change</button><button type="button" class="calm" aria-label={`Remove ${x.name}`} title="Remove" onClick={() => { save(all.filter((y) => y.id !== x.id)); if (d?.id === x.id) edit(null); }}><Icon name="close" /></button></li>)}</ul>}
         {d ? (

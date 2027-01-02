@@ -75,7 +75,7 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
             {h.forget && <button class="take" tabIndex={-1} aria-label={`Forget ${h.name}`} title="Don’t suggest it again" onClick={h.forget}><Icon name="close" /></button>}
           </div>
         ))}
-        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps, and you are signed in there as in the rest of the profile.'}</p><p class="ways_">{['google', 'bing', ...v.engines.map((x) => x.word)].slice(0, 5).map((x) => <button key={x} type="button" onClick={() => { setText(`${x}: `); field.current?.focus(); }}>{x}:</button>)}<span>searches there</span></p></div>}
+        {!q && <div class="empty_"><Drawing of="tabs" size={54} /><div><p>{secret ? 'A private tab knows none of your logins. When the last one closes, everything it kept is gone.' : 'It opens in a tab under your apps, and you are signed in there as in the rest of the profile.'}</p><p class="ways_">{['google', 'bing', ...v.engines.map((x) => x.word)].slice(0, 5).map((x) => <button key={x} type="button" onClick={() => { setText(`${x}: `); field.current?.focus(); }}>{x}:</button>)}<span>searches there</span></p></div></div>}
       </div>
       <div class="keys"><span>↵ {tab && !secret ? 'in this tab' : 'in a new tab'}</span>{tab && !secret && <span>{mod}↵ in a new tab</span>}<span class="grow" /><button aria-pressed={secret} onClick={() => { setSecret(!secret); field.current?.focus(); }}>{secret ? '✓ Private' : 'Private'}</button><button onClick={settings}>Settings</button></div>
     </Panel>

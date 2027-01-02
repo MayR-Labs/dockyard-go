@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Found, FoundKind } from '../shared/search.ts';
 import { askedOf, wayOf } from '../shared/engines.ts';
+import { helpFrom } from '../shared/guide.ts';
 import { type Edge, type Emblem, type Look, MOST_PANES, shown, type Tool, TOOLS } from '../shared/model.ts';
 import type { AppView, Command, Toast, View } from '../shared/view.ts';
 import type { Rates } from '../shared/calc/units.ts';
@@ -23,36 +24,19 @@ import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
 const ART: Record<Exclude<FoundKind, 'note' | 'visit'>, Art> = { jot: 'jots', task: 'tasks', later: 'later', doc: 'docs', contact: 'contacts', event: 'calendar' };
-interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; emblem?: Emblem; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void; /** The name is an answer, to read at once */ big?: boolean; /** An example that is written into the field */ say?: string }
-export interface Doors { toast: (t: Toast) => void; order: (o: Order) => void; split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string, when: When | null) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'this-workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
+export interface Hit { key: string; name: string; more?: string; /** What stands around the words that were found */ text?: string; where: string; pic?: Pic; emblem?: Emblem; app?: AppView; tile?: { name: string; color: string; url?: string; icon?: string | null; art?: string | null; awake?: boolean }; run: () => void; beside?: () => void; /** The name is an answer, to read at once */ big?: boolean; /** An example that is written into the field */ say?: string }
+export interface Doors { /** The help of this bar, about something or all of it */ help: (about: string) => void; toast: (t: Toast) => void; order: (o: Order) => void; split: () => void; catalogue: () => void; home: () => void; jots: () => void; timer: () => void; task: (text: string, when: When | null) => void; later: (address: string) => void; go: (text: string) => void; tab: (id: string) => void; found: (f: Found) => void; about: () => void; run: (c: Command) => void; shot: () => void; game: (id: GameId | null) => void; add: (e: Entry) => void; show: (panel: 'theme' | 'layout' | 'profiles' | 'notifications' | 'workspace' | 'this-workspace' | 'settings' | 'shortcuts' | 'browse' | 'split') => void }
 
-export function Palette({ v, current, close, doors }: { v: View; current: AppView | undefined; close: () => void; doors: Doors }) {
-  const [text, setText] = useState('');
-  const [at, setAt] = useState(0);
-  const [order, setOrder] = useState<string | null>(null);
-  const [question, setQuestion] = useState<string | null>(null);
-  const [rates, setRates] = useState<Rates | null | undefined>(undefined);
-  const field = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const [found, setFound] = useState<Found[]>([]);
-  // What is written in Dockyard is searched once somebody has stopped typing for a moment
-  useEffect(() => {
-    if (text.trim().length < 2) return setFound([]);
-    let gone = false;
-    const t = setTimeout(() => void act('search', text).then((x) => { if (!gone) setFound(x as Found[]); }), 90);
-    return () => { gone = true; clearTimeout(t); };
-  }, [text]);
-  const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
+/** Every command there is now. The help of ⌘K shows the same ones */
+export function commandsOf(v: View, current: AppView | undefined, doors: Doors, close: () => void): Hit[] {
   const go = (f: () => void) => () => { close(); f(); };
   const cmd = (name: string, run: () => void, pic: Pic, where = 'Command'): Hit => ({ key: `${where} ${name}`, name, where, pic, run: go(run) });
-
-  const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a): Hit => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, app: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })).concat(v.off.includes('tabs') ? [] : w.tabs.map((t): Hit => ({ key: t.id, name: t.name, more: hostOf(t.address), where: `Tab in ${w.name}`, tile: t, run: go(() => doors.tab(t.id)) }))));
   const l = v.profile.look;
   const panes = v.workspaces.filter((w) => w.id === v.open).flatMap(shown).length;
   const look = (x: Partial<Look>) => () => void act('look', x);
   const places: [string, Edge][] = [['on the left', 'left'], ['on the right', 'right'], ['on top', 'top'], ['at the bottom', 'bottom']];
   const has = (t: Tool, ...hits: Hit[]) => (v.off.includes(t) ? [] : hits);
-  const commands: Hit[] = [
+  return [
     ...v.workspaces.map((w): Hit => ({ ...cmd(`Go to ${w.name}`, () => void act('openWorkspace', w.id), 'workspace', 'Workspace'), ...(w.emblem && emblemOf(w.emblem.name) ? { emblem: w.emblem } : {}) })),
     ...v.profiles.filter((p) => p.id !== v.profile.id).map((p) => cmd(`Open ${p.name}`, () => void act('openProfile', p.id), ['person', p.solid], 'Profile')),
     ...has('tabs', cmd('Open a page', () => doors.run('tabs'), { art: 'tabs' }), cmd('Private tab', () => doors.run('private'), { art: 'tabs' }), cmd('Bring back the last closed tab', () => void act('reopenTab'), { art: 'tabs' }), cmd('Settings of browser tabs', () => doors.show('browse'), { art: 'tabs' }), cmd('Default browser', () => doors.run('links'), { art: 'tabs' }), cmd('Warnings about dangerous sites', () => doors.run('links'), { art: 'tabs' }), ...(v.workspaces.some((w) => w.id === v.open && w.tabs.length) ? [cmd('Close all tabs', () => void act('closeTabs'), { art: 'tabs' })] : [])),
@@ -110,9 +94,33 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
     cmd(v.dev ? 'Turn off developer mode' : 'Turn on developer mode', () => void act('dev', !v.dev), 'code'),
     cmd('Share this workspace', () => doors.run('share'), 'share'), cmd('Open a shared workspace', () => doors.run('shared'), 'open'), cmd('Sync with my other computers', () => doors.run('sync'), 'sync'), cmd('Email that Dockyard sends from', () => doors.run('mail'), 'sync'), cmd('Make a backup', () => doors.run('backup'), 'safe'), cmd('Back up every week', () => doors.run('weekly'), 'safe'), cmd('Bring back a backup', () => doors.run('backup'), 'safe'),
     ...(v.ai.on ? [cmd('Ask AI about this page', () => doors.run('ai'), { art: 'ai' }), ...(current ? [cmd('Write with AI in the field you were in', () => void act('aiHere', current.id, 'write'), { art: 'ai' }), cmd('Mend what is in the field you were in', () => void act('aiHere', current.id, 'mend'), { art: 'ai' })] : [])] : []), cmd(v.ai.on ? 'Settings of the AI' : 'Set up an AI with your own key', () => doors.run('aiset'), { art: 'ai' }),
-    cmd('Keyboard shortcuts', () => doors.show('shortcuts'), 'keys'), cmd('About Dockyard and MLabs', doors.about, 'info'), cmd('Check for updates', () => { void act('askNews'); doors.about(); }, 'info'),
+    cmd('Help: what you can type here', () => doors.help(''), 'info'), cmd('Keyboard shortcuts', () => doors.show('shortcuts'), 'keys'), cmd('About Dockyard and MLabs', doors.about, 'info'), cmd('Check for updates', () => { void act('askNews'); doors.about(); }, 'info'),
     cmd('Quit Dockyard', () => void act('quit'), 'quit'),
   ];
+}
+
+export function Palette({ v, current, first = '', close, doors }: { v: View; current: AppView | undefined; /** What is in the field already */ first?: string; close: () => void; doors: Doors }) {
+  const [text, setText] = useState(first);
+  const [at, setAt] = useState(0);
+  const [order, setOrder] = useState<string | null>(null);
+  const [question, setQuestion] = useState<string | null>(null);
+  const [rates, setRates] = useState<Rates | null | undefined>(undefined);
+  const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const [found, setFound] = useState<Found[]>([]);
+  // What is written in Dockyard is searched once somebody has stopped typing for a moment
+  useEffect(() => {
+    if (text.trim().length < 2) return setFound([]);
+    let gone = false;
+    const t = setTimeout(() => void act('search', text).then((x) => { if (!gone) setFound(x as Found[]); }), 90);
+    return () => { gone = true; clearTimeout(t); };
+  }, [text]);
+  const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl ';
+  const go = (f: () => void) => () => { close(); f(); };
+
+  const apps: Hit[] = v.workspaces.flatMap((w) => w.apps.filter((a) => !(v.focusing && a.away)).map((a): Hit => ({ key: a.id, name: a.name, more: a.label, where: a.badge ? `${a.badge} new, ${w.name}` : w.name, app: a, run: go(() => void act('openApp', a.id)), beside: go(() => void act('split', a.id)) })).concat(v.off.includes('tabs') ? [] : w.tabs.map((t): Hit => ({ key: t.id, name: t.name, more: hostOf(t.address), where: `Tab in ${w.name}`, tile: t, run: go(() => doors.tab(t.id)) }))));
+  const commands = commandsOf(v, current, doors, close);
+  const has = (t: Tool, ...hits: Hit[]) => (v.off.includes(t) ? [] : hits);
   const q = text.trim().toLowerCase();
   const words = q.split(/\s+/);
   const rank = (h: Hit) => { const n = h.name.toLowerCase(); return n.startsWith(q) || h.more?.toLowerCase().startsWith(q) ? 0 : ` ${n} ${h.more?.toLowerCase() ?? ''}`.includes(` ${q}`) ? 1 : 2; };
@@ -162,7 +170,10 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   ] as [string, string, string, Art, Tool | null][]).filter(([, , , , t]) => !t || !v.off.includes(t)).map(([key, name, say, art]): Hit => ({ key: `say ${key}`, name, say, where: '', pic: { art }, run: () => { setText(say); setAt(0); field.current?.focus(); } }));
   // Two words at least, or it would stand under every name of an app
   const plain: Hit[] = v.ai.on && words.length > 1 && !page && !quicks.length ? [{ key: 'order', name: `Ask AI what to do: “${text.trim()}”`, where: 'AI', pic: { art: 'ai' }, run: () => setOrder(text.trim()) }] : [];
-  const hits = asked ? there : [...quicks, ...count, ...open, ...known, ...asleep, ...written, ...more].concat(task, later, plain, web, samples);
+  // “help”, however it is written, is never a task or a search
+  const about = helpFrom(text);
+  const help: Hit[] = about === null ? [] : [{ key: 'help', name: about ? `Help with “${about}”` : 'Help: all that you can type here', where: 'Help', pic: 'info', run: go(() => doors.help(about)) }];
+  const hits = asked ? there : [...help, ...quicks, ...count, ...open, ...known, ...asleep, ...written, ...more].concat(task, later, plain, web, samples);
   const sampled = hits.length - (asked ? 0 : samples.length);
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
@@ -199,7 +210,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
         ))}
         {!hits.length && <p style={{ padding: '18px 14px' }}>Nothing matches. Paste the address of a site to add it.</p>}
       </div>
-      <div class="keys"><span>↑ ↓ to choose</span><span>↵ to open</span><span>{mod}↵ to open in a split</span></div>
+      <div class="keys"><span>↑ ↓ to choose</span><span>↵ to open</span><span>{mod}↵ to open in a split</span><span class="grow" /><button type="button" onClick={go(() => doors.help(''))}>Help</button></div>
     </Panel>
   );
 }

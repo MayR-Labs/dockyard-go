@@ -62,6 +62,7 @@ export const SETTINGS = {
   backup: one('backup', 'Backup', 'export restore copy file weekly save move computer'),
   share: one('backup', 'Share this workspace', 'export send team file'),
   shared: one('backup', 'Open a shared workspace', 'import file team'),
+  guide: one('help', 'What you can type in the command bar', 'help learn commands palette k bar kbar examples search how'),
   keys: one('help', 'Keyboard shortcuts', 'hotkeys keys commands'),
   news: one('help', 'Check for updates', 'version new upgrade release'),
   told: one('help', 'Tell me about new versions', 'updates upgrade automatic check daily'),

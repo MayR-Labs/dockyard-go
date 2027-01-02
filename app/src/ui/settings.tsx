@@ -185,6 +185,7 @@ function BackupPage({ v, run }: Ways) {
 const HelpPage = ({ v, run, about }: Ways & { about: () => void }) => (
   <Page of="help" text={`This is Dockyard ${v.version}.`}>
     <Group name="Help">
+      <Door id="guide" art="convert" text={`Alarms, sums, reminders, searches and every command of ${keysFor('palette')}, with examples to try`} go={() => run('guide')} />
       <Door id="keys" art="typing" text="All of them, with a search" go={() => run('shortcuts')} />
       <Door id="about" art="home" text="What it can do, answers to questions, and who makes it" go={about} />
     </Group>

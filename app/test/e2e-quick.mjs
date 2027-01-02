@@ -1,6 +1,6 @@
 // What ⌘K can do by itself: node test/e2e-quick.mjs <the program>
 import assert from 'node:assert/strict';
-import { begin, click, finish, isUi, Line, saved, site, small, start, state, step, text, ui, until, use, usual } from './drive.mjs';
+import { Line, begin, click, finish, isUi, saved, site, small, start, state, step, sunk, text, ui, until, use, usual } from './drive.mjs';
 
 const [one, two] = await Promise.all([site('One'), site('Two')]);
 const s = usual(one, two);
@@ -81,6 +81,44 @@ await step('a tool that was put away is found, turned on and opened', async () =
   await comes(/Drawing board It is turned off/);
   await enter();
   await saved((x) => !x.off.includes('draw'), 'it is on');
+});
+await step('“help” opens all that it can do in a small window, and a click tries it', async () => {
+  await type('HELP');
+  await comes(/^Help: all that you can type here/);
+  await enter();
+  const guide = await small('guide');
+  const says = () => guide.run(`[...document.querySelectorAll('.guide_ button')].map((x) => x.innerText.replace(/\\s+/g, ' '))`);
+  await until(async () => (await says()).length > 60, 'what it can do');
+  await guide.shot('guide');
+  assert.ok((await says()).some((x) => x.startsWith('15% of 240')));
+  assert.ok((await says()).some((x) => x === 'Drawing board'), 'the commands too');
+  await guide.run(`[...document.querySelectorAll('.guide_ button')].find((x) => x.innerText.startsWith('20% off 50')).click()`);
+  await until(() => ui.run(`document.querySelector('.palette input')?.value === '20% off 50'`), 'it is in the bar');
+  await comes(/40/);
+  assert.equal(await guide.run(`Boolean(document.querySelector('.guide_'))`), true, 'the help stays');
+  // A command is tried in the same way
+  await guide.run(`document.querySelector('.guide_ input').focus(), document.querySelector('.guide_ input').select()`);
+  await guide.type('shortcuts');
+  await until(async () => (await says()).join() === 'Keyboard shortcuts', 'only that');
+  await guide.run(`document.querySelector('.guide_ button').click()`);
+  await comes(/^Keyboard shortcuts/);
+  await ui.key('Escape', 'Escape', 27);
+  void guide.key('Escape', 'Escape', 27);
+  await sunk('guide');
+  // With a word after it, and by the button
+  await type('help alarm');
+  await comes(/^Help with “alarm”/);
+  await ui.shot('guide-bar');
+  await enter();
+  const again = await small('guide');
+  await until(() => again.run(`document.querySelector('.guide_ input')?.value === 'alarm' && !document.body.innerText.includes('15% of 240')`), 'about alarms');
+  void again.key('Escape', 'Escape', 27);
+  await sunk('guide');
+  await open();
+  await click('Help', '.palette .hits');
+  await until(async () => (await (await small('guide')).run(`document.querySelectorAll('.guide_ section').length`)) > 8, 'all of it');
+  await ui.run(`dockyard.act('sink', 'guide')`);
+  await sunk('guide');
 });
 await step('a question leads to the AI, or to where one is set up', async () => {
   await type('ask why is the sky blue');
