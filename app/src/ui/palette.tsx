@@ -20,6 +20,7 @@ import { startCount } from './count.tsx';
 import { EmblemIcon } from './emblem.tsx';
 import { emblemOf } from '../shared/emblems.ts';
 import { AppTile } from './identity.tsx';
+import { useHand } from './hand.ts';
 import { act, full, Icon, Panel, Tile } from './parts.tsx';
 
 type Pic = Sign | [Sign, string] | { art: Art };
@@ -103,6 +104,7 @@ export function commandsOf(v: View, current: AppView | undefined, doors: Doors, 
 export function Palette({ v, current, first = '', close, doors }: { v: View; current: AppView | undefined; /** What is in the field already */ first?: string; close: () => void; doors: Doors }) {
   const [text, setText] = useState(first);
   const [at, setAt] = useState(0);
+  const hand = useHand();
   const [order, setOrder] = useState<string | null>(null);
   const [question, setQuestion] = useState<string | null>(null);
   const [rates, setRates] = useState<Rates | null | undefined>(undefined);
@@ -205,7 +207,7 @@ export function Palette({ v, current, first = '', close, doors }: { v: View; cur
       <input ref={field} data-first role="combobox" aria-expanded="true" aria-controls="hits" aria-activedescendant={hits[pick] ? `hit-${pick}` : undefined} aria-label="Search apps, workspaces and commands" value={text} placeholder="Go to, find or do anything" autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); setAt(0); }} onKeyDown={key} />
       <div class="hits" id="hits" role="listbox" ref={list}>
         {hits.map((h, i) => (<Fragment key={h.key}>{i === sampled && samples.length > 0 && <h3 class="try_" role="presentation">Try typing</h3>}
-          <button id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''} ${h.big ? 'answer_' : ''} ${h.say ? 'say_' : ''}`} onMouseMove={(e) => i !== at && (e.movementX || e.movementY) && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
+          <button id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''} ${h.big ? 'answer_' : ''} ${h.say ? 'say_' : ''}`} onMouseMove={(e) => hand(e) && i !== at && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
             {h.emblem ? <EmblemIcon of={h.emblem} size={30} /> : h.app ? <AppTile app={h.app} size={30} /> : h.tile ? <Tile app={h.tile} size={30} /> : !h.pic ? <span class="spot"><Icon name="past" /></span> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
             <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}{h.more ? `, ${h.more}` : ''}{(h.text ?? h.say) && <small class="cut">{h.text ?? h.say}</small>}</span>
             {h.where && <span class="where">{h.where}</span>}

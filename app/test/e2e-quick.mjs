@@ -76,6 +76,21 @@ await step('a pointer that only rests there chooses nothing, and one that moves 
   await ui.run(`(document.querySelector('.palette .hit:last-of-type').dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 0, movementY: 0 })), new Promise((r) => setTimeout(r, 60)))`);
   assert.equal(await on(), 0);
 });
+await step('one that the bar opens under chooses nothing either', async () => {
+  const on = () => ui.run(`[...document.querySelectorAll('.palette .hit')].findIndex((x) => x.classList.contains('on'))`);
+  await ui.key('Escape', 'Escape', 27);
+  await until(() => ui.run(`!document.querySelector('.palette')`), 'the bar is gone');
+  await ui.mouse('mouseMoved', 5, 300);
+  await type('event lunch with Ada tomorrow 1pm');
+  await comes(/New event: Lunch with Ada/);
+  // The first that is heard of it is far from where it was before
+  const [x, y] = await ui.run(`(() => { const r = [...document.querySelectorAll('.palette .hit')].at(-1).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  await ui.mouse('mouseMoved', x, y);
+  await ui.run('new Promise((r) => setTimeout(r, 60))');
+  assert.equal(await on(), 0);
+  await ui.mouse('mouseMoved', x + 4, y);
+  await until(async () => await on() > 0, 'the line that a hand goes to');
+});
 await step('a tool that was put away is found, turned on and opened', async () => {
   await type('drawing');
   await comes(/Drawing board It is turned off/);

@@ -62,7 +62,7 @@ Dockyard is 1.0. It is the largest release so far, and it opens everything that 
 
 ### Fixed
 
-- **Enter in `⌘K` and `⌘L` always does what you typed.** If the pointer happened to rest over the list, it could take another line.
+- **Enter in `⌘K` and `⌘L` always does what you typed.** If the pointer happened to rest over the list, or the list opened under it, it could take another line.
 - **On Linux, Dockyard no longer freezes when two of its windows open together**, such as after a backup was brought back. They took the keyboard from each other for ever.
 - **On Windows, a document that you save again is no longer refused** because a virus scanner is just reading the file. Dockyard waits for it.
 - **The keyboard stays where you type.** An app that loaded in the background, such as one that never sleeps, could take it from you in the first seconds.
