@@ -51,6 +51,7 @@ await step('one is made, with a face, a colour, apps and a lock', async () => {
   await click('Next');
   await click('Plum');
   await click('Dark');
+  await click('Bottom', '[aria-label="Where your apps are"]');
   await wait(700);
   await ui.shot('people-new-3');
   await click('I like it');
@@ -80,6 +81,7 @@ await step('one is made, with a face, a colour, apps and a lock', async () => {
   assert.ok(p.art.startsWith('data:image/'));
   assert.equal(p.look.mode, 'dark');
   assert.equal(p.look.color, 'plum');
+  assert.deepEqual([p.look.list, p.look.tabsAt], ['left', 'bottom'], 'the apps on the left, and the tabs at the bottom');
   assert.equal(p.workspaces[0].name, 'Clients');
   assert.deepEqual(p.workspaces[0].apps.map((a) => a.url)[1], one.url);
   await until(async () => state().locks[p.id], 'its lock');

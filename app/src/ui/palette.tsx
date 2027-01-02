@@ -6,7 +6,7 @@ import { GAME_NAMES, type GameId, GAMES } from '../shared/games/index.ts';
 import type { Found, FoundKind } from '../shared/search.ts';
 import { askedOf, wayOf, waysFor } from '../shared/engines.ts';
 import { helpFrom } from '../shared/guide.ts';
-import { type Edge, type Emblem, type Look, MOST_PANES, shown, type Tool, TOOLS } from '../shared/model.ts';
+import { type Edge, type Emblem, type Look, MOST_PANES, shown, tabLook, type Tool, TOOLS } from '../shared/model.ts';
 import type { AppView, Command, Toast, View } from '../shared/view.ts';
 import type { Rates } from '../shared/calc/units.ts';
 import { alarmSays, exchanged, type Quick, quickFrom, shortNumber } from '../shared/quick.ts';
@@ -90,6 +90,9 @@ export function commandsOf(v: View, current: AppView | undefined, doors: Doors, 
     ...places.filter(([, list]) => l.hidden || list !== l.list).map(([where, list]) => cmd(`App list ${where}`, look({ list, hidden: false }), list, 'Layout')),
     cmd(l.hidden ? 'Show the app list' : 'Hide the app list', look({ hidden: !l.hidden }), l.list, 'Layout'),
     cmd(l.names ? 'App list with only icons' : 'App list with names', look({ names: !l.names, hidden: false }), 'names', 'Layout'),
+    ...has('tabs', cmd(tabLook(l).names ? 'Tabs with only icons' : 'Tabs with names', look({ tabNames: !tabLook(l).names, hidden: false }), 'names', 'Layout'),
+      ...(tabLook(l).at ? [cmd('Tabs with the apps', look({ tabsAt: null, hidden: false }), l.list, 'Layout')] : []),
+      ...places.filter(([, e]) => e !== l.list && e !== tabLook(l).at).map(([where, tabsAt]) => cmd(`Tabs ${where}`, look({ tabsAt, hidden: false }), tabsAt, 'Layout'))),
     cmd('Larger icons in the app list', look({ icon: l.icon + 6 }), 'larger', 'Layout'), cmd('Smaller icons in the app list', look({ icon: l.icon - 6 }), 'smaller', 'Layout'),
     cmd(l.bar ? 'Hide the bar above the page' : 'Show the bar above the page', look({ bar: !l.bar }), 'bar', 'Layout'),
     cmd(v.dev ? 'Turn off developer mode' : 'Turn on developer mode', () => void act('dev', !v.dev), 'code'),

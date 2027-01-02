@@ -103,7 +103,7 @@ const otherTitle = (title: string, text: string, from: string) => `${(title.trim
 // ---------- from the state to records ----------
 
 /** Of how the window is laid out. A computer may keep its own */
-const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'bar', 'count', 'pins', 'tidy'] as const satisfies readonly (keyof Look)[];
+const LAYOUT = ['list', 'hidden', 'names', 'icon', 'width', 'tabsAt', 'tabNames', 'tabIcon', 'tabWidth', 'bar', 'count', 'pins', 'tidy'] as const satisfies readonly (keyof Look)[];
 const THEME = ['mode', 'color', 'blend', 'tint'] as const satisfies readonly (keyof Look)[];
 const ME = ['name', 'sounds', 'h24', 'photos', 'quotes', 'place', 'fahrenheit', 'calendars', 'looks', 'clock', 'mantra', 'seasons', 'engines'] as const satisfies readonly (keyof Me)[];
 const APP = ['name', 'label', 'url', 'color', 'login', 'sleep', 'notify', 'sound', 'away', 'art'] as const satisfies readonly (keyof SavedApp)[];
@@ -117,7 +117,7 @@ const pick = (from: object, keys: readonly string[], as = ''): Fields => Object.
 
 /** What came with 0.10, and how it is until somebody changes it. That is no news to other computers, and what they say about it is new here after an update */
 export const NEWER: Record<string, Fields> = {
-  profile: { 'look.tidy': true },
+  profile: { 'look.tidy': true, 'look.tabsAt': null, 'look.tabNames': null, 'look.tabIcon': null, 'look.tabWidth': null },
   workspace: { 'show.mantra': true, 'show.progress': false, 'show.count': true },
   bill: { client: '', sale: false, mailed: null },
   brand: { currency: '' },

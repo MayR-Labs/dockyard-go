@@ -1,7 +1,7 @@
 // The small windows that stay over the apps: node test/e2e-float.mjs <Electron itself> dist
 // (it looks at how the views lie from inside, and the finished app lets no debugger in)
 import assert from 'node:assert/strict';
-import { at, begin, click, deep, finish, isUi, Line, saved, site, small, start, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, click, deep, finish, isUi, Line, saved, site, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 if (!process.argv[3]) {
   console.log('This is the finished app, so this was skipped\nAll good');
@@ -109,6 +109,20 @@ await step('what one costs, and nothing when it is closed', async () => {
   await click('Calculator');
   await sunk('calc');
   await until(async () => (await count()).length === before.length, 'as few as before');
+});
+await step('the button of one that doesn’t stay closes it, also when it is held for a moment', async () => {
+  const shown = (on) => until(() => ui.run(`document.querySelector('header [aria-label^="Calculator"]').matches('.on') === ${on}`), on ? 'the calculator in the bar' : 'it put away');
+  assert.deepEqual(state().passing, ['calc']);
+  await click('Calculator');
+  await small('calc');
+  await shown(true);
+  const [x, y] = await ui.run(`(() => { const r = document.querySelector('header [aria-label^="Calculator"]').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  await ui.mouse('mousePressed', x, y);
+  // The window has the keyboard from now on, also where the system gives it to another program
+  await deep(`(electron.webContents.getAllWebContents().find((w) => w.getURL().endsWith('/index.html')).emit('focus'), true)`);
+  await shown(false);
+  await ui.mouse('mouseReleased', x, y);
+  await sunk('calc');
 });
 await step('a tool that is turned off is gone', async () => {
   await ui.run(`dockyard.act('tool', 'jots', false)`);

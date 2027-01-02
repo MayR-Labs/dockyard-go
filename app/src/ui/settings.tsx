@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { AiPage } from './aiset.tsx';
 import { GoesPage } from './goes.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { type Blend, BLENDS, COLOR_IDS, COLORS, type Look, type Mode, type Notify, type SavedApp, SLEEPS, USUAL } from '../shared/model.ts';
+import { type Blend, BLENDS, COLOR_IDS, COLORS, type Look, type Mode, type Notify, PLACES, type SavedApp, SLEEPS, TAB, tabLook, tabPlaces, USUAL } from '../shared/model.ts';
 import { findSettings, PREFS, type Prefs, type Setting } from '../shared/prefs.ts';
 import { type Browse, DAYS } from '../shared/tabs.ts';
 import { type Engine, wayOf, waysOf } from '../shared/engines.ts';
@@ -14,7 +14,7 @@ import type { AppView, Command, View } from '../shared/view.ts';
 import { type Art, Drawing } from './art.tsx';
 import { Afloat } from './afloat.tsx';
 import { AppTile } from './identity.tsx';
-import { IconSize, OwnBlend, PLACES } from './panels.tsx';
+import { IconSize, OwnBlend } from './panels.tsx';
 import { act, full, Icon, keysFor } from './parts.tsx';
 import { ProfilesScreen, YouScreen } from './people.tsx';
 import { Door, Flip, Group, OneOf, Page, Row, Tie } from './prefs.tsx';
@@ -40,6 +40,7 @@ function LookPage({ v, run }: Ways) {
   const named = BLENDS.find(([, from, to, angle]) => is(from, to) && l.blend?.angle === angle);
   const [own, setOwn] = useState(Boolean(l.blend) && !named);
   const mac = v.platform === 'darwin';
+  const tabs = tabLook(l);
   const usual = (Object.keys(USUAL) as (keyof typeof USUAL)[]).every((k) => l[k] === USUAL[k]);
   const swatch = (name: string, on: boolean, paint: string, ink: string, pick: () => void) => <button key={name} type="button" aria-label={name} title={name} aria-pressed={on} class={on ? 'on' : ''} style={{ background: paint, color: ink }} onClick={() => { setOwn(false); pick(); }}>{on && <Icon name="check" />}</button>;
   const where = (name: string, on: boolean, change: Partial<Look>, edge: string) => <button key={name} type="button" class={on ? 'on' : ''} aria-pressed={on} onClick={() => look(change)}><span aria-hidden="true" class={`mini ${edge}`}><i /></span>{name}</button>;
@@ -61,6 +62,11 @@ function LookPage({ v, run }: Ways) {
         </Row>
         <Flip id="names" text="Without them there are only icons." on={l.names} set={(names) => look({ names, hidden: false })} />
         <Row id="size" label="icon-size" text={mac ? 'Or scroll on the list with ⌘ held, or pinch there.' : 'Or scroll on the list with Ctrl held.'}><IconSize value={l.icon} set={(icon) => look({ icon, hidden: false })} /></Row>
+        {!v.off.includes('tabs') && <>
+          <Row id="tabsAt" tall text="Under the apps, or on a side of their own."><div class="places" role="group" aria-labelledby="set-tabsAt">{tabPlaces(l).map(([name, tabsAt, edge]) => where(name, tabs.at === tabsAt, { tabsAt, hidden: false }, edge))}</div></Row>
+          <Flip id="tabNames" text="Without them there are only icons, also when the apps have names." on={tabs.names} set={(tabNames) => look({ tabNames, hidden: false })} />
+          <Row id="tabSize" label="tab-size" text={mac ? 'Or scroll on the tabs with ⌘ held, or pinch there.' : 'Or scroll on the tabs with Ctrl held.'}><IconSize id="tab-size" least={TAB.min} value={tabs.icon} set={(tabIcon) => look({ tabIcon, hidden: false })} /></Row>
+        </>}
         <Flip id="count" text={l.names ? 'At the end of the list, with a button that puts the rest to sleep.' : 'It is only there in a list with names.'} on={l.count} set={(count) => look({ count })} />
       </Group>
       <Group name="Bars">

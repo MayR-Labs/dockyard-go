@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { newProfile, newWorkspace, placeWorkspace } from '../src/shared/model.ts';
-import { aside, placeAt, put } from '../src/ui/sort.ts';
+import { aside, asideIn, placeAt, placeIn, put } from '../src/ui/sort.ts';
 
 const spans = [{ from: 0, to: 40 }, { from: 43, to: 83 }, { from: 86, to: 126 }];
 
@@ -35,4 +35,14 @@ test('a workspace goes to any place, and nowhere that isn’t one', () => {
   placeWorkspace(p, p.workspaces[0]!.id, 3);
   placeWorkspace(p, 'nobody', 0);
   assert.equal(names(), 'Three,Main,Two');
+});
+
+test('in a grid, the closest place counts, and the others move on to the next one', () => {
+  const slots = [0, 1, 2, 3, 4].map((i) => ({ left: (i % 3) * 60, top: Math.floor(i / 3) * 50, width: 58, height: 48 }));
+  assert.equal(placeIn(slots, 29, 24), 0);
+  assert.equal(placeIn(slots, 95, 80), 4);
+  assert.equal(placeIn(slots, 150, 74), 4, 'beside the last one too');
+  assert.equal(placeIn(slots, 500, 500), 4, 'below the last one it is the last');
+  assert.deepEqual(asideIn(slots, 0, 3), [{ x: 0, y: 0 }, { x: -60, y: 0 }, { x: -60, y: 0 }, { x: 120, y: -50 }, { x: 0, y: 0 }]);
+  assert.deepEqual(asideIn(slots, 3, 2), [{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: -120, y: 50 }, { x: 0, y: 0 }, { x: 0, y: 0 }]);
 });

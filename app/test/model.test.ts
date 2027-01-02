@@ -238,12 +238,39 @@ test('a layout keeps what is good of a change, and an older file gets the usual 
 });
 
 test('dragging the edge of the list', () => {
-  assert.deepEqual(m.widthFor(90, true), { names: false });
-  assert.deepEqual(m.widthFor(90, false), { icon: 50 });
-  assert.deepEqual(m.widthFor(10, false), { icon: m.ICON.min });
-  assert.deepEqual(m.widthFor(150, false), { names: true, width: m.WIDTH.min });
-  assert.deepEqual(m.widthFor(300.4, true), { names: true, width: 300 });
-  assert.deepEqual(m.widthFor(900, true), { names: true, width: m.WIDTH.max });
+  const wide = m.defaultLook();
+  const bare = { ...wide, names: false };
+  const to = (l: typeof wide, px: number) => m.sizedTo(l, 'all', px);
+  assert.deepEqual(to(wide, 90), { names: false });
+  assert.deepEqual(to(bare, 90), { icon: 50 });
+  assert.deepEqual(to(bare, 10), { icon: m.ICON.min });
+  assert.deepEqual(to(bare, 150), { names: true, width: m.WIDTH.min });
+  assert.deepEqual(to(wide, 300.4), { width: 300 });
+  assert.deepEqual(to(wide, 900), { width: m.WIDTH.max });
+});
+
+test('tabs have a look of their own, and until then go along with the apps', () => {
+  const l = m.defaultLook();
+  assert.deepEqual(m.tabLook(l), { at: null, names: true, icon: 22, width: 244 });
+  assert.equal(m.tabLook({ ...l, names: false, icon: 60 }).names, false);
+  assert.equal(m.tabLook({ ...l, icon: 60 }).icon, 42);
+  const mixed = m.readLook({ names: false, tabNames: true, tabIcon: 30 }, l);
+  assert.deepEqual(m.tabLook({ ...mixed, icon: 60 }), { at: null, names: true, icon: 30, width: 244 });
+  assert.deepEqual(m.sizedTo(mixed, 'all', 300), { width: 300 }, 'a wider list keeps who has names');
+  assert.deepEqual(m.sizedTo(mixed, 'all', 90), { names: false, tabNames: false });
+  assert.deepEqual(m.sizedTo({ ...mixed, tabNames: false }, 'all', 60), { icon: 20, tabIcon: 20 }, 'larger tabs than apps don’t hold it open');
+});
+
+test('tabs can have a side of their own', () => {
+  const l = m.readLook({ tabsAt: 'top' }, { ...m.defaultLook(), names: false });
+  assert.deepEqual(m.tabLook(l), { at: 'top', names: true, icon: 22, width: 244 }, 'they don’t lose their names with the apps');
+  assert.deepEqual(m.sizedTo(l, 'tabs', 54), { tabIcon: 30 });
+  assert.deepEqual(m.sizedTo({ ...l, tabsAt: 'right' }, 'tabs', 300), { tabWidth: 300 });
+  assert.deepEqual(m.sizedTo({ ...l, tabsAt: 'right' }, 'tabs', 60), { tabNames: false });
+  assert.deepEqual(m.sizedTo({ ...l, tabsAt: 'right' }, 'apps', 200), { names: true, width: 200 }, 'and the apps leave them alone');
+  assert.equal(m.readLook({ list: 'top' }, l).tabsAt, null, 'on the side of the apps they are with them');
+  assert.equal(m.readLook({ tabsAt: null }, l).tabsAt, null);
+  assert.equal(m.readLook({ tabsAt: 'middle', tabIcon: 'x', tabNames: 3 }, l).tabsAt, 'top');
 });
 
 test('a window remembers that it filled the screen', () => {

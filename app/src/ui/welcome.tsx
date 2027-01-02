@@ -1,6 +1,6 @@
 import type { ComponentChildren } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { BLENDS, COLOR_IDS, COLORS, type Edge, type Look, type Mode, type Tool } from '../shared/model.ts';
+import { BLENDS, COLOR_IDS, COLORS, type Look, type Mode, PLACES, tabLook, tabPlaces, type Tool } from '../shared/model.ts';
 import { css, palette, readable } from '../shared/theme.ts';
 import type { View } from '../shared/view.ts';
 import { Drawing } from './art.tsx';
@@ -57,6 +57,17 @@ const KIT: [string, [Tool, string, string][]][] = [
   ]],
 ];
 
+/** Where the apps are, and where the tabs. The pictures show both */
+export function Sides({ l, tabs, set }: { l: Look; /** Somebody may have put them away */ tabs: boolean; set: (x: Partial<Look>) => void }) {
+  const at = tabLook(l).at;
+  return (
+    <>
+      <section role="group" aria-label="Where your apps are"><h2>Where your apps are</h2><div class="bits">{PLACES.map(([title, list]) => <button key={list} class={l.list === list ? 'on' : ''} aria-pressed={l.list === list} onClick={() => set({ list, tabsAt: at === list ? null : at, hidden: false })}><span aria-hidden="true" class={`mini ${list}`}><i /></span>{title}</button>)}</div></section>
+      {tabs && <section role="group" aria-label="Where your tabs are"><h2>And your tabs <span>for pages that aren’t one of your apps</span></h2><div class="bits">{tabPlaces(l).map(([title, tabsAt]) => <button key={title} class={at === tabsAt ? 'on' : ''} aria-pressed={at === tabsAt} onClick={() => set({ tabsAt, hidden: false })}><span aria-hidden="true" class={`mini ${l.list}`}><i />{tabsAt && <b class={tabsAt} />}</span>{title}</button>)}</div></section>}
+    </>
+  );
+}
+
 /** Each thing in it appears a little after the one before */
 export function Reveal({ children, name }: { children: ComponentChildren[]; name: string }) {
   const box = useRef<HTMLElement>(null);
@@ -100,7 +111,6 @@ export function Welcome({ v }: { v: View }) {
   const go_ = (text: string, run = next) => <button class="next_" onClick={run}>{text}</button>;
   const form = (e: Event) => { e.preventDefault(); next(); };
   const ideas = (all: string[], set: (x: string) => void) => <div class="ideas">{all.map((x) => <button key={x} type="button" onClick={() => set(x)}>{x}</button>)}</div>;
-  const list: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
 
   const shown: Record<Step, () => ComponentChildren> = {
     hello: () => (
@@ -132,7 +142,7 @@ export function Welcome({ v }: { v: View }) {
         </div>
         <div class="halves">
           <section role="group" aria-label="Light or dark"><h2>Light or dark</h2><div class="bits">{([['Light', 'light'], ['Dark', 'dark'], ['Like my computer', 'system']] as [string, Mode][]).map(([title, mode]) => <button key={mode} class={l.mode === mode ? 'on' : ''} aria-pressed={l.mode === mode} onClick={() => look({ mode })}>{title}</button>)}</div></section>
-          <section role="group" aria-label="Where your apps are"><h2>Where your apps are</h2><div class="bits">{list.map(([title, edge]) => <button key={edge} class={l.list === edge ? 'on' : ''} aria-pressed={l.list === edge} onClick={() => look({ list: edge, hidden: false })}><span aria-hidden="true" class={`mini ${edge}`}><i /></span>{title}</button>)}</div></section>
+          <Sides l={l} tabs={!v.off.includes('tabs')} set={look} />
         </div>
         {go_('I like it')}
       </Reveal>

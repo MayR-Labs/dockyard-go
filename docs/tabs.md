@@ -13,6 +13,17 @@ Apps are what you come back to every day. Tabs are for the rest: a link in a mes
 - **Keep as app** makes an app of a tab. The cookies of that site come along, so in most cases you stay signed in.
 - **Read later** puts it on your list and closes it.
 
+## Where the tabs are
+
+They are under your apps, in the same list. When there are too many of both, each scrolls on its own, and **Home**, **Add an app** and **Open a page** stay where they are. Both get the same room, and what one doesn't need goes to the other.
+
+Right-click the list for its layout, or open **⋯ → Settings → Look**:
+
+- **The apps** and **The tabs** each have names or only icons, and a size of their own. Apps without names lie beside each other when the tabs have them, about three in a row, and the other way round.
+- **Where the tabs are**: with the apps, or on any other side, such as on top with the apps on the left. There they have their own width, and dots to drag them by. Drag them to the side of the apps, and they are together again.
+
+`⌘` and the wheel over the tabs changes their size, and over the apps the size of the apps. `⌘K` knows all of it too: type `tabs`.
+
 ## Search engines
 
 What isn't an address is searched for, with the engine that you choose under **⋯ → Settings → Browser → Search with**. To use another one this time, begin with `@` and its word in `⌘L` or [`⌘K`](palette.md). After `@` alone you see all of them, and can add one:

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, type Emblem, ICON, type Look, type Mode, type Notify, type SavedApp, shown as onScreen, USUAL } from '../shared/model.ts';
+import { type Blend, BLENDS, COLOR_IDS, COLORS, type Edge, type Emblem, ICON, type Look, type Mode, type Notify, PLACES, type SavedApp, shown as onScreen, TAB, tabLook, tabPlaces, USUAL } from '../shared/model.ts';
 import { css, readable } from '../shared/theme.ts';
 import type { AppView, Note, ProfileLine, View, WorkspaceView } from '../shared/view.ts';
 import { KEYS, type KeyId } from '../shared/keys.ts';
@@ -160,16 +160,14 @@ export function Theme({ v, close }: { v: View } & Close) {
   );
 }
 
-export const PLACES: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
-
 /** Follows the hand at once, and the list follows it */
-export function IconSize({ value, set }: { value: number; set: (n: number) => void }) {
+export function IconSize({ id = 'icon-size', least = ICON.min, value, set }: { id?: string; least?: number; value: number; set: (n: number) => void }) {
   const [held, hold] = useState<number | null>(null);
   const now = held ?? value;
   return (
     <div class="slider">
       <span aria-hidden="true" class="tile" style={{ width: '16px', height: '16px', borderRadius: '4px', background: 'var(--fill)' }} />
-      <input id="icon-size" type="range" min={ICON.min} max={ICON.max} step={1} value={now} aria-valuetext={`${now} pixels`} onInput={(e) => { const n = Number(e.currentTarget.value); hold(n); set(n); }} onChange={() => hold(null)} onBlur={() => hold(null)} />
+      <input id={id} type="range" min={least} max={ICON.max} step={1} value={now} aria-valuetext={`${now} pixels`} onInput={(e) => { const n = Number(e.currentTarget.value); hold(n); set(n); }} onChange={() => hold(null)} onBlur={() => hold(null)} />
       <span aria-hidden="true" class="tile" style={{ width: '30px', height: '30px', borderRadius: '8px', background: 'var(--fill)' }} />
     </div>
   );
@@ -183,6 +181,8 @@ export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined 
   );
   const mod = v.platform === 'darwin' ? '⌘' : 'Ctrl+';
   const usual = (Object.keys(USUAL) as (keyof typeof USUAL)[]).every((k) => l[k] === USUAL[k]);
+  const tabs = tabLook(l);
+  const hasTabs = !v.off.includes('tabs');
   return (
     <Panel name="Layout" place="right" at={at} close={close}>
       <h2>Layout for {v.profile.name}</h2>
@@ -191,12 +191,23 @@ export function LayoutPanel({ v, at, close }: { v: View; at?: Point | undefined 
         <div class="places">{PLACES.map(([name, list]) => picture(name, !l.hidden && l.list === list, { list, hidden: false }, list))}{picture('Hidden', l.hidden, { hidden: true }, 'none')}</div>
         <p class="hint">{l.hidden ? `${mod}K still finds every app, and ${mod}${v.platform === 'darwin' ? '⇧' : 'Shift+'}\\ brings the list back.` : 'You can also drag the list to another side by its dots.'}</p>
       </section>
-      <Choice title="In the list" value={l.names} options={[['Icons and names', true], ['Icons only', false]]} pick={(names) => look({ names, hidden: false })} />
+      <Choice title={hasTabs ? 'The apps' : 'In the list'} value={l.names} options={[['Icons and names', true], ['Icons only', false]]} pick={(names) => look({ names, hidden: false })} />
       <section>
-        <label for="icon-size">Icon size</label>
+        <label for="icon-size">{hasTabs ? 'Size of the apps' : 'Icon size'}</label>
         <IconSize value={l.icon} set={(icon) => look({ icon, hidden: false })} />
         <p class="hint">{mod === '⌘' ? 'Or scroll on the list with ⌘ held, or pinch there.' : 'Or scroll on the list with Ctrl held.'}</p>
       </section>
+      {hasTabs && <>
+        <Choice title="The tabs" value={tabs.names} options={[['Icons and names', true], ['Icons only', false]]} pick={(tabNames) => look({ tabNames, hidden: false })} />
+        <section>
+          <label for="tab-size">Size of the tabs</label>
+          <IconSize id="tab-size" least={TAB.min} value={tabs.icon} set={(tabIcon) => look({ tabIcon, hidden: false })} />
+        </section>
+        <section role="group" aria-label="Where the tabs are">
+          <h3>Where the tabs are</h3>
+          <div class="places">{tabPlaces(l).map(([name, tabsAt, edge]) => picture(name, tabs.at === tabsAt, { tabsAt, hidden: false }, edge))}</div>
+        </section>
+      </>}
       <Choice title="How many are awake" value={l.count} options={[['Show', true], ['Hide', false]]} pick={(count) => look({ count })} hint={l.names ? undefined : 'It is only there in a list with names.'} />
       <Choice title="Bar above the page" value={l.bar} options={[['Always', true], ['Only in a split', false]]} pick={(bar) => look({ bar })} hint={l.bar ? undefined : `Back, reload and the rest are in ${mod}K and on their keys.`} />
       <div class="row end"><button class="calm" disabled={usual} onClick={() => look(USUAL)}>Back to how it was at first</button></div>

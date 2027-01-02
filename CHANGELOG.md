@@ -33,6 +33,7 @@ Dockyard is 1.0. It is the largest release so far, and it opens everything that 
 - **Search where you like.** Type `@google red shoes` or `@bing red shoes` in `⌘L` or `⌘K`, and add search engines of your own, each with its word. [Search engines](docs/tabs.md#search-engines).
 - **Move your sync to a new database**, also of another kind, with a new password if you like. Everything is copied and compared before the old one is left, and your other computers follow with one click. [Moving](docs/sync.md#moving-to-a-new-database).
 - **Tell us what you think.** Report a problem, suggest an app or a set of apps, or leave a review at [dockyard.mlabs.ng/feedback](https://dockyard.mlabs.ng/feedback), also without a GitHub account. The buttons are in the settings under **Help**, in **About Dockyard** and in `⌘K`.
+- **Apps and tabs each have a look of their own.** One can be only icons, some beside each other, while the other has names, and each has its own size. Tabs can also have a side of their own, such as on top with the apps on the left. You choose it in the first steps and for each new profile too. [Tabs](docs/tabs.md#where-the-tabs-are).
 - **Keys for the tabs**: `⌃1` to `⌃9` on a Mac, `Ctrl+Shift+1` to `Ctrl+Shift+9` on Windows and Linux. Hold them to see the numbers.
 - **Every game ends with a card to share**, as the typing test does: your result, the board and your name, wide or tall, in four colours. The card of Five Letters doesn't give the word away.
 - **Your recovery key can be emailed to you**, from an address that you set up in Dockyard, when the key is made. About twice a year Dockyard asks whether you still have it, and makes a new one if you don't. [Recovery keys](docs/passwords.md#your-recovery-key).
@@ -47,6 +48,7 @@ Dockyard is 1.0. It is the largest release so far, and it opens everything that 
 
 ### Changed
 
+- **Home, “Add an app” and “Open a page” stay where they are** when the list is full. The apps and the tabs scroll each on their own, with the same room for both, and what one doesn't need goes to the other.
 - **The workspaces and the tools share the top bar fairly**, with the search in the middle and room on both sides of it to move the window. What doesn't fit is one click away, under **+3** and **⋯**. [The bar](docs/tools.md).
 - **The world clock is new.** Each place has the sky of its own hour.
 - **Adding an app is new too**, with the name already filled in.
@@ -62,6 +64,8 @@ Dockyard is 1.0. It is the largest release so far, and it opens everything that 
 
 ### Fixed
 
+- The button of a small window that doesn't stay open closes it. It could open it again at once.
+- With the list on the top or at the bottom, tabs were squeezed. They are now as wide as in a browser.
 - **Enter in `⌘K` and `⌘L` always does what you typed.** If the pointer happened to rest over the list, or the list opened under it, it could take another line.
 - **On Linux, Dockyard no longer freezes when two of its windows open together**, such as after a backup was brought back. They took the keyboard from each other for ever.
 - **On Windows, a document that you save again is no longer refused** because a virus scanner is just reading the file. Dockyard waits for it.

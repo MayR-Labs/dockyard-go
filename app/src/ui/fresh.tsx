@@ -3,23 +3,22 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { isPin, LEAST, LOCK_AFTER } from '../shared/lock.ts';
-import { BLENDS, COLOR_IDS, COLORS, type ColorId, defaultLook, type Edge, type Look, type Mode } from '../shared/model.ts';
+import { BLENDS, COLOR_IDS, COLORS, type ColorId, defaultLook, type Look, type Mode } from '../shared/model.ts';
 import { css, palette, readable } from '../shared/theme.ts';
 import { find, TOP } from './catalogue.tsx';
 import { Face, FaceField } from './identity.tsx';
 import { act, Choice, Icon, Tile } from './parts.tsx';
 import { Alert, Recovery, Secret, useAsk } from './safe.tsx';
-import { Reveal } from './welcome.tsx';
+import { Reveal, Sides } from './welcome.tsx';
 
 const ALL = ['hello', 'name', 'look', 'apps', 'lock', 'ready'] as const;
 type Step = (typeof ALL)[number];
 type Pick = { name: string; url: string; color: string };
-const LISTS: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
 const MODES: [string, Mode][] = [['Light', 'light'], ['Dark', 'dark'], ['Like my computer', 'system']];
 const mac = navigator.platform.startsWith('Mac');
 
 export function Fresh() {
-  const [facts, setFacts] = useState<{ color: ColorId; names: string[] } | null>(null);
+  const [facts, setFacts] = useState<{ color: ColorId; names: string[]; off: string[] } | null>(null);
   const [step, setStep] = useState<Step>('hello');
   const [name, setName] = useState('');
   const [art, setArt] = useState<string | null>(null);
@@ -33,7 +32,7 @@ export function Fresh() {
   const [code, setCode] = useState<string | null>(null);
   const [dark, setDark] = useState(matchMedia('(prefers-color-scheme: dark)').matches);
   const { busy, bad, ask } = useAsk();
-  useEffect(() => { void act('freshFacts').then((x) => { const f = x as { color: ColorId; names: string[] }; setFacts(f); setLook(defaultLook(f.color)); }); }, []);
+  useEffect(() => { void act('freshFacts').then((x) => { const f = x as { color: ColorId; names: string[]; off: string[] }; setFacts(f); setLook(defaultLook(f.color)); }); }, []);
   useEffect(() => { const q = matchMedia('(prefers-color-scheme: dark)'); const f = () => setDark(q.matches); q.addEventListener('change', f); return () => q.removeEventListener('change', f); }, []);
   if (!facts) return null;
   const isDark = look.mode === 'dark' || (look.mode === 'system' && dark);
@@ -87,7 +86,7 @@ export function Fresh() {
         </div>
         <div class="halves">
           <section role="group" aria-label="Light or dark"><h2>Light or dark</h2><div class="bits">{MODES.map(([title, mode]) => <button key={mode} class={look.mode === mode ? 'on' : ''} aria-pressed={look.mode === mode} onClick={() => change({ mode })}>{title}</button>)}</div></section>
-          <section role="group" aria-label="Where your apps are"><h2>Where your apps are</h2><div class="bits">{LISTS.map(([title, edge]) => <button key={edge} class={look.list === edge ? 'on' : ''} aria-pressed={look.list === edge} onClick={() => change({ list: edge, hidden: false })}><span aria-hidden="true" class={`mini ${edge}`}><i /></span>{title}</button>)}</div></section>
+          <Sides l={look} tabs={!facts.off.includes('tabs')} set={change} />
         </div>
         {next('I like it')}
       </Reveal>

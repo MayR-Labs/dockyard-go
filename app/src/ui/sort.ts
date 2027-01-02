@@ -5,8 +5,8 @@ import { useEffect, useLayoutEffect, useRef } from 'preact/hooks';
 // drag and drop can do none of that.
 
 interface Sorting {
-  /** They lie side by side, and not under each other */
-  flat: boolean;
+  /** They lie side by side, and not under each other. In a grid they do both */
+  flat: boolean | 'grid';
   /** What is in the box, in order. Each has the same `data-sort` */
   items: string[];
   /** Puts it before another one, or at the end */
@@ -38,6 +38,20 @@ export function aside(spans: Span[], own: number, to: number): number[] {
   return spans.map((_, i) => (i === own ? 0 : i > own && i <= to ? -room : i < own && i >= to ? room : 0));
 }
 
+/** In a grid: the place whose middle is closest to a point. The row counts first, so that beside the last one is the end */
+export function placeIn(slots: { left: number; top: number; width: number; height: number }[], x: number, y: number): number {
+  const far = slots.map((s) => Math.hypot(s.left + s.width / 2 - x, (s.top + s.height / 2 - y) * 4));
+  return far.indexOf(Math.min(...far));
+}
+
+/** And how far each of the others moves there, to the place of the one before or after it */
+export function asideIn(slots: { left: number; top: number }[], own: number, to: number): { x: number; y: number }[] {
+  return slots.map((s, i) => {
+    const next = slots[i === own ? i : i > own && i <= to ? i - 1 : i < own && i >= to ? i + 1 : i]!;
+    return { x: next.left - s.left, y: next.top - s.top };
+  });
+}
+
 export function useSort<T extends HTMLElement>(what: Sorting) {
   const box = useRef<T>(null);
   const now = useRef(what);
@@ -57,7 +71,8 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
     const el = all.find((x) => x.dataset.sort === key);
     if (!el) return;
     settle.current?.();
-    const { flat } = now.current;
+    const flat = now.current.flat === true;
+    const grid = now.current.flat === 'grid';
     const own = all.indexOf(el);
     const start = { x: e.clientX, y: e.clientY };
     let at = start;
@@ -65,6 +80,7 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
     let on: HTMLElement | null = null;
     let ghost: HTMLElement | null = null;
     let spans: Span[] = [];
+    let slots: DOMRect[] = [];
     let first = el.getBoundingClientRect();
     let frame = 0;
     const scrolled = () => (flat ? box.current!.scrollLeft : box.current!.scrollTop);
@@ -77,7 +93,8 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
       held.addEventListener('lostpointercapture', again);
       first = el.getBoundingClientRect();
       scroll0 = scrolled();
-      spans = all.map((x) => { const r = x.getBoundingClientRect(); return flat ? { from: r.left, to: r.right } : { from: r.top, to: r.bottom }; });
+      slots = all.map((x) => x.getBoundingClientRect());
+      spans = slots.map((r) => (flat ? { from: r.left, to: r.right } : { from: r.top, to: r.bottom }));
       ghost = document.createElement('div');
       ghost.className = 'lifted';
       Object.assign(ghost.style, { width: `${first.width}px`, height: `${first.height}px` });
@@ -106,6 +123,11 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
         under?.classList.add('takes-it');
         ghost.classList.toggle('going', Boolean(under));
         on = under;
+      }
+      if (grid) {
+        to = on ? all.length - 1 : placeIn(slots, first.left + first.width / 2 + at.x - start.x, first.top + first.height / 2 + at.y - start.y + scrolled() - scroll0);
+        asideIn(slots, own, to).forEach((by, i) => { if (i !== own) all[i]!.style.transform = by.x || by.y ? `translate(${by.x}px, ${by.y}px)` : ''; });
+        return;
       }
       const middle = (flat ? first.left + first.width / 2 + at.x - start.x : first.top + first.height / 2 + at.y - start.y) + scrolled() - scroll0;
       to = on ? all.length - 1 : placeAt(spans, own, middle);
@@ -164,7 +186,7 @@ export function useSort<T extends HTMLElement>(what: Sorting) {
       const s = spans[kept ? to : own]!;
       const long = flat ? first.width : first.height;
       const lies = (kept && to > own ? s.to - long : s.from) - moved;
-      const goal = target ? (() => { const r = target.getBoundingClientRect(); return { x: r.left + r.width / 2 - first.width / 2, y: r.top + r.height / 2 - first.height / 2 }; })() : flat ? { x: lies, y: first.top } : { x: first.left, y: lies };
+      const goal = target ? (() => { const r = target.getBoundingClientRect(); return { x: r.left + r.width / 2 - first.width / 2, y: r.top + r.height / 2 - first.height / 2 }; })() : grid ? { x: slots[kept ? to : own]!.left, y: slots[kept ? to : own]!.top - moved } : flat ? { x: lies, y: first.top } : { x: first.left, y: lies };
       if (!kept) for (const x of all) x.style.transform = '';
       g.classList.add('landing');
       const glide = g.animate([{ transform: g.style.transform }, { transform: `translate3d(${goal.x - base.x}px, ${goal.y - base.y}px, 0)${target ? ' scale(.3)' : ''}`, opacity: target ? 0 : 1 }], { duration: still() ? 0 : 210, easing: GLIDE, fill: 'forwards' });

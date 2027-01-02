@@ -35,7 +35,14 @@ await step('somebody new is asked for a name, colours, places and tools, and eac
   await click('Dark');
   await click('Right');
   await saved((s) => s.profiles[0].look.blend?.from === '#5b2a86' && s.profiles[0].look.mode === 'dark' && s.profiles[0].look.list === 'right', 'the look');
+  await click('Top', '[aria-label="Where your apps are"]');
+  await saved((s) => s.profiles[0].look.tabsAt === 'top' && s.profiles[0].look.list === 'right', 'the tabs on top');
   await calm(); await ui.shot('first-3'); await fits('first-3');
+  await click('Top');
+  await saved((s) => s.profiles[0].look.tabsAt === null && s.profiles[0].look.list === 'top', 'the apps there too, and the tabs with them');
+  await click('Right');
+  await click('Top', '[aria-label="Where your apps are"]');
+  await saved((s) => s.profiles[0].look.tabsAt === 'top' && s.profiles[0].look.list === 'right', 'each on its side again');
   await click('First light');
   await click('Light');
   await calm(); await ui.shot('first-3-light');

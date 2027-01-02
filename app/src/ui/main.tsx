@@ -11,7 +11,7 @@ import type { Held } from '../shared/held.ts';
 import { isPart, type Part } from '../shared/clocktool.ts';
 import { type FloatId, isFloat, type Wish } from '../shared/float.ts';
 import { type KeyId, keyText } from '../shared/keys.ts';
-import { active, isTool, type Mine, type Pin, pinOf, PINS, roomOf, shown, type Tool, toolOf, TOOLS } from '../shared/model.ts';
+import { active, type Edge, isTool, type Mine, type Part as Listed, type Pin, pinOf, PINS, roomOf, shown, tabLook, type Tool, toolOf, TOOLS } from '../shared/model.ts';
 import { palette } from '../shared/theme.ts';
 import type { AiStart, AppView, Command, FindResult, Layout, Size, TabView, Toast, ToolView, View, WeeklyView, WorkspaceView } from '../shared/view.ts';
 import { Adding, Catalogue, type Entry } from './catalogue.tsx';
@@ -131,6 +131,9 @@ function Dockyard({ v }: { v: View }) {
   const catalogue = inFront === 'catalogue';
   const look = v.profile.look;
   const side = look.hidden ? null : look.list;
+  /** Where the tabs are, if they have a side of their own */
+  const tabSide = look.hidden || v.off.includes('tabs') ? null : tabLook(look).at;
+  const free = (e: Edge) => side !== e && tabSide !== e;
   const wide = width >= 1000;
   const c = palette(v.profile.look, v.dark);
   const close = () => setOver(null);
@@ -168,7 +171,19 @@ function Dockyard({ v }: { v: View }) {
   const front = target && !inFront && !tool ? target.id : null;
   const aiFloats = v.floats.some((f) => f.id === 'ai');
   useEffect(() => { if (aiFloats) void act('aiAbout', front); }, [aiFloats, front]);
-  const afloat = (id: FloatId) => v.floats.find((f) => f.id === id);
+  // One that doesn't stay closes as soon as its button is pressed, because that takes the keyboard from it. Letting go may not open it again
+  const pressed = useRef<View['floats']>([]);
+  const floats = useRef(v.floats);
+  floats.current = v.floats;
+  useEffect(() => {
+    const down = () => { pressed.current = floats.current; };
+    const up = () => void setTimeout(() => { pressed.current = []; }); // after the click
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => { window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); };
+  }, []);
+  const afloat = (id: FloatId) => v.floats.find((f) => f.id === id) ?? pressed.current.find((f) => f.id === id);
   const float_ = (id: FloatId, wish: Wish = {}) => { close(); void (afloat(id) ? act('sink', id) : act('float', id, wish)); };
   const guide = (about: string) => { close(); void act('float', 'guide', { first: about, app: target && !inFront ? target.id : null }); };
   const jot = (workspace: string, first: string | null) => { close(); void act('float', 'jots', { workspace, first }); };
@@ -266,7 +281,7 @@ function Dockyard({ v }: { v: View }) {
     else if (what.startsWith('settings:')) setOver({ settings: what.slice(9) });
     else if (what === 'padlock') setOver('lock');
     else if (what === 'key') { if (target && !inFront) signIn(target.id); else run.current('pass'); }
-    else if (what === 'games' || what === 'typing') { if (aloft.includes(what)) { close(); void act('sink', 'games'); } else playing(what === 'typing' ? 'typing' : null); }
+    else if (what === 'games' || what === 'typing') { const is = afloat('games'); if (is && (is.game === 'typing') === (what === 'typing')) { close(); void act('sink', 'games'); } else playing(what === 'typing' ? 'typing' : null); }
     else if (what === 'clock' || isPart(what)) { const is = afloat('clock'); if (v.idle.clock) void act('used', 'clock'); close(); void (is && (what === 'clock' || is.part === what) ? act('sink', 'clock') : act('float', 'clock', { part: what === 'clock' ? null : what })); }
     else if (what === 'calc' || what === 'convert') float_(what);
     else if (what === 'qr') float_('qr', { app: inFront === 'catalogue' ? null : (target?.id ?? null) });
@@ -375,6 +390,7 @@ function Dockyard({ v }: { v: View }) {
     void act('moveWorkspace', id, by);
   };
 
+  const appList = (part: Listed) => <AppList key={part === 'tabs' ? 'tabs' : 'apps'} part={part} v={v} w={w} catalogue={catalogue} covered={(inFront !== null && inFront !== 'offline') || Boolean(apart) || Boolean(tool)} tab={page?.id ?? null} tabs={{ open: showTab, make: () => setOver({ address: 'new' }), menu: (id, at) => setOver({ page: id, at }) }} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} menu={(id, at) => setOver({ app: id, at })} held={held} layout={(at) => setOver({ layout: at })} dragging={setDrag} />;
   return (
     <Stored.Provider value={v}>
     <div class={`window ${v.platform === 'darwin' ? 'mac' : 'other'} ${v.fullScreen ? 'full' : ''} ${v.dark ? 'dark' : ''}`} style={vars(c)}>
@@ -422,17 +438,21 @@ function Dockyard({ v }: { v: View }) {
       </header>
 
       <div class={`body ${side ?? ''}`}>
-        {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={(inFront !== null && inFront !== 'offline') || Boolean(apart) || Boolean(tool)} tab={page?.id ?? null} tabs={{ open: showTab, make: () => setOver({ address: 'new' }), menu: (id, at) => setOver({ page: id, at }) }} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} menu={(id, at) => setOver({ app: id, at })} held={held} layout={(at) => setOver({ layout: at })} dragging={setDrag} />}
+        {!look.hidden && appList(tabSide ? 'apps' : 'all')}
+        {/* Always there, so that what is in it stays as it is when the tabs move */}
+        <div class={`body ${tabSide ?? ''}`}>
+        {tabSide && appList('tabs')}
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
           {v.sort && !v.weekly.late ? <SortBar open={() => setOver('identities')} /> : (v.weekly.offer || v.weekly.late) ? <WeeklyBar is={v.weekly} open={() => setOver('weekly')} /> : v.recovery.ask && <KeyBar of={v.recovery.ask} fresh={() => run.current('newkey')} />}
           <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }} class={inFront ? 'painted' : ''}>
-            {side !== 'left' && <div class="edge side" />}
+            {free('left') && <div class="edge side" />}
             {tool ? <ToolPane key={tool.room} t={tool} tools={v.tools} show={showTool} shut={shutTool} /> : catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={(id) => jot(w.id, id)} timer={() => run.current('timer')} v={v} /> : inFront === 'pass' ? <PassScreen key={passN} v={v} a={w.apps.find((a) => a.id === active(w))} close={shutPass} say={setToast} sync={() => setOver('sync')} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} go={(c) => run.current(c)} /> : inFront === 'offline' ? <Offline apps={inSight} game={waiting} pick={setWaiting} back={() => { setWaiting(null); void act('focusPage'); }} /> : reading ? <ReadPane key={reading.id} a={reading} more={more} dev={dev} safe={safely} finding={finding === reading.id} result={found} endFind={endFind} read={{ done: reading.done, close: () => endRead(reading.id), finish: () => { void act('readDone', reading.id, !reading.done); if (!reading.done) { endRead(reading.id); setToast({ text: 'Read, and off your list', detail: reading.name }); } } }} /> : page ? <TabPane key={page.id} a={page} more={more} dev={dev} safe={safely} finding={finding === page.id} result={found} endFind={endFind} tab={{ secret: page.secret, address: () => setOver({ address: 'here' }), keep: () => keepTab(page), later: page.secret || v.off.includes('later') ? null : () => laterTab(page), close: () => void act('closeTab', page.id) }} /> : <Panes key={w.id} more={more} dev={dev} safe={safely} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={() => setOver('split')} settings={(id) => setOver({ settings: id })} />}
             {side_ && v.ai.on && !tool && !inFront && <AiSide v={v} a={target} start={side_.start} n={side_.n} say={setToast} settings={() => run.current('aiset')} move={() => run.current('aiside')} drawn={() => redraw((n) => n + 1)} close={() => { setSide_(null); void act('focusPage'); }} />}
-            {side !== 'right' && <div class="edge side" />}
+            {free('right') && <div class="edge side" />}
             {peek && <PeekPane key={peek.id} a={peek} more={more} dev={dev} safe={safely} finding={finding === peek.id} result={found} endFind={endFind} peek={{ keep: () => void act('keepPeek'), later: peek.secret || v.off.includes('later') ? null : () => { void act('readLater', peek.id).then(() => act('endPeek')); }, close: () => void act('endPeek') }} />}
           </div>
-          {side !== 'bottom' && <div class="edge bottom" />}
+          {free('bottom') && <div class="edge bottom" />}
+        </div>
         </div>
       </div>
 

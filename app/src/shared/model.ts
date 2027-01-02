@@ -138,6 +138,12 @@ export interface Look {
   icon: number;
   /** Of the list with names, on the left or the right */
   width: number;
+  /** The side where the tabs are, if they aren't with the apps. What is null here was never chosen: see `tabLook` */
+  tabsAt: Edge | null;
+  tabNames: boolean | null;
+  tabIcon: number | null;
+  /** Of tabs with names that have a side of their own */
+  tabWidth: number | null;
   /** The bar above a page. A split always has them, to tell its sides apart */
   bar: boolean;
   /** How many apps are awake, at the end of the list */
@@ -276,8 +282,12 @@ export const BLENDS = [
 export const RATIO = { min: 25, max: 75 };
 export const EDGES: readonly Edge[] = ['left', 'right', 'top', 'bottom'];
 export const ICON = { min: 18, usual: 32, max: 72 };
+/** How large the icon of a tab is. Until it is chosen, it goes along with the apps */
+export const TAB = { min: 16, usual: 22, max: 72, of: 0.7 };
 /** What the list needs around an icon */
 export const ROOM = { side: 40, top: 28, bottom: 36 };
+/** And around the icon of a tab, when only tabs are there */
+export const TAB_ROOM = { side: 40, top: 24, bottom: 32 };
 /** Of the list. Narrower than `names`, it has only icons */
 export const WIDTH = { names: 140, min: 170, usual: 244, max: 420 };
 
@@ -285,7 +295,7 @@ export const WIDTH = { names: 140, min: 170, usual: 244, max: 420 };
 export const STAYS_AWAKE = new Set(['Email', 'Messaging', 'Calendar']);
 
 /** How the window is laid out until someone changes it */
-export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, bar: true, count: true, tidy: true } as const satisfies Partial<Look>;
+export const USUAL = { list: 'left', hidden: false, names: true, icon: ICON.usual, width: WIDTH.usual, tabsAt: null, tabNames: null, tabIcon: null, tabWidth: null, bar: true, count: true, tidy: true } as const satisfies Partial<Look>;
 
 export const defaultLook = (color: ColorId = 'harbour'): Look => ({ mode: 'system', color, blend: null, tint: true, ...USUAL, pins: [...USUAL_PINS] });
 
@@ -403,11 +413,41 @@ export function splitWith(w: Workspace, id: string): void {
 
 export const iconSize = (px: number) => Math.round(Math.max(ICON.min, Math.min(ICON.max, px)));
 
-/** What dragging the edge of a list on the left or the right to a width means */
-export function widthFor(px: number, names: boolean): Partial<Look> {
-  if (px >= WIDTH.names) return { names: true, width: Math.round(Math.min(WIDTH.max, Math.max(WIDTH.min, px))) };
+export const tabSize = (px: number) => Math.round(Math.max(TAB.min, Math.min(TAB.max, px)));
+const listWidth = (px: number) => Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, px)));
+
+/** How the tabs are listed. What was never chosen goes along with the apps while they are together, and is as usual when they are apart */
+export function tabLook(l: Look): { at: Edge | null; names: boolean; icon: number; width: number } {
+  const at = l.tabsAt === l.list ? null : l.tabsAt;
+  return { at, names: l.tabNames ?? (at ? true : l.names), icon: l.tabIcon ?? (at ? TAB.usual : tabSize(l.icon * TAB.of)), width: l.tabWidth ?? WIDTH.usual };
+}
+
+export const PLACES: [string, Edge][] = [['Left', 'left'], ['Right', 'right'], ['Top', 'top'], ['Bottom', 'bottom']];
+/** With the apps, or on one of the other sides. Each with its picture */
+export const tabPlaces = (l: Look): [string, Edge | null, Edge][] => [['With the apps', null, l.list], ...PLACES.filter(([, e]) => e !== l.list).map(([name, e]): [string, Edge, Edge] => [name, e, e])];
+
+/** What is in a list: apps, tabs, or the one after the other */
+export type Part = 'all' | 'apps' | 'tabs';
+export const isFlat = (e: Edge) => e === 'top' || e === 'bottom';
+
+/** What dragging the edge of a list to a size means */
+export function sizedTo(l: Look, part: Part, px: number): Partial<Look> {
+  const tabs = tabLook(l);
+  const edge = part === 'tabs' ? tabs.at ?? l.list : l.list;
+  const room = (part === 'tabs' ? TAB_ROOM : ROOM)[edge === 'top' || edge === 'bottom' ? edge : 'side'];
+  // Larger tabs than apps would hold the list open
+  const icons = (): Partial<Look> => {
+    if (part === 'tabs') return { tabIcon: tabSize(px - room) };
+    const icon = iconSize(px - room);
+    return { icon, ...(part === 'all' && l.tabIcon !== null && l.tabIcon > icon ? { tabIcon: icon } : {}) };
+  };
+  if (isFlat(edge)) return icons();
+  const wide = part === 'tabs' ? tabs.names : l.names || (part === 'all' && tabs.names);
+  const names = (on: boolean): Partial<Look> => (part === 'tabs' ? { tabNames: on } : { names: on, ...(part === 'all' && l.tabNames !== null ? { tabNames: on } : {}) });
   // A list that was wide becomes one of icons. One that had only icons already gets larger or smaller ones
-  return names ? { names: false } : { icon: iconSize(px - ROOM.side) };
+  if (px < WIDTH.names) return wide ? names(false) : icons();
+  // Which of them have names stays as it is
+  return { ...(wide ? {} : names(true)), ...(part === 'tabs' ? { tabWidth: listWidth(px) } : { width: listWidth(px) }) };
 }
 
 export function closeSide(w: Workspace, side: number): void {
@@ -513,11 +553,16 @@ export function freeColor(s: Saved): ColorId {
 export function readLook(raw: unknown, was: Look): Look {
   const l = rec(raw);
   const b = rec(l.blend);
+  const list = oneOf(l.list, EDGES, was.list);
+  const tabsAt = l.tabsAt === null ? null : oneOf(l.tabsAt, EDGES, was.tabsAt);
+  const size = (x: unknown, old: number | null, to: (n: number) => number) => (x === null ? null : typeof x === 'number' && Number.isFinite(x) ? to(x) : old);
   return {
     mode: oneOf(l.mode, ['light', 'dark', 'system'], was.mode), color: oneOf(l.color, COLOR_IDS, was.color),
     blend: l.blend === null ? null : isColor(b.from) && isColor(b.to) ? { from: b.from, to: b.to, angle: Math.round(within(b.angle, 0, 360, 105)) } : was.blend, tint: bool(l.tint, was.tint),
-    list: oneOf(l.list, EDGES, was.list), hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
-    width: Math.round(Math.max(WIDTH.min, Math.min(WIDTH.max, num(l.width, was.width)))), bar: bool(l.bar, was.bar), count: bool(l.count, was.count), tidy: bool(l.tidy, was.tidy),
+    list, hidden: bool(l.hidden, was.hidden), names: bool(l.names, was.names), icon: iconSize(num(l.icon, was.icon)),
+    // Tabs on the side where the apps are, are with them
+    tabsAt: tabsAt === list ? null : tabsAt, tabNames: l.tabNames === null || typeof l.tabNames === 'boolean' ? l.tabNames : was.tabNames, tabIcon: size(l.tabIcon, was.tabIcon, tabSize), tabWidth: size(l.tabWidth, was.tabWidth, listWidth),
+    width: listWidth(num(l.width, was.width)), bar: bool(l.bar, was.bar), count: bool(l.count, was.count), tidy: bool(l.tidy, was.tidy),
     pins: Array.isArray(l.pins) ? keptPins(l.pins, was.pins) : was.pins,
   };
 }
