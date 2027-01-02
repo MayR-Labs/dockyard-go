@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { Ai } from '../src/main/ai.ts';
-import { addUse, costOf, eventsOf, isNear, type Letter, lineLacks, modelsAt, modelsFrom, overCap, readLine, readModel, readUses, requestOf, type Said, stepOf, sumOf, tellsPrice, troubleOf } from '../src/shared/ai.ts';
+import { addUse, costOf, eventsOf, firstOf, freeText, isFree, isNear, type Letter, lineLacks, type MakerId, modelsAt, modelsFrom, overCap, readLine, readModel, readUses, requestOf, type Said, stepOf, sumOf, tellsPrice, troubleOf } from '../src/shared/ai.ts';
 import { blocksOf, cutTo, type Job, jsonIn, letterOf, lettersIn, moneyFacts, orderFrom, roomIn, slipFrom, strangeIn, tasksFrom } from '../src/shared/aijobs.ts';
 import { readMoney } from '../src/shared/money.ts';
 
@@ -208,4 +208,25 @@ test('a key goes to another computer, a model at home doesn’t, and each asks o
   assert.deepEqual([b.view().on, b.view().told, b.carried()], ['claude', false, a.carried()]);
   b.forget('claude');
   assert.deepEqual([gone, b.view().on], [['claude'], null]);
+});
+
+test('what is free is told only where the provider says so', () => {
+  const m = (id: string, price?: { in: number; out: number }) => ({ id, name: id, ...(price ? { price } : {}) });
+  const free = (maker: MakerId, ...ids: string[]) => ids.filter((id) => isFree(maker, m(id)));
+  assert.deepEqual(free('gemini', 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.8-flash-tts', 'gemini-9'), ['gemini-4-hydrogen', 'gemini-3.8-flash']);
+  assert.deepEqual(free('openrouter', 'a/b:free', 'a/b', 'openrouter/free'), ['a/b:free', 'openrouter/free']);
+  assert.ok(isFree('openrouter', m('a/c', { in: 0, out: 0 })) && !isFree('openrouter', m('a/c', { in: 0, out: 1 })));
+  assert.deepEqual(free('cloudflare', '@cf/openai/gpt-oss-120b', '@cf/moonshotai/kimi-k2.6'), ['@cf/openai/gpt-oss-120b']);
+  assert.ok(isFree('ollama', m('any')) && !isFree('claude', m('any')) && !freeText('openai'));
+  assert.equal(firstOf('openrouter', [m('a/b'), m('openrouter/free')])?.id, 'openrouter/free');
+  assert.equal(firstOf('claude', [m('a')]), null, 'what costs something is chosen by the person');
+});
+test('where the mark is in the fields of pages is kept', () => {
+  const at = dir();
+  const make = () => new Ai(at, null, (() => {}) as never, () => {});
+  const a = make();
+  a.mark('large'); a.quiet('mail.example.com', true); a.quiet('b.example.com', true); a.quiet('b.example.com', false);
+  assert.deepEqual([make().view().mark, make().view().quiet], ['large', ['mail.example.com']]);
+  a.mark('nonsense');
+  assert.equal(make().view().mark, 'all');
 });

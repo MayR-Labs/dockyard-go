@@ -907,6 +907,10 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     aiPick: (maker: unknown) => to.ai.pick(maker),
     aiForget: (maker: unknown) => to.ai.forget(maker),
     aiLimit: (raw: unknown) => to.ai.limit(raw),
+    aiMark: (raw: unknown) => to.ai.mark(raw),
+    aiQuiet: (host: unknown, on: unknown) => to.ai.quiet(String(host), on === true),
+    /** For the field that somebody was in when they opened ⌘K */
+    aiHere: (id: string, wish: unknown) => { const p = page(id); if (p) to.desk.here(p.contents, wish); },
     aiFocus: () => w.ui.webContents.focus(),
     /** From words in ⌘K, after they were looked at */
     newEvent(raw: unknown): string | null {

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { addUse, type AiView, type Cap, costOf, eventsOf, headersOf, isOwnMaker, type Letter, type Line, lineLacks, type MakerId, MAKER_IDS, MAKERS, type Model, modelsAt, modelsFrom, monthOf, noAnswer, overCap, readCap, readLine, readUses, requestOf, type Said, type Step, stepOf, tokensIn, troubleOf, type Uses, viewOfLine } from '../shared/ai.ts';
+import { addUse, type AiView, type Cap, costOf, eventsOf, headersOf, isOwnMaker, type Letter, type Mark, MARKS, type Line, lineLacks, type MakerId, MAKER_IDS, MAKERS, type Model, modelsAt, modelsFrom, monthOf, noAnswer, overCap, readCap, readLine, readUses, requestOf, type Said, type Step, stepOf, tokensIn, troubleOf, type Uses, viewOfLine } from '../shared/ai.ts';
 import { sizeOf } from '../shared/aijobs.ts';
 import { list, newId, oneOf, rec } from '../shared/read.ts';
 import type { Safe } from './mail.ts';
@@ -30,6 +30,8 @@ export class Ai {
   #used: Uses = {};
   /** To whom they have agreed to send */
   #told: string[] = [];
+  #mark: Mark = 'all';
+  #quiet: string[] = [];
   readonly #runs = new Map<string, AbortController>();
 
   /** A provider was set up or taken away by the person here */
@@ -45,6 +47,8 @@ export class Ai {
       const all = rec(JSON.parse(fs.readFileSync(this.#file, 'utf8')));
       this.#cap = readCap(all.cap);
       this.#used = readUses(all.used);
+      this.#mark = oneOf(all.mark, MARKS, 'all');
+      this.#quiet = list(all.quiet).filter((x): x is string => typeof x === 'string').slice(0, 500);
       const own = rec(typeof all.locked === 'string' ? JSON.parse(this.#safe!.decryptString(Buffer.from(all.locked, 'base64'))) : all);
       for (const raw of list(own.lines)) { const l = readLine(raw); if (!lineLacks(l) && !this.#lines.some((x) => x.maker === l.maker)) this.#lines.push(l); }
       this.#on = this.#lines.some((l) => l.maker === all.on) ? (all.on as MakerId) : null;
@@ -54,12 +58,12 @@ export class Ai {
   #write(): void {
     const own = { lines: this.#lines };
     const locked = process.platform === 'win32' && this.#safe?.isEncryptionAvailable();
-    writeSafely(this.#file, JSON.stringify({ version: 1, on: this.#on, cap: this.#cap, told: this.#told, used: this.#used, ...(locked ? { locked: this.#safe!.encryptString(JSON.stringify(own)).toString('base64') } : own) }));
+    writeSafely(this.#file, JSON.stringify({ version: 1, on: this.#on, cap: this.#cap, told: this.#told, used: this.#used, mark: this.#mark, quiet: this.#quiet, ...(locked ? { locked: this.#safe!.encryptString(JSON.stringify(own)).toString('base64') } : own) }));
     this.#changed();
   }
   view(now = new Date()): AiView {
     const l = this.#line;
-    return { on: l?.maker ?? null, lines: this.#lines.map(viewOfLine), cap: this.#cap, used: this.#used, month: monthOf(now), told: l !== null && this.#told.includes(this.#who(l)) };
+    return { on: l?.maker ?? null, lines: this.#lines.map(viewOfLine), cap: this.#cap, used: this.#used, month: monthOf(now), told: l !== null && this.#told.includes(this.#who(l)), mark: this.#mark, quiet: this.#quiet };
   }
   get #line(): Line | null { return this.#lines.find((l) => l.maker === this.#on && l.model) ?? null; }
   #who(l: Line): string { return `${l.maker} ${l.at}`; }
@@ -120,6 +124,9 @@ export class Ai {
     if (this.#on === maker) { this.stopAll(); this.#on = this.#lines.find((l) => l.model)?.maker ?? null; }
     this.#write();
   }
+  /** Where the small mark is in the fields of pages */
+  mark(raw: unknown): void { this.#mark = oneOf(raw, MARKS, 'all'); this.#write(); }
+  quiet(host: string, on: boolean): void { this.#quiet = [...this.#quiet.filter((x) => x !== host), ...(on && host ? [host.slice(0, 253)] : [])].slice(-500); this.#write(); }
   limit(raw: unknown): void { this.#cap = readCap(raw); this.#write(); }
   told(): void { const l = this.#line; if (l && !this.#told.includes(this.#who(l))) { this.#told.push(this.#who(l)); this.#write(); } }
 

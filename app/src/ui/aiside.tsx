@@ -85,7 +85,8 @@ function OnField({ v, first, say, close }: { v: View; first: Wish; say: (t: Toas
   const [about, setAbout] = useState('');
   const [made, setMade] = useState<string | null>(null);
   const r = useRun(v.ai, (said) => setMade(said.trim()));
-  useEffect(() => { void ai.field().then((x) => (isBad(x) ? setBad(x.error) : setField(x))); }, []);
+  // Who chose “Mend” or “Shorten” in a menu has said all there is to say
+  useEffect(() => { void ai.field().then((x) => { if (isBad(x)) return setBad(x.error); setField(x); if ((first === 'mend' || first === 'shorten') && x.text.trim()) r.start({ do: 'text', wish: first, tone, text: x.text, about: '' }); }); }, []);
   const empty = !field?.text.trim();
   const go = (t = tone) => { if (!field) return; setMade(null); r.start({ do: 'text', wish, tone: t, text: wish === 'write' && field.picked ? '' : field.text, about: about.trim() }); };
   const put = async () => {

@@ -20,6 +20,32 @@ export const MAKER_IDS = Object.keys(MAKERS) as MakerId[];
 /** Those that run on a computer of the person, at an address that they can change */
 export const isOwnMaker = (m: MakerId): boolean => m === 'ollama' || m === 'lmstudio';
 
+/** What can be had there without paying, as their own pages said on 2 January 2027. Where nothing is known, nothing is called free */
+const FREE: Partial<Record<MakerId, { text: string; is: (m: Model) => boolean; /** A good one to begin with */ first?: string }>> = {
+  gemini: { text: 'Free for the models marked free, each up to a limit for the day. Google may use what you send there to improve its products.', first: 'gemini-4-hydrogen', is: (m) => /^gemini-(helium|4-hydrogen|3\.8-flash|3\.6-flash|3\.5-flash-lite|3\.1-flash-lite|3-flash-preview|2\.5-flash-lite)$/.test(m.id) },
+  openrouter: { text: 'Free for the models marked free, up to 50 questions a day.', first: 'openrouter/free', is: (m) => m.id.endsWith(':free') || m.id === 'openrouter/free' || (m.price?.in === 0 && m.price.out === 0) },
+  cloudflare: { text: 'Free up to an allowance for the day, for the models marked free.', first: '@cf/openai/gpt-oss-120b', is: (m) => !/\/(kimi-k2\.[67]|glm-5|deepseek-v4|inkling-2)/.test(m.id) },
+};
+export const freeText = (m: MakerId): string | null => FREE[m]?.text ?? null;
+export const isFree = (maker: MakerId, m: Model): boolean => isOwnMaker(maker) || (FREE[maker]?.is(m) ?? false);
+/** The one that is chosen for somebody who has none yet: only where it costs nothing */
+export const firstOf = (maker: MakerId, all: readonly Model[]): Model | null => all.find((m) => m.id === FREE[maker]?.first) ?? (isOwnMaker(maker) && all.length === 1 ? all[0]! : null);
+/** How to get there, one step after the other */
+export const STEPS: Record<MakerId, readonly (readonly [text: string, link?: string])[]> = {
+  gemini: [['Open Google AI Studio, and sign in with a Google account.', 'https://aistudio.google.com/apikey'], ['Create a key. If it asks for a project, let it make one.'], ['Leave billing off, and it stays free.'], ['Paste it below.']],
+  openrouter: [['Sign up at OpenRouter.', 'https://openrouter.ai'], ['Create a key, and copy it at once: it is shown only one time.', 'https://openrouter.ai/settings/keys'], ['Paste it below, and choose a model marked free.'], ['If a free model refuses to answer, allow training in the privacy settings there. Its maker may then learn from what you send.', 'https://openrouter.ai/settings/privacy']],
+  cloudflare: [['Sign up at Cloudflare. The free plan is enough, and you need no website.', 'https://dash.cloudflare.com'], ['Open Workers AI there, and choose “Use REST API”.'], ['Create a token for Workers AI and copy it, and the Account ID from the same page.'], ['Paste both below.']],
+  claude: [['Sign up at the Claude Platform and add credit. Claude Pro or Max is something else.', 'https://platform.claude.com'], ['Create a key and copy it.', 'https://platform.claude.com/settings/keys'], ['Paste it below.']],
+  openai: [['Sign up at the OpenAI Platform and add credit. ChatGPT Plus is something else.', 'https://platform.openai.com'], ['Create a key and copy it.', 'https://platform.openai.com/api-keys'], ['Paste it below.']],
+  grok: [['Sign up at the console of xAI and add credit.', 'https://console.x.ai'], ['Create a key there and copy it.'], ['Paste it below.']],
+  ollama: [['Install Ollama and open it.', 'https://ollama.com/download'], ['Get a model that your computer has the memory for. With 8 GB that is a small one.', 'https://ollama.com/library'], ['Come back here, and look for its models.']],
+  lmstudio: [['Install LM Studio and open it.', 'https://lmstudio.ai'], ['Get a model in it, and turn on its server under Developer.'], ['Come back here, and look for its models.']],
+};
+
+/** In which fields of pages there is a small mark to write with the AI */
+export const MARKS = ['all', 'large', 'off'] as const;
+export type Mark = (typeof MARKS)[number];
+
 /** One of the models that the provider says it has. What it doesn't tell isn't here, and nothing is guessed */
 export interface Model { id: string; name: string; /** How much it reads at once, in tokens */ room?: number; /** How much it writes at most */ most?: number; sees?: boolean; /** It can be told to think less */ calm?: boolean; /** In dollars, for a million tokens */ price?: { in: number; out: number } }
 /** How one provider is reached. The key stays in the main process */
@@ -245,7 +271,7 @@ export const capText = (c: Cap): string => (c.of === 'dollars' ? dollars(c.much)
 
 // ---------- what the windows see ----------
 
-export interface AiView { /** The one that is asked */ on: MakerId | null; lines: LineView[]; cap: Cap | null; used: Uses; month: string; /** They have seen what is sent, and to whom */ told: boolean }
+export interface AiView { /** The one that is asked */ on: MakerId | null; lines: LineView[]; cap: Cap | null; used: Uses; month: string; /** They have seen what is sent, and to whom */ told: boolean; mark: Mark; /** Sites without it */ quiet: string[] }
 /** What a window hears while an answer is written */
 export interface Said { id: string; text?: string; end?: End; trouble?: string; used?: { in: number; out: number; cost: number | null } }
 export const lineOn = (v: AiView): LineView | null => v.lines.find((l) => l.maker === v.on && l.model) ?? null;

@@ -3,7 +3,6 @@
 import { useState } from 'preact/hooks';
 import type { Command, ProfileLine, View } from '../shared/view.ts';
 import { Face, FaceField } from './identity.tsx';
-import { aiText } from './aiset.tsx';
 import { act, Icon, NameField } from './parts.tsx';
 import { many } from './safe.tsx';
 import { changeMe, useMe } from './saved.ts';
@@ -63,11 +62,10 @@ export function YouScreen({ v, run }: { v: View; run: (c: Command) => void }) {
         <Row id="name" label="my-name" text="In the greeting on Home, and on what you share."><NameField id="my-name" value={me?.name ?? ''} placeholder="Your first name" save={(name) => void changeMe({ name, asked: true })} /></Row>
         <Flip id="h24" text="15:30 in place of 3:30 PM, on Home." on={me?.h24 ?? false} set={(h24) => void changeMe({ h24 })} />
       </Group>
-      <Group name="Connections and passwords">
+      {(mail || keeps) && <Group name="Connections and passwords">
         {mail && <Tie id="mail" art="mail" on={v.mail.senders.length > 0} word={v.mail.senders.length ? 'Manage' : 'Connect'} text={v.mail.senders.length ? v.mail.senders.map((x) => x.from).join(', ') : 'Send invoices, PDFs and pictures from your own address.'} go={() => run('mail')} />}
         {keeps && <Tie id="pass" art="pass" on={pass.state !== 'none'} word={pass.state === 'none' ? 'Set up' : 'Open'} text={pass.state === 'none' ? 'Kept and filled in, locked with a key that only you have.' : pass.state === 'open' ? many(pass.count, 'password') : 'Locked'} go={() => run('pass')} />}
-        <Tie id="ai" art="ai" on={v.ai.on !== null} word={v.ai.on ? 'Manage' : 'Set up'} text={aiText(v)} go={() => run('aiset')} />
-      </Group>
+      </Group>}
     </Page>
   );
 }

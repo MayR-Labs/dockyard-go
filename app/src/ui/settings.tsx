@@ -2,6 +2,7 @@
 // What needs more room opens over the page, in the panel that it has elsewhere too
 
 import type { ComponentChildren } from 'preact';
+import { AiPage } from './aiset.tsx';
 import { GoesPage } from './goes.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { type Blend, BLENDS, COLOR_IDS, COLORS, type Look, type Mode, type Notify, type SavedApp, SLEEPS, USUAL } from '../shared/model.ts';
@@ -20,9 +21,9 @@ import { nameOfStore } from './storage.tsx';
 import { needsYou, TITLES } from './sync.tsx';
 
 export type { Prefs };
-const ARTS: Record<Prefs, Art> = { you: 'contacts', profiles: 'layout', look: 'theme', apps: 'catalogue', browser: 'tabs', sync: 'files', goes: 'convert', backup: 'mail', help: 'later' };
+const ARTS: Record<Prefs, Art> = { you: 'contacts', ai: 'ai', profiles: 'layout', look: 'theme', apps: 'catalogue', browser: 'tabs', sync: 'files', goes: 'convert', backup: 'mail', help: 'later' };
 /** The pages in groups: who, how it looks and works, and the rest */
-const NAV: readonly (readonly Prefs[])[] = [['you', 'profiles'], ['look', 'apps', 'browser'], ['sync', 'goes', 'backup', 'help']];
+const NAV: readonly (readonly Prefs[])[] = [['you', 'ai', 'profiles'], ['look', 'apps', 'browser'], ['sync', 'goes', 'backup', 'help']];
 const KINDS = { postgres: 'PostgreSQL', mysql: 'MySQL', mongo: 'MongoDB' } as const;
 
 interface Ways { v: View; run: (c: Command) => void }
@@ -206,7 +207,7 @@ function SettingsScreen({ v, at, go, run, app, about }: Ways & { at: Prefs; go: 
   const open = (x: { id: Setting; page: Prefs }) => { setQ(''); go(x.page); setAim(x.id); };
   const ways = { v, run };
   const pages: Record<Prefs, () => ComponentChildren> = {
-    you: () => <YouScreen {...ways} />, profiles: () => <ProfilesScreen {...ways} />, look: () => <LookPage {...ways} />, apps: () => <AppsPage {...ways} app={app} />,
+    you: () => <YouScreen {...ways} />, ai: () => <AiPage v={v} />, profiles: () => <ProfilesScreen {...ways} />, look: () => <LookPage {...ways} />, apps: () => <AppsPage {...ways} app={app} />,
     browser: () => <BrowserPage {...ways} />, sync: () => <SyncPage {...ways} />, goes: () => <GoesPage {...ways} />, backup: () => <BackupPage {...ways} />, help: () => <HelpPage {...ways} about={about} />,
   };
   return (

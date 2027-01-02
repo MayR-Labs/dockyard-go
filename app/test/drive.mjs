@@ -202,6 +202,7 @@ export async function step(name, f) {
     // On another computer this is all that one sees of it
     if (process.env.CI) console.log(`      The window says: ${String(await text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 1500)}`);
     await ui?.shot(`fail-${path.basename(process.argv[1], '.mjs')}-${failed}`);
+    if (process.env.FIRST) await finish(); // while one works on it, the first is enough
     return false;
   }
 }

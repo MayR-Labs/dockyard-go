@@ -1,12 +1,14 @@
-import { ipcMain, type IpcMainInvokeEvent, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
+import { ipcMain, type IpcMainInvokeEvent, Menu, type MenuItemConstructorOptions, type WebContents, type WebFrameMain } from 'electron';
+import type { Mark } from '../shared/ai.ts';
 import { type Job, letterOf, type PageText, WISHES, type Wish } from '../shared/aijobs.ts';
-import { rec, str } from '../shared/read.ts';
+import { oneOf, rec, str } from '../shared/read.ts';
 import { AiTrouble } from './ai.ts';
 import type { Dockyard } from './dockyard.ts';
 import type { ProfileWindow } from './window.ts';
 
 /** What a tool may ask for. Dockyard's own windows may ask for all of it, and a page of the web for nothing */
 const TOOLS: Record<string, readonly Job['do'][]> = { bills: ['receipt'], money: ['receipt', 'money'], seo: ['seo'] };
+const WISH_IDS = Object.keys(WISHES) as Wish[];
 const OURS = 999; // where the preload lives: the page can't reach into it
 const MOST_READ = 300_000;
 
@@ -97,6 +99,17 @@ export class Desk {
     on('page', (_, { w }, id) => this.#read(window(w), String(id)));
     on('field', (_, { w }) => { window(w); return this.#typed(); });
     on('put', (_, { w }, text, all) => { window(w); return this.#put(String(text), all === true); });
+    // The small mark in the fields of pages. A page inside another has none
+    ipcMain.handle('page:pen', (e) => (e.senderFrame === e.sender.mainFrame ? this.#pen(e.sender) : null));
+    ipcMain.on('page:write-with', (e) => {
+      const host = this.#pen(e.sender) && e.senderFrame === e.sender.mainFrame ? URL.parse(e.sender.getURL())?.hostname : null;
+      if (!host) return;
+      const w = this.#at(e.sender)!;
+      Menu.buildFromTemplate([
+        ...WISH_IDS.map((k) => ({ label: WISHES[k], click: () => this.here(e.sender, k) })), { type: 'separator' },
+        { label: `Not on ${host}`, click: () => { to.ai.quiet(host, true); e.sender.send('page:pen-off'); } }, { label: 'Settings of the AI', click: () => w.tell('command', 'aiset') },
+      ]).popup();
+    });
   }
   #who(e: IpcMainInvokeEvent): { w: ProfileWindow | null; may: readonly Job['do'][] | null } {
     if (e.senderFrame === e.sender.mainFrame) {
@@ -106,6 +119,24 @@ export class Desk {
       if (may) return { w: null, may };
     }
     throw new Error('Not for this page');
+  }
+
+  /** The window of a page that an AI may be used on */
+  #at(wc: WebContents): ProfileWindow | null {
+    const page = this.#to.pageOf(wc);
+    const w = page && this.#to.windowOf(page.id);
+    return w && this.#to.ai.view().on && !this.#to.tabs.secret(page.id) && /^https?:/.test(wc.getURL()) ? w : null;
+  }
+  #pen(wc: WebContents): Exclude<Mark, 'off'> | null {
+    const { mark, quiet } = this.#to.ai.view();
+    return mark === 'off' || !this.#at(wc) || quiet.includes(URL.parse(wc.getURL())?.hostname ?? '') ? null : mark;
+  }
+  /** For the field of this page that was typed in last */
+  here(wc: WebContents, wish: unknown, frame: WebFrameMain | null = null, url = wc.getURL()): void {
+    const w = this.#at(wc);
+    if (!w) return;
+    this.#field = { wc, frame, site: URL.parse(url)?.hostname ?? '' };
+    w.tell('command', `ai:${oneOf(wish, WISH_IDS, 'write')}`);
   }
 
   async #read(w: ProfileWindow, id: string): Promise<Omit<PageText, 'left'> & { part: string }> {
@@ -143,12 +174,10 @@ export class Desk {
 
   /** For the menu of a page. Without an AI there is nothing of it */
   menu(wc: WebContents, p: Electron.ContextMenuParams): MenuItemConstructorOptions[] {
-    const page = this.#to.pageOf(wc);
-    const w = page && this.#to.windowOf(page.id);
-    if (!w || !this.#to.ai.view().on || this.#to.tabs.secret(page.id) || !/^https?:/.test(wc.getURL())) return [];
+    const w = this.#at(wc);
+    if (!w) return [];
     if (!p.isEditable) return [{ type: 'separator' }, { label: !isWord(p.selectionText) ? 'Ask AI about what is selected' : 'Ask AI about this page', click: () => w.tell('command', 'ai:page') }];
     if (p.formControlType === 'input-password') return [];
-    const go = (wish: Wish) => () => { this.#field = { wc, frame: p.frame, site: URL.parse(p.frameURL || wc.getURL())?.hostname ?? '' }; w.tell('command', `ai:${wish}`); };
-    return [{ type: 'separator' }, { label: 'Write with AI', submenu: (Object.keys(WISHES) as Wish[]).map((k) => ({ label: WISHES[k], click: go(k) })) }];
+    return [{ type: 'separator' }, { label: 'Write with AI', submenu: WISH_IDS.map((k) => ({ label: WISHES[k], click: () => this.here(wc, k, p.frame, p.frameURL || wc.getURL()) })) }];
   }
 }

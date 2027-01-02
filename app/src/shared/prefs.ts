@@ -1,7 +1,7 @@
 import type { Tool } from './model.ts';
 
 /** The pages of the settings */
-export const PREFS = { you: 'You', profiles: 'Profiles', look: 'Look', apps: 'Apps', browser: 'Browser', sync: 'Your cloud', goes: 'What is synced', backup: 'Backup and sharing', help: 'Help and updates' } as const;
+export const PREFS = { you: 'You', ai: 'AI', profiles: 'Profiles', look: 'Look', apps: 'Apps', browser: 'Browser', sync: 'Your cloud', goes: 'What is synced', backup: 'Backup and sharing', help: 'Help and updates' } as const;
 export type Prefs = keyof typeof PREFS;
 export const isPrefs = (x: unknown): x is Prefs => typeof x === 'string' && Object.hasOwn(PREFS, x);
 
@@ -14,7 +14,8 @@ export const SETTINGS = {
   name: one('you', 'What Dockyard calls you', 'my name greeting hello'),
   h24: one('you', '24-hour clock', 'time am pm format home'),
   mail: one('you', 'Email', 'send smtp gmail address sender', 'bills'),
-  ai: one('you', 'AI', 'claude openai chatgpt gemini grok openrouter ollama lm studio cloudflare key model assistant summarise translate write limit cost'),
+  ai: one('ai', 'AI', 'free setup claude openai chatgpt gemini grok openrouter ollama lm studio cloudflare key model assistant summarise translate write limit cost'),
+  mark: one('ai', 'Mark in the fields of pages', 'write writing grammar spelling rewrite suggestions indicator button textarea input text field grammarly'),
   pass: one('you', 'Passwords', 'vault login sign in autofill manager', 'pass'),
   profiles: one('profiles', 'Your profiles', 'new add rename delete remove picture photo avatar window'),
   identities: one('profiles', 'Identities', 'login account second accounts cookies sign in'),

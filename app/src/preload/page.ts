@@ -6,6 +6,7 @@ import './asks.ts';
 import './swipe.ts';
 import './viewer.ts';
 import './fill.ts';
+import './pen.ts';
 import './sign.ts';
 
 /** Pages have another word for it here */

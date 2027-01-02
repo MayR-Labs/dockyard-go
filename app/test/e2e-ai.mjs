@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { at, begin, click, deep, finish, home, isUi, Line, prefs, saved, small, start, state, step, text, ui, until, use, usual, wait } from './drive.mjs';
+import { at, begin, click, deep, finish, home, isUi, leave, Line, prefs, saved, small, start, state, step, sunk, text, ui, until, use, usual, wait } from './drive.mjs';
 
 // ---------- what acts like a provider ----------
 
@@ -42,7 +42,7 @@ await new Promise((d) => ai.listen(0, '127.0.0.1', d));
 const place = `http://127.0.0.1:${ai.address().port}/v1`;
 
 const web = http.createServer((q, r) => r.writeHead(200, { 'content-type': 'text/html' }).end(`<!doctype html><html lang="en"><title>Boats</title><body style="font:18px system-ui;padding:24px"><nav>Menu Home Contact</nav><main><h1>Boats</h1><p id="p">needle one, needle two</p>${'<p>A boat floats, and it needs a dock. Nobody should forget the rope.</p>'.repeat(12)}</main>
-<textarea id="t" rows="3" cols="50">thank u for teh quote</textarea><div id="c" contenteditable style="border:1px solid;min-height:40px">hello there</div><input id="w" type="password" value="hunter2"><input id="card" autocomplete="cc-number" value="4111"><form onsubmit="window.sent=1;return false"><input id="f"></form></body></html>`));
+<textarea id="t" rows="3" cols="50">thank u for teh quote</textarea><div id="c" contenteditable style="border:1px solid;min-height:40px">hello there</div><input id="n" size="40" placeholder="A few words"><input id="w" type="password" value="hunter2"><input id="card" autocomplete="cc-number" value="4111"><form onsubmit="window.sent=1;return false"><input id="f"></form></body></html>`));
 await new Promise((d) => web.listen(0, '127.0.0.1', d));
 const site = { url: `http://127.0.0.1:${web.address().port}/` };
 
@@ -65,9 +65,32 @@ const all = () => JSON.stringify(asked);
 /** The text that went along with the last question */
 const went = () => asked.at(-1).messages.map((m) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n');
 
-await step('there is nothing of it until somebody sets it up', async () => {
+/** The mark in the fields of a page is where nothing of the page can see it, so it is looked for from outside */
+const mark = async () => {
+  const { root } = (await page.send('DOM.getDocument', { depth: -1, pierce: true })).result;
+  const look = (n) => (n.localName === 'dockyard-pen' ? n : [...(n.children ?? []), ...(n.shadowRoots ?? [])].map(look).find(Boolean));
+  const host = look(root);
+  const b = host && (function f(n) { return n.localName === 'button' ? n : [...(n.children ?? []), ...(n.shadowRoots ?? [])].map(f).find(Boolean); })(host);
+  if (!b) return null;
+  const model = (await page.send('DOM.getBoxModel', { backendNodeId: b.backendNodeId })).result?.model;
+  return model ? [(model.border[0] + model.border[4]) / 2, (model.border[1] + model.border[5]) / 2] : null;
+};
+/** A click of a person, which is the only kind that counts there */
+const press = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await page.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); };
+const into = async (id) => { const [x, y] = await page.run(`(() => { const e = document.getElementById('${id}'); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + 20, r.y + 12]; })()`); await press(x, y); await until(() => page.run(`document.activeElement?.id === '${id}'`), id); };
+
+await step('without one, the button leads to where it is set up', async () => {
   await until(() => page.run(`document.title === 'Boats'`), 'the page');
   assert.equal(await ui.run(`Boolean(document.querySelector('[aria-label="Ask AI about this page"]'))`), false);
+  await into('t');
+  await wait(300);
+  assert.equal(await mark(), null, 'no mark in a field without an AI');
+  await click('Set up an AI');
+  const box = await small('prefs');
+  await until(() => box.run(`/Free to start/.test(document.body.innerText) && /On your own computer/.test(document.body.innerText)`), 'the page of the settings');
+  await box.shot('ai-makers');
+  await ui.run(`dockyard.act('sink', 'prefs')`);
+  await sunk('prefs');
   assert.equal(await page.run(`typeof window.ai`), 'undefined', 'a page can’t ask it anything');
   await click('Go to, find or do anything');
   await ui.type('remind me of something');
@@ -76,9 +99,23 @@ await step('there is nothing of it until somebody sets it up', async () => {
   await ui.key('Escape', 'Escape', 27);
 });
 await step('a wrong key is told in words, and with the right one there are models', async () => {
-  await prefs('You', 'Set up: AI');
-  await says('Use an AI of your own');
-  await ui.shot('ai-makers');
+  await prefs('AI');
+  if (inside) {
+    // What OpenRouter has is made up here
+    await deep(`(globalThis.was_ = electron.net.fetch, electron.net.fetch = async (u) => new Response(JSON.stringify(String(u).endsWith('/key') ? { data: {} } : { data: [{ id: 'big/model', name: 'Big: Model', pricing: { prompt: '0.000003', completion: '0.000015' } }, { id: 'openrouter/free', name: 'Free Models Router', pricing: { prompt: '0', completion: '0' } }, { id: 'nice/one:free', name: 'Nice: One (free)', pricing: { prompt: '0', completion: '0' } }] })), true)`);
+    await click('OpenRouter');
+    await says('50 questions a day');
+    await fill('ai-key', 'made-up');
+    await click('Check the key');
+    await says('Free Models Router');
+    assert.ok(!(await text()).includes('Big: Model'), 'the free ones first');
+    await until(() => ui.run(`document.querySelector('.ai-models .on')?.title === 'openrouter/free'`), 'a free one is chosen already');
+    await ui.shot('ai-free');
+    await click('All');
+    await says('$3.00 in, $15.00 out');
+    await click('To the providers');
+    await deep(`(electron.net.fetch = globalThis.was_, true)`);
+  }
   await click('LM Studio');
   await fill('ai-at', place);
   await fill('ai-key', 'wrong');
@@ -95,9 +132,7 @@ await step('a wrong key is told in words, and with the right one there are model
   await ui.shot('ai-set');
   assert.equal(kept().on, 'lmstudio');
   assert.ok(!(await ui.run(`dockyard.view().then(JSON.stringify)`).catch(() => '')).includes(KEY), 'the window never gets the key');
-  await click('Done');
-  await (await small('prefs')).run(`document.querySelector('.prefs_ [data-first], .prefs_ button').focus()`);
-  await ui.run(`dockyard.act('sink', 'prefs')`);
+  await leave();
 });
 await step('the first time it shows what is sent, and sends nothing until then', async () => {
   wide = await page.run('innerWidth');
@@ -167,9 +202,6 @@ if (inside) await step('it writes into a field, and never sends or sees a passwo
   const choose = (name) => deep(`(globalThis.menu_.find((i) => i.label === 'Write with AI').submenu.find((i) => i.label === '${name}').click(), true)`);
   await choose('Mend');
   await says('For all that is in the field');
-  await click('Mend');
-  await until(() => ui.run(`[...document.querySelectorAll('.ai-side .row, .ai-side .ai-row button')].some((b) => b.textContent === 'Mend')`), 'the button');
-  await ui.run(`document.querySelector('.ai-side form .main').click()`);
   await until(() => ui.run(`document.getElementById('ai-made')?.value.startsWith('Dear Ada')`), 'the text');
   await ui.shot('ai-field');
   assert.equal(await page.run(`document.getElementById('t').value`), 'thank u for teh quote', 'nothing is changed before the click');
@@ -178,8 +210,6 @@ if (inside) await step('it writes into a field, and never sends or sees a passwo
   assert.equal(await page.run(`window.sent ?? 0`), 0);
   await menu('c');
   await choose('Shorten');
-  await until(() => ui.run(`document.querySelector('.ai-side form .main')?.textContent === 'Shorten'`), 'the field');
-  await ui.run(`document.querySelector('.ai-side form .main').click()`);
   await click('Put it in its place');
   await until(() => page.run(`document.getElementById('c').innerText.trim() === 'Dear Ada, thank you for the quote.'`), 'the text on the page');
   await menu('card');
@@ -189,6 +219,44 @@ if (inside) await step('it writes into a field, and never sends or sees a passwo
   await click('Close the AI');
 });
 else await click('Close the AI');
+if (inside) await step('a small mark in the field does the same, where somebody wants it', async () => {
+  const choose = async (name) => { const [x, y] = await mark(); await deep(`(globalThis.menu_ = null, true)`); await press(x, y); await until(() => deep(`Boolean(globalThis.menu_)`), 'its menu'); await deep(`(globalThis.menu_.find((i) => i.label?.startsWith('${name}')).click(), true)`); };
+  await page.run(`(document.getElementById('t').value = 'thank u agian', true)`);
+  for (const id of ['w', 'card']) { await into(id); await wait(250); assert.equal(await mark(), null, `not in ${id}`); }
+  await into('t');
+  await until(mark, 'the mark');
+  assert.equal(await page.run(`document.querySelector('dockyard-pen').shadowRoot`), null, 'the page can’t look into it');
+  await page.shot('ai-mark');
+  const n = asked.length;
+  await wait(200);
+  assert.equal(asked.length, n, 'nothing goes out before it is clicked');
+  await choose('Mend');
+  await until(() => ui.run(`document.getElementById('ai-made')?.value.startsWith('Dear Ada')`), 'the text');
+  assert.match(went(), /thank u agian/);
+  await click('Put it in its place');
+  await until(() => page.run(`document.getElementById('t').value === 'Dear Ada, thank you for the quote.'`), 'the text in the field');
+  await into('n');
+  await until(mark, 'the mark in a field of one line');
+  await into('c');
+  await until(mark, 'the mark in what can be edited');
+  await ui.run(`dockyard.act('aiMark', 'large')`);
+  await into('n');
+  await until(async () => !(await mark()), 'only in large fields');
+  await into('t');
+  await until(mark, 'the mark in a large one');
+  await choose('Not on');
+  await until(async () => !(await mark()), 'not on this site');
+  await into('c');
+  await wait(250);
+  assert.equal(await mark(), null);
+  await prefs('AI');
+  await says('Without the mark');
+  await ui.shot('ai-quiet');
+  await click('Show the mark on 127.0.0.1 again');
+  await click('All fields');
+  await until(() => { const k = kept(); return Promise.resolve(k.mark === 'all' && !k.quiet.length); }, 'both are kept');
+  await leave();
+});
 await step('⌘K understands plain words, shows what it will do, and waits', async () => {
   // What was said last stands over the button for a moment
   const say = async (what) => { await until(() => ui.run(`!document.querySelector('.toast')`), 'the button', 12_000); await click('Go to, find or do anything'); await ui.type(what); await until(() => ui.run(`[...document.querySelectorAll('.hit')].some((h) => h.textContent.startsWith('Ask AI what to do'))`), 'the offer'); await ui.run(`[...document.querySelectorAll('.hit')].find((h) => h.textContent.startsWith('Ask AI what to do')).click()`); };
@@ -272,7 +340,7 @@ await step('the use is counted, and it can be taken away', async () => {
   await ui.run(`dockyard.act('sink', 'jots')`);
   const u = Object.values(kept().used)[0][0];
   assert.ok(u.n === asked.length && u.in > 100, `${u.n} answers of ${asked.length}`);
-  await prefs('You', 'Manage: AI');
+  await prefs('AI');
   await says('Used this month');
   assert.equal(await ui.run(`Boolean(document.getElementById('ai-cap'))`), false, 'what runs at home needs no limit');
   await ui.shot('ai-use');
@@ -280,8 +348,8 @@ await step('the use is counted, and it can be taken away', async () => {
   await says('Dockyard forgets');
   await click('Remove it');
   await until(async () => !fs.readFileSync(path.join(home, 'ai.json'), 'utf8').includes(KEY), 'the key to be gone');
-  await says('Use an AI of your own');
-  await click('Not now');
+  await says('Free to start');
+  await leave();
   assert.equal(await ui.run(`Boolean(document.querySelector('[aria-label="Ask AI about this page"]'))`), false);
 });
 ai.close();
