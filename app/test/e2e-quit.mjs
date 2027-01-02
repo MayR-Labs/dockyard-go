@@ -50,6 +50,8 @@ await step('with the question turned off, it still asks about a download', async
   await ui.run(`dockyard.act('askQuit', false)`);
   await saved((s) => s.askQuit === false, 'the setting');
   const page = `electron.webContents.getAllWebContents().find((w) => w.getURL().startsWith('${one.url}'))`;
+  // The steps before take no time at all, so it may still be on its way
+  await until(() => deep(`Boolean(${page})`), 'the page');
   await deep(`(${page}.session.once('will-download', () => { globalThis.got = true; }), ${page}.downloadURL('http://127.0.0.1:${slow.address().port}/'), true)`);
   await until(() => deep('globalThis.got === true'), 'the download');
   await quit();
