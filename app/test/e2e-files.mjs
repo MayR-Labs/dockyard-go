@@ -101,7 +101,7 @@ await step('the button is there only while it is of use', async () => {
   await l.send('Page.navigate', { url: `${url}/plain` });
   await until(async () => !(await has('Image tools')), 'no button on a page');
   await ui.run(`document.querySelector('.list [aria-label^="Tab"]:is([aria-label*="boat"], [aria-label*="plain"])').click()`); // a tool is in front
-  await l.run('history.back()');
+  await l.run('(setTimeout(() => history.back()), true)'); // it answers first, and is another page afterwards
   await until(() => has('Image tools'), 'the button again');
   await main.run(`dockyard.act('tool', 'image', false)`);
   await until(async () => !(await has('Image tools')), 'no button without the tool');

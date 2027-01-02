@@ -126,7 +126,7 @@ await step('what a site may do is behind a button, and can be changed', async ()
   await ui.key('Escape', 'Escape', 27); await shut();
 });
 await step('two fingers to the side go back and forward', async () => {
-  await page.run(`location.href = '/second'`);
+  await page.run(`(setTimeout(() => { location.href = '/second'; }), true)`);
   await until(async () => (await path()) === '/second', 'the second page');
   await page.ready(); await wait(1100);
   await swipe(-100);

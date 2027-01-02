@@ -214,7 +214,10 @@ if (inside) await step('it writes into a field, and never sends or sees a passwo
   await until(() => page.run(`document.getElementById('t').value === 'Dear Ada, thank you for the quote.'`), 'the text in the field');
   assert.equal(await page.run(`window.sent ?? 0`), 0);
   await menu('c');
+  const before = asked.length;
   await choose('Shorten');
+  // The answer from before has the same button, until this one is asked for
+  await until(async () => asked.length > before && (await ui.run(`document.getElementById('ai-made')?.value.startsWith('Dear Ada') && document.querySelector('.ai-side .ai-box')?.getAttribute('aria-busy') !== 'true'`)), 'the shorter text');
   await click('Put it in its place');
   await until(() => page.run(`document.getElementById('c').innerText.trim() === 'Dear Ada, thank you for the quote.'`), 'the text on the page');
   await menu('card');

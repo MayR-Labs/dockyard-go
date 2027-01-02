@@ -34,7 +34,7 @@ await step('it is there after a reload, on another page, and after a restart', a
   await ui.run(`dockyard.act('reload', ${JSON.stringify(first().id)})`);
   await until(async () => (await color()) === RED, 'the same page again');
   const l = await Line.to(at(one.url));
-  await l.run(`void (location.href = '/other')`);
+  await l.run(`(setTimeout(() => { location.href = '/other'; }), true)`);
   await until(async () => { const x = await Line.to(at(`${one.url}other`)); return (await x.run(`getComputedStyle(document.querySelector('h1')).color`)) === RED; }, 'another page');
   await stop();
   await start();
