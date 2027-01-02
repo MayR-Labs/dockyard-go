@@ -52,6 +52,7 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - **Enter in `⌘K` and `⌘L` always does what you typed.** If the pointer happened to rest over the list, it could take another line.
+- **On Linux, Dockyard no longer freezes when two of its windows open together**, such as after a backup was brought back. They took the keyboard from each other for ever.
 - **Very large tables open.** A CSV file with more than about 100,000 rows stayed empty.
 
 ## [0.19.0] - 2027-01-01

@@ -5,6 +5,7 @@ import { blendOf, colorAt, palette } from '../shared/theme.ts';
 import type { Rules } from '../shared/timer.ts';
 import type { Behind, Command, FindResult, Layout, Toast } from '../shared/view.ts';
 import { Holding, type Held } from '../shared/held.ts';
+import { keyboardTo } from './keyboard.ts';
 import { type Dockyard, ENDS } from './dockyard.ts';
 import { Floats } from './floats.ts';
 import type { Inside } from './inside.ts';
@@ -72,12 +73,10 @@ export class ProfileWindow {
     // maximising, snapping to a side, or an app that arranges windows
     this.win.on('resize', () => { this.#fit(); this.floats.fit(); moved(); });
     this.win.on('move', moved);
+    keyboardTo(this.win, () => this.focusPage());
     this.win.on('focus', () => {
       void to.browsers.look();
       this.lastFocus = Date.now();
-      // On a Mac, the keyboard for a page brings its window to the front too. If another window of ours came there
-      // meanwhile, the two would take it from each other for ever, such as when both open at the start
-      this.focusPage();
       to.sync.looked();
     });
     this.win.on('blur', () => { this.#holding.end(); setTimeout(() => to.sync.left(), 200); }); // another window of ours may have it by then

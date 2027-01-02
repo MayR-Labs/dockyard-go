@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { app as electron, BaseWindow, safeStorage, clipboard, ClipboardItem, dialog, ipcMain, Menu, type MenuItemConstructorOptions, nativeTheme, protocol, session, shell, type WebContents, WebContentsView } from 'electron';
 import { type Doc, fileBase, MOST, type Pic, readDoc, readPics, used, written } from '../shared/docs.ts';
+import { keyboardTo } from './keyboard.ts';
 import { type Attached, MailTrouble } from './mail.ts';
 import { keepContact, mailsFor, MOST_CONTACTS, readContacts } from '../shared/contacts.ts';
 import { freshColor, lookOfLink, withLook } from '../shared/accounts.ts';
@@ -513,7 +514,8 @@ export class Rooms {
     o.view.setVisible(true);
     fit();
     win.on('resize', fit);
-    win.on('focus', () => { o.used = Date.now(); if (win.isFocused()) o.view.webContents.focus(); }); // not if another came to the front meanwhile: see ProfileWindow
+    win.on('focus', () => { o.used = Date.now(); });
+    keyboardTo(win, () => o.view.webContents?.focus()); // it may be closed by then
     win.on('close', (e) => { if (o.own !== win || !this.#open.has(o.view.webContents.id)) return; e.preventDefault(); void this.close(o.id).then((gone) => { if (gone && this.#to.quitting) electron.quit(); }); });
     if (o.dirty) win.setDocumentEdited(true);
     o.view.webContents.focus();
