@@ -152,7 +152,8 @@ await step('an account is connected, and changes go both ways', async () => {
   await field('What to call it', 'Football');
   await click('Add');
   await has('Football');
-  await click('Name and colour of Football');
+  // What was just said may lie over it for some seconds
+  await until(() => click('Name and colour of Football').then(() => true), 'the button, free', 20_000);
   await ui.shot('calendar-linked');
   await click('Cancel');
   await click('Remove the link of Football');

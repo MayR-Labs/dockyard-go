@@ -62,7 +62,7 @@ export function Address({ v, w, tab, secret: first, close, open, app, settings }
       <div class="hits" id="places" role="listbox">
         {lines.map((h, i) => (
           <div key={h.key} class="place_">
-            <button id={`place-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => h.run(e.metaKey || e.ctrlKey)}>
+            <button id={`place-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''}`} onMouseMove={(e) => i !== at && (e.movementX || e.movementY) && setAt(i)} onClick={(e) => h.run(e.metaKey || e.ctrlKey)}>
               {h.tile ? <Tile app={h.tile} size={26} /> : <span class="spot"><Icon name={h.key === 'search' ? 'find' : h.key === 'go' ? 'forward' : 'past'} /></span>}
               <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}</span><span class="where cut">{h.more}</span>
             </button>

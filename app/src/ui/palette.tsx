@@ -162,6 +162,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
   const sampled = hits.length - samples.length;
   const pick = Math.min(at, Math.max(0, hits.length - 1));
 
+  // A pointer that only rests there gets a move too when other lines come under it. That isn't a choice, and Enter would do something else
   const key = (e: KeyboardEvent) => {
     const by = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (by && hits.length) {
@@ -186,7 +187,7 @@ export function Palette({ v, current, close, doors }: { v: View; current: AppVie
       <input ref={field} data-first role="combobox" aria-expanded="true" aria-controls="hits" aria-activedescendant={hits[pick] ? `hit-${pick}` : undefined} aria-label="Search apps, workspaces and commands" value={text} placeholder="Go to, find or do anything" autocomplete="off" spellcheck={false} onInput={(e) => { setText(e.currentTarget.value); setAt(0); }} onKeyDown={key} />
       <div class="hits" id="hits" role="listbox" ref={list}>
         {hits.map((h, i) => (<Fragment key={h.key}>{i === sampled && samples.length > 0 && <h3 class="try_" role="presentation">Try typing</h3>}
-          <button id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''} ${h.big ? 'answer_' : ''} ${h.say ? 'say_' : ''}`} onMouseMove={() => i !== at && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
+          <button id={`hit-${i}`} role="option" tabIndex={-1} aria-selected={i === pick} class={`hit ${i === pick ? 'on' : ''} ${h.big ? 'answer_' : ''} ${h.say ? 'say_' : ''}`} onMouseMove={(e) => i !== at && (e.movementX || e.movementY) && setAt(i)} onClick={(e) => ((e.metaKey || e.ctrlKey) && h.beside ? h.beside() : h.run())}>
             {h.emblem ? <EmblemIcon of={h.emblem} size={30} /> : h.app ? <AppTile app={h.app} size={30} /> : h.tile ? <Tile app={h.tile} size={30} /> : !h.pic ? <span class="spot"><Icon name="past" /></span> : typeof h.pic === 'object' && 'art' in h.pic ? <Drawing of={h.pic.art} size={30} /> : <Mark of={typeof h.pic === 'string' ? h.pic : h.pic![0]} color={typeof h.pic === 'string' ? undefined : h.pic![1]} />}
             <span class="grow cut" style={{ fontWeight: 600, fontSize: '15px' }}>{h.name}{h.more ? `, ${h.more}` : ''}{(h.text ?? h.say) && <small class="cut">{h.text ?? h.say}</small>}</span>
             {h.where && <span class="where">{h.where}</span>}

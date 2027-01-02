@@ -62,6 +62,20 @@ await step('an alarm is set with Enter, and an event is in the calendar', async 
   await enter();
   await until(async () => (await text()).includes('It is in the calendar'), 'the event');
 });
+await step('a pointer that only rests there chooses nothing, and one that moves does', async () => {
+  const on = () => ui.run(`[...document.querySelectorAll('.palette .hit')].findIndex((x) => x.classList.contains('on'))`);
+  await type('app');
+  await until(() => ui.run(`document.querySelectorAll('.palette .hit').length > 3`), 'some lines');
+  const [x, y] = await ui.run(`(() => { const r = document.querySelector('#hit-2').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+  await ui.mouse('mouseMoved', x - 9, y); await ui.mouse('mouseMoved', x, y);
+  await until(async () => await on() === 2, 'the line under it');
+  // Other lines come under it
+  await type('alarm 8:15 tea');
+  await comes(/Set an alarm for/);
+  // The browser tells of it as of a move, though the hand did nothing
+  await ui.run(`(document.querySelector('.palette .hit:last-of-type').dispatchEvent(new MouseEvent('mousemove', { bubbles: true, movementX: 0, movementY: 0 })), new Promise((r) => setTimeout(r, 60)))`);
+  assert.equal(await on(), 0);
+});
 await step('a tool that was put away is found, turned on and opened', async () => {
   await type('drawing');
   await comes(/Drawing board It is turned off/);

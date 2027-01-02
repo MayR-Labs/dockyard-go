@@ -1,7 +1,7 @@
 // The page of a small window over the apps: notes, the calculator, the converter, a QR code, or a game
 
 import { render } from 'preact';
-import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
+import { useLayoutEffect, useState } from 'preact/hooks';
 import type { FloatView } from '../shared/float.ts';
 import type { GameId } from '../shared/games/index.ts';
 import { palette } from '../shared/theme.ts';
@@ -28,7 +28,8 @@ const vars = (c: object) => Object.fromEntries(Object.entries(c).map(([k, x]) =>
 
 function Play({ v }: { v: FloatView }) {
   const [game, setGame] = useState<GameId | null>(v.game);
-  useEffect(() => setGame(v.game), [v.n]);
+  // Before it is seen: later, it would undo a click that came at once
+  useLayoutEffect(() => setGame(v.game), [v.n]);
   const typing = game === 'typing';
   return <Afloat name={typing ? 'Typing Test' : 'Games'} width={typing ? 980 : 1040} height={typing ? 590 : 720} close={leave}><Games open={game} pick={(id) => { setGame(id); void act('floatGame', id); }} /></Afloat>;
 }

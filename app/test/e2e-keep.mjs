@@ -71,10 +71,12 @@ await step('a locked backup brings everything back, also the logins', async () =
   await tell(password);
   await until(async () => (await text()).includes('This replaces what is in Dockyard now'), 'what is in it');
   await ui.shot('restore');
+  const old = new Set((await targets()).filter(isUi).map((t) => t.id));
   await click('Replace everything');
   await saved((x) => !x.profiles[0].workspaces.some((w) => w.name === 'After the backup'), 'the state from before');
   ui.ws.close();
-  await until(async () => (await targets()).filter(isUi).length === state().windows.length, 'the new windows');
+  // Those from before are still there for a moment
+  await until(async () => { const now = (await targets()).filter(isUi); return now.length === state().windows.length && !now.some((t) => old.has(t.id)); }, 'the new windows');
   for (const t of (await targets()).filter(isUi)) {
     const l = await Line.to((x) => x.id === t.id);
     await l.ready();
