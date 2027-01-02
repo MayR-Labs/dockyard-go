@@ -18,6 +18,9 @@ interface One { id: FloatId; view: WebContentsView; number: number; wish: Requir
 const text = (x: unknown, most: number) => (typeof x === 'string' ? x.slice(0, most) : null);
 const gameOf = (x: unknown): GameId | null => GAMES.find((g) => g === x) ?? null;
 
+/** As far to the right and down as it goes, so that the page it is about can be read */
+const BESIDE = { x: 1e6, y: 1e6 };
+
 export class Floats {
   readonly #to: Dockyard;
   readonly #w: ProfileWindow;
@@ -124,7 +127,7 @@ export class Floats {
   fit(): void { for (const o of this.#all.values()) this.#place(o); }
   #place(o: One): void {
     if (!o.size || this.#w.win.isDestroyed()) return;
-    o.view.setBounds(spotOf(this.#w.win.getContentBounds(), o.size, this.#spots.get(o.id), o.nth));
+    o.view.setBounds(spotOf(this.#w.win.getContentBounds(), o.size, this.#spots.get(o.id) ?? (o.id === 'ai' ? BESIDE : undefined), o.nth));
   }
 
   draw(v: View): void {
@@ -132,9 +135,10 @@ export class Floats {
       const tools = o.id === 'games' ? (['typing', 'games'] as const) : ([o.id] as const);
       const place = v.workspaces.find((x) => x.id === o.wish.workspace);
       // Its tool was turned off, or the workspace of the notes is gone
-      if ((o.id !== 'css' && o.id !== 'prefs' && o.id !== 'guide' && tools.every((t) => v.off.includes(t as m.Tool))) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
+      if ((o.id !== 'css' && o.id !== 'prefs' && o.id !== 'guide' && o.id !== 'ai' && tools.every((t) => v.off.includes(t as m.Tool))) || (o.id === 'jots' && !place)) { this.end(o.id); continue; }
       // The CSS of an app goes with that app
       if (o.id === 'css' && !v.workspaces.some((w) => w.apps.some((a) => a.id === o.wish.app))) { this.end(o.id); continue; }
+      if (o.id === 'ai' && !v.ai.on) { this.end(o.id); continue; }
       if (!o.ready) continue;
       const all = [...v.workspaces.flatMap((x) => [...x.apps, ...x.tabs]), ...v.reads, ...(v.peek ? [v.peek] : [])];
       const was = o.sent && o.wish.app ? (JSON.parse(o.sent) as FloatView) : null;
@@ -145,6 +149,7 @@ export class Floats {
         app: was?.n === o.n ? was.app : (all.find((a) => a.id === o.wish.app) ?? null),
         prefs: o.id === 'prefs' ? { page: o.wish.page ?? 'you', all: v } : null,
         guide: o.id === 'guide' ? v : null,
+        ai: o.id === 'ai' ? { all: v, page: all.find((a) => a.id === o.wish.app) ?? null } : null,
         stored: o.id === 'jots' ? { attached: v.attached, cloud: v.cloud, off: v.off } : null,
       };
       const said = JSON.stringify(x);
@@ -152,6 +157,13 @@ export class Floats {
       o.sent = said;
       o.view.webContents.send('view', x);
     }
+  }
+  /** The page in front is another one now */
+  about(app: string | null): void {
+    const o = this.#all.get('ai');
+    if (!o || o.wish.app === app) return;
+    o.wish.app = app;
+    this.#to.changed();
   }
   /** Something that they may show is different now */
   fresh(): void { for (const o of this.#all.values()) if (o.ready) o.view.webContents.send('command', 'fresh'); }
@@ -165,6 +177,7 @@ export class Floats {
     if (name === 'ready') { o.ready = true; this.#to.changed(); }
     else if (name === 'floatGone') { if (here) this.end(o.id); this.#gone(o); }
     else if (name === 'layout' || name === 'focusPage') return true;
+    else if (name === 'aiFocus') { if (here) o.view.webContents.focus(); return true; }
     else if (!name.startsWith('float')) return false;
     else if (!here) return true;
     else if (name === 'floatSize' && a! > 0 && b! > 0) {
@@ -182,7 +195,7 @@ export class Floats {
       this.#place(o);
     } else if (name === 'floatRaise') this.raise(o.id);
     // What a button in the settings opens is over the window, and so over them too
-    else if (name === 'floatRun' && (o.id === 'prefs' || o.id === 'guide') && typeof args[0] === 'string') {
+    else if (name === 'floatRun' && (o.id === 'prefs' || o.id === 'guide' || o.id === 'ai') && typeof args[0] === 'string') {
       if (args[1] === true) this.end(o.id); // a screen of its own, which would be behind them
       this.#w.tell('command', args[0].slice(0, 80) as Command);
     }

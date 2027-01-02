@@ -959,6 +959,12 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       if (!isMail(address)) throw new MailTrouble('That isn’t an email address.');
       return to.mail.send(from, { to: [address], ...keyLetter(code, keyOfWhat(what), p().name, new Date()) }, []);
     }),
+    aiSide: (on: unknown) => { s().aiSide = on === true; to.changed(true); },
+    /** Which page the small window of the AI is about. It is the one in front */
+    aiAbout: (id: unknown) => w.floats.about(typeof id === 'string' ? id.slice(0, 60) : null),
+    // An answer goes along when the AI is moved to the side, or back. It is never written down
+    aiTalk: (x: unknown) => { w.moved = x; },
+    aiTalked: () => { const x = w.moved; w.moved = null; return x ?? null; },
     keyAnswer: (how: unknown) => to.drawer.answered(how),
     keyAsks: (on: unknown) => to.drawer.asks(on === true),
 

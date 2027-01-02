@@ -100,6 +100,7 @@ function Dockyard({ v }: { v: View }) {
   const width = useWidth();
   const w = v.workspaces.find((x) => x.id === v.open) ?? v.workspaces[0]!;
   /** The AI beside the page, and what it was asked for */
+  const [, redraw] = useState(0);
   const [side_, setSide_] = useState<{ start: AiStart; n: number } | null>(null);
   const [asked, setScreen] = useState<Screen>(w.homeFirst ? 'home' : null);
   // A tab of a page to read may be gone, or not here yet
@@ -148,7 +149,7 @@ function Dockyard({ v }: { v: View }) {
   useEffect(() => { if (v.off.includes('pass') && passOn) { setPassOn(false); if (screen === 'pass') setScreen(null); } }, [v.off]);
   const liveMenu = over && typeof over === 'object' && 'live' in over ? over : null;
   /** The small windows over the apps, as the buttons that open them */
-  const aloft = v.floats.filter((f) => f.id !== 'css' && f.id !== 'prefs' && f.id !== 'guide').map((f): Pin => (f.id === 'games' ? (f.game === 'typing' ? 'typing' : 'games') : (f.id as Pin)));
+  const aloft = v.floats.filter((f) => f.id !== 'css' && f.id !== 'prefs' && f.id !== 'guide' && f.id !== 'ai').map((f): Pin => (f.id === 'games' ? (f.game === 'typing' ? 'typing' : 'games') : (f.id as Pin)));
   /** The tools that are open, in the order in which they were */
   const live = [...new Set<Pin>([...v.tools.map((t) => pinOf(t.room)), ...(passOn ? ['pass' as const] : []), ...aloft])];
   const showTool = (id: string) => { close(); void act('showTool', id); };
@@ -162,6 +163,10 @@ function Dockyard({ v }: { v: View }) {
   const safely: Safe = { v: v.pass, key: signIn, unlock: (app, user) => setOver({ pass: () => { close(); void act('passAnswer', app, 'save', user); } }) };
   const playing = (id: GameId | null) => { if (inFront === 'offline') { close(); setWaiting(id); } else { close(); void act('float', 'games', { game: id }); } };
   /** The small windows over the apps. A second click on the same button closes one */
+  /** The page that the AI is about */
+  const front = target && !inFront && !tool ? target.id : null;
+  const aiFloats = v.floats.some((f) => f.id === 'ai');
+  useEffect(() => { if (aiFloats) void act('aiAbout', front); }, [aiFloats, front]);
   const afloat = (id: FloatId) => v.floats.find((f) => f.id === id);
   const float_ = (id: FloatId, wish: Wish = {}) => { close(); void (afloat(id) ? act('sink', id) : act('float', id, wish)); };
   const guide = (about: string) => { close(); void act('float', 'guide', { first: about, app: target && !inFront ? target.id : null }); };
@@ -183,7 +188,7 @@ function Dockyard({ v }: { v: View }) {
   }, [offline]);
   /** The app whose source is shown in place of its page */
   const [source, setSource] = useState<string | null>(null);
-  const more: Extra = { address: (id) => setOver({ whole: id }), allowed: (id) => setOver({ site: id }), source, ai: () => run.current('ai'), aiReady: v.ai.on !== null, aiOn: side_ !== null, endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, wakes: v.wakes, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
+  const more: Extra = { address: (id) => setOver({ whole: id }), allowed: (id) => setOver({ site: id }), source, ai: () => run.current('ai'), aiReady: v.ai.on !== null, aiOn: side_ !== null || Boolean(afloat('ai')), endSource: () => { setSource(null); void act('focusPage'); }, play: v.off.includes('games') ? null : () => playing(null), say: setToast, wakes: v.wakes, out: v.links.is ? 'Open in another browser' : 'Open in your browser' };
   const read = (workspace: string, task: string) => void act('read', workspace, task).then((id) => { if (id) { close(); setScreen({ read: id as string }); } else setToast({ text: 'That page couldn’t be opened' }); });
   reader.open = read;
   offer.stay = () => setToast({ text: 'Dockyard has to run for a reminder', detail: 'It can go on when its last window closes', stay: true });
@@ -243,8 +248,12 @@ function Dockyard({ v }: { v: View }) {
       if (!v.ai.on) return run.current('aiset');
       close();
       // The button and ⌘K put it away again. A right-click asks for something
-      if (what === 'ai' && side_) setSide_(null); else setSide_((s) => ({ start, n: (s?.n ?? 0) + 1 }));
+      if (what === 'ai' && (side_ || afloat('ai'))) { setSide_(null); void act('sink', 'ai'); }
+      else if (v.aiSide) setSide_((s) => ({ start, n: (s?.n ?? 0) + 1 }));
+      else void act('float', 'ai', { first: start, app: front });
     }
+    // From the small window to the side of the page, and back
+    else if (what === 'aiside') { close(); const to = !v.aiSide; void act('aiSide', to).then(() => { if (to) setSide_({ start: 'page', n: 1 }); else { setSide_(null); void act('float', 'ai', { first: 'page', app: front }); } }); }
     else if (what === 'aiset') { close(); void act('float', 'prefs', { page: 'ai' }); }
     else if (what === 'guide') guide('');
     // An example of the help, to be tried
@@ -411,7 +420,7 @@ function Dockyard({ v }: { v: View }) {
           <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
             {tool ? <ToolPane key={tool.room} t={tool} tools={v.tools} show={showTool} shut={shutTool} /> : catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={(id) => jot(w.id, id)} timer={() => run.current('timer')} v={v} /> : inFront === 'pass' ? <PassScreen key={passN} v={v} a={w.apps.find((a) => a.id === active(w))} close={shutPass} say={setToast} sync={() => setOver('sync')} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} go={(c) => run.current(c)} /> : inFront === 'offline' ? <Offline apps={inSight} game={waiting} pick={setWaiting} back={() => { setWaiting(null); void act('focusPage'); }} /> : reading ? <ReadPane key={reading.id} a={reading} more={more} dev={dev} safe={safely} finding={finding === reading.id} result={found} endFind={endFind} read={{ done: reading.done, close: () => endRead(reading.id), finish: () => { void act('readDone', reading.id, !reading.done); if (!reading.done) { endRead(reading.id); setToast({ text: 'Read, and off your list', detail: reading.name }); } } }} /> : page ? <TabPane key={page.id} a={page} more={more} dev={dev} safe={safely} finding={finding === page.id} result={found} endFind={endFind} tab={{ secret: page.secret, address: () => setOver({ address: 'here' }), keep: () => keepTab(page), later: page.secret || v.off.includes('later') ? null : () => laterTab(page), close: () => void act('closeTab', page.id) }} /> : <Panes key={w.id} more={more} dev={dev} safe={safely} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={() => setOver('split')} settings={(id) => setOver({ settings: id })} />}
-            {side_ && v.ai.on && !tool && !inFront && <AiSide v={v} a={target} start={side_.start} n={side_.n} say={setToast} settings={() => run.current('aiset')} close={() => { setSide_(null); void act('focusPage'); }} />}
+            {side_ && v.ai.on && !tool && !inFront && <AiSide v={v} a={target} start={side_.start} n={side_.n} say={setToast} settings={() => run.current('aiset')} move={() => run.current('aiside')} drawn={() => redraw((n) => n + 1)} close={() => { setSide_(null); void act('focusPage'); }} />}
             {side !== 'right' && <div class="edge side" />}
             {peek && <PeekPane key={peek.id} a={peek} more={more} dev={dev} safe={safely} finding={finding === peek.id} result={found} endFind={endFind} peek={{ keep: () => void act('keepPeek'), later: peek.secret || v.off.includes('later') ? null : () => { void act('readLater', peek.id).then(() => act('endPeek')); }, close: () => void act('endPeek') }} />}
           </div>

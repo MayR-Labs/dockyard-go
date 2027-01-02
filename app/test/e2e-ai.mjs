@@ -60,6 +60,9 @@ use(main);
 await ui.ready();
 const page = await Line.to(at(`${site.url}first`));
 const says = (what) => until(async () => (await text()).includes(what), what);
+/** The AI is in a small window, until somebody puts it at the side */
+const into_ = async () => use(await small('ai'));
+const gone = async () => { use(main); await sunk('ai'); };
 const fill = async (id, what) => { await until(() => ui.run(`(() => { const x = document.getElementById(${JSON.stringify(id)}); x?.focus(); x?.select?.(); return Boolean(x); })()`), id); await ui.type(what); };
 const kept = () => JSON.parse(fs.readFileSync(path.join(home, 'ai.json'), 'utf8'));
 const all = () => JSON.stringify(asked);
@@ -142,9 +145,12 @@ await step('a wrong key is told in words, and with the right one there are model
 await step('the first time it shows what is sent, and sends nothing until then', async () => {
   wide = await page.run('innerWidth');
   await click('Ask AI about this page');
+  await into_();
   await says('Summarise');
+  assert.equal(await page.run('innerWidth'), wide, 'it lies over the page, which stays as it is');
   await until(() => ui.run(`document.querySelector('.ai-side .ai-page b')?.textContent === 'Boats'`), 'the page');
-  await ui.shot('ai-side');
+  await wait(300);
+  await main.shot('ai-float');
   await click('Summarise');
   await says('This goes to LM Studio');
   assert.equal(asked.length, 0);
@@ -160,8 +166,20 @@ await step('the first time it shows what is sent, and sends nothing until then',
   assert.equal(await ui.run(`document.querySelectorAll('.ai-answer li').length`), 2);
   await ui.shot('ai-answer');
 });
-await step('the page makes room for it, and it can be asked and asked again', async () => {
+await step('at the side the page makes room for it, and what was said goes along', async () => {
+  await click('Put it at the side');
+  await gone();
   await until(() => page.run(`innerWidth < ${wide - 300}`), 'the smaller page');
+  await says('They need a dock');
+  await saved((x) => x.aiSide === true, 'it opens there from now on');
+  await ui.shot('ai-side');
+  await click('Put it in a small window');
+  await into_();
+  await says('They need a dock');
+  await until(() => page.run(`innerWidth === ${wide}`), 'the whole page');
+  assert.equal(asked.length, 1, 'nothing was asked again for it');
+});
+await step('it can be asked and asked again', async () => {
   await ui.run(`document.querySelector('.ai-ask textarea').focus()`);
   await ui.type('Which needle?');
   await ui.key('Enter', 'Enter', 13);
@@ -212,21 +230,26 @@ if (inside) await step('it writes into a field, and never sends or sees a passwo
   assert.equal(await page.run(`document.getElementById('t').value`), 'thank u for teh quote', 'nothing is changed before the click');
   await click('Put it in its place');
   await until(() => page.run(`document.getElementById('t').value === 'Dear Ada, thank you for the quote.'`), 'the text in the field');
+  await gone();
   assert.equal(await page.run(`window.sent ?? 0`), 0);
   await menu('c');
   const before = asked.length;
   await choose('Shorten');
+  await into_();
   // The answer from before has the same button, until this one is asked for
   await until(async () => asked.length > before && (await ui.run(`document.getElementById('ai-made')?.value.startsWith('Dear Ada') && document.querySelector('.ai-side .ai-box')?.getAttribute('aria-busy') !== 'true'`)), 'the shorter text');
   await click('Put it in its place');
   await until(() => page.run(`document.getElementById('c').innerText.trim() === 'Dear Ada, thank you for the quote.'`), 'the text on the page');
+  await gone();
   await menu('card');
   await choose('Mend');
+  await into_();
   await says('Nothing can be written in that field');
   assert.ok(!all().includes('4111') && !all().includes('hunter2'));
-  await click('Close the AI');
+  await click('Close AI');
+  await gone();
 });
-else await click('Close the AI');
+else { await click('Close AI'); await gone(); }
 if (inside) await step('a small mark in the field does the same, where somebody wants it', async () => {
   const choose = async (name) => { const [x, y] = await mark(); await deep(`(globalThis.menu_ = null, true)`); await press(x, y); await until(() => deep(`Boolean(globalThis.menu_)`), 'its menu'); await deep(`(globalThis.menu_.find((i) => i.label?.startsWith('${name}')).click(), true)`); };
   await page.run(`(document.getElementById('t').value = 'thank u agian', true)`);
@@ -239,10 +262,12 @@ if (inside) await step('a small mark in the field does the same, where somebody 
   await wait(200);
   assert.equal(asked.length, n, 'nothing goes out before it is clicked');
   await choose('Mend');
+  await into_();
   await until(() => ui.run(`document.getElementById('ai-made')?.value.startsWith('Dear Ada')`), 'the text');
   assert.match(went(), /thank u agian/);
   await click('Put it in its place');
   await until(() => page.run(`document.getElementById('t').value === 'Dear Ada, thank you for the quote.'`), 'the text in the field');
+  await gone();
   await into('n');
   await until(mark, 'the mark in a field of one line');
   await into('c');

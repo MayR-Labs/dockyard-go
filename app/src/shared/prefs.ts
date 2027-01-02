@@ -15,6 +15,7 @@ export const SETTINGS = {
   h24: one('you', '24-hour clock', 'time am pm format home'),
   mail: one('you', 'Email', 'send smtp gmail address sender'),
   ai: one('ai', 'AI', 'free setup claude openai chatgpt gemini grok openrouter ollama lm studio cloudflare key model assistant summarise translate write limit cost'),
+  aiPlace: one('ai', 'Where it opens', 'side panel float floating small window place position'),
   mark: one('ai', 'Mark in the fields of pages', 'write writing grammar spelling rewrite suggestions indicator button textarea input text field grammarly'),
   pass: one('you', 'Passwords', 'vault login sign in autofill manager', 'pass'),
   profiles: one('profiles', 'Your profiles', 'new add rename delete remove picture photo avatar window'),

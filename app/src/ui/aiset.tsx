@@ -109,6 +109,7 @@ export function AiPage({ v }: { v: View }) {
           <button type="button" class="p-row door_" onClick={() => go({ at: 'pick' })}><span class="p-says"><b>Another provider</b><small>You can have several, and choose here which one is asked.</small></span><Icon name="forward" /></button>
         </Group>
       </>}
+      <Group name="Beside a page"><Row id="aiPlace" text="A small window over the page can be moved and made larger. At the side, the page makes room for it."><OneOf id="aiPlace" value={v.aiSide} options={[['In a small window', false], ['At the side', true]] as const} pick={(x) => void act('aiSide', x)} /></Row></Group>
       <Marks v={v} />
       {!pick && <Group name="Used this month">
         <div class="p-row tall">{now.length ? <table class="ai-uses"><thead><tr><th>Model</th><th>Answers</th><th>Tokens</th><th>Cost</th></tr></thead><tbody>{now.map((u) => <tr key={`${u.maker} ${u.model}`}><td>{u.model}</td><td>{u.n}</td><td>{count(u.in + u.out)}</td><td>{isOwnMaker(u.maker) ? 'Free' : u.blind === u.n ? 'Not told' : dollars(u.cost)}</td></tr>)}</tbody></table> : <p class="hint">Nothing yet.</p>}

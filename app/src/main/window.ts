@@ -30,6 +30,8 @@ export class ProfileWindow {
   #sent = '';
   #frame = '';
   lastFocus = Date.now();
+  /** What the AI said, on its way between its two places */
+  moved: unknown = null;
   readonly #holding = new Holding((x) => { if (this.#ready && !this.win.isDestroyed()) this.tell('held', x); }, process.platform === 'darwin');
   /** The app that had the focus before this one */
   before: string | null = null;

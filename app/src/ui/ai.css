@@ -21,7 +21,8 @@
 
 /* Beside the page */
 .ai-side { flex: none; display: flex; flex-direction: column; width: 372px; min-height: 0; background: var(--surface); color: var(--ink); border-left: 1px solid var(--line); }
-@media (max-width: 1000px) { .ai-side { width: 320px; } }
+.ai-side.floats_ { flex: 1; width: auto; min-width: 0; border: 0; background: none; } .ai-side.floats_ > header { height: 58px; padding-right: 98px !important; }
+@media (max-width: 1000px) { .ai-side:not(.floats_) { width: 320px; } }
 .ai-side > header { display: flex; align-items: center; gap: 4px; height: 52px; margin: 0; padding: 0 8px 0 16px !important; background: none; -webkit-app-region: no-drag; } .ai-side > header h2 { margin: 0; font-size: 17px; } .ai-side > header small { flex: 1; min-width: 0; margin-left: 6px; color: var(--ink2); } .ai-side > header button { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; } .ai-side > header button:hover { background: var(--soft); }
 .ai-body { flex: 1; min-height: 0; overflow: auto; padding: 0 16px 16px; }
 .ai-page { padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 13px; } .ai-page b { display: block; font-size: 14px; } .ai-page span { color: var(--ink2); }

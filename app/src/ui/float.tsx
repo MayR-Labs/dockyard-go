@@ -5,7 +5,7 @@ import { useLayoutEffect, useState } from 'preact/hooks';
 import type { FloatView } from '../shared/float.ts';
 import type { GameId } from '../shared/games/index.ts';
 import { palette } from '../shared/theme.ts';
-import type { Toast, View } from '../shared/view.ts';
+import type { AiStart, Toast, View } from '../shared/view.ts';
 import { Afloat, Staying } from './afloat.tsx';
 import { Stored } from './attached.tsx';
 import { act, lazy } from './parts.tsx';
@@ -19,6 +19,7 @@ const Converter = lazy(() => import('./convert.tsx').then((x) => x.Converter));
 const Qr = lazy(() => import('./qr.tsx').then((x) => x.Qr));
 const Settings = lazy(() => import('./settings.tsx').then((x) => x.Settings));
 const Guide = lazy(() => import('./guide.tsx').then((x) => x.Guide));
+const AiSide = lazy(() => import('./aiside.tsx').then((x) => x.AiSide));
 const Games = lazy(() => import('./games/index.tsx').then((x) => x.Games));
 
 const root = document.getElementById('root')!;
@@ -48,7 +49,7 @@ function App() {
   return (
     <div class={`window ${v.mac ? 'mac' : 'other'} ${v.dark ? 'dark' : ''}`} style={vars(palette(v.look, v.dark))}>
       <Staying.Provider value={v.stays}>
-        {v.id === 'guide' ? v.guide && <Guide key={key} v={v.guide} a={v.app ?? undefined} first={v.first ?? ''} close={leave} /> : v.id === 'prefs' ? v.prefs && <Settings key={key} v={v.prefs.all} page={v.prefs.page} close={leave} /> : v.id === 'games' ? <Play v={v} /> : v.id === 'jots' ? v.workspace && <Stored.Provider value={v.stored}><Jots key={`${key} ${v.workspace.id}`} w={v.workspace} first={v.first} close={leave} /></Stored.Provider> : v.id === 'clock' ? v.clock && <Clock key={key} v={v.clock} close={leave} say={say} /> : v.id === 'css' ? v.app && <Css key={key} a={v.app} close={leave} /> : v.id === 'calc' ? <Calc close={leave} say={say} /> : v.id === 'convert' ? <Converter close={leave} say={say} /> : <Qr key={key} a={v.app ?? undefined} close={leave} say={say} />}
+        {v.id === 'ai' ? v.ai && <AiSide v={v.ai.all} a={v.ai.page ?? undefined} start={(v.first ?? 'page') as AiStart} n={v.n} floats say={say} settings={() => void act('floatRun', 'aiset')} move={() => void act('floatRun', 'aiside', true)} close={leave} /> : v.id === 'guide' ? v.guide && <Guide key={key} v={v.guide} a={v.app ?? undefined} first={v.first ?? ''} close={leave} /> : v.id === 'prefs' ? v.prefs && <Settings key={key} v={v.prefs.all} page={v.prefs.page} close={leave} /> : v.id === 'games' ? <Play v={v} /> : v.id === 'jots' ? v.workspace && <Stored.Provider value={v.stored}><Jots key={`${key} ${v.workspace.id}`} w={v.workspace} first={v.first} close={leave} /></Stored.Provider> : v.id === 'clock' ? v.clock && <Clock key={key} v={v.clock} close={leave} say={say} /> : v.id === 'css' ? v.app && <Css key={key} a={v.app} close={leave} /> : v.id === 'calc' ? <Calc close={leave} say={say} /> : v.id === 'convert' ? <Converter close={leave} say={say} /> : <Qr key={key} a={v.app ?? undefined} close={leave} say={say} />}
       </Staying.Provider>
     </div>
   );

@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { lineOn, type Turn, whereTo } from '../shared/ai.ts';
 import { cutTo, type Job, type PageText, roomIn, type Tone, TONES, type Wish, WISHES } from '../shared/aijobs.ts';
 import type { AiStart, AppView, Toast, View } from '../shared/view.ts';
 import { ai, Answer, Box, isBad, useRun } from './aibox.tsx';
+import { Afloat } from './afloat.tsx';
 import { act, Dots, Icon } from './parts.tsx';
 
 const TONGUES = ['ar', 'zh', 'nl', 'en', 'fr', 'de', 'ha', 'hi', 'ig', 'id', 'it', 'ja', 'ko', 'pl', 'pt', 'ru', 'es', 'sw', 'tr', 'uk', 'vi', 'yo'];
@@ -12,19 +13,30 @@ const usual = (): string => { const own = localStorage.getItem(INTO) ?? navigato
 const ASKS = { sum: 'Summarise', explain: 'Explain', translate: 'Translate' } as const;
 interface Past { title: string; text: string }
 
-/** Beside the page, which makes room for it. It reads the page only when somebody asks for something */
-export function AiSide({ v, a, start, n, say, settings, close }: { v: View; /** The page in front, if there is one */ a: AppView | undefined; start: AiStart; /** Counts how often it was asked for */ n: number; say: (t: Toast) => void; settings: () => void; close: () => void }) {
+/** In a small window over the page, or beside it, where the page makes room. It reads the page only when somebody asks for something */
+export function AiSide({ v, a, start, n, say, settings, move, floats, drawn, close }: { v: View; /** The page in front, if there is one */ a: AppView | undefined; start: AiStart; /** Counts how often it was asked for */ n: number; say: (t: Toast) => void; settings: () => void; /** To its other place */ move: () => void; /** It is in a small window of its own */ floats?: boolean; /** It is there now, and the page beside it has less room. Its code is loaded late, so the window wouldn't know */ drawn?: () => void; close: () => void }) {
   const l = lineOn(v.ai);
   const box = useRef<HTMLElement>(null);
   useEffect(() => { void act('aiFocus').then(() => box.current?.querySelector<HTMLElement>('textarea, .ai-acts button')?.focus()); }, [n]);
+  useLayoutEffect(() => drawn?.(), []);
   if (!l) return null;
-  return (
-    <aside class="ai-side" aria-label="AI" ref={box} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>
-      <header><h2>AI</h2><small class="cut" title={`${whereTo(l)}, ${l.model!.name}`}>{l.model!.name}</small><button aria-label="Settings of the AI" title="Settings" onClick={settings}><Dots /></button><button aria-label="Close the AI" title="Close" onClick={close}><Icon name="close" /></button></header>
-      {start === 'page' ? <OnPage key={a?.id ?? ''} v={v} a={a} n={n} /> : <OnField key={`${start} ${n}`} v={v} first={start} say={say} close={close} />}
-    </aside>
+  const inside = start === 'page' ? <OnPage key={a?.id ?? ''} v={v} a={a} n={n} /> : <OnField key={`${start} ${n}`} v={v} first={start} say={say} close={close} />;
+  const top = (
+    <header class="top">
+      <h2>AI</h2><small class="cut" title={`${whereTo(l)}, ${l.model!.name}`}>{l.model!.name}</small>
+      {start === 'page' && <button aria-label={floats ? 'Put it at the side' : 'Put it in a small window'} title={floats ? 'Put it at the side of the page' : 'Put it in a small window over the page'} onClick={() => void keepTalk().then(move)}><Icon name={floats ? 'panel' : 'pip'} /></button>}
+      <button aria-label="Settings of the AI" title="Settings" onClick={settings}><Dots /></button>
+      {!floats && <button aria-label="Close the AI" title="Close" onClick={close}><Icon name="close" /></button>}
+    </header>
   );
+  if (floats) return <Afloat name="AI" width={480} height={600} grows close={close}><div class="ai-side floats_" ref={box as never}>{top}{inside}</div></Afloat>;
+  return <aside class="ai-side" aria-label="AI" ref={box} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } }}>{top}{inside}</aside>;
 }
+
+/** What was asked and answered. It goes along when somebody moves the AI, if the page is still the same */
+interface Talk { address: string; past: Past[]; turns: Turn[] }
+let talk: (() => Talk | null) | null = null;
+const keepTalk = async () => { const x = talk?.(); if (x) await act('aiTalk', x); };
 
 function OnPage({ v, a, n }: { v: View; a: AppView | undefined; n: number }) {
   const [page, setPage] = useState<PageText | null>(null);
@@ -36,6 +48,18 @@ function OnPage({ v, a, n }: { v: View; a: AppView | undefined; n: number }) {
   const before = useRef<{ address: string; turns: Turn[] }>({ address: '', turns: [] });
   const end = useRef<HTMLDivElement>(null);
   const r = useRun(v.ai, (said, j) => { if (j.do === 'ask') before.current.turns.push({ who: 'person', text: j.question }, { who: 'ai', text: said }); });
+  talk = () => {
+    const now = r.job && r.text && !r.trouble ? [{ title: titleOf(r.job), text: r.text }] : [];
+    return page && (past.length || now.length) ? { address: page.address, past: [...past, ...now].slice(-20), turns: before.current.turns } : null;
+  };
+  useEffect(() => () => { talk = null; }, []);
+  // What was said in its other place. It is asked for once the page is known
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!page || asked.current) return;
+    asked.current = true;
+    void act('aiTalked').then((x) => { const t = x as Talk | null; if (t?.address === page.address) { before.current = { address: t.address, turns: t.turns }; setPast((p) => [...t.past, ...p]); } });
+  }, [page]);
   const look = async (all: boolean): Promise<PageText | null> => {
     setBad('');
     if (!a) { setPage(null); setBad('Open a page first. Then you can ask about it here.'); return null; }
