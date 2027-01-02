@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { STRENGTHS, strengthOf } from '../shared/secrets.ts';
+import { isMail, type MailView } from '../shared/mail.ts';
+import type { KeyOf } from '../shared/recovery.ts';
 import { act } from './parts.tsx';
 
 // What has to do with a password of Dockyard itself, the same for the sync and for the kept passwords.
@@ -12,7 +14,7 @@ export const Alert = ({ children }: { children: ComponentChildren }) => <p class
 export const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
 /** A recovery key is shown once. Whoever looks at an app before they wrote it down finds it here again */
-export const once: { key: string | null } = { key: null };
+export const once: { key: string | null; /** They asked for a new one of their passwords, and open them first */ fresh: boolean } = { key: null, fresh: false };
 
 /** How good a password is, while it is typed. It is worked out here, and told to nobody */
 export function Meter({ of }: { of: string }) {
@@ -79,19 +81,37 @@ export const Hint = ({ of }: { of: string }) => (of ? <p class="hint">Your hint:
 /** The key that opens it when the password is forgotten. It is shown now, and never again */
 let keeping = false;
 export const isKeeping = (): boolean => keeping;
-/** What a recovery key opens. Several may lie in somebody's drawer, so each says which one it is */
-export type KeyOf = 'sync' | 'pass' | 'both' | 'lock';
 const KEYS: Record<KeyOf, [string, string]> = {
   sync: ['Your recovery key for sync', 'If you ever forget the password of your sync, this key opens it.'],
   pass: ['Your recovery key for your passwords', 'If you ever forget the password that locks them, this key opens your passwords.'],
   both: ['Your recovery key for sync and passwords', 'If you ever forget your password, this one key opens both your sync and your passwords.'],
   lock: ['Your recovery key for this profile', 'The lock is on. If you ever forget your PIN or password, type this key in its place.'],
 };
-export function Recovery({ code, of, must, done }: { code: string; of: KeyOf; /** It can't be done without */ must?: boolean | undefined; done: () => void }) {
+/** To themselves, from an address that Dockyard sends from already. This is the only time: it isn't kept */
+function MailIt({ code, of, mail, sent, close }: { code: string; of: KeyOf; mail: MailView; sent: (to: string) => void; close: () => void }) {
+  const [from, setFrom] = useState(mail.senders[0]!.id);
+  const [address, setAddress] = useState(mail.senders[0]!.from);
+  const { busy, bad, ask } = useAsk();
+  const ready = isMail(address.trim()) && !busy;
+  return (
+    <form class="mail-key_" onSubmit={async (e) => { e.preventDefault(); if (!ready) return; const to = await ask<string>('mailRecovery', code, of, from, address.trim()); if (to) sent(to); }}>
+      {mail.senders.length > 1 && <><label for="k-from">Send it from</label><select id="k-from" class="field" value={from} onChange={(e) => setFrom(e.currentTarget.value)}>{mail.senders.map((x) => <option key={x.id} value={x.id}>{x.from}</option>)}</select></>}
+      <label for="k-to">Send it to</label>
+      <input id="k-to" class="field" type="email" autocomplete="off" spellcheck={false} value={address} onInput={(e) => setAddress(e.currentTarget.value)} ref={(el) => { if (el && !el.dataset.was) { el.dataset.was = '1'; el.focus(); el.select(); } }} />
+      <p class="hint">Use a mailbox that only you read. Whoever gets into it has your key, and with {of === 'lock' ? 'this computer' : 'your database or this computer'} that is enough.</p>
+      {bad && <Alert>{bad}</Alert>}
+      <div class="row end"><button type="button" class="calm" onClick={close}>Cancel</button><button class="main" disabled={!ready}>{busy ? 'Sending…' : 'Send it'}</button></div>
+    </form>
+  );
+}
+
+export function Recovery({ code, of, mail, must, done }: { code: string; of: KeyOf; /** Where there is no email yet, such as at the very start, it is left out */ mail?: MailView | undefined; /** It can't be done without */ must?: boolean | undefined; done: () => void }) {
   const [kept, setKept] = useState(false);
   const [saved, setSaved] = useState(false);
   useEffect(() => { keeping = true; return () => { keeping = false; }; }, []);
   const [copied, setCopied] = useState(false);
+  const [mailing, setMailing] = useState(false);
+  const [sent, setSent] = useState('');
   return (
     <>
       <h2 tabIndex={-1} data-first>{KEYS[of][0]}</h2>
@@ -101,7 +121,11 @@ export function Recovery({ code, of, must, done }: { code: string; of: KeyOf; /*
       <div class="row">
         <button class="calm soft_" onClick={() => void act('saveRecovery', code, of).then(() => { setSaved(true); setKept(true); }, () => {})}>{saved ? 'It is in your Downloads' : 'Save as a file'}</button>
         <button class="calm soft_" onClick={() => { void act('copySecret', code); setCopied(true); setKept(true); }}>{copied ? 'Copied for a minute' : 'Copy'}</button>
+        {mail && mail.senders.length > 0 && !mailing && <button class="calm soft_" onClick={() => setMailing(true)}>{sent ? 'Send it again' : 'Email it to me'}</button>}
       </div>
+      {mailing && mail && <MailIt code={code} of={of} mail={mail} close={() => setMailing(false)} sent={(to) => { setSent(to); setKept(true); setMailing(false); }} />}
+      {sent && !mailing && <p class="key-note_" role="status"><b>It is on its way to {sent}.</b> Look whether it arrived before you go on. If it is in your spam, take it out of there.</p>}
+      {mail && !mail.senders.length && <p class="hint">Dockyard can also email it to you, once it has an address to send from. Set one up in Settings, You, Email, and make a new key after that.</p>}
       <p class="hint">Print it, or keep it with your important papers.{of === 'lock' ? '' : ' Not beside the address of your database, if you have one.'}</p>
       <div class="row end">{!kept && !must && <button class="calm" onClick={done}>Go on without it</button>}<button class="main" disabled={!kept} onClick={done}>I’ve kept it safe</button></div>
     </>

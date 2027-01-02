@@ -35,7 +35,8 @@ import { AdsPanel } from './ads.tsx';
 import { LinkPanel, LinksPanel } from './links.tsx';
 import { AskPanel, PageAddress, SitePanel, SitesPanel } from './allow.tsx';
 import { PassPanel, PassScreen } from './pass.tsx';
-import { isKeeping } from './safe.tsx';
+import { isKeeping, once } from './safe.tsx';
+import type { KeyOf } from '../shared/recovery.ts';
 import { Fresh } from './fresh.tsx';
 import { act, beside, Dots, full, Icon, keysFor, lazy, Nth, Panel, type Point, Tile } from './parts.tsx';
 import { AppTile, Face, Identities } from './identity.tsx';
@@ -63,7 +64,7 @@ const About = lazy(() => import('./about.tsx').then((x) => x.About));
 /** What is there in place of the pages */
 type Screen = null | 'home' | 'pass' | 'catalogue' | 'about' | 'offline' | { read: string } | { page: string } | { tool: string };
 
-type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'storage' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
+type Over = null | 'palette' | 'profiles' | 'identities' | 'notifications' | 'theme' | 'new-workspace' | 'split' | 'shortcuts' | 'more' | 'mail' | 'tasks' | 'later' | 'downloads' | 'shot' | 'ads' | 'shared' | 'backup' | 'sync' | 'newkey' | 'storage' | 'change-home' | 'browse' | 'swipe' | 'links' | 'allowed' | 'lock' | 'weekly' | { address: 'here' | 'new' | 'private' } | { page: string; at: Point } | { emblem: string; at?: Point | undefined } | { whole: string } | { site: string } | { share: string } | { settings: string; at?: Point | undefined } | { app: string; at: Point } | { bar: Point | undefined } | { layout: Point | undefined } | { workspace: string; at?: Point | undefined } | { tab: string; at: Point } | { adding: Entry; keep?: TabView | undefined } | { make: Partial<Mine> } | { pass: (() => void) | null } | { live: Pin; at: Point };
 
 /** What comes from Dockyard. The window may be locked and opened again, so it listens in one place. What comes too early waits */
 interface Ears { command: (c: Command) => void; toast: (t: Toast) => void; find: (r: FindResult | null) => void; held: (h: Held | null) => void; ring: (r: Parameters<Parameters<typeof window.dockyard.onRing>[0]>[0]) => void; show: (id: string) => void }
@@ -140,6 +141,8 @@ function Dockyard({ v }: { v: View }) {
   const safe = over && typeof over === 'object' && 'pass' in over ? over : null;
   /** The passwords have a screen here, and no page of their own. They too stay in the bar until somebody closes them */
   const [passOn, setPassOn] = useState(false);
+  /** Each new recovery key begins that screen anew */
+  const [passN, setPassN] = useState(0);
   const shutPass = () => { if (isKeeping()) return; setPassOn(false); if (screen === 'pass') { setScreen(null); void act('focusPage'); } };
   useEffect(() => { if (v.off.includes('pass') && passOn) { setPassOn(false); if (screen === 'pass') setScreen(null); } }, [v.off]);
   const liveMenu = over && typeof over === 'object' && 'live' in over ? over : null;
@@ -231,6 +234,7 @@ function Dockyard({ v }: { v: View }) {
     else if (room) { close(); void act('openTool', room); }
     else if (what === 'fill') { close(); if (target && !inFront) void act('fill', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can fill a form in it' }); }
     else if (what === 'print') { close(); if (target && !inFront) void act('print', target.id); else setToast({ text: 'Open an app first', detail: 'Then you can print its page' }); }
+    else if (what === 'newkey') { if (v.sync.state !== 'off') setOver('newkey'); else { once.fresh = true; setPassN(passN + 1); run.current('pass'); } }
     else if (what === 'pass') { close(); setPassOn(true); setScreen('pass'); }
     else if (what === 'ai' || what.startsWith('ai:')) {
       const start = (what === 'ai' ? 'page' : what.slice(3)) as AiStart;
@@ -398,10 +402,10 @@ function Dockyard({ v }: { v: View }) {
       <div class={`body ${side ?? ''}`}>
         {!look.hidden && <AppList v={v} w={w} catalogue={catalogue} covered={(inFront !== null && inFront !== 'offline') || Boolean(apart) || Boolean(tool)} tab={page?.id ?? null} tabs={{ open: showTab, make: () => setOver({ address: 'new' }), menu: (id, at) => setOver({ page: id, at }) }} home={inFront === 'home'} goHome={() => setScreen('home')} narrow={width < 720} open={openApp} beside={(id) => { setScreen(null); void act('split', id); }} add={() => setScreen('catalogue')} menu={(id, at) => setOver({ app: id, at })} held={held} layout={(at) => setOver({ layout: at })} dragging={setDrag} />}
         <div style={{ flex: 1, minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-          {v.sort && !v.weekly.late ? <SortBar open={() => setOver('identities')} /> : (v.weekly.offer || v.weekly.late) && <WeeklyBar is={v.weekly} open={() => setOver('weekly')} />}
+          {v.sort && !v.weekly.late ? <SortBar open={() => setOver('identities')} /> : (v.weekly.offer || v.weekly.late) ? <WeeklyBar is={v.weekly} open={() => setOver('weekly')} /> : v.recovery.ask && <KeyBar of={v.recovery.ask} fresh={() => run.current('newkey')} />}
           <div style={{ position: 'relative', flex: 1, minHeight: 0, display: 'flex' }} class={inFront ? 'painted' : ''}>
             {side !== 'left' && <div class="edge side" />}
-            {tool ? <ToolPane key={tool.room} t={tool} tools={v.tools} show={showTool} shut={shutTool} /> : catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={(id) => jot(w.id, id)} timer={() => run.current('timer')} v={v} /> : inFront === 'pass' ? <PassScreen v={v} a={w.apps.find((a) => a.id === active(w))} close={shutPass} say={setToast} sync={() => setOver('sync')} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} go={(c) => run.current(c)} /> : inFront === 'offline' ? <Offline apps={inSight} game={waiting} pick={setWaiting} back={() => { setWaiting(null); void act('focusPage'); }} /> : reading ? <ReadPane key={reading.id} a={reading} more={more} dev={dev} safe={safely} finding={finding === reading.id} result={found} endFind={endFind} read={{ done: reading.done, close: () => endRead(reading.id), finish: () => { void act('readDone', reading.id, !reading.done); if (!reading.done) { endRead(reading.id); setToast({ text: 'Read, and off your list', detail: reading.name }); } } }} /> : page ? <TabPane key={page.id} a={page} more={more} dev={dev} safe={safely} finding={finding === page.id} result={found} endFind={endFind} tab={{ secret: page.secret, address: () => setOver({ address: 'here' }), keep: () => keepTab(page), later: page.secret || v.off.includes('later') ? null : () => laterTab(page), close: () => void act('closeTab', page.id) }} /> : <Panes key={w.id} more={more} dev={dev} safe={safely} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={() => setOver('split')} settings={(id) => setOver({ settings: id })} />}
+            {tool ? <ToolPane key={tool.room} t={tool} tools={v.tools} show={showTool} shut={shutTool} /> : catalogue ? <Catalogue v={v} w={w} add={(e) => setOver({ adding: e })} make={(x) => setOver({ make: x })} done={() => setScreen(null)} /> : inFront === 'home' ? <Home key={w.id} w={w} change={() => setOver('change-home')} jots={(id) => jot(w.id, id)} timer={() => run.current('timer')} v={v} /> : inFront === 'pass' ? <PassScreen key={passN} v={v} a={w.apps.find((a) => a.id === active(w))} close={shutPass} say={setToast} sync={() => setOver('sync')} /> : inFront === 'about' ? <About v={v} done={() => setScreen(null)} go={(c) => run.current(c)} /> : inFront === 'offline' ? <Offline apps={inSight} game={waiting} pick={setWaiting} back={() => { setWaiting(null); void act('focusPage'); }} /> : reading ? <ReadPane key={reading.id} a={reading} more={more} dev={dev} safe={safely} finding={finding === reading.id} result={found} endFind={endFind} read={{ done: reading.done, close: () => endRead(reading.id), finish: () => { void act('readDone', reading.id, !reading.done); if (!reading.done) { endRead(reading.id); setToast({ text: 'Read, and off your list', detail: reading.name }); } } }} /> : page ? <TabPane key={page.id} a={page} more={more} dev={dev} safe={safely} finding={finding === page.id} result={found} endFind={endFind} tab={{ secret: page.secret, address: () => setOver({ address: 'here' }), keep: () => keepTab(page), later: page.secret || v.off.includes('later') ? null : () => laterTab(page), close: () => void act('closeTab', page.id) }} /> : <Panes key={w.id} more={more} dev={dev} safe={safely} w={w} focusing={v.focusing} down={width < 720} bar={look.bar} finding={finding} result={found} endFind={endFind} dragging={setDrag} startSplit={() => setOver('split')} settings={(id) => setOver({ settings: id })} />}
             {side_ && v.ai.on && !tool && !inFront && <AiSide v={v} a={target} start={side_.start} n={side_.n} say={setToast} settings={() => run.current('aiset')} close={() => { setSide_(null); void act('focusPage'); }} />}
             {side !== 'right' && <div class="edge side" />}
             {peek && <PeekPane key={peek.id} a={peek} more={more} dev={dev} safe={safely} finding={finding === peek.id} result={found} endFind={endFind} peek={{ keep: () => void act('keepPeek'), later: peek.secret || v.off.includes('later') ? null : () => { void act('readLater', peek.id).then(() => act('endPeek')); }, close: () => void act('endPeek') }} />}
@@ -435,7 +439,7 @@ function Dockyard({ v }: { v: View }) {
       {sharing && <Share w={sharing} close={close} say={setToast} />}
       {over === 'shared' && <OpenShared close={close} say={setToast} done={() => setScreen(null)} />}
       {(over === 'backup' || over === 'weekly') && <Backup key={over} v={v} first={over === 'weekly' ? 'weekly' : 'make'} close={close} say={setToast} kept={v.pass.count} />}
-      {over === 'sync' && <SyncPanel v={v} close={close} say={setToast} />}
+      {(over === 'sync' || over === 'newkey') && <SyncPanel key={over} v={v} first={over === 'newkey' ? 'recovery' : null} close={close} say={setToast} />}
       {over === 'storage' && <StoragePanel v={v} close={close} sync={() => setOver('sync')} say={setToast} />}
       {over === 'mail' && <MailPanel v={v} close={close} say={setToast} />}
       {over === 'change-home' && <HomePanel v={v} w={w} close={close} />}
@@ -467,6 +471,20 @@ function SortBar({ open }: { open: () => void }) {
       <button class="main" onClick={() => void act('sortLogins')}>Sort out my apps</button>
       <button class="calm" onClick={open}>Show me</button>
       <button class="calm" onClick={() => void act('sortLater')}>Leave it as it is</button>
+    </div>
+  );
+}
+
+/** Asks now and then, because nobody can help once both the password and the key are gone */
+function KeyBar({ of, fresh }: { of: KeyOf; fresh: () => void }) {
+  return (
+    <div class="askbar" role="region" aria-label="Your recovery key">
+      <Mark of="safe" size={32} />
+      <b class="cut" title="It opens them if you ever forget the password. Nobody else has it">Do you still have your recovery key for {of === 'both' ? 'sync and passwords' : of === 'pass' ? 'your passwords' : 'sync'}?</b>
+      <button class="main" onClick={() => void act('keyAnswer', 'yes')}>Yes, I have it</button>
+      <button class="calm" onClick={fresh}>Make a new one</button>
+      <button class="calm" onClick={() => void act('keyAnswer', 'later')}>Not now</button>
+      <button class="calm" onClick={() => void act('keyAnswer', 'never')}>Don’t ask again</button>
     </div>
   );
 }

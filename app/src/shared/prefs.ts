@@ -13,7 +13,7 @@ const one = (page: Prefs, name: string, words: string, tool?: Tool): Entry => ({
 export const SETTINGS = {
   name: one('you', 'What Dockyard calls you', 'my name greeting hello'),
   h24: one('you', '24-hour clock', 'time am pm format home'),
-  mail: one('you', 'Email', 'send smtp gmail address sender', 'bills'),
+  mail: one('you', 'Email', 'send smtp gmail address sender'),
   ai: one('ai', 'AI', 'free setup claude openai chatgpt gemini grok openrouter ollama lm studio cloudflare key model assistant summarise translate write limit cost'),
   mark: one('ai', 'Mark in the fields of pages', 'write writing grammar spelling rewrite suggestions indicator button textarea input text field grammarly'),
   pass: one('you', 'Passwords', 'vault login sign in autofill manager', 'pass'),
@@ -55,6 +55,7 @@ export const SETTINGS = {
   trackers: one('browser', 'Block trackers too', 'tracking privacy ads', 'ads'),
   sync: one('sync', 'Sync', 'database computers postgres mysql mongodb devices cloud backup'),
   goes: one('goes', 'Choose what is synced', 'computers share tasks notes documents calendar contacts accounts business money finance passwords email ai keys signatures layout privacy'),
+  keyAsk: one('sync', 'Ask whether I still have my recovery key', 'forgot forgotten password lost reset reminder remind code'),
   storage: one('sync', 'Files in a storage', 'cloud r2 s3 cloudflare amazon bucket upload attach attachments share link', 'files'),
   site: one('sync', 'Pages on the web', 'publish website markdown public bucket domain', 'files'),
   backup: one('backup', 'Backup', 'export restore copy file weekly save move computer'),

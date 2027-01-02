@@ -8,6 +8,7 @@ import type { Afloat } from './float.ts';
 import type { DevLook } from './devlook.ts';
 import type { AiView } from './ai.ts';
 import type { MailView } from './mail.ts';
+import type { KeyOf } from './recovery.ts';
 import type { Emblem, Identity, Look, Mine, Pin, RoomId, SavedApp, Tool } from './model.ts';
 import type { Used } from './bar.ts';
 import type { Count } from './count.ts';
@@ -153,7 +154,10 @@ export interface View {
   /** While it is locked, nothing else of the profile is told */
   lock: LockView;
   weekly: WeeklyView;
+  recovery: RecoveryView;
 }
+/** Whether to ask if the recovery key is still there, and what it opens */
+export interface RecoveryView { ask: KeyOf | null; /** They don't want to be asked */ never: boolean }
 /** A page asks for words, or for the place that it is told. `often`: it can be told to stop */
 export interface SiteAsk { id: string; host: string; kind: 'words' | 'place'; /** Of a place: why this computer didn't say where it is, or nothing */ message: string; value: string; often: boolean }
 /** What a site was allowed, or not, and as whom somebody was there */
@@ -233,7 +237,7 @@ export interface Part { x: number; y: number; w: number; h: number }
 /** `settings:` and an id are the settings of that app */
 /** What of the AI beside the page. The first is for the page, the others for the field that somebody was in */
 export type AiStart = 'page' | 'write' | 'shorten' | 'mend' | 'tone';
-export type Command = 'storage' | 'files' | `settings:${string}` | 'ai' | 'aiset' | `ai:${AiStart}` | 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | 'downloads' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'record' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'calendar' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail';
+export type Command = 'storage' | 'files' | `settings:${string}` | 'ai' | 'aiset' | `ai:${AiStart}` | 'away' | 'prefs' | 'browse' | 'links' | 'swipe' | 'allowed' | 'palette' | 'catalogue' | 'theme' | 'layout' | 'profiles' | 'notifications' | 'settings' | 'find' | 'split' | 'workspace' | 'close' | 'enter' | 'home' | 'jots' | 'clock' | 'downloads' | ClockPart | 'tasks' | 'typing' | 'bar' | 'games' | 'shot' | 'record' | 'about' | 'shortcuts' | 'share' | 'shared' | 'backup' | 'pdf' | 'print' | 'qr' | 'calc' | 'draw' | 'docs' | 'fill' | 'seo' | 'preview' | 'convert' | 'image' | 'bills' | 'money' | 'words' | 'contacts' | 'calendar' | 'api' | 'devkit' | 'ads' | 'json' | 'sync' | 'pass' | 'key' | 'later' | 'source' | 'tabs' | 'address' | 'private' | 'lock' | 'weekly' | 'identities' | 'fresh' | 'manage' | 'you' | 'padlock' | 'mail' | 'newkey';
 
 /** `getting` is the program that makes the app, and `making` the app, sometimes with a new engine. `ready` waits for a restart */
 export interface NewsView { on: boolean; version: string | null; /** It can update itself. One that was made by hand can't */ able: boolean; step: 'none' | 'asking' | 'getting' | 'making' | 'ready' | 'failed'; /** In percent, if it is known */ part: number | null; trouble: string | null; /** When GitHub was asked last */ asked: number | null }

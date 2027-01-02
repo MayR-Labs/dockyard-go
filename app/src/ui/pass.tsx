@@ -23,7 +23,7 @@ function Within({ v, a, close, say, sync, then }: Within) {
   useLayoutEffect(atTop, [state, code]);
   return (
     <>
-      {code ? <Recovery code={code} of={v.pass.synced ? 'both' : 'pass'} must done={() => { setCode(null); then?.(); }} />
+      {code ? <Recovery code={code} of={v.pass.synced ? 'both' : 'pass'} mail={v.mail} must done={() => { setCode(null); then?.(); }} />
         : state === 'none' ? <Begin v={v} close={close} done={setCode} />
         : state === 'locked' ? <Unlock v={v} close={close} done={() => then?.()} />
         : state === 'open' ? (then ? null : <Vault v={v} a={a} close={close} say={say} sync={sync} />)
@@ -44,7 +44,7 @@ const Stuck = ({ newer, close }: { newer: boolean; close: () => void }) => (
 export function FirstPasswords({ v, close, done }: { v: View; close: () => void; done: () => void }) {
   const [code, setCode] = useState<string | null>(null);
   useLayoutEffect(atTop, [code]);
-  return code ? <Recovery code={code} of={v.pass.synced ? 'both' : 'pass'} must done={done} /> : <Begin v={v} close={close} done={setCode} />;
+  return code ? <Recovery code={code} of={v.pass.synced ? 'both' : 'pass'} mail={v.mail} must done={done} /> : <Begin v={v} close={close} done={setCode} />;
 }
 
 function Begin({ v, close, done }: { v: View; close: () => void; done: (code: string) => void }) {
@@ -92,6 +92,7 @@ function Unlock({ v, close, done }: { v: View; close: () => void; done: () => vo
       <h2>If you forgot it</h2>
       <ol class="vways_">
         <li><b>You have your recovery key</b><span>Type it where the password goes. It opens them, and you can choose a new password under Options.</span><button class="calm soft_" onClick={() => { setBad(''); setLost(false); }}>Type the recovery key</button></li>
+        {v.pass.synced && <li><b>They are open on another computer</b><span>There open Settings, Your cloud, Sync, and choose “Change the password”. It doesn’t ask for the old one. A moment later the new one opens them here too.</span></li>}
         <li><b>If you have neither</b><span>Nobody can open them then, and that includes us. You can delete them{v.pass.synced ? ', here and on your other computers,' : ''} and begin anew. Then use “Forgot your password?” on each site.</span><button class="stop" disabled={busy} onClick={() => void ask('passForget')}>Delete them and begin anew</button></li>
       </ol>
       {bad && <Alert>{bad}</Alert>}

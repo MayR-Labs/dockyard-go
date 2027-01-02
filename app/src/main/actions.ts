@@ -20,6 +20,10 @@ import { readShared, share } from '../shared/share.ts';
 import { seal, SHORTEST, unseal } from './backup.ts';
 import { describe, pack, unpack } from './inside.ts';
 import { LEAST } from '../shared/lock.ts';
+import { isMail } from '../shared/mail.ts';
+import { keyFile, keyLetter, keyOfWhat } from '../shared/recovery.ts';
+import { readRecovery } from './sync/crypto.ts';
+import { MailTrouble } from './mail.ts';
 import { search } from '../shared/search.ts';
 import { goalOf } from '../shared/tabs.ts';
 import { siteName } from '../shared/secrets.ts';
@@ -38,8 +42,17 @@ function copyBriefly(text: string): void {
   setTimeout(async () => { if ((await clipboard.readText()) === text) clipboard.clear(); }, 60_000);
 }
 
+/** A recovery key as it was shown, and nothing else: what comes from the page goes into a file or an email */
+function codeOf(text: unknown): string {
+  const code = String(text).trim();
+  if (code.length > 60 || !readRecovery(code)) throw new Error('That isn’t a recovery key.');
+  return code;
+}
+
 export function actions(to: Dockyard, w: ProfileWindow) {
   const s = () => to.state;
+  /** They got a new recovery key now, so nobody asks about it for a while */
+  const given = async <T>(x: Promise<T>): Promise<T> => { const y = await x; to.drawer.made(); return y; };
   const p = () => m.profileOf(s(), w.profile)!;
   const own = (id: unknown) => {
     const at = to.find(String(id));
@@ -862,7 +875,7 @@ export function actions(to: Dockyard, w: ProfileWindow) {
 
     // ---------- sync ----------
     syncLook: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.look(String(url), trusted && String(trusted))),
-    syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => { allOpen(); return to.sync.make(String(password), String(hint), String(computer)); }),
+    syncMake: (password: string, hint: string, computer: string) => to.sync.answer(() => { allOpen(); return given(to.sync.make(String(password), String(hint), String(computer))); }),
     syncEnter: (text: string) => to.sync.answer(() => to.sync.enter(String(text))),
     /** This window may go, so it gets its answer first */
     syncJoin: (how: string, computer: string, ownLayout: boolean) => to.sync.answer(async () => {
@@ -893,8 +906,8 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     syncPassword: (password: string, hint: string) => to.sync.answer(async () => { await to.sync.password(String(password), String(hint)); return true; }),
-    syncRecovery: () => to.sync.answer(() => to.sync.recovery()),
-    syncRenew: (password: string, hint: string) => to.sync.answer(() => to.sync.renew(String(password), String(hint))),
+    syncRecovery: () => to.sync.answer(() => given(to.sync.recovery())),
+    syncRenew: (password: string, hint: string) => to.sync.answer(() => given(to.sync.renew(String(password), String(hint)))),
     syncUnlock: (text: string) => to.sync.answer(async () => { await to.sync.unlock(String(text)); return true; }),
     syncAgain: () => to.sync.answer(async () => { await to.sync.again(); return true; }),
     syncMove: (url: string, trusted: string | null = null) => to.sync.answer(() => to.sync.move(String(url), trusted && String(trusted))),
@@ -934,12 +947,20 @@ export function actions(to: Dockyard, w: ProfileWindow) {
     syncCopyAddress: () => to.sync.url && copyBriefly(to.sync.url),
     copySecret: (text: string) => copyBriefly(String(text)),
     saveRecovery(text: string, what?: string) {
-      const [name, opens] = { sync: ['sync', 'the sync of my Dockyard, if I forget its password'], pass: ['passwords', 'the passwords in my Dockyard, if I forget the password that locks them'], both: ['sync and passwords', 'both the sync and the passwords of my Dockyard, if I forget their password'], lock: [`profile ${p().name}`, `the profile ${p().name}, if I forget its PIN or password`] }[what === 'lock' || what === 'pass' || what === 'both' ? what : 'sync'] as [string, string];
-      const file = freeName(electron.getPath('downloads'), `Dockyard recovery key, ${name}.txt`);
-      const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-      fs.writeFileSync(file, `Dockyard recovery key for ${what === 'lock' ? 'the ' : ''}${name}\n\n${String(text).slice(0, 60)}\n\nIt opens ${opens}.\nMade on ${day}. A newer key for the same thing takes its place, and this one stops working then.\n${what === 'lock' ? 'Keep it where only I can get at it.' : 'Keep it where only I can get at it, and not beside the address of the database.'}\n`, { mode: 0o600 });
+      const code = codeOf(text);
+      const f = keyFile(code, keyOfWhat(what), p().name, new Date());
+      const file = freeName(electron.getPath('downloads'), f.name);
+      fs.writeFileSync(file, f.text, { mode: 0o600 });
       w.tell('toast', { text: `${path.basename(file)} is in your Downloads`, detail: 'Click to show it', file });
     },
+    /** To themselves, from an address that they set up. Only now: later Dockyard doesn't have it any more */
+    mailRecovery: (text: string, what: string, from: unknown, address: unknown) => to.mail.answer(() => {
+      const code = codeOf(text);
+      if (!isMail(address)) throw new MailTrouble('That isn’t an email address.');
+      return to.mail.send(from, { to: [address], ...keyLetter(code, keyOfWhat(what), p().name, new Date()) }, []);
+    }),
+    keyAnswer: (how: unknown) => to.drawer.answered(how),
+    keyAsks: (on: unknown) => to.drawer.asks(on === true),
 
     // ---------- passwords ----------
     passList: () => to.keeper.answer(() => to.keeper.list()),
@@ -958,14 +979,14 @@ export function actions(to: Dockyard, w: ProfileWindow) {
       return true;
     }),
     passMade: (kind: string, length = 20) => to.keeper.made(kind === 'words' ? 'words' : 'characters', Math.round(Number(length)) || 20),
-    passMake: (password: string, hint = '') => to.keeper.answer(() => to.keeper.make(String(password), String(hint))),
+    passMake: (password: string, hint = '') => to.keeper.answer(() => given(to.keeper.make(String(password), String(hint)))),
     passUnlock: (text: string) => to.keeper.answer(() => to.keeper.unlock(String(text))),
     passUnlockOld: (text: string) => to.keeper.answer(async () => { if (!(await to.keeper.vault.unlockOld(String(text)))) throw new Error('None of them opens with that.'); return true; }),
     passLock: () => to.keeper.vault.lock(),
     passState: () => to.keeper.view(),
     passPassword: (password: string, hint = '') => to.keeper.answer(() => to.keeper.password(String(password), String(hint))),
-    passRecovery: () => to.keeper.answer(() => to.keeper.recovery()),
-    passRenew: (password: string) => to.keeper.answer(() => to.keeper.renew(String(password))),
+    passRecovery: () => to.keeper.answer(() => given(to.keeper.recovery())),
+    passRenew: (password: string) => to.keeper.answer(() => given(to.keeper.renew(String(password)))),
     passMinutes: (n: number) => to.keeper.vault.minutesTo(Number(n)),
     passNevers: () => to.keeper.vault.forgetNevers(),
     /** Fills the page that is in front, or shows what there is to choose from */

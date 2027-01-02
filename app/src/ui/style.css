@@ -1538,6 +1538,8 @@ ol.vways_ { display: grid; gap: 10px; margin: 18px 0 0; padding: 0; list-style: 
 .store_ .row > * { margin: 0; } .store_ .row { margin-top: 8px; } .store_ .row.end { margin-top: 22px; } .store_ .row:not(.end) > .danger_ { margin-left: 4px; }
 .connect_ .check { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; } .connect_ .check input { flex: none; margin: 0; }
 /* What a new key does to the one before */
+.mail-key_ { margin: 4px 0 14px; padding: 4px 16px 14px; border-radius: 12px; background: var(--soft); } .mail-key_ .field { background: var(--surface); }
+.forgot_ { margin: 10px 0; font-size: 14px; line-height: 1.5; } .forgot_ summary { width: fit-content; cursor: pointer; font-weight: 600; } .forgot_ ol { margin: 8px 0; padding-left: 20px; } .forgot_ li { margin: 4px 0; }
 .key-note_ { margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: var(--soft); font-size: 14px; line-height: 1.5; }
 .rest_ { margin-top: 4px; } .rest_ small { display: block; color: var(--ink2); font-size: 13px; font-weight: 500; }
 

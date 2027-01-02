@@ -41,6 +41,17 @@ function AddressForm({ how, word = 'Connect', done, back }: { how: 'syncLook' | 
   );
 }
 
+/** Most people who forgot it have a computer on which it is open still */
+const Elsewhere = () => (
+  <details class="forgot_"><summary>I forgot it</summary>
+    <ol>
+      <li>Type your <b>recovery key</b> in place of the password.</li>
+      <li>Or use <b>another computer that still syncs</b>. There open Settings, Your cloud, Sync, and choose <b>Change the password</b>. It doesn’t ask for the old one. If you keep passwords in Dockyard, they have to be unlocked there. Then type the new one here.</li>
+    </ol>
+    <p class="hint">Without either of them nobody can open it, and that includes us.</p>
+  </details>
+);
+
 type Stage = { at: 'why' } | { at: 'pick' } | { at: 'guide'; g: Guide | null } | { at: 'old' } | { at: 'empty' } | { at: 'new' } | { at: 'enter'; hint: string; recovery: boolean; found: boolean } | { at: 'join'; there: SyncThere } | { at: 'keep'; code: string };
 
 /** From nothing to a Dockyard that is on several computers */
@@ -116,13 +127,14 @@ export function Connect({ v, from, away, done }: { v: View; from: 'new' | 'old';
           <div class="row"><button class="calm" disabled={busy} onClick={() => go({ at: 'old' })}>Another address</button></div>
         </>
       )}
-      {s.at === 'keep' && <Recovery code={s.code} of={oneKey(v) ? 'both' : 'sync'} must={v.pass.state !== 'none'} done={() => done(false)} />}
+      {s.at === 'keep' && <Recovery code={s.code} of={oneKey(v) ? 'both' : 'sync'} mail={v.mail} must={v.pass.state !== 'none'} done={() => done(false)} />}
       {s.at === 'enter' && (
         <form onSubmit={async (e) => { e.preventDefault(); if (!word || busy) return; const there = await ask<SyncThere>('syncEnter', word); if (there) { setComputer(there.computer); go({ at: 'join', there }); } }}>
           <h2 tabIndex={-1}>{s.found ? 'There is a Dockyard in it already' : 'Found it'}</h2>
           <p class="lead">Type its password{s.recovery ? ', or your recovery key' : ''}.</p>
           <Secret id="s-word" label="Password" first value={word} set={setWord} />
           {s.hint && <p class="hint">Your hint: {s.hint}</p>}
+          <Elsewhere />
           {bad && <Alert>{bad}</Alert>}
           <div class="row end"><button type="button" class="calm" onClick={() => go(s.found ? { at: 'pick' } : { at: 'old' })}>Back</button><button class="main" disabled={!word || busy}>{busy ? 'Opening it…' : 'Open it'}</button></div>
         </form>
@@ -157,14 +169,14 @@ const SYSTEMS: Record<string, string> = { darwin: 'Mac', win32: 'Windows', linux
 
 type Sub = 'add' | 'password' | 'recovery' | 'address' | 'lost address' | 'lost' | 'leave' | { code: string } | null;
 
-export function SyncPanel({ v, close, say }: { v: View; close: () => void; say: (t: Toast) => void }) {
+export function SyncPanel({ v, first = null, close, say }: { v: View; /** Straight to a new recovery key */ first?: 'recovery' | null; close: () => void; say: (t: Toast) => void }) {
   // It is asked once: setting it up turns it on before the recovery key was shown
   const [setup, setSetup] = useState(v.sync.state === 'off');
   // A stray Escape doesn’t take away a key that is shown only once
   const shut = () => { if (!isKeeping()) close(); };
   return (
     <Panel name="Sync" place="middle tall sync" close={shut} dim>
-      {setup ? <Connect v={v} from="new" away={close} done={() => setSetup(false)} /> : v.sync.state === 'off' ? <Off again={() => setSetup(true)} /> : <Connected s={v.sync} safe={v.pass.state !== 'none'} both={oneKey(v)} close={close} say={say} />}
+      {setup ? <Connect v={v} from="new" away={close} done={() => setSetup(false)} /> : v.sync.state === 'off' ? <Off again={() => setSetup(true)} /> : <Connected s={v.sync} safe={v.pass.state !== 'none'} both={oneKey(v)} mail={v.mail} first={first} close={close} say={say} />}
     </Panel>
   );
 }
@@ -173,8 +185,8 @@ const Off = ({ again }: { again: () => void }) => <><h2 tabIndex={-1} data-first
 /** The passwords are locked like the sync, and so its key opens them too */
 const oneKey = (v: View): boolean => v.pass.state !== 'none' && !v.pass.apart;
 
-function Connected({ s, safe, both, close, say }: { s: SyncView; both: boolean; /** There are passwords, which nobody could open again without that key */ safe: boolean; close: () => void; say: (t: Toast) => void }) {
-  const [sub, setSub] = useState<Sub>(null);
+function Connected({ s, safe, both, mail, first, close, say }: { s: SyncView; both: boolean; mail: View['mail']; first: 'recovery' | null; /** There are passwords, which nobody could open again without that key */ safe: boolean; close: () => void; say: (t: Toast) => void }) {
+  const [sub, setSub] = useState<Sub>(first);
   const [devices, setDevices] = useState<SyncDevice[]>([]);
   const [word, setWord] = useState('');
   const [name, setName] = useState(s.computer);
@@ -185,7 +197,7 @@ function Connected({ s, safe, both, close, say }: { s: SyncView; both: boolean; 
   const locked = s.state === 'password' || s.state === 'removed';
   const over = s.state === 'older' || s.state === 'gone';
 
-  if (sub && typeof sub === 'object') return <Recovery code={sub.code} of={both ? 'both' : 'sync'} must={safe} done={() => to(null)} />;
+  if (sub && typeof sub === 'object') return <Recovery code={sub.code} of={both ? 'both' : 'sync'} mail={mail} must={safe} done={() => to(null)} />;
   if (sub === 'add') return (
     <>
       {head('Add a computer', 'Everything you have here will be there too.')}
@@ -249,6 +261,7 @@ function Connected({ s, safe, both, close, say }: { s: SyncView; both: boolean; 
           <form onSubmit={async (e) => { e.preventDefault(); if (await ask('syncUnlock', word)) { setWord(''); say({ text: 'It goes on' }); } }}>
             <Secret id="s-word" label="Password" value={word} set={setWord} />
             {s.hint && <p class="hint">Your hint: {s.hint}</p>}
+            <Elsewhere />
             {bad && <Alert>{bad}</Alert>}
             <div class="row end"><button class="main" disabled={!word || busy}>{busy ? 'One moment…' : 'Go on'}</button></div>
           </form>

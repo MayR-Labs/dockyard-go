@@ -49,6 +49,7 @@ import { Files } from './files.ts';
 import { Recorder } from './recorder.ts';
 import { Tray } from './tray.ts';
 import { Weekly } from './weekly.ts';
+import { Drawer } from './drawer.ts';
 import { ProfileWindow } from './window.ts';
 
 /** A minute. The tests have shorter ones. */
@@ -93,6 +94,7 @@ export class Dockyard {
   readonly asks = new Asks(this);
   readonly locks: Locks;
   readonly weekly: Weekly;
+  readonly drawer: Drawer;
   readonly mail: Mail;
   /** The AI that the person has set up, if any */
   readonly ai: Ai;
@@ -143,6 +145,7 @@ export class Dockyard {
     this.clock.load();
     this.reminders.load();
     this.weekly = new Weekly(this, dir);
+    this.drawer = new Drawer(this, dir);
     /** What has a password in it goes along with the sync too, but not through the state */
     const carry = (kind: Carried['kind']) => (gone?: string) => { if (gone === undefined) this.sync.saved(true); else this.sync.forgot(kind, gone); };
     this.mail = new Mail(dir, () => this.state, safeStorage, carry('sender'));
@@ -774,7 +777,7 @@ export class Dockyard {
       profiles: this.state.profiles.map((x) => ({ id: x.id, name: x.name, art: x.art, ...card(x.look), locked: this.locks.is(x.id), workspaces: this.locks.is(x.id) ? [] : x.workspaces.map((w) => w.name), isOpen: this.windows.has(x.id), badge: count(m.appsOf(x)) })),
       notes: lock.locked ? [] : this.notes.filter((n) => this.mine(p, n.app)), due: lock.locked ? [] : [...this.nearing.view(), ...this.reminders.view(p)], diary: lock.locked ? 0 : this.nearing.stamp,
       mine: this.state.mine,
-      dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), cloud: this.files.cloud.view(), attached: lock.locked ? {} : this.files.attached(['task', 'jot']), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, loads: lock.locked ? { on: 0, part: null, turn: 0 } : this.downloads.view(p.id), folder: { at: electron.getPath('downloads'), own: this.state.folder !== null, ask: this.state.askWhere }, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), ai: lock.locked ? { on: null, lines: [], cap: null, used: {}, month: '', told: false, mark: 'off', quiet: [] } : this.ai.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
+      dev: this.state.dev, off, welcomed: this.state.welcomed, sync: this.sync.view(), cloud: this.files.cloud.view(), attached: lock.locked ? {} : this.files.attached(['task', 'jot']), ads: this.ads.view(), pass: lock.locked ? { ...this.keeper.view(), asks: [] } : this.keeper.view(), news: this.news.view(), behind: this.state.behind, askQuit: this.state.askQuit, loads: lock.locked ? { on: 0, part: null, turn: 0 } : this.downloads.view(p.id), folder: { at: electron.getPath('downloads'), own: this.state.folder !== null, ask: this.state.askWhere }, startup: { on: this.startup.on, able: this.startup.able }, browse: this.state.browse, wakes: this.state.wakes, links: this.links.view(lock.locked), link: this.links.ask(p.id), ask: lock.locked ? null : this.asks.view(p.id), lock, weekly: this.weekly.view(), recovery: lock.locked ? { ask: null, never: false } : this.drawer.view(), ai: lock.locked ? { on: null, lines: [], cap: null, used: {}, month: '', told: false, mark: 'off', quiet: [] } : this.ai.view(), mail: lock.locked ? { senders: [], brands: [] } : this.mail.view(),
     };
   }
 }

@@ -26,7 +26,7 @@ const Back = ({ to, go }: { to: string; go: () => void }) => <button type="butto
 const Lost = ({ n }: { n: number }) => n > 0 ? <div class="warn_"><b>{many(n, 'password')} {n === 1 ? 'was' : 'were'} deleted or replaced on another computer</b><p>Was that you? If not, bring {n === 1 ? 'it' : 'them'} back, and lock your sync with a new key, under Sync, I lost a computer.</p><div class="row"><button class="calm soft_" onClick={() => void act('passLost', true)}>Bring {n === 1 ? 'it' : 'them'} back</button><button class="calm soft_" onClick={() => void act('passLost', false)}>Delete here too</button></div></div> : null;
 
 export function Vault({ v, a, close, say, sync }: { v: View; a: AppView | undefined; close: () => void; say: (t: Toast) => void; sync: () => void }) {
-  const [sub, setSub] = useState<Sub>(null);
+  const [sub, setSub] = useState<Sub>(() => { const { fresh } = once; once.fresh = false; return fresh ? 'recovery' : null; });
   const [all, setAll] = useState<Listed[] | null>(null);
   const [logins, setLogins] = useState<Login[]>([]);
   const [text, setText] = useState('');
@@ -66,7 +66,7 @@ export function Vault({ v, a, close, say, sync }: { v: View; a: AppView | undefi
   const at = sub && typeof sub === 'object' ? ('one' in sub ? sub.one : 'change' in sub ? sub.change.id : null) : null;
 
   const part = (): ComponentChildren => {
-    if (sub && typeof sub === 'object' && 'code' in sub) return <Recovery code={sub.code} of={v.pass.synced ? 'both' : 'pass'} must done={() => to(null)} />;
+    if (sub && typeof sub === 'object' && 'code' in sub) return <Recovery code={sub.code} of={v.pass.synced ? 'both' : 'pass'} mail={v.mail} must done={() => to(null)} />;
     if (sub && typeof sub === 'object' && 'one' in sub) return <One key={sub.one} v={v} id={sub.one} is={all?.find((x) => x.id === sub.one)} here={here} a={a} nameOf={nameOf} back={() => to(null)} change={(x) => to({ change: x })} gone={() => { to(null); load(); say({ text: 'The password is deleted' }); }} close={close} say={say} />;
     if (sub === 'add' || (sub && typeof sub === 'object')) {
       const old = sub === 'add' ? null : sub.change;
