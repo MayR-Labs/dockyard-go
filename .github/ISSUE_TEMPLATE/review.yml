@@ -1,0 +1,28 @@
+name: A review
+description: Say how Dockyard is for you
+title: "Review: "
+body:
+  - type: markdown
+    attributes:
+      value: Be honest, it helps us and others. This is public. If you would rather write to us alone, use the form at [dockyard.mlabs.ng/feedback](https://dockyard.mlabs.ng/feedback).
+  - type: dropdown
+    id: stars
+    attributes:
+      label: Stars
+      options: ["5", "4", "3", "2", "1"]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Your review
+      description: What do you use it for? What do you like, and what not?
+    validations:
+      required: true
+  - type: dropdown
+    id: show
+    attributes:
+      label: May we show it on our website?
+      options: ["Yes, with my name", "Yes, without my name", "No"]
+    validations:
+      required: true

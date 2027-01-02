@@ -6,7 +6,7 @@ Thank you. The most useful thing is often small: an app that is missing, or a pr
 
 You need no code for this.
 
-- **In Dockyard:** open the catalogue (`⌘T`, or `Ctrl+T`), choose **My apps**, then **Make your own app**. Once it is there, **Suggest this app** opens a form on GitHub with the name, address and category filled in. Read it, and send it.
+- **In Dockyard:** open the catalogue (`⌘T`, or `Ctrl+T`), choose **My apps**, then **Make your own app**. Once it is there, **Suggest it on GitHub** opens a form on GitHub with the name, address and category filled in. Read it, and send it.
 - **On GitHub:** [fill in the form yourself](https://github.com/MayR-Labs/dockyard-go/issues/new?template=new-app.yml).
 
 An app fits the catalogue if anybody can open its address, it is used in a browser for a while at a time, and it is what it says it is. We leave out apps that need copy protection to play (Netflix, Spotify), because they don't work in Dockyard, and anything unlawful.
@@ -50,6 +50,8 @@ cd .. && go vet ./... && go test ./...
 Everything has to work with the keyboard, in light and dark, and without a network where it can.
 
 ## Report a problem
+
+The easiest way is [dockyard.mlabs.ng/feedback](https://dockyard.mlabs.ng/feedback), with a form or on GitHub. You can suggest an app and leave a review there too.
 
 [Open an issue](https://github.com/MayR-Labs/dockyard-go/issues/new/choose). `dockyard doctor` tells much of what we would ask. If it is about security, write to hello@mlabs.ng instead.
 

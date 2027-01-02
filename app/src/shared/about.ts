@@ -11,6 +11,10 @@ export const MLABS = {
 export const YEAR = 2026;
 export const COPYRIGHT = `Copyright © ${YEAR} ${MLABS.name}`;
 
+/** The page where people tell us something, with a form or on GitHub. It fills in the version and the system, and nothing else goes along. */
+export const feedback = (at: 'problem' | 'app' | 'review', version: string, platform: string) =>
+  `${LINKS.site}/feedback?${new URLSearchParams({ v: version, on: platform === 'darwin' ? 'macOS' : platform === 'win32' ? 'Windows' : 'Linux' })}#${at}`;
+
 export const LINKS = {
   site: 'https://dockyard.mlabs.ng',
   code: 'https://github.com/MayR-Labs/dockyard-go',

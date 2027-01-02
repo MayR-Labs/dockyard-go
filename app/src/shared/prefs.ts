@@ -67,6 +67,7 @@ export const SETTINGS = {
   keys: one('help', 'Keyboard shortcuts', 'hotkeys keys commands'),
   news: one('help', 'Check for updates', 'version new upgrade release'),
   told: one('help', 'Tell me about new versions', 'updates upgrade automatic check daily'),
+  tell: one('help', 'Tell us what you think', 'feedback report problem bug complaint idea suggest app review rating stars contact support'),
   about: one('help', 'About Dockyard and MLabs', 'help questions how to licence contact version'),
 } as const satisfies Record<string, Entry>;
 export type Setting = keyof typeof SETTINGS;

@@ -30,6 +30,7 @@ All notable changes to this project are documented here. The format follows
 - **Help for `⌘K`.** Type `help` there, or click **Help** at its bottom, and a small window shows all that it can do, with examples. Click one to try it. [The ⌘K bar](docs/palette.md#help).
 - **Search where you like.** Type `@google red shoes` or `@bing red shoes` in `⌘L` or `⌘K`, and add search engines of your own, each with its word. [Search engines](docs/tabs.md#search-engines).
 - **Move your sync to a new database**, also of another kind, with a new password if you like. Everything is copied and compared before the old one is left, and your other computers follow with one click. [Moving](docs/sync.md#moving-to-a-new-database).
+- **Tell us what you think.** Report a problem, suggest an app or leave a review at [dockyard.mlabs.ng/feedback](https://dockyard.mlabs.ng/feedback), also without a GitHub account. The buttons are in the settings under **Help**, in **About Dockyard** and in `⌘K`.
 - **Keys for the tabs**: `⌃1` to `⌃9` on a Mac, `Ctrl+Shift+1` to `Ctrl+Shift+9` on Windows and Linux. Hold them to see the numbers.
 - **Every game ends with a card to share**, as the typing test does: your result, the board and your name, wide or tall, in four colours. The card of Five Letters doesn't give the word away.
 - **Your recovery key can be emailed to you**, from an address that you set up in Dockyard, when the key is made. About twice a year Dockyard asks whether you still have it, and makes a new one if you don't. [Recovery keys](docs/passwords.md#your-recovery-key).
